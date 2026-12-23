@@ -1,14 +1,16 @@
-# Building Resurrection Capsule Server
+# Building Phylum
 
 * [Docker](#docker)
 * [Linux](#linux)
+* [Windows](#windows)
+* [Tests](#tests)
 
 ## Docker
-The process of building the ReCap server with a Docker container can be executed from any system, as long as you have Docker installed.
+The process of building the server with a Docker container can be executed from any system, as long as you have Docker installed.
 1. Build the Docker image:
    ```bash
-   git clone https://github.com/IgnjatRadojicic/Resurrection-Capsule-Original-Lua-Cpp
-   cd Resurrection-Capsule-Original-Lua-Cpp/
+   git clone https://github.com/IgnjatRadojicic/Phylum
+   cd Phylum/
    docker-compose up
    ```
 2. Run the Docker container (will build and run the server locally):
@@ -19,10 +21,10 @@ The process of building the ReCap server with a Docker container can be executed
 ## Linux
 1. Install dependencies:
    * Ubuntu: `sudo apt install g++-13 cmake libfindbin-libs-perl libstdc++-13-dev build-essential`
-2. Download the Resurrection Capsule Server repository and prepare:
+2. Download this repository:
    ```bash
-   git clone https://github.com/IgnjatRadojicic/Resurrection-Capsule-Original-Lua-Cpp
-   cd Resurrection-Capsule-Original-Lua-Cpp/darkspore_server
+   git clone https://github.com/IgnjatRadojicic/Phylum
+   cd Phylum/darkspore_server
    ```
 3. Compile:
    ```bash
@@ -34,7 +36,7 @@ For testing abilities in the real game, set `TEST_MOB_HEALTH` in the server's `c
 
 Set `TEST_FULL_OVERDRIVE` to `1` to start with a full Overdrive bar.
 
-Set `TEST_ENEMIES_AT_SPAWN` to a number (at most 12) to put that many of the level's special enemies in a ring 6 m around the hero's spawn point, so abilities can be tried straight away. Only specials are used: minions placed by hand have stayed invisible or crashed the client. Zero, the default, puts none. The server has no navigation mesh yet, so on a very small island one may stand past the edge.
+Set `TEST_ENEMIES_AT_SPAWN` to a number (at most 12) to put that many of the level's special enemies in a ring 6 m around the hero's spawn point, so abilities can be tried straight away. Only specials are used: minions placed by hand have stayed invisible or crashed the client. Zero, the default, puts none.
 
 Set `TEST_LAYOUT_SEED` to a number to get the same layout of a level every time (which obelisks, objects and spawn points it uses). Zero, the default, rolls a new one for each game.
 
@@ -63,11 +65,8 @@ Needs no Visual Studio install. From PowerShell, in `scripts/windows`:
    ```powershell
    .\build.ps1 -GameBin "C:\Program Files (x86)\Steam\steamapps\common\Darkspore\DarksporeBin"
    ```
-4. Once the game's server data is installed, and again whenever it is rebuilt, write the AI's gambits into it. The installer's export leaves them out, and without them pets, turrets and sprites do nothing. It also garbles who fights at all, which the second script repairs. The third takes out the levels' walking maps, without which nothing knows where the ground is. The last mends 35 enemies the export cuts off, which stand still otherwise:
+4. Once the first launch has extracted the game's server data, and again whenever it is rebuilt, mend that data. The extraction leaves out what creatures do in a fight, the levels' walking maps and more. This needs Python 3:
    ```powershell
-   python ..\phase_gambits.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
-   python ..\aggro_types.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
-   python ..\nav_maps.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
-   python ..\challenge_values.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
-   python ..\elite_nouns.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
+   python ..\game_data.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```
+   It runs the scripts beside it one after the other. Each says at its top what it mends.

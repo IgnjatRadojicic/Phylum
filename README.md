@@ -66,7 +66,12 @@ The first milestone is the campaign played alone from start to finish. Multiplay
    The first command accepts the Visual Studio license and downloads about 3 GB of tools into `.tools`. Use `-ToolsDir` to put them somewhere else, and pass the same folder to `build.ps1`. See [BUILD.md](./BUILD.md) for more.
 4. Start `RecapLauncher.exe` from inside `DarksporeBin`. Starting it from anywhere else fails with error 267, so use a shortcut with "Start in" set to that folder. Keep the server and game open while playing.
 5. Wait for **Singleplayer** to enable. The first launch extracts files from your game, which takes a few minutes.
-6. Register a local account. Use a throwaway name, email and password, because the game's protocols are not secure.
+6. Close the launcher and mend the extracted data, once. It needs [Python 3](https://www.python.org/downloads/) and takes a few seconds:
+   ```powershell
+   python ..\game_data.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
+   ```
+   The extraction loses part of the game's data. Without this step pets and turrets do nothing, some enemies stand still, and the server does not know where the ground is.
+7. Start the launcher again and register a local account. Use a throwaway name, email and password, because the game's protocols are not secure.
 
 ### Two things to set up
 
