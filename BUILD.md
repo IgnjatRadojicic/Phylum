@@ -66,4 +66,5 @@ Needs no Visual Studio install. From PowerShell, in `scripts/windows`:
    python ..\phase_gambits.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    python ..\aggro_types.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    python ..\nav_maps.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
+   python ..\challenge_values.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```

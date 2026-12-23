@@ -293,6 +293,8 @@ namespace Game {
 		public:
 			void Read(pugi::xml_node node);
 			
+			// What the spawn director pays for one.
+			int32_t GetChallengeValue() const;
 			const std::shared_ptr<ClassAttributes>& GetAttributes() const;
 
 			const std::string& GetName() const;

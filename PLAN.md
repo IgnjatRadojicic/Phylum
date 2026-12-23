@@ -62,7 +62,7 @@ Make one level, 1-1, play properly.
 - [x] Let enemies idle or wander until they notice someone, then open the fight (only with `AI_MOBS` on)
 - [x] Threat: enemies go for whoever hurt them most and alert their friends (in the data only 12 of 586 ever give up)
 - [x] Find out whether the game's files hold a walking map (they do, for every level, and the server uses them: `docs/navigation.md`).
-- [ ] Spawn every enemy from the level's marker sets, removing the temporary one per group limit
+- [x] Spawn the level's enemies from its marker sets, removing the temporary one per group limit (`docs/director.md`; hordes come with the triggers)
 - [ ] Build level triggers (spawn, teleporter, checkpoint) on `TriggerArea` and `TriggerOccupancy`, with the hero-only modes, once-only and dwell time the client keeps (see `docs/abilities.md`), then remove the old `TriggerVolume` object class
 - [x] Read how `aidefinition` and `phase` data drive enemies
 - [ ] Turn the enemy AI on by default once threat works and the ground is settled

@@ -24,6 +24,7 @@
 #include <functional>
 
 #include "castpursuit.h"
+#include "enemyspawner.h"
 #include "recentdamage.h"
 #include "serverevent.h"
 
@@ -138,10 +139,9 @@ namespace Game {
 
 			bool IsLevelLoaded() const;
 			bool LoadLevel();
-			std::vector<uint32_t> GetUsableEnemyNouns() const;
-			// TEST_ENEMIES_AT_SPAWN: the level's special enemies around the player's spawn point, for testing.
 			// The breakables, doors and obelisks that the layout puts in the level.
 			void CreateLevelObjects();
+			// TEST_ENEMIES_AT_SPAWN: enemies of the level's kinds around the player's spawn point, for testing.
 			void SpawnTestEnemies(const PlayerPtr& player);
 
 			MarkerPtr GetMarker(uint32_t id) const;
@@ -328,6 +328,7 @@ namespace Game {
 			std::unique_ptr<DamageEvents> mDamageEvents;
 			std::unique_ptr<ActionEvents> mActionEvents;
 			std::unique_ptr<SquadOverdrive> mSquadOverdrive;
+			std::unique_ptr<EnemySpawner> mEnemySpawner;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
 

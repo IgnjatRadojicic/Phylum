@@ -6,6 +6,7 @@
 #include "levellayout.h"
 #include "noun.h"
 
+#include <functional>
 #include <unordered_map>
 #include <memory>
 
@@ -215,13 +216,15 @@ namespace Game {
 	// LevelConfig
 	class LevelConfig {
 		public:
+			// A file of its own, such as "Zelem.LevelConfig". Empty when there is none.
+			static LevelConfig Load(const std::string& name);
 			void Read(pugi::xml_node node);
 
-			DirectorClass GetMinion(size_t idx) const;
-			DirectorClass GetSpecial(size_t idx) const;
-			DirectorClass GetBoss(size_t idx) const;
-			DirectorClass GetAgent(size_t idx) const;
-			DirectorClass GetCaptain(size_t idx) const;
+			const std::vector<DirectorClass>& GetMinions() const;
+			const std::vector<DirectorClass>& GetSpecials() const;
+			const std::vector<DirectorClass>& GetBosses() const;
+			const std::vector<DirectorClass>& GetAgents() const;
+			const std::vector<DirectorClass>& GetCaptains() const;
 
 		private:
 			std::vector<DirectorClass> mMinions;
@@ -244,12 +247,17 @@ namespace Game {
 			std::vector<MarkerPtr> GetMarkersByType(uint32_t noun) const;
 			// All of them.
 			std::vector<MarkerPtr> GetMarkers() const;
+			void ForEachMarker(const std::function<void(const std::string& markerSet, const MarkerPtr& marker)>& visit) const;
 
 			bool GetMarkerset(const std::string& name, Markerset& markerset) const;
 
 			const LevelConfig& GetConfig() const;
 			const LevelConfig& GetFirstTimeConfig() const;
 			const LevelConfig& GetPlanetConfig() const;
+
+			// The creature types that belong here (Technology, Spacetime, Life, Elements, Supernatural).
+			uint32_t GetPrimaryType() const;
+			uint32_t GetSecondaryType() const;
 
 		private:
 			void SelectMarkersets(const std::vector<uint32_t>& loadOrder, uint32_t layoutSeed);
@@ -260,6 +268,9 @@ namespace Game {
 			LevelConfig mConfig;
 			LevelConfig mFirstTimeConfig;
 			LevelConfig mPlanetConfig;
+
+			uint32_t mPrimaryType = 0;
+			uint32_t mSecondaryType = 0;
 	};
 }
 

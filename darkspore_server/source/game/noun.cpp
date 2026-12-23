@@ -362,6 +362,10 @@ namespace Game {
 		}
 	}
 
+	int32_t NonPlayerClass::GetChallengeValue() const {
+		return mChallengeValue;
+	}
+
 	const std::shared_ptr<ClassAttributes>& NonPlayerClass::GetAttributes() const {
 		return mAttributes;
 	}

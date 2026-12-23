@@ -168,6 +168,8 @@ add_executable(recap_tests
     tests/threatlist_test.cpp
     tests/navlayer_test.cpp
     tests/navigation_test.cpp
+    tests/enemydirector_test.cpp
+    tests/spawnpoints_test.cpp
     source/game/scriptsource.cpp
     source/game/scriptgaps.cpp
     source/game/projectilesweep.cpp
@@ -209,7 +211,11 @@ add_executable(recap_tests
     source/game/navlayer.cpp
     source/game/navmesh.cpp
     source/game/navigation.cpp
-    source/game/obstacles.cpp)
+    source/game/obstacles.cpp
+    source/game/enemyroster.cpp
+    source/game/enemygroup.cpp
+    source/game/enemydirector.cpp
+    source/game/spawnpoints.cpp)
 target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR})
 target_link_libraries(recap_tests PRIVATE lua pugixml)
 

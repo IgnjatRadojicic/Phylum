@@ -71,7 +71,7 @@ namespace Game {
 		return InstancePtr(new Instance(id));
 	}
 
-	Instance::Instance(uint32_t id) {
+	Instance::Instance(uint32_t id) : mEnemySpawner(std::make_unique<EnemySpawner>(*this)) {
 		mData.id = id;
 
 		constexpr std::array<std::string_view, 5> objectiveTypes {
@@ -165,36 +165,12 @@ namespace Game {
 		if (mLevelLoaded) {
 			mNavigation.Load(levelName);
 
-			LevelConfig config;
-			if (mChainData.IsCompleted()) {
-				config = mLevel.GetConfig();
-			} else {
-				config = mLevel.GetFirstTimeConfig();
-			}
-
-			const auto& nounDatabase = NounDatabase::Instance();
+			mEnemySpawner->Load(mLevel, mChainData.GetLevelIndex(), !mChainData.IsCompleted(), mChainData.GetLayoutSeed());
+			const auto& roster = mEnemySpawner->GetRoster();
+			const auto nounAt = [](const std::vector<EnemyKind>& kinds, size_t index) { return index < kinds.size() ? kinds[index].noun : 0; };
 			for (uint32_t i = 0; i < 3; ++i) {
-				const auto& minion = config.GetMinion(i);
-				const auto& minionNounName = minion.GetNounName();
-				mChainData.SetEnemyNoun(minionNounName, i);
-
-				const auto& special = config.GetSpecial(i);
-				const auto& specialNounName = special.GetNounName();
-				mChainData.SetEnemyNoun(specialNounName, i + 3);
-
-				if (!minionNounName.empty()) {
-					auto noun = nounDatabase.Get(utils::hash_id(minionNounName));
-					if (auto npcData = noun->GetNonPlayerClassData()) {
-						std::cout << npcData->GetName() << std::endl;
-					}
-				}
-
-				if (!specialNounName.empty()) {
-					auto noun = nounDatabase.Get(utils::hash_id(special.GetNounName()));
-					if (auto npcData = noun->GetNonPlayerClassData()) {
-						std::cout << npcData->GetName() << std::endl;
-					}
-				}
+				mChainData.SetEnemyNoun(nounAt(roster.GetMinions(EnemyRoster::Section::Any), i), i);
+				mChainData.SetEnemyNoun(nounAt(roster.GetSpecials(EnemyRoster::Section::Any), i), i + 3);
 			}
 
 			Markerset markerset;
@@ -484,58 +460,6 @@ namespace Game {
 				}
 			}
 
-			const auto enemyNouns = GetUsableEnemyNouns();
-			const auto TestEnemy = [this, &enemyNouns](const auto& markerset) {
-				for (const auto& marker : markerset.GetMarkers()) {
-					mMarkers[marker->GetId()] = marker;
-
-					switch (marker->GetNoun()) {
-						case utils::hash_id("SpawnPoint_Director.Noun"):
-						case utils::hash_id("SpawnPoint_DirectorA.Noun"):
-						case utils::hash_id("SpawnPoint_DirectorB.Noun"):
-						case utils::hash_id("SpawnPoint_DirectorWanderer.Noun"):
-						{
-							if (enemyNouns.empty()) {
-								break;
-							}
-
-							const auto noun = enemyNouns[utils::random::get<size_t>(0, enemyNouns.size() - 1)];
-							const auto& object = mObjectManager->Create(noun);
-							if (object) {
-								object->SetPosition(marker->GetPosition());
-								object->SetOrientation(marker->GetRotation());
-							}
-							break;
-						}
-
-						default:
-						{
-							std::cout << "Unknown enemy noun: '" << marker->GetNounName() << "'" << std::endl;
-							break;
-						}
-					}
-
-					// temporary
-					break;
-				}
-			};
-
-			if (mLevel.GetMarkerset(levelName + "_AI_Wander.Markerset", markerset)) {
-				TestEnemy(markerset);
-			}
-			
-			if (mLevel.GetMarkerset(levelName + "_AI_WandererA.Markerset", markerset) || mLevel.GetMarkerset(levelName + "_AI_Wanderers_A.Markerset", markerset)) {
-				TestEnemy(markerset);
-			}
-
-			if (mLevel.GetMarkerset(levelName + "_AI_WandererB.Markerset", markerset) || mLevel.GetMarkerset(levelName + "_AI_Wanderers_B.Markerset", markerset)) {
-				TestEnemy(markerset);
-			}
-
-			if (mLevel.GetMarkerset(levelName + "_AI_WandererC.Markerset", markerset) || mLevel.GetMarkerset(levelName + "_AI_Wanderers_C.Markerset", markerset)) {
-				TestEnemy(markerset);
-			}
-
 			SpawnTestEnemies(player);
 		}
 
@@ -630,6 +554,10 @@ namespace Game {
 			mGameTime = newGameTime;
 			mModifiers->Update();
 			SendPendingCreates();
+			if (mGameStarted) {
+				mEnemySpawner->Update();
+				SendPendingCreates();
+			}
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
 			for (const auto& [_, player] : mPlayers) {
 				mSquadOverdrive->Update(player, delta / 1000.f);
@@ -649,19 +577,6 @@ namespace Game {
 		}
 
 		return false;
-	}
-
-	// The level's enemy nouns that really exist. There are six slots (3 minions, 3 specials),
-	// and unused ones hold the hash of an empty name, which ObjectManager::Create would accept.
-	std::vector<uint32_t> Instance::GetUsableEnemyNouns() const {
-		std::vector<uint32_t> result;
-		const auto& nouns = NounDatabase::Instance();
-		for (uint32_t i = 0; i < 6; ++i) {
-			if (const auto noun = mChainData.GetEnemyNoun(i); nouns.Get(noun)) {
-				result.push_back(noun);
-			}
-		}
-		return result;
 	}
 
 	void Instance::CreateLevelObjects() {
@@ -709,12 +624,9 @@ namespace Game {
 			return;
 		}
 
-		// Only the level's specials (slots 3 to 5). Placed by hand, minions have never shown in game:
-		// on 1-1 ZelemBasicRanged stayed invisible and ZelemBasicHybrid crashed the client at
-		// 0x4F4146 (HANDOFF-2026-11-06-6-50PM.md). Specials placed the same way do show.
 		std::vector<uint32_t> enemyNouns;
 		const auto& nouns = NounDatabase::Instance();
-		for (uint32_t slot = 3; slot < 6; ++slot) {
+		for (uint32_t slot = 0; slot < 6; ++slot) {
 			if (const auto noun = mChainData.GetEnemyNoun(slot); nouns.Get(noun)) {
 				enemyNouns.push_back(noun);
 			}

@@ -1166,9 +1166,9 @@ namespace RakNet {
 		return 0;
 	}
 
-	void ChainVoteData::SetEnemyNoun(std::string_view nounStr, uint32_t index) {
+	void ChainVoteData::SetEnemyNoun(uint32_t noun, uint32_t index) {
 		if (index < mEnemyNouns.size()) {
-			mEnemyNouns[index] = utils::hash_id(nounStr);
+			mEnemyNouns[index] = noun;
 		}
 	}
 
