@@ -98,7 +98,8 @@ namespace Game {
 
 	void LevelEncounters::StartHorde(const SpawnTriggerData& data) {
 		const auto difficulty = mGame.GetChainData().GetLevelIndex();
-		const auto waves = data.waveOverride > 0 ? data.waveOverride : DirectorTuning::HordeWaveCount(difficulty);
+		const auto fewer = utils::random::get<uint32_t>(DirectorTuning::HordeWavesFewerLeast, DirectorTuning::HordeWavesFewerMost);
+		const auto waves = data.waveOverride > 0 ? data.waveOverride : DirectorTuning::HordeWaveCount(difficulty) - fewer;
 		mHordes.push_back({
 			.waves = HordeWaves(waves),
 			.budget = data.challengeOverride > 0 ? static_cast<float>(data.challengeOverride) : DirectorTuning::HordeWaveChallenge,
@@ -115,12 +116,18 @@ namespace Game {
 			case HordeWaves::Step::Spawn:
 				horde.enemies = mSpawner.SpawnHordeWave(horde.points, horde.budget);
 				mGame.GetLua().Trace("HORDE wave of " + std::to_string(horde.enemies.size()));
+				Tell(ClientEventID::HordeIncoming);
+				if (horde.captainAt && horde.waves.IsLast()) {
+					BringBoss(*horde.captainAt, horde.deathEvent);
+				}
 				break;
 
 			case HordeWaves::Step::Complete: {
-				const auto deathEvent = horde.deathEvent;
+				// A captain's horde is over with the captain, who announces it.
+				const auto deathEvent = horde.captainAt ? std::string() : horde.deathEvent;
 				mHordes.erase(mHordes.begin() + (&horde - mHordes.data()));
 				mGame.GetLua().Trace("HORDE complete");
+				Tell(ClientEventID::HordeDefeated);
 				mEvents.Announce(deathEvent);
 				break;
 			}
@@ -130,22 +137,31 @@ namespace Game {
 		}
 	}
 
-	// The client's side of it is empty (0x9facf0), so this follows the level: horde points around the boss
-	// listen to the same event, and a captain brings one wave from them.
+	// The client's side of it is empty (0x9facf0), so this follows the level and films of the original: horde
+	// points around the boss listen to the same event, and a captain comes with the last wave from them.
 	void LevelEncounters::StartBossFight(const glm::vec3& position, const SpawnTriggerData& data) {
+		const auto& leader = mSpawner.GetLeader();
+		if (!leader.isCaptain) {
+			BringBoss(position, data.deathEvent);
+			mEvents.Announce(data.trigger.onEnterEvent);
+			return;
+		}
+		const auto waves = DirectorTuning::HordeWaveCount(mGame.GetChainData().GetLevelIndex());
+		mHordes.push_back({
+			.waves = HordeWaves(waves), .budget = DirectorTuning::HordeWaveChallenge, .captainAt = position, .deathEvent = data.deathEvent
+		});
+		mGame.GetLua().Trace(std::format("HORDE started waves={} captain=true", waves));
+		mEvents.Announce(data.trigger.onEnterEvent);
+	}
+
+	void LevelEncounters::BringBoss(const glm::vec3& position, const std::string& deathEvent) {
 		const auto& leader = mSpawner.GetLeader();
 		const auto boss = mSpawner.SpawnLeader(position);
 		if (boss == 0) {
 			mGame.GetLua().Trace("BOSS none for this level");
 			return;
 		}
-
-		if (leader.isCaptain) {
-			mHordes.push_back({ .waves = HordeWaves(1), .budget = DirectorTuning::HordeWaveChallenge, .deathEvent = {} });
-		}
-		mEvents.Announce(data.trigger.onEnterEvent);
-
-		mBossFight = BossFight { boss, leader.isCaptain, data.deathEvent };
+		mBossFight = BossFight { boss, leader.isCaptain, deathEvent };
 		mGame.GetLua().Trace(std::format("BOSS object={} captain={}", boss, leader.isCaptain));
 
 		RakNet::cAIDirector state;
@@ -153,6 +169,12 @@ namespace Game {
 		state.mbBossSpawned = true;
 		state.mbCaptainSpawned = leader.isCaptain;
 		mGame.SendDirectorState(state);
+	}
+
+	void LevelEncounters::Tell(ClientEventID message) {
+		ClientEvent event;
+		event.SetEventId(message);
+		mGame.SendClientEvent(event);
 	}
 
 	void LevelEncounters::SetBoss(uint32_t boss) {

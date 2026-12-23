@@ -8,8 +8,7 @@
 namespace Game {
 	// HordeWaves
 	// The course of one horde: a wave, and once that is dead the next, until the last one is.
-	// Approximate: that a wave waits for the one before, and for how long, as Darkspin has it. EA's
-	// timing was only on its servers.
+	// The times are measured from films of the original (docs/director.md).
 	class HordeWaves {
 		public:
 			enum class Step { Wait, Spawn, Complete };
@@ -19,8 +18,11 @@ namespace Game {
 			// What to do now. Spawn counts as done, and Complete comes again each time.
 			Step Next(bool isAnyoneAlive, uint64_t now);
 
+			// Whether the wave that is out, or was, is the last.
+			bool IsLast() const { return mLeft == 0; }
+
 		private:
-			static constexpr uint64_t pause = 500;
+			static constexpr uint64_t pause = 1800;
 
 			uint32_t mLeft;
 			uint64_t mClearedAt = 0;

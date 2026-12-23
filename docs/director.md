@@ -41,11 +41,12 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 
 1. A hero comes into the trigger `HordeTrigger_OnEnterPlayer`. It announces "horde triggered".
 2. Its spawn points register, the doors close, and the gate teleporters outside them open. Those throw a hero who was shut out back in, with the game's own `modifier_horde_gate_teleporter`.
-3. The waves come: 4 on levels 1 to 4, 5 up to 36, 6 up to 60, then 7. Each is a group for 50 challenge points, unless the trigger says otherwise.
+3. The waves come. The table says 4 on levels 1 to 4, 5 up to 36, 6 up to 60, then 7. Each is a group for 50 challenge points, unless the trigger says otherwise.
 4. When the last is dead, "horde complete" opens the doors.
 
 - **The group** (0x9fdd50) is filled like a spike's, from kinds that say `hordeLegal`. Minions: after 7 a neighbouring section's join, after 13 all. Specials: 20% as many as the difficulty allows (2 below 9, 3 below 21, 4 below 33), 5% two, 35% one.
-- **The number of waves** is the table `HordeDifficultyWave`, which the installer's parser calls `DamagePercentIncrease`.
+- **The number of waves** is the table `HordeDifficultyWave`, which the installer's parser calls `DamagePercentIncrease`. Footage shows a horde on the way having one or two fewer.
+- **The next wave** comes 1.8 s after the last one is dead, by footage (1.6 to 2 s). Each is announced with "Horde incoming!", the end with "Horde defeated!".
 - **A trigger** (0xa16130, 0xa161d0, 0xa16f40) counts each hero, the first one in, or all together, maybe after some seconds inside, maybe only once. A box is given in full sizes and turns with its marker.
 - 1-1 has two hordes and an empty alternative. The layout seed picks: a horde in 4 of 9 runs.
 
@@ -56,7 +57,7 @@ The teleporters between the islands are not part of this. They work by their own
 `EnemySpawner::SpawnLeader`, `LevelEncounters::StartBossFight`, `Object::MakeElite`.
 
 - **Who.** A level names a captain for each range of difficulty (`levelConfig`, `captain`): 1-1 has Illust the Accelerator. A planet names its boss, such as Polaris for Zelem's Nexus, for the last level of each world.
-- **When.** The boss's spawn point is a trigger itself (the marker's noun is `SpawnPoint_DirectorBoss`; its event is called differently from level to level, and 1-1, 1-3 and 2-1 name no function). The horde points around it listen to the same event, and a captain brings one wave from them.
+- **When.** The boss's spawn point is a trigger itself (the marker's noun is `SpawnPoint_DirectorBoss`; its event is called differently from level to level, and 1-1, 1-3 and 2-1 name no function). The horde points around it listen to the same event: a captain has a whole horde and comes with its last wave.
 - **What makes a captain.** `CaptainCreateModifier` calls `nGameObject.MakeElite` and adds `CaptainModifier`. With `EliteModifier` that is +400% health; both raise damage, and the captain's class names its affixes (Illust: Swift and its aura).
 - **The client** hears of it through DirectorState: the boss's id, a captain or not, and when it is dead.
 
@@ -92,8 +93,8 @@ The players' texts call them capsules: green for health, blue for power. `OrbDro
 - Agents never come: the client only wants them with two players or more.
 - An elite's affixes are drawn from those the captains have at that difficulty, without the auras. The original took a finished enemy from EA's servers, by the noun's `eliteAssetIds`; only its number of affixes is in the data.
 - Points inside a horde's trigger give nothing, as in Darkspin. Both would come at once otherwise.
-- The next wave of a horde comes half a second after the last one is dead (Darkspin's). EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about it.
+- EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about the waves.
 - A horde's enemies go for the heroes at once.
 - Touching an orb was handled on EA's servers only. That it helps the whole squad and allies nearby is in the game's own tips; how near (20) is Darkspin's. Orbs lie until the level ends.
-- That the planet's boss comes in every fourth level is Darkspin's reading. That a captain brings a single wave is our choice.
+- That the planet's boss comes in every fourth level is Darkspin's reading.
 - `MakeElite` does nothing in the client. What it gives here is read from the scripts that call it.

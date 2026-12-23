@@ -5,6 +5,7 @@
 #include "hordewaves.h"
 #include "levelevents.h"
 #include "leveltrigger.h"
+#include "serverevent.h"
 
 #include <cstdint>
 #include <functional>
@@ -53,6 +54,7 @@ namespace Game {
 			struct Horde {
 				HordeWaves waves;
 				float budget = 0.f;
+				std::optional<glm::vec3> captainAt {}; // Where the captain comes in with the last wave
 				std::string deathEvent;
 				std::vector<glm::vec3> points {};
 				std::vector<uint32_t> enemies {}; // Of the wave now
@@ -65,6 +67,8 @@ namespace Game {
 			void UpdateHorde(Horde& horde, uint64_t now);
 
 			void StartBossFight(const glm::vec3& position, const SpawnTriggerData& data);
+			void BringBoss(const glm::vec3& position, const std::string& deathEvent);
+			void Tell(ClientEventID message);
 			void UpdateBossFight();
 
 			void MoveDoor(uint32_t markerId, bool isOpen);

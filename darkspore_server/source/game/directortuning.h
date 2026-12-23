@@ -69,8 +69,13 @@ namespace Game::DirectorTuning {
 		return difficulty >= 1 && difficulty <= 72 ? 5.f : 1.f;
 	}
 
-	// How many waves a horde has at a difficulty: 4 on 1-1, up to 7.
+	// How many waves the horde with the captain has at a difficulty: 4 on 1-1, up to 7.
 	uint32_t HordeWaveCount(uint32_t difficulty);
+
+	// One on the way there is shorter, by one wave or two. Seen in films of 13 levels, always 3 or 4 where the
+	// captain's has 5.
+	constexpr uint32_t HordeWavesFewerLeast = 1;
+	constexpr uint32_t HordeWavesFewerMost = 2;
 }
 
 #endif
