@@ -2543,6 +2543,26 @@ namespace Game {
 		object["SetMana"] = &Object::SetMana;
 
 		object["GetOwnerObject"] = &Object::GetOwnerObject;
+		object["GetAggroDelegate"] = &Object::GetAggroDelegate;
+		object["SetAggroDelegate"] = &Object::SetAggroDelegate;
+
+		// Objects without an AI hate no one.
+		object["AddThreat"] = [](Object& self, const Object& target, float amount) {
+			if (auto* ai = self.GetAI()) { ai->AddThreat(target, amount); }
+		};
+		object["GetThreat"] = [](Object& self, uint32_t targetId) {
+			const auto* ai = self.GetAI();
+			return ai ? ai->GetThreat(targetId) : 0.f;
+		};
+		object["Alert"] = [](Object& self, const Object& target) {
+			if (auto* ai = self.GetAI()) { ai->Alert(target); }
+		};
+		object["OverrideOpening"] = [](Object& self, uint32_t ability) {
+			if (auto* ai = self.GetAI()) { ai->OverrideOpening(ability); }
+		};
+		object["SkipOpening"] = [](Object& self) {
+			if (auto* ai = self.GetAI()) { ai->SkipOpening(); }
+		};
 		object["IsCreature"] = &Object::IsCreature;
 		object["SetOwnerObject"] = &Object::SetOwnerObject;
 		object["SetSpawnModifier"] = &Object::SetSpawnModifier;

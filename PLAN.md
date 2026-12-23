@@ -24,7 +24,7 @@ Multiplayer, PvP and public hosting are out of scope.
 | Script adapter | Working, some placeholders remain |
 | Ability scripts registered | 478 |
 | Modifier scripts started by the check | 766 started, 214 fail on engine functions the server lacks (mostly level and objective ones) |
-| Abilities passing the self-check | 345 of 475; hero sweep 112 of 115 (the 3 left are the Verdanth boss, which the sweep cannot set up; 2026-11-08) |
+| Abilities passing the self-check | 365 of 475 (most of the rest are enemy and campaign abilities); hero sweep clean for all 25 heroes (2026-12-23) |
 | Basic attacks in play | Working |
 | Client crash while loading a level | Believed fixed (hero matrix), being tested by hand |
 | Client crash on the vote screen | Believed fixed (hero matrix), being tested by hand |
@@ -58,10 +58,14 @@ Done when: every hero's abilities run in play, effects apply and expire, and loa
 
 Make one level, 1-1, play properly.
 
+- [x] Choose the level's layout from a seed, as the client does
+- [x] Let enemies idle or wander until they notice someone, then open the fight (only with `AI_MOBS` on)
+- [x] Threat: enemies go for whoever hurt them most and alert their friends (in the data only 12 of 586 ever give up)
+- [ ] Find out whether the game's files hold a walking map. The server does not know the ground, so enemies could walk through walls or off an island. Decide this before filling the level
 - [ ] Spawn every enemy from the level's marker sets, removing the temporary one per group limit
 - [ ] Build level triggers (spawn, teleporter, checkpoint) on `TriggerArea` and `TriggerOccupancy`, with the hero-only modes, once-only and dwell time the client keeps (see `docs/abilities.md`), then remove the old `TriggerVolume` object class
-- [ ] Read how `aidefinition` and `phase` data drive enemies
-- [ ] Build the enemy AI: aggro, movement and using abilities
+- [x] Read how `aidefinition` and `phase` data drive enemies
+- [ ] Turn the enemy AI on by default once threat works and the ground is settled
 - [ ] Use `directortuning` and `difficultytuning` for pacing and scaling
 - [ ] Hero death, squad swapping and level failure
 - [ ] Health obelisks and orb drops

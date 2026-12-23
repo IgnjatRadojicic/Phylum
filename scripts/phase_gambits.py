@@ -73,8 +73,8 @@ def refpack(source, size):
     return bytes(out)
 
 
-def phase_payloads(package):
-    """{instance: payload} for every Phase in a DBPF 3 package."""
+def payloads_of(package, wanted):
+    """{instance: payload} for every asset of the wanted type in a DBPF 3 package."""
     with open(package, "rb") as handle:
         data = handle.read()
     if data[:4] != b"DBPF":
@@ -100,7 +100,7 @@ def phase_payloads(package):
             position += 4
         instance, offset, stored, size, compression, _flags = struct.unpack_from("<IIIIHH", data, position)
         position += 20
-        if kind != PHASE_TYPE:
+        if kind != wanted:
             continue
         raw = data[offset:offset + (stored & 0x7FFFFFFF)]
         payloads[instance] = refpack(raw, size) if compression == 0xFFFF else raw
@@ -217,7 +217,7 @@ def main():
     arguments.package = arguments.package or os.path.join(arguments.game, "Data", "AssetData_Binary.package")
     arguments.phases = arguments.phases or os.path.join(arguments.game, "DarksporeBin", "Server", "data", "serverdata", "phase")
 
-    payloads = phase_payloads(arguments.package)
+    payloads = payloads_of(arguments.package, PHASE_TYPE)
     written = gambits = missing = 0
     for file in sorted(os.listdir(arguments.phases)):
         if not file.endswith(".Phase.xml"):

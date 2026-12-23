@@ -40,6 +40,7 @@ Application* Application::sApplication = nullptr;
 
 bool Application::sVerboseTimestamps = false;
 bool Application::sCheckScripts = false;
+std::string Application::sCheckPart;
 bool Application::sCheckHeroes = false;
 std::string Application::sHeroFilter;
 
@@ -62,6 +63,10 @@ Application& Application::InitApp(int argc, char* argv[]) {
                 exit(0);
             } else if (strcmp(argv[i], "--check-scripts") == 0) {
                 sCheckScripts = true;
+                // An optional part runs only that one.
+                if (i + 1 < argc && strncmp(argv[i + 1], "--", 2) != 0) {
+                    sCheckPart = argv[++i];
+                }
             } else if (strcmp(argv[i], "--check-heroes") == 0) {
                 sCheckHeroes = true;
                 // An optional name part runs only the hero classes that have it.
@@ -77,7 +82,7 @@ Application& Application::InitApp(int argc, char* argv[]) {
                 std::cout << "Options:\n";
                 std::cout << "  --timestamps, -ts    Timestamp log\n";
                 std::cout << "  --version, -v        Display server version\n";
-                std::cout << "  --check-scripts      Load every ability script, write script-report.txt and exit\n";
+                std::cout << "  --check-scripts [part]  Check every ability script (flight, modifiers, abilities or threat; default the first three) and exit\n";
                 std::cout << "  --help, -h           Shows this help\n";
                 exit(0);
             }
@@ -121,7 +126,7 @@ bool Application::OnInit() {
 	if (sCheckScripts) {
 		(void)Game::NounDatabase::Instance();
 		Game::GlobalLua::Instance().Initialize();
-		Game::ScriptCheck::WriteReport("script-report.txt");
+		Game::ScriptCheck::WriteReport("script-report.txt", sCheckPart);
 		Game::GlobalLua::Instance().Shutdown();
 		exit(0);
 	}

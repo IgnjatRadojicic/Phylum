@@ -8,6 +8,7 @@
 #include "attributes.h"
 #include "attributestack.h"
 #include "aiopening.h"
+#include "threatlist.h"
 #include "behaviorrunner.h"
 #include "cooldowntable.h"
 #include "hitroll.h"
@@ -236,10 +237,24 @@ namespace Game {
 			// Before the object goes: its behavior's exit step still finds it.
 			void OnRemoved();
 
-			// nAgent's aggro list: the live hostile creatures within the NPC's aggro range, nearest
-			// first (OrderHostiles). The best target is the first of them.
+			// nAgent's aggro list: everyone on its threat list that it can fight now, most hated first.
+			// For a hero's summon, the live hostile creatures within its aggro range, nearest first
+			// (OrderHostiles). The best target is the first of them.
 			std::vector<uint32_t> GetAggroList() const;
 			ObjectPtr GetBestTarget() const;
+
+			// Hurt by someone, or made to hate them by a script. A script's threat leaves the opening
+			// out: the client raises no first aggro for it (0x9e4640's flags).
+			void TookDamageFrom(const Object& attacker, float amount);
+			void AddThreat(const Object& target, float amount);
+			float GetThreat(uint32_t target) const;
+			// A target that left the field, and who came in its place.
+			void ReplaceTarget(uint32_t from, uint32_t to);
+
+			// AlertObject (0x9e4870): it knows of the target now, and opens as if an ally had called.
+			void Alert(const Object& target);
+			void OverrideOpening(uint32_t ability);
+			void SkipOpening();
 
 			// nAgent.InPerceptionCircle: whether a point, widened by a radius, touches the circle the
 			// agent perceives (0xa0aea0). The client builds that circle from the camera around the
@@ -253,9 +268,22 @@ namespace Game {
 			// otherwise go again on the next update.
 			void Think();
 
-			// A mob that has not noticed anyone yet idles, and opens on the first hostile it finds.
-			// Returns whether that is all it does for now. A hero's summon has no such start here.
+			// A mob with nobody to fight idles, and opens on the first one it notices. Returns whether
+			// that is all it does for now. A hero's summon has no such start here.
 			bool Open(const AIDefinition& definition);
+			AIOpening& Opening(const AIDefinition& definition);
+
+			// Forgets who died or got away, and notices who came near.
+			void Perceive();
+			std::vector<uint32_t> HostilesWithin(float radius) const;
+			// Mobs that have not noticed anyone come to help (alertRange). The alarm goes one step: who
+			// was called does not call others. How EA's server passed it on is not known.
+			void CallAllies(const Object& target);
+			void HearCall(const Object& target, float distance);
+
+			const AIDefinition* Definition() const;
+			bool KeepsThreat() const;
+			void Hate(const Object& target, float amount);
 
 			const Phase* CurrentPhase(const AIDefinition& definition) const;
 			// A turret has no locomotion to turn it, so it turns itself to its target.
@@ -289,6 +317,11 @@ namespace Game {
 			uint8_t mGambit = 0;
 
 			std::optional<AIOpening> mOpening;
+			ThreatList mThreat;
+			// An ally's alarm brought it into the fight, which it joins at this time.
+			uint64_t mReactAt = 0;
+			bool mAlerted = false;
+
 			bool mFirstAggro = false;
 	};
 
@@ -395,6 +428,7 @@ namespace Game {
 			const std::unique_ptr<AgentBlackboard>& GetAgentBlackboardData() const;
 
 			// The NPC's AI, or null for a player's creature.
+			AI* GetAI();
 			const AI* GetAI() const;
 
 			// Called just before the object is removed, while scripts can still reach it.
@@ -493,6 +527,11 @@ namespace Game {
 
 			ObjectPtr GetOwnerObject() const;
 			void SetOwnerObject(const ObjectPtr& object);
+
+			// Who is hated for what this object does (a trap's or a drone's owner), 0 for itself. The
+			// client puts it in the attribute snapshot of its hits (0x9e3140).
+			uint32_t GetAggroDelegate() const;
+			void SetAggroDelegate(uint32_t id);
 
 			// The modifier whose script made this creature (Char's fire elemental), 0 for any other.
 			uint32_t GetSpawnModifier() const;
@@ -645,6 +684,7 @@ namespace Game {
 
 			ObjectPtr::weak_type mOwnerObject;
 			uint32_t mSpawnModifier = 0;
+			uint32_t mAggroDelegate = 0;
 			uint64_t mAnimationScriptStart = 0;
 
 			uint64_t mAssetId;

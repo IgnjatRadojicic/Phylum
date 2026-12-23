@@ -574,6 +574,11 @@ namespace Game {
 		return mFirstAlertAbility;
 	}
 
+	bool AIDefinition::CanFight() const {
+		constexpr uint32_t neverFights = 2;
+		return mAggroType != neverFights;
+	}
+
 	uint32_t AIDefinition::GetSubsequentAggroAbility() const {
 		return mSubsequentAggroAbility;
 	}

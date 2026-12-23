@@ -444,6 +444,9 @@ namespace Game {
 			uint32_t GetSubsequentAggroAbility() const;
 			uint32_t GetPassiveAbility() const;
 
+			// Whether it fights at all (aggroType 2, 0x9e4640): breakable scenery and obelisks do not.
+			bool CanFight() const;
+
 			// The behaviors the agent idles with, in combat and out of it (nBehavior_FollowOwner).
 			const std::string& GetCombatIdle() const;
 			const std::string& GetPassiveIdle() const;

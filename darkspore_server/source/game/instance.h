@@ -166,6 +166,8 @@ namespace Game {
 			void ReportDamage(const DamageReport& hit);
 			float GetRecentDamage(uint32_t victim, float cap, float seconds) const;
 			void ReportDodge(uint32_t victim, uint32_t attacker);
+			// Whoever is hurt by someone, or dodges them, hates them or whom they act for.
+			void AngerVictim(uint32_t victimId, uint32_t attackerId, float amount) const;
 			void ReportUsedAbility(uint32_t agent, uint32_t descriptors);
 			// A cast is about to run: UsedAbility, then StartedNewAction for an ability that needs its agent.
 			void ReportCastStarted(uint32_t agent, const Ability& ability);
@@ -252,7 +254,7 @@ namespace Game {
 
 			// Trace lines for tools/ingame/probe.py: an object's footprint after its SPAWN line, and the
 			// range and server gap (edge to edge) of a targeted cast as it is decided.
-			void TraceNotice(const ObjectPtr& object, const ObjectPtr& target, uint32_t abilityId) const;
+			void TraceNotice(const ObjectPtr& object, const ObjectPtr& target, uint32_t abilityId, bool alerted) const;
 			void TraceFootprint(const ObjectPtr& object) const;
 			void TraceReach(const ObjectPtr& caster, const ObjectPtr& target, uint32_t abilityId, float range) const;
 

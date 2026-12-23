@@ -18,6 +18,7 @@ class Application {
 		Application();
 		static bool sVerboseTimestamps;
 		static bool sCheckScripts;
+	static std::string sCheckPart;
 		static bool sCheckHeroes;
 		static std::string sHeroFilter;
 		static std::string darksporeInstallPath;

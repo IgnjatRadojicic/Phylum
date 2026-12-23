@@ -293,12 +293,25 @@ namespace Game {
 
 	void Instance::ReportDamage(const DamageReport& hit) {
 		mRecentDamage.Record(hit.victim, hit.amount, mGameTime);
+		AngerVictim(hit.victim, hit.attacker, hit.amount);
 		if (mDamageEvents) {
 			mDamageEvents->Report(hit);
 		}
 	}
 
+	void Instance::AngerVictim(uint32_t victimId, uint32_t attackerId, float amount) const {
+		const auto victim = mObjectManager->Get(victimId);
+		auto attacker = mObjectManager->Get(attackerId);
+		if (attacker && attacker->GetAggroDelegate()) {
+			attacker = mObjectManager->Get(attacker->GetAggroDelegate());
+		}
+		if (victim && attacker && victim->GetAI()) {
+			victim->GetAI()->TookDamageFrom(*attacker, amount);
+		}
+	}
+
 	void Instance::ReportDodge(uint32_t victim, uint32_t attacker) {
+		AngerVictim(victim, attacker, 0);
 		if (mDamageEvents) {
 			mDamageEvents->ReportDodge(victim, attacker);
 		}
@@ -897,9 +910,9 @@ namespace Game {
 		}
 	}
 
-	void Instance::TraceNotice(const ObjectPtr& object, const ObjectPtr& target, uint32_t abilityId) const {
+	void Instance::TraceNotice(const ObjectPtr& object, const ObjectPtr& target, uint32_t abilityId, bool alerted) const {
 		if (mLua && object && target) {
-			mLua->Trace(std::format("NOTICE object={} target={} ability={}", object->GetId(), target->GetId(), abilityId));
+			mLua->Trace(std::format("NOTICE object={} target={} ability={}{}", object->GetId(), target->GetId(), abilityId, alerted ? " alerted" : ""));
 		}
 	}
 
@@ -1113,6 +1126,12 @@ namespace Game {
 				outgoing->SetInSquadReserve(true);
 				incoming->SetVisible(true);
 				incoming->SetInSquadReserve(false);
+				// Who fought the one now fights the other.
+				for (const auto& object : mObjectManager->GetActiveObjects()) {
+					if (auto* ai = object->GetAI()) {
+						ai->ReplaceTarget(outgoing->GetId(), incoming->GetId());
+					}
+				}
 				StartPassive(incoming);
 
 				SendServerEvent(HeroDeploy::BeamOut(*outgoing));

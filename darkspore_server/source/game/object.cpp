@@ -344,6 +344,25 @@ namespace Game {
 
 		// Turns smaller than this are not worth an orientation update.
 		constexpr float turnRadians = 0.01f;
+
+		// The longest alertRange in the game's data: how far to look for allies that hear a call.
+		constexpr float furthestAlert = 25.f;
+
+		TargetCandidate Describe(const Object& object) {
+			return {
+				.id = object.GetId(),
+				.position = object.GetPosition(),
+				.team = object.GetTeam(),
+				.alive = !object.IsMarkedForDeletion() && !object.IsInSquadReserve() && object.GetHealth() > 0,
+				.targetable = object.IsTargetable(),
+				.stealthed = object.GetStealthType() != StealthType::None
+			};
+		}
+
+		// Attribute 0x22 lets the agent see stealthed targets (0x9e3e50).
+		bool DetectsStealth(const Object& object) {
+			return object.GetAttributeValue(AttributeType::StealthDetection) > 0;
+		}
 	}
 
 	void AI::OnTick() {
@@ -364,11 +383,12 @@ namespace Game {
 		}
 		mNextThink = now + thinkMilliseconds;
 
-		const auto& definition = mObject.GetNoun()->GetAIDefinition();
+		const auto* definition = Definition();
 		if (!definition) {
 			return;
 		}
 
+		Perceive();
 		if (Open(*definition)) {
 			return;
 		}
@@ -423,32 +443,152 @@ namespace Game {
 	}
 
 	bool AI::Open(const AIDefinition& definition) {
-		if (IsHeroSummon(mObject)) {
+		if (!KeepsThreat()) {
 			return false;
 		}
-		if (!mOpening) {
-			mOpening.emplace(
-				AIOpening::Start { definition.GetPreAggroIdle(), definition.GetFirstAggroAbility() },
-				AIOpening::Start { definition.GetSecondaryPreAggroIdle(), definition.GetSecondaryFirstAggroAbility() },
-				definition.GetSecondaryStartChance(), utils::random::get(0.f, 1.f));
-		}
 
-		if (mOpening->HasNoticed()) {
-			// The opening ability still runs: no attack cuts it short.
-			return mObject.GetLuaThread() != nullptr;
-		}
-
+		auto& opening = Opening(definition);
 		const auto target = GetBestTarget();
-		if (!target) {
-			const auto& idle = mOpening->Idle();
+		if (opening.IsFighting()) {
+			// The opening ability still runs: no attack cuts it short.
+			const bool busy = mObject.GetLuaThread() != nullptr;
+			if (target || busy) {
+				return busy;
+			}
+			opening.LoseEveryone();
+		}
+
+		if (!target || mObject.GetGame().GetTime() < mReactAt) {
+			if (definition.AlwaysRun()) {
+				return false;
+			}
+			const auto& idle = opening.Idle();
 			mBehavior.Run(idle.empty() ? definition.GetPassiveIdle() : idle);
 			return true;
 		}
 
 		mBehavior.Exit();
-		const auto ability = mOpening->Notice();
-		mObject.GetGame().TraceNotice(mObject.shared_from_this(), target, ability);
+		const auto ability = opening.Notice(mAlerted);
+		mObject.GetGame().TraceNotice(mObject.shared_from_this(), target, ability, mAlerted);
+		if (!mAlerted) {
+			CallAllies(*target);
+		}
+		mAlerted = false;
 		return ability != 0 && Cast(ability, target, target->GetPosition());
+	}
+
+	AIOpening& AI::Opening(const AIDefinition& definition) {
+		if (!mOpening) {
+			mOpening.emplace(
+				AIOpening::Start { definition.GetPreAggroIdle(), definition.GetFirstAggroAbility(), definition.GetFirstAlertAbility() },
+				AIOpening::Start { definition.GetSecondaryPreAggroIdle(), definition.GetSecondaryFirstAggroAbility() },
+				definition.GetSubsequentAggroAbility(), definition.GetSecondaryStartChance(), utils::random::get(0.f, 1.f));
+		}
+		return *mOpening;
+	}
+
+	void AI::Perceive() {
+		const auto& data = mObject.GetNoun()->GetNonPlayerClassData();
+		if (!data || !KeepsThreat()) {
+			return;
+		}
+
+		// Nearly every NPC's drop range is endless: once it has noticed someone it does not let go.
+		const auto& objects = mObject.GetObjectManager();
+		mThreat.RemoveIf([&](uint32_t id) {
+			const auto target = objects.Get(id);
+			return !target || !Describe(*target).alive
+				|| glm::distance(target->GetPosition(), mObject.GetPosition()) > data->GetDropAggroRange();
+		});
+
+		for (const auto id : HostilesWithin(data->GetAggroRange())) {
+			if (!mThreat.Contains(id)) {
+				Hate(*objects.Get(id), ThreatList::noticed);
+			}
+		}
+	}
+
+	void AI::CallAllies(const Object& target) {
+		const auto& position = mObject.GetPosition();
+		for (const auto& ally : mObject.GetObjectManager().GetObjectsInRadius(BoundingSphere(position, furthestAlert), { NounType::Creature })) {
+			if (ally.get() != &mObject && ally->GetTeam() == mObject.GetTeam() && ally->GetAI()) {
+				ally->GetAI()->HearCall(target, glm::distance(position, ally->GetPosition()));
+			}
+		}
+	}
+
+	void AI::HearCall(const Object& target, float distance) {
+		const auto& data = mObject.GetNoun()->GetNonPlayerClassData();
+		if (!data || !KeepsThreat() || !mThreat.IsEmpty() || distance > data->GetAlertRange() || Opening(*Definition()).IsFighting()) {
+			return;
+		}
+		Alert(target);
+
+		// Friends do not all jump at once (0x9e4640: 500 ms and up to 750 more).
+		mReactAt = mObject.GetGame().GetTime() + static_cast<uint64_t>(utils::random::get(500.f, 1250.f));
+	}
+
+	void AI::TookDamageFrom(const Object& attacker, float amount) {
+		if (!KeepsThreat() || attacker.GetTeam() == mObject.GetTeam()) {
+			return;
+		}
+		// Hurt, it answers for itself and at once.
+		mAlerted = false;
+		mReactAt = 0;
+		Hate(attacker, amount);
+	}
+
+	void AI::AddThreat(const Object& target, float amount) {
+		if (!KeepsThreat()) {
+			return;
+		}
+		if (mThreat.IsEmpty()) {
+			SkipOpening();
+		}
+		Hate(target, amount);
+	}
+
+	float AI::GetThreat(uint32_t target) const {
+		return mThreat.Get(target);
+	}
+
+	void AI::ReplaceTarget(uint32_t from, uint32_t to) {
+		mThreat.Replace(from, to);
+	}
+
+	void AI::Alert(const Object& target) {
+		if (!KeepsThreat() || mThreat.Contains(target.GetId())) {
+			return;
+		}
+		mAlerted = mThreat.IsEmpty();
+		mThreat.Add(target.GetId(), ThreatList::noticed, 0, 0);
+	}
+
+	void AI::OverrideOpening(uint32_t ability) {
+		if (KeepsThreat()) {
+			Opening(*Definition()).Override(ability);
+		}
+	}
+
+	void AI::SkipOpening() {
+		if (KeepsThreat()) {
+			Opening(*Definition()).Skip();
+		}
+	}
+
+	const AIDefinition* AI::Definition() const {
+		const auto& noun = mObject.GetNoun();
+		return noun ? noun->GetAIDefinition().get() : nullptr;
+	}
+
+	bool AI::KeepsThreat() const {
+		const auto* definition = Definition();
+		return definition && definition->CanFight() && RunsGambits(mObject) && !IsHeroSummon(mObject);
+	}
+
+	void AI::Hate(const Object& target, float amount) {
+		mThreat.Add(target.GetId(), amount,
+			target.GetAttributeValue(AttributeType::AggroIncrease), target.GetAttributeValue(AttributeType::AggroDecrease));
 	}
 
 	void AI::Pursue(const GambitCast& cast, float distance) {
@@ -513,8 +653,21 @@ namespace Game {
 	}
 
 	std::vector<uint32_t> AI::GetAggroList() const {
-		const auto& data = mObject.GetNoun()->GetNonPlayerClassData();
-		const float radius = data ? data->GetAggroRange() : 0.f;
+		if (!KeepsThreat()) {
+			const auto& data = mObject.GetNoun()->GetNonPlayerClassData();
+			return data ? HostilesWithin(data->GetAggroRange()) : std::vector<uint32_t> {};
+		}
+
+		auto targets = mThreat.Ordered();
+		const bool detectsStealth = DetectsStealth(mObject);
+		std::erase_if(targets, [&](uint32_t id) {
+			const auto target = mObject.GetObjectManager().Get(id);
+			return !target || !CanFight(Describe(*target), mObject.GetTeam(), detectsStealth, mObject.GetId());
+		});
+		return targets;
+	}
+
+	std::vector<uint32_t> AI::HostilesWithin(float radius) const {
 		if (radius <= 0) {
 			return {};
 		}
@@ -524,19 +677,9 @@ namespace Game {
 		std::vector<TargetCandidate> candidates;
 		candidates.reserve(objects.size());
 		for (const auto& object : objects) {
-			candidates.push_back({
-				.id = object->GetId(),
-				.position = object->GetPosition(),
-				.team = object->GetTeam(),
-				.alive = !object->IsMarkedForDeletion() && object->GetHealth() > 0,
-				.targetable = object->IsTargetable(),
-				.stealthed = object->GetStealthType() != StealthType::None
-			});
+			candidates.push_back(Describe(*object));
 		}
-
-		// Attribute 0x22 lets the agent see stealthed targets (0x9e3e50).
-		const bool detectsStealth = mObject.GetAttributeValue(AttributeType::StealthDetection) > 0;
-		return OrderHostiles(mObject.GetPosition(), mObject.GetTeam(), radius, detectsStealth, candidates, mObject.GetId());
+		return OrderHostiles(mObject.GetPosition(), mObject.GetTeam(), radius, DetectsStealth(mObject), candidates, mObject.GetId());
 	}
 
 	bool AI::InPerceptionCircle(const glm::vec3& point, float radius) const {
@@ -974,6 +1117,10 @@ namespace Game {
 
 	const std::unique_ptr<AgentBlackboard>& Object::GetAgentBlackboardData() const {
 		return mAgentBlackboardData;
+	}
+
+	AI* Object::GetAI() {
+		return mAI.get();
 	}
 
 	const AI* Object::GetAI() const {
@@ -1443,6 +1590,14 @@ namespace Game {
 
 	ObjectPtr Object::GetOwnerObject() const {
 		return mOwnerObject.lock();
+	}
+
+	uint32_t Object::GetAggroDelegate() const {
+		return mAggroDelegate;
+	}
+
+	void Object::SetAggroDelegate(uint32_t id) {
+		mAggroDelegate = id;
 	}
 
 	void Object::SetOwnerObject(const ObjectPtr& object) {

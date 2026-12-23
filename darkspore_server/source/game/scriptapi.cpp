@@ -725,12 +725,52 @@ namespace {
 		-- the server reads it yet, so it is left out until that use is known.
 		function nGameObject.AddDependency() end
 
-		-- Aggro (taunts, turrets drawing enemies, a pet's attacker passed to its owner) needs enemy AI
-		-- that picks targets by it, which is Stage 2. Until then nothing is passed on.
-		function nGameObject.AddAggroForObject() end
-		function nGameObject.SetAggroDelegate() end
-		function nGameObject.GetAggroDelegate()
-			return kObjIDNone
+		-- Taunts and calls for help. The last argument, a reason ("Taunt"), only names it.
+		function nGameObject.AddAggroForObject(id, targetId, amount)
+			local object, target = get(id), get(targetId)
+			if object and target then
+				object:AddThreat(target, amount)
+			end
+		end
+
+		-- How much the object hates itself, not the second one its callers ask about: the client looks up
+		-- its own id (0xa02c20), so this is always 0 and Entangle's call for help adds its bare amount.
+		function nGameObject.GetAggroForObject(id)
+			local object = get(id)
+			return object and object:GetThreat(id) or 0
+		end
+
+		function nGameObject.AlertObject(id, targetId)
+			local object, target = get(id), get(targetId)
+			if object and target then
+				object:Alert(target)
+			end
+		end
+
+		function nGameObject.OverrideFirstAggro(id, ability)
+			local object = get(id)
+			if object then
+				object:OverrideOpening(ability)
+			end
+		end
+
+		function nGameObject.IgnoreFirstAggro(id)
+			local object = get(id)
+			if object then
+				object:SkipOpening()
+			end
+		end
+
+		function nGameObject.SetAggroDelegate(id, delegateId)
+			local object = get(id)
+			if object then
+				object:SetAggroDelegate(delegateId or 0)
+			end
+		end
+
+		function nGameObject.GetAggroDelegate(id)
+			local object = get(id)
+			return object and object:GetAggroDelegate() or 0
 		end
 
 		-- GetObjectAngleRad(id, otherId): the turn from the object's facing to the other object, about

@@ -7,6 +7,7 @@
 #include "instance.h"
 #include "lua.h"
 #include "modifiercheck.h"
+#include "threatcheck.h"
 #include "projectileflightcheck.h"
 
 #include <fstream>
@@ -62,6 +63,13 @@ namespace Game {
 				function object:GetMaxHealth() return 100 end
 				function object:Heal() return 5, false end
 				function object:GetOwnerObject() return nil end
+				function object:GetAggroDelegate() return 0 end
+				function object:SetAggroDelegate() end
+				function object:AddThreat() end
+				function object:GetThreat() return 0 end
+				function object:Alert() end
+				function object:OverrideOpening() end
+				function object:SkipOpening() end
 				function object:IsCreature() return true end
 				function object:GetNpcType() return 0 end
 				function object:GetFootprintRadius() return 1 end
@@ -272,7 +280,7 @@ namespace Game {
 	}
 
 	// ScriptCheck
-	void ScriptCheck::WriteReport(const std::filesystem::path& reportPath) {
+	void ScriptCheck::WriteReport(const std::filesystem::path& reportPath, const std::string& part) {
 		std::ofstream report(reportPath);
 
 		// The check has its own file, so a run never mixes with what a live server logged.
@@ -294,17 +302,26 @@ namespace Game {
 		lua.Initialize();
 		lua.PreloadAbilities();
 
-		std::filesystem::remove("script-combat.txt");
-
-		// Runs first, because the ability test below replaces engine functions with stubs.
-		ProjectileFlightCheck::Run(*game, lua, "script-flight.txt");
-		ModifierCheck::Run(*game, lua, "script-modifier.txt");
-
-		for (const char* check : { listApi, testBasicAttacks }) {
-			sol::protected_function_result result = lua.LoadBuffer(check);
-			if (!result.valid()) {
-				sol::error err = result;
-				std::cout << "Script check failed: " << err.what() << std::endl;
+		// The abilities go last, because their test replaces engine functions with stubs.
+		const auto runs = [&](const char* name) { return part.empty() || part == name; };
+		if (runs("flight")) {
+			ProjectileFlightCheck::Run(*game, lua, "script-flight.txt");
+		}
+		if (runs("modifiers")) {
+			ModifierCheck::Run(*game, lua, "script-modifier.txt");
+		}
+		// Only on its own: it wants AI_MOBS on, and the other checks want it off.
+		if (part == "threat") {
+			ThreatCheck::Run(*game, "script-threat.txt");
+		}
+		if (runs("abilities")) {
+			std::filesystem::remove("script-combat.txt");
+			for (const char* check : { listApi, testBasicAttacks }) {
+				sol::protected_function_result result = lua.LoadBuffer(check);
+				if (!result.valid()) {
+					sol::error err = result;
+					std::cout << "Script check failed: " << err.what() << std::endl;
+				}
 			}
 		}
 

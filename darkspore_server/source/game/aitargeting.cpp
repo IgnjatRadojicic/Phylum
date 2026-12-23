@@ -7,6 +7,11 @@
 
 // Game
 namespace Game {
+	bool CanFight(const TargetCandidate& candidate, uint8_t team, bool detectsStealth, uint32_t selfId) {
+		return candidate.id != selfId && candidate.alive && candidate.targetable && candidate.team != team
+			&& (!candidate.stealthed || detectsStealth);
+	}
+
 	std::vector<uint32_t> OrderHostiles(const glm::vec3& from, uint8_t team, float radius, bool detectsStealth,
 		const std::vector<TargetCandidate>& candidates, uint32_t selfId
 	) {
@@ -14,10 +19,7 @@ namespace Game {
 
 		std::vector<std::pair<float, uint32_t>> found;
 		for (const auto& candidate : candidates) {
-			if (candidate.id == selfId || !candidate.alive || !candidate.targetable || candidate.team == team) {
-				continue;
-			}
-			if (candidate.stealthed && !detectsStealth) {
+			if (!CanFight(candidate, team, detectsStealth, selfId)) {
 				continue;
 			}
 
