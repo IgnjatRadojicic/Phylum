@@ -102,12 +102,13 @@ namespace Game {
 	}
 
 	uint32_t Player::GetAbilityRank(uint8_t creatureIndex, uint8_t abilityIndex) const {
-		if (creatureIndex >= 3) {
-			creatureIndex = 0;
-		}
+		// A squad ability has the rank its own hero's items give it, whoever is on the field.
+		const size_t owner = abilityIndex >= 6 ? abilityIndex - 6 : creatureIndex;
+		return owner < mGear.size() ? mGear[owner].GetAbilityRank(GetAbilityId(creatureIndex, abilityIndex)) : 1;
+	}
 
-		const auto& characterData = mCharacterData[std::clamp<size_t>(creatureIndex, 0, mCharacterData.size() - 1)];
-		return characterData.mAbilityRanks[std::clamp<size_t>(abilityIndex, 0, 8)];
+	const HeroGear& Player::GetDeployedGear() const {
+		return mGear[std::min<size_t>(mCurrentDeckIndex, mGear.size() - 1)];
 	}
 
 	bool Player::IsAbilityLocked(uint8_t abilityIndex) const {
@@ -324,8 +325,10 @@ namespace Game {
 				}
 
 				SetCharacter(std::move(character), creatureIndex, gear);
+				mGear[creatureIndex] = std::move(gear);
 				creatureIndex++;
 			}
+			TellAbilityRanks();
 		} else {
 			mDeckScore = 0;
 		}
@@ -335,6 +338,17 @@ namespace Game {
 		mDataBits.set(PlayerDataBits::DeckScore);
 
 		SetUpdateBits(PlayerUpdateBits::PlayerBits);
+	}
+
+	void Player::TellAbilityRanks() {
+		for (uint8_t hero = 0; hero < mCharacterData.size(); ++hero) {
+			auto& ranks = mCharacterData[hero].mAbilityRanks;
+			for (uint8_t slot = 0; slot < ranks.size(); ++slot) {
+				ranks[slot] = GetAbilityRank(hero, slot);
+			}
+			// The client keeps a hero's own squad ability here as well (Darkspin's ability_rank.go).
+			ranks[4] = GetAbilityRank(hero, 6 + hero);
+		}
 	}
 
 	const Character& Player::GetCharacter(uint32_t index) const {
@@ -361,7 +375,6 @@ namespace Game {
 			characterRef.mAssetId = SporeNet::HeroPictures::LookOf(heroId, characterRef.GetVersion(), characterRef.mNounId);
 			characterObject->SetAssetId(characterRef.mAssetId);
 			characterRef.mAbilityPoints = 10;
-			characterRef.mAbilityRanks.fill(1);
 
 			characterObject->PutOn(gear, HeroGear::LimitScale(mUser->get_account().unlockStats));
 			for (uint8_t i = 0; i < gear.GetValues().size(); ++i) {

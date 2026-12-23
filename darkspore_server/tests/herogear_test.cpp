@@ -4,6 +4,7 @@
 
 #include "game/herogear.h"
 #include "game/itemvalues.h"
+#include "utils/functions.h"
 
 #include <vector>
 
@@ -41,4 +42,19 @@ TEST_CASE("An improvement's file names what it raises, the percent one second") 
 	CHECK(values[static_cast<size_t>(AttributeType::MinWeaponDamage)] == 3.f);
 	CHECK(values[static_cast<size_t>(AttributeType::MinWeaponDamagePercent)] == 12.f);
 	CHECK(values[static_cast<size_t>(AttributeType::Mind)] == 0.f);
+}
+
+TEST_CASE("A unique item raises its hero's squad ability, the best one counts") {
+	const auto terrify = utils::hash_id("Terrify");
+	const std::vector<MeasuredItem> items { { .power = FindItemPower(10218) }, { .power = FindItemPower(10217) } };
+	CHECK(HeroGear(items).GetAbilityRank(terrify) == 7);
+	CHECK(HeroGear(items).GetAbilityRank(utils::hash_id("Ghostform")) == 1);
+	CHECK(HeroGear().GetAbilityRank(terrify) == 1);
+	CHECK(HeroGear(items).GetModifiers().empty());
+}
+
+TEST_CASE("A unique item keeps its modifier on the hero") {
+	const std::vector<MeasuredItem> items { { .power = FindItemPower(10205) }, { .power = FindItemPower(1) } };
+	CHECK(HeroGear(items).GetModifiers() == std::vector { utils::hash_id("Loot_ManaShield") });
+	CHECK(HeroGear(items).GetAbilityRank(0) == 1);
 }

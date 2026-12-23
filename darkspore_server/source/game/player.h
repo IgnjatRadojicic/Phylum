@@ -92,6 +92,8 @@ namespace Game {
 			std::shared_ptr<PlayerClass> GetCreatureClass(uint8_t creatureIndex) const;
 			uint32_t GetAbilityId(uint8_t creatureIndex, uint8_t abilityIndex) const;
 			uint32_t GetAbilityRank(uint8_t creatureIndex, uint8_t abilityIndex) const;
+			// What the hero on the field wears.
+			const HeroGear& GetDeployedGear() const;
 			bool IsAbilityLocked(uint8_t abilityIndex) const;
 			// From the levels' scripts, for a new player.
 			void UnlockNextAbility();
@@ -162,6 +164,7 @@ namespace Game {
 			bool NeedUpdate() const;
 
 			void SetCharacter(Character&& character, uint32_t index, const HeroGear& gear);
+			void TellAbilityRanks();
 			void SetSwapReadyAt(uint64_t time);
 
 			void UpdateCatalystBonuses();
@@ -174,6 +177,7 @@ namespace Game {
 
 			std::array<ObjectPtr, 3> mCharacterObjects;
 			std::array<Character, 3> mCharacterData;
+			std::array<HeroGear, 3> mGear;
 			std::array<Catalyst, 9> mCatalysts {};
 			std::array<bool, 8> mCatalystBonuses { false };
 			Overdrive mOverdrive;

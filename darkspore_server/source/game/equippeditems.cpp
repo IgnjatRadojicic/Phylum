@@ -1,6 +1,7 @@
 
 // Include
 #include "equippeditems.h"
+#include "itempowers.h"
 #include "itemroller.h"
 #include "noun.h"
 
@@ -51,7 +52,8 @@ namespace Game {
 					.prefix = ValuesOf(tables.prefixes, part.GetPrefixId()),
 					.secondPrefix = ValuesOf(tables.prefixes, part.GetPrefixSecondaryId()),
 					.replacesHands = !hero.HasHands(),
-					.replacesFeet = !hero.HasFeet()
+					.replacesFeet = !hero.HasFeet(),
+					.power = FindItemPower(part.GetSuffixId())
 				});
 			}
 		}

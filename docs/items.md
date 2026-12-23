@@ -19,6 +19,15 @@ from `LootPreferences`.
 - A hero without hands or feet gets what those would give from the weapon, from 5-1 and 3-1 on.
 - **Weapons** scale the hero's damage with 0.58824 times the level's growth.
 
+## What a unique item does besides
+
+24 suffixes have one more thing, and the installer's parser leaves it out. `ItemPower` has them all.
+
+- **20 raise a hero's squad ability** to rank 5 or 7 of 8 (`abilityImproved`), two for each of ten heroes. The rank is
+  that of the hero who wears it, whoever is on the field. The server uses its own rank, not the one in the request.
+- **4 keep a modifier running** on the wearer (`modifierGranted`): `Loot_ManaShield`, `Loot_ShockField`,
+  `Loot_AbilityDamageReduction` and `Loot_AbilityASBoost`. It starts and ends as the hero's passive does.
+
 ## What a hero has
 
 `HeroGear` adds up the six items, `Object::PutOn` gives them to the hero (0x9e2800). A stat stops at the class's
@@ -49,6 +58,9 @@ One request holds everything, such as `p12;s7` (0x435820). `Vendor::Trade` does 
 | `b` | buy back | for the same DNA, until the next login |
 | `f` | make decoration | free; it then gives nothing and takes no room |
 
+The client can also buy a part with market status 1 with `b`, but nothing in 5.3.0.103 shows one: it has no tab for
+such offers and never asks for them (`api.inventory.getPartOfferList` is not in it). Darkspin adds a tab to the client.
+
 ## Upgrades
 
 `ShipUpgrades` has all 48 of `UnlocksTuning` (0x50 bytes each: number, the upgrade before it, price, level, rank, kind,
@@ -62,6 +74,4 @@ and 0 for an empty one. In the answers an empty place needs a node too, as the c
 
 ## Not done
 
-- The other offers, which changed with time.
-- Items that change an ability.
 - Pictures are kept by the hero's id only, and two accounts can have the same ids: fine for playing alone.

@@ -796,7 +796,7 @@ namespace RakNet {
 
 				auto currentSquadIndex = player->GetCurrentDeckIndex();
 				combatData.abilityId = player->GetAbilityId(0xFF, command.ability.index);
-				combatData.abilityRank = 0;
+				combatData.abilityRank = player->GetAbilityRank(currentSquadIndex, command.ability.index);
 
 				combatData.unk[0] = command.ability.rank;
 				combatData.unk[1] = command.ability.unk;
@@ -890,7 +890,7 @@ namespace RakNet {
 		combatData.targetPosition = command.ability.targetPosition;
 		const uint8_t creatureIndex = static_cast<uint8_t>(player->GetCurrentDeckIndex());
 		combatData.abilityId = player->GetAbilityId(creatureIndex, command.ability.index);
-		combatData.abilityRank = command.ability.rank;
+		combatData.abilityRank = player->GetAbilityRank(creatureIndex, command.ability.index);
 		combatData.unk[0] = command.ability.rank;
 		combatData.unk[1] = command.ability.unk;
 		combatData.valueFromActionResponse = command.ability.userData;

@@ -17,6 +17,8 @@ namespace Game {
 	// ItemSlot
 	enum class ItemSlot : uint8_t { Offense, Defense, Utility, Weapon, Hand, Foot };
 
+	struct ItemPower;
+
 	// MeasuredItem
 	// What an item's stats come from. An improvement it does not have is null.
 	struct MeasuredItem {
@@ -29,6 +31,7 @@ namespace Game {
 		// The weapon of a hero without hands or feet also gives what those would.
 		bool replacesHands = false;
 		bool replacesFeet = false;
+		const ItemPower* power = nullptr;
 	};
 
 	// ItemStats

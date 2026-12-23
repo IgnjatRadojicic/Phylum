@@ -198,6 +198,7 @@ add_executable(recap_tests
     source/game/itemstats.cpp
     source/game/itemvalues.cpp
     source/game/herogear.cpp
+    source/game/itempowers.cpp
     source/sporenet/part.cpp
     source/sporenet/vendor.cpp
     source/sporenet/heropictures.cpp

@@ -1461,8 +1461,12 @@ namespace Game {
 
 	void Instance::StartPassive(const ObjectPtr& object) {
 		if (mLua && mScriptsReady && !object->IsInSquadReserve()) {
-			PassiveModifiers(*mLua).Start(object);
+			PassiveModifiers passives(*mLua);
+			passives.Start(object);
 			if (const auto player = object->GetPlayer(); player && object == player->GetDeployedCharacterObject()) {
+				for (const auto modifier : player->GetDeployedGear().GetModifiers()) {
+					passives.Start(*object, modifier);
+				}
 				mCrystalEffects->Refresh(*player);
 			}
 		}
