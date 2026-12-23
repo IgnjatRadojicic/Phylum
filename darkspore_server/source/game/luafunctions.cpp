@@ -1864,6 +1864,24 @@ namespace Game {
 		RegisterTriggerVolume();
 	}
 
+	void Lua::RetargetShot(const sol::protected_function& chooseTarget, const Object& shot) {
+		const auto& locomotion = shot.GetLocomotionData();
+		const auto targetId = locomotion->GetTargetId();
+		const sol::protected_function_result chosen = chooseTarget(shot.GetId(), targetId);
+		if (!chosen.valid()) {
+			const sol::error error = chosen;
+			Trace(std::string("ERROR homing target ") + error.what());
+			return;
+		}
+
+		// A script that names nobody lets the shot fly on straight.
+		const auto newTargetId = chosen.get<sol::optional<uint32_t>>().value_or(0);
+		if (newTargetId != targetId) {
+			Trace(std::format("HOMING object={} target={} was={}", shot.GetId(), newTargetId, targetId));
+			locomotion->SetTargetId(newTargetId);
+		}
+	}
+
 	void Lua::RegisterThread() {
 		auto thread = mState.create_named_table("nThread");
 
@@ -2181,9 +2199,16 @@ namespace Game {
 					CalculateExpectedGeoCollision(projectile, locomotion, parameters);
 				}
 
+				// The client asks this every frame whom a homing shot should follow (0xa30450). It runs on
+				// the main state, because the script that gave it is asleep in this wait.
+				sol::protected_function chooseTarget;
+				if ((parameters.mProjectileFlags & 1) && callbackValue && callbackValue->valid()) {
+					chooseTarget = sol::protected_function(mState.lua_state(), sol::ref_index(callbackValue->registry_index()));
+				}
+
 				// Scripts take one result at a time: the creature hit or 0, whether the shot hit
 				// the ground, where it is, and how much range it has left.
-				thread->set_resume_condition([&objectManager, id = projectile->GetId(), position = projectile->GetPosition(), range = parameters.mRange](lua_State* L, sol::variadic_results& results) {
+				thread->set_resume_condition([this, chooseTarget, &objectManager, id = projectile->GetId(), position = projectile->GetPosition(), range = parameters.mRange](lua_State* L, sol::variadic_results& results) {
 					const auto finish = [&](uint32_t hitId, bool hitGround, const glm::vec3& at, float remaining) {
 						results.push_back({ L, sol::in_place, hitId });
 						results.push_back({ L, sol::in_place, hitGround });
@@ -2210,6 +2235,9 @@ namespace Game {
 					}
 
 					if (remaining > 0) {
+						if (chooseTarget.valid()) {
+							RetargetShot(chooseTarget, *object);
+						}
 						return false;
 					}
 

@@ -295,6 +295,7 @@ namespace Game {
 			void RegisterFunctions();
 
 			void RegisterThread();
+			void RetargetShot(const sol::protected_function& chooseTarget, const Object& shot);
 			void RegisterGame();
 			void RegisterObjectManager();
 			void RegisterLocomotion();
