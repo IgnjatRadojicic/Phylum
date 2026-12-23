@@ -25,6 +25,8 @@
 
 // Game
 namespace {
+	constexpr uint64_t saveDNAWithin = 2000;
+
 	float Chance() {
 		return utils::random::get(0.f, 1.f);
 	}
@@ -155,10 +157,11 @@ namespace Game {
 	}
 
 	void RewardDrops::Update() {
+		const auto now = mGame.GetTime();
+		SaveFoundDNA(now);
 		if (mDNA.empty()) {
 			return;
 		}
-		const auto now = mGame.GetTime();
 		const auto visitors = mGame.GetHeroVisitors();
 		std::erase_if(mDNA, [&](LyingDNA& dna) {
 			const auto object = mGame.GetObjectManager().Get(dna.object);
@@ -169,9 +172,23 @@ namespace Game {
 				return false;
 			}
 			GiveDNA(dna.amount);
+			mSaveDNAAt = mSaveDNAAt.value_or(now + saveDNAWithin);
 			object->MarkForDeletion();
 			return true;
 		});
+	}
+
+	// The finds of a moment together, since a save writes the whole account.
+	void RewardDrops::SaveFoundDNA(uint64_t now) {
+		if (!mSaveDNAAt || now < *mSaveDNAAt) {
+			return;
+		}
+		mSaveDNAAt.reset();
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (const auto& user = player->GetUser()) {
+				user->Save();
+			}
+		}
 	}
 
 	void RewardDrops::GiveDNA(uint32_t amount) {

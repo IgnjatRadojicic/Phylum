@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -59,11 +60,13 @@ namespace Game {
 			void DropDNA(DropThrower& thrower, uint32_t amount);
 			void DropItem(DropThrower& thrower, bool isFromBoss);
 			void GiveDNA(uint32_t amount);
+			void SaveFoundDNA(uint64_t now);
 
 		private:
 			Instance& mGame;
 			DropOdds mOdds;
 			std::vector<LyingDNA> mDNA;
+			std::optional<uint64_t> mSaveDNAAt;
 			std::unordered_map<uint32_t, SporeNet::Part> mItems; // By object
 			uint64_t mLastItemId = 0;
 			bool mIsFirstItemTaken = false;

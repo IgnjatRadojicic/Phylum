@@ -11,7 +11,7 @@
   account never gets more than that.
 - **On the screen:** the client wants the total and works the bar out itself (0x9c3350). A new level plays
   `level_up_effect` on the hero.
-- **To keep:** it goes into the account when the planet is won, as in Darkspin. DNA counts at once.
+- **To keep:** it goes into the account when the planet is won, as in Darkspin. DNA counts at once, and is saved within two seconds.
 - **Heroes:** each level after the third lets the player choose one more hero (Darkspin's).
 
 ## A new player

@@ -346,7 +346,14 @@ namespace SporeNet {
 			mParts.Write(docUser);
 		}
 
-		return document.save_file(filepath.c_str(), "\t", 1U, pugi::encoding_latin1);
+		// Written beside the old file first, so a server that is closed meanwhile leaves the account whole.
+		const std::string unfinished = filepath + ".new";
+		if (!document.save_file(unfinished.c_str(), "\t", 1U, pugi::encoding_latin1)) {
+			return false;
+		}
+		std::error_code error;
+		std::filesystem::rename(unfinished, filepath, error);
+		return !error;
 	}
 
 	bool User::IsFriend(const User& user) const {
