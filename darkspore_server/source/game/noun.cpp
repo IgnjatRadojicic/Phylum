@@ -795,7 +795,7 @@ namespace Game {
 			mPresetExtents = utils::xml_get_text_node<PresetExtents>(node, "presetExtents");
 			mMovementType = utils::xml_get_text_node<MovementType>(node, "locomotionType");
 
-			if (auto bboxNode = node.child("bbox")) {
+			if (auto bboxNode = node.child("cSPBoundingBox")) {
 				mBoundingBox = BoundingBox(
 					ReadVec3(bboxNode.child("min")),
 					ReadVec3(bboxNode.child("max"))
@@ -852,6 +852,9 @@ namespace Game {
 			}
 
 			mHasLocomotion = utils::xml_get_text_node<bool>(node, "hasLocomotion");
+			mHasCombatant = utils::xml_get_text_node<bool>(node, "hasCombatantComponent");
+			mBlocksWalking = !mHasLocomotion && utils::xml_get_text_node<bool>(node, "isFixed")
+				&& utils::xml_get_text_node<uint32_t>(node, "physicsType") != 0 && !utils::xml_get_text_node<bool>(node, "clientOnly");
 			mIsFlora = utils::xml_get_text_node<bool>(node, "isFlora");
 			mIsMineral = utils::xml_get_text_node<bool>(node, "isMineral");
 			mIsCreature = utils::xml_get_text_node<bool>(node, "isCreature");
@@ -976,6 +979,14 @@ namespace Game {
 
 	bool Noun::HasLocomotion() const {
 		return mHasLocomotion;
+	}
+
+	bool Noun::HasCombatant() const {
+		return mHasCombatant;
+	}
+
+	bool Noun::BlocksWalking() const {
+		return mBlocksWalking;
 	}
 
 	bool Noun::IsCreature() const {

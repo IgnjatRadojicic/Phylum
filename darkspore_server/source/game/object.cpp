@@ -366,12 +366,33 @@ namespace Game {
 	}
 
 	void AI::OnTick() {
+		if (mObject.IsDead()) {
+			if (!mDied) {
+				mDied = true;
+				Die();
+			}
+			return;
+		}
+		mDied = false;
+
 		if (RunsGambits(mObject)) {
 			Think();
 		} else {
 			// A summon whose hero is gone leaves its behavior with its gambits.
 			mBehavior.Exit();
 			TickWithoutGambits();
+		}
+	}
+
+	void AI::Die() {
+		mBehavior.Exit();
+		auto& lua = mObject.GetGame().GetLua();
+		// Approximate: the abilities the scripts mark finishOnDeath should run on.
+		lua.EndCast(mObject.GetLuaThread());
+
+		const auto* definition = Definition();
+		if (definition && definition->GetDeathAbility() != 0) {
+			Cast(definition->GetDeathAbility(), nullptr, mObject.GetPosition());
 		}
 	}
 
@@ -814,7 +835,7 @@ namespace Game {
 			CreateAgentBlackboardData();
 		}
 
-		if (mNoun->IsCreature()) {
+		if (mNoun->IsCreature() || mNoun->HasCombatant()) {
 			CreateCombatantData();
 		}
 
@@ -897,7 +918,7 @@ namespace Game {
 				auto health = attributes->GetBaseAttribute(ClassAttribute::Health);
 				if (health > 0) {
 					// Zero leaves mobs as they are. Otherwise they survive being tested on in the real game.
-					if (const auto testHealth = Config::GetU32(ConfigKey::CONFIG_TEST_MOB_HEALTH); testHealth > 0) {
+					if (const auto testHealth = Config::GetU32(ConfigKey::CONFIG_TEST_MOB_HEALTH); testHealth > 0 && mNoun->IsCreature()) {
 						health = static_cast<decltype(health)>(testHealth);
 					}
 
@@ -1571,6 +1592,10 @@ namespace Game {
 		}
 	}
 
+	bool Object::IsDead() const {
+		return HasCombatantData() && GetHealth() <= 0;
+	}
+
 	void Object::Kill() {
 		if (!HasCombatantData() || GetHealth() <= 0) {
 			return;
@@ -1718,6 +1743,7 @@ namespace Game {
 	void Object::SetHasCollision(bool collision) {
 		mbHasCollision = collision;
 		mDataBits.set(ObjectDataBits::HasCollision);
+		GetGame().UpdateObstacle(*this);
 	}
 
 	bool Object::IsVisible() const {

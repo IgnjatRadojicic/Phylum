@@ -210,6 +210,10 @@ namespace Game {
 		return mInteractableData;
 	}
 
+	bool Marker::HasCollision() const {
+		return mHasCollision;
+	}
+
 	const glm::vec3& Marker::GetPosition() const {
 		return mPosition;
 	}
@@ -428,6 +432,14 @@ namespace Game {
 		for (const auto& [id, markerset] : mMarkersets) {
 			const auto found = markerset.GetMarkersByType(noun);
 			markers.insert(markers.end(), found.begin(), found.end());
+		}
+		return markers;
+	}
+
+	std::vector<MarkerPtr> Level::GetMarkers() const {
+		std::vector<MarkerPtr> markers;
+		for (const auto& [id, markerset] : mMarkersets) {
+			markers.insert(markers.end(), markerset.GetMarkers().begin(), markerset.GetMarkers().end());
 		}
 		return markers;
 	}

@@ -213,6 +213,7 @@ namespace Game {
 
 			if (!object->IsTrigger()) {
 				object->SetScale(marker->GetScale());
+				object->SetHasCollision(marker->HasCollision());
 			}
 
 			const auto& markerInteractableData = marker->GetInteractableData();
@@ -359,6 +360,7 @@ namespace Game {
 				mGame.GetModifiers().OnAgentDestroyed(object->GetId());
 				// A pet's follow behavior would otherwise wait for it forever.
 				object->OnRemoved();
+				object->SetHasCollision(false);
 			}
 
 			mGame.SendObjectDelete(mMarkedObjects);

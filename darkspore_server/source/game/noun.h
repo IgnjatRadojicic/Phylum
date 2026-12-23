@@ -670,6 +670,10 @@ namespace Game {
 			MovementType GetMovementType() const;
 
 			bool HasLocomotion() const;
+			// Has health and can be fought: creatures and breakables.
+			bool HasCombatant() const;
+			// Stands in the way while its collision is on (Darkspore.exe 0x9e7620): fixed, with physics.
+			bool BlocksWalking() const;
 			bool IsCreature() const;
 			bool IsPlayer() const;
 
@@ -700,6 +704,8 @@ namespace Game {
 			MovementType mMovementType = MovementType::Default;
 
 			bool mHasLocomotion = false;
+			bool mHasCombatant = false;
+			bool mBlocksWalking = false;
 			bool mIsFlora = false;
 			bool mIsMineral = false;
 			bool mIsCreature = false;

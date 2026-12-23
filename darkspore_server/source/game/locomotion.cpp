@@ -942,7 +942,8 @@ LAB_009ef634:
 			return true;
 		}
 
-		if (mObject->GetOwnerObject() == collidingObject) {
+		// Corpses and wrecks have no collision.
+		if (mObject->GetOwnerObject() == collidingObject || !collidingObject->HasCollision()) {
 			return false;
 		}
 
@@ -1010,7 +1011,7 @@ LAB_009ef634:
 			return {};
 		}
 
-		return mObject->GetGame().GetObjectManager().SweepObjects(from, to, GetProjectileHalfExtent(), { NounType::Creature }, mTargetId,
+		return mObject->GetGame().GetObjectManager().SweepObjects(from, to, GetProjectileHalfExtent(), { NounType::Creature, NounType::DestructibleOrnament }, mTargetId,
 			[this](const ObjectPtr& object) { return !mHitIds.contains(object->GetId()) && CanHit(object); });
 	}
 

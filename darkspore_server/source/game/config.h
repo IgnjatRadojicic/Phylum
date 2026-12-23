@@ -38,6 +38,7 @@ namespace Game {
 		CONFIG_TEST_ENEMIES_AT_SPAWN,
 		// The seed that chooses the level's layout, to test the same one every time. 0 rolls a new one.
 		CONFIG_TEST_LAYOUT_SEED,
+		CONFIG_TEST_START_AT,
 		// true lets mobs run their AI gambits too. Off, only hero summons (pets, turrets) do, and mobs
 		// keep the first-aggro cast they had before.
 		CONFIG_AI_MOBS,

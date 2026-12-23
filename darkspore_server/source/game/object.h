@@ -266,6 +266,8 @@ namespace Game {
 			// Picks and casts a gambit, a few times a second rather than on every update: a
 			// condition is a script, and a cast that fails before it pays its cooldown would
 			// otherwise go again on the next update.
+			// Leaves its behavior and cast, and runs its death ability.
+			void Die();
 			void Think();
 
 			// A mob with nobody to fight idles, and opens on the first one it notices. Returns whether
@@ -309,6 +311,7 @@ namespace Game {
 			BehaviorRunner mBehavior;
 
 			uint64_t mNextThink = 0;
+			bool mDied = false;
 
 			// The target the last pursuit walked to, and where it stood then.
 			glm::vec3 mPursuedAt {};
@@ -521,6 +524,7 @@ namespace Game {
 			void SetHealth(float newHealth);
 
 			// Dies the way a killing hit makes it die. Does nothing to the dead or to non-combatants.
+			bool IsDead() const;
 			void Kill();
 
 			float GetMana() const;

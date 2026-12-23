@@ -140,6 +140,8 @@ namespace Game {
 			bool LoadLevel();
 			std::vector<uint32_t> GetUsableEnemyNouns() const;
 			// TEST_ENEMIES_AT_SPAWN: the level's special enemies around the player's spawn point, for testing.
+			// The breakables, doors and obelisks that the layout puts in the level.
+			void CreateLevelObjects();
 			void SpawnTestEnemies(const PlayerPtr& player);
 
 			MarkerPtr GetMarker(uint32_t id) const;
@@ -228,6 +230,8 @@ namespace Game {
 			void SendWalkCorner(const ObjectPtr& object);
 			// Where creatures can stand and walk in this level.
 			const Navigation& GetNavigation() const;
+			// Puts an object in the way of walks while its collision is on, if it is one that blocks them.
+			void UpdateObstacle(const Object& object);
 			void SendTeleport(const ObjectPtr& object);
 			// While an object's moves are held, MoveObject still updates the server's state for it
 			// but sends the clients nothing. For a move that another replaces in the same tick: a

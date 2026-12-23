@@ -14,7 +14,7 @@ MIT); it was checked on 1-1, where 611 of 630 spawn and obelisk markers lie on t
   their neighbours (`NavLayer`). `NavMesh` reads the file and picks the narrowest layer a creature
   fits on, by its footprint radius.
 - Polygons that hang together make an island. 1-1 has five, joined only by teleporters.
-- The map knows walkable ground only: no doors or crates, and not how high a wall is.
+- The map knows walkable ground only: no doors or breakables (see Obstacles), and not how high a wall is.
 - A level without a map still works: every point counts as good ground, as before.
 
 `Navigation` answers the questions the scripts and the server ask: the nearest ground, whether a
@@ -28,6 +28,20 @@ creature can get to a point, how far it slides or rolls toward one, and the way 
 | `IsPositionReachableExact` | 0xa0a4d0 | the same, from 0.1 below to 1 above |
 | `FindBallRollPosition` | 0xa0a600 | the last reachable spot toward the point, at most 50 away |
 | `JumpInDirection`, `SlideToPoint` | 0xa15240 | lands where the ground ends, if that comes first |
+
+## Obstacles
+
+What stands on the ground but is not in the map is an obstacle: on 1-1 only what the layout picks
+(breakables, obelisks, horde doors) stands on walkable ground. The client's rule (0x9e7620): the noun
+is fixed, has physics and no locomotion, and the object's collision is on (`Noun::BlocksWalking`,
+`Instance::UpdateObstacle`). So a door blocks once its collision is turned on, and a breakable stops
+blocking when it breaks.
+
+`Obstacles` keeps them as upright boxes. A route that meets one goes round it by the corners of the
+boxes in its way (`Navigation::Detour`), or ends in front of it when there is no way round. The client
+cuts the boxes out of its map instead, so its corners may differ a little.
+
+Creatures are no obstacles to each other here, and shots pass through all of these but breakables.
 
 ## Walks
 

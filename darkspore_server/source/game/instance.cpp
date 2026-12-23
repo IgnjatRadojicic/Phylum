@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <sstream>
 #include <array>
 #include <format>
 
@@ -212,6 +213,12 @@ namespace Game {
 						mPlayerSpawnpoints.push_back(marker->GetPosition());
 					}
 				}
+			}
+
+			glm::vec3 start {};
+			std::istringstream startAt(Config::Get(CONFIG_TEST_START_AT));
+			if (startAt >> start.x >> start.y >> start.z) {
+				std::ranges::fill(mPlayerSpawnpoints, mNavigation.Closest(start));
 			}
 		}
 
@@ -403,7 +410,7 @@ namespace Game {
 
 		const auto& noun = object->GetNoun();
 		if (noun) {
-			if (noun->IsCreature()) {
+			if (noun->IsCreature() || noun->GetType() == NounType::DestructibleOrnament) {
 				object->SetHasCollision(false);
 			}
 
@@ -431,7 +438,9 @@ namespace Game {
 				}
 			}
 
-			if (critical) {
+			// One with a death ability (it explodes, or leaves its wreck) stays for that.
+			const auto& definition = noun->GetAIDefinition();
+			if (critical && noun->IsCreature() && !(definition && definition->GetDeathAbility() != 0)) {
 				object->MarkForDeletion();
 			}
 		}
@@ -458,11 +467,7 @@ namespace Game {
 			std::string levelName = mChainData.GetName().data();
 
 			// create level objects and whatnot
-			for (const auto obelisk : { utils::hash_id("prefab_health_obelisk.Noun"), utils::hash_id("prefab_boss_obelisk.Noun") }) {
-				for (const auto& marker : mLevel.GetMarkersByType(obelisk)) {
-					mObjectManager->Create(marker);
-				}
-			}
+			CreateLevelObjects();
 
 			Markerset markerset;
 			constexpr std::array<const char*, 2> designSets { "_design", "_design_spawners" };
@@ -657,6 +662,42 @@ namespace Game {
 			}
 		}
 		return result;
+	}
+
+	void Instance::CreateLevelObjects() {
+		const auto& nouns = NounDatabase::Instance();
+		for (const auto& marker : mLevel.GetMarkers()) {
+			const auto noun = nouns.Get(marker->GetNoun());
+			if (!noun) {
+				continue;
+			}
+			switch (noun->GetType()) {
+				case NounType::DestructibleOrnament:
+				case NounType::Door:
+				case NounType::Interactable:
+					mObjectManager->Create(marker);
+					break;
+
+				default:
+					break;
+			}
+		}
+	}
+
+	void Instance::UpdateObstacle(const Object& object) {
+		const auto& noun = object.GetNoun();
+		if (!noun || !noun->BlocksWalking()) {
+			return;
+		}
+		if (!object.HasCollision()) {
+			mNavigation.RemoveObstacle(object.GetId());
+			return;
+		}
+		const auto& box = noun->GetBoundingBox();
+		const auto forward = object.GetOrientation() * glm::vec3(1, 0, 0);
+		mNavigation.SetObstacle(object.GetId(), {
+			object.GetPosition(), box.GetMin() * object.GetScale(), box.GetMax() * object.GetScale(), std::atan2(forward.y, forward.x)
+		});
 	}
 
 	void Instance::SpawnTestEnemies(const PlayerPtr& player) {

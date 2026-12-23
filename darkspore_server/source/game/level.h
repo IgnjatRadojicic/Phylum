@@ -139,6 +139,8 @@ namespace Game {
 
 			float GetScale() const;
 
+			bool HasCollision() const;
+
 		private:
 			std::unique_ptr<TeleporterData> mTeleporterData;
 			std::unique_ptr<MarkerInteractableData> mInteractableData;
@@ -240,6 +242,8 @@ namespace Game {
 
 			// The markers of one noun in all of the level's sets.
 			std::vector<MarkerPtr> GetMarkersByType(uint32_t noun) const;
+			// All of them.
+			std::vector<MarkerPtr> GetMarkers() const;
 
 			bool GetMarkerset(const std::string& name, Markerset& markerset) const;
 
