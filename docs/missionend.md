@@ -17,7 +17,7 @@ What happens from the boss's death until the player is back on the ship.
    the same as before a first mission. `Instance::FlyOn` then replaces the world (objects, scripts, level) and
    keeps the players, their crystals and overdrive, and the connection.
 
-The countdown ends nothing. At 0 the client waits for the server, and its page still works. The server is not told
+The countdown is 150 s, on this page and before a first mission (footage), and ends nothing. At 0 the client waits for the server, and its page still works. The server is not told
 which page or squad is on the screen, so it leaves the choice to the player.
 
 See [campaign.md](campaign.md) for how many planets fit into a run.

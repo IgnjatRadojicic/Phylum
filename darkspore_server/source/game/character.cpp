@@ -96,6 +96,11 @@ namespace Game {
 		mDataBits.set(CharacterDataBits::GearScoreFlattened);
 	}
 
+	void Character::SetDeployCooldown(uint64_t readyAt) {
+		mDeployCooldown = readyAt;
+		mDataBits.set(CharacterDataBits::DeployCooldown);
+	}
+
 	void Character::WriteTo(RakNet::BitStream& stream) const {
 		using RakNet::bytes_to_bits;
 		using RakNet::ReallocateStream;

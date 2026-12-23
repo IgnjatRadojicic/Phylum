@@ -108,6 +108,11 @@ namespace Game {
 			ObjectPtr GetDeployedCharacterObject() const;
 
 			bool SwapCharacter(uint32_t index);
+
+			// After a swap the player has to wait before the next (0x9c2b30). Losing a hero ends the wait.
+			bool CanSwap(uint64_t now) const;
+			void StartSwapWait(uint64_t now);
+			void EndSwapWait();
 			// What the client is told of a hero's health and mana: the one on the field, or any of the squad.
 			bool SyncCharacterData();
 			bool SyncCharacterData(uint32_t characterIndex);
@@ -150,6 +155,7 @@ namespace Game {
 			bool NeedUpdate() const;
 
 			void SetCharacter(Character&& character, uint32_t index);
+			void SetSwapReadyAt(uint64_t time);
 
 			void UpdateCatalystBonuses();
 
@@ -174,6 +180,8 @@ namespace Game {
 			uint32_t mLockedAbilityMin = 0;
 			uint32_t mLockedDeckIndexMin = 0;
 			uint32_t mDeckScore = 0;
+
+			uint64_t mSwapReadyAt = 0;
 
 			int32_t mCurrentDeckIndex = 0;
 			int32_t mQueuedDeckIndex = 0;

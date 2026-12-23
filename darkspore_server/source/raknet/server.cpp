@@ -748,6 +748,10 @@ namespace RakNet {
 			case ActionCommand::SwitchCharacter: {
 				Read<uint32_t>(mInStream, command.value);
 
+				// The client asks for no swap it knows is too early, and says so itself.
+				if (!player->CanSwap(mGame.GetTime())) {
+					break;
+				}
 				RejectPendingBasicAttack(client);
 				mGame.SwapCharacter(player, command.value);
 				break;
@@ -2198,11 +2202,9 @@ namespace RakNet {
 			2 = 0x01 bytes of data (StayInParty + go to CashOut)
 		*/
 
-		// In seconds. The one for the results is Darkspin's. At 0 the client waits for the server, and its page
-		// still works. The server cannot tell which squad or page is on the screen, so it leaves the choice open.
-		constexpr float untilDeployment = 30.f;
-		constexpr float untilCashOut = 150.f;
-		const float countdown = mGame.GetChainData().GetResult() ? untilCashOut : untilDeployment;
+		// In seconds, as in films of the original. At 0 the client waits for the server, and its page still works.
+		// The server cannot tell which squad or page is on the screen, so it leaves the choice open.
+		constexpr float countdown = 150.f;
 
 		Write<uint8_t>(outStream, value);
 		switch (value) {

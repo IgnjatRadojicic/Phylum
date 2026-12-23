@@ -218,12 +218,33 @@ namespace Game {
 	}
 
 	bool Player::SwapCharacter(uint32_t index) {
-		// TODO: cooldown checks, etc etc
 		mCurrentDeckIndex = index;
 		mDataBits.set(PlayerDataBits::CurrentDeckIndex);
 
 		SetUpdateBits(PlayerUpdateBits::PlayerBits);
 		return true;
+	}
+
+	bool Player::CanSwap(uint64_t now) const {
+		return now >= mSwapReadyAt;
+	}
+
+	void Player::StartSwapWait(uint64_t now) {
+		// Timed in films of the original: 11 swaps, 14.85 s in the middle.
+		constexpr uint64_t wait = 15000;
+		SetSwapReadyAt(now + wait);
+	}
+
+	void Player::EndSwapWait() {
+		SetSwapReadyAt(0);
+	}
+
+	void Player::SetSwapReadyAt(uint64_t time) {
+		mSwapReadyAt = time;
+		for (uint32_t i = 0; i < mCharacterData.size(); ++i) {
+			mCharacterData[i].SetDeployCooldown(time);
+			SetUpdateBits(PlayerUpdateBits::CharacterBits << i);
+		}
 	}
 
 	bool Player::SyncCharacterData() {

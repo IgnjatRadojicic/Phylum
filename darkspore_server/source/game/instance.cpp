@@ -438,6 +438,9 @@ namespace Game {
 		if (object->IsPlayerControlled()) {
 			mSquadOverdrive->HeroGone(object->GetPlayer());
 			mOrbDrops->HeroDied();
+			if (const auto& player = object->GetPlayer()) {
+				player->EndSwapWait();
+			}
 			if (!IsAnyHeroAlive()) {
 				FailMission();
 			}

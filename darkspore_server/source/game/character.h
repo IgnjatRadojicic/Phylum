@@ -60,6 +60,9 @@ namespace Game {
 			float GetGearScoreFlattened() const;
 			void SetGearScoreFlattened(float newGearScoreFlattened);
 
+			// When the player may swap to this hero again, in game time.
+			void SetDeployCooldown(uint64_t readyAt);
+
 			void WriteTo(RakNet::BitStream& stream) const;
 			void WriteReflection(RakNet::BitStream& stream) const;
 
