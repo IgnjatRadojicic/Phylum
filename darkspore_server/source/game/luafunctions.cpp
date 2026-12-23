@@ -225,6 +225,8 @@ namespace LuaFunction {
 		if (object) {
 			object->SetPosition(position);
 			game.SendObjectUpdate(object); // create and update the object
+			game.GetLua().Trace(std::format("OBJECT object={} noun={:#010x} at={:.1f},{:.1f},{:.1f} by script",
+				object->GetId(), noun, position.x, position.y, position.z));
 		}
 
 		return object;

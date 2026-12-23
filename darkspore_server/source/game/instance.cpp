@@ -884,9 +884,20 @@ namespace Game {
 		return object;
 	}
 
+	bool Instance::IsAwaitingCreate(uint32_t objectId) const {
+		if (objectId == 0) {
+			return false;
+		}
+		return std::any_of(mPendingCreates.begin(), mPendingCreates.end(), [objectId](const ObjectPtr& object) {
+			return object && object->GetId() == objectId;
+		});
+	}
+
 	void Instance::SendPendingCreates() {
 		auto pending = std::move(mPendingCreates);
 		mPendingCreates.clear();
+		auto events = std::move(mEventsAwaitingCreate);
+		mEventsAwaitingCreate.clear();
 		for (const auto& object : pending) {
 			if (!object || object->IsMarkedForDeletion() || !SendObjectCreate(object)) {
 				continue;
@@ -899,6 +910,18 @@ namespace Game {
 				for (const auto& [_, client] : mServer->GetClients()) {
 					mServer->SendObjectPlayerMove(client, object, *locomotion);
 				}
+			}
+		}
+
+		// Then their effects, in the order the scripts added them. One whose object was deleted
+		// before its create is dropped with it.
+		for (const auto& serverEvent : events) {
+			const auto created = [this](uint32_t id) {
+				const auto object = id ? mObjectManager->Get(id) : nullptr;
+				return id == 0 || (object && (object->GetFlags() & Object::Created));
+			};
+			if (created(serverEvent.mObjectId) && created(serverEvent.mSecondaryObjectId)) {
+				SendServerEvent(static_cast<const ServerEventBase&>(serverEvent));
 			}
 		}
 	}
@@ -1578,6 +1601,18 @@ namespace Game {
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendServerEvent(client, serverEvent);
 		}
+	}
+
+	void Instance::SendServerEvent(const ServerEvent& serverEvent) {
+		// A projectile's trail is added right after CreateObject, but the create goes out with the
+		// next batch (SendPendingCreates), so the client got the trail for an object it did not
+		// have yet and dropped it: Twinblaze's fireballs flew without their fire. Darkspin sends a
+		// shot's create first and its trail after (sim/burst.go).
+		if (IsAwaitingCreate(serverEvent.mObjectId) || IsAwaitingCreate(serverEvent.mSecondaryObjectId)) {
+			mEventsAwaitingCreate.push_back(serverEvent);
+			return;
+		}
+		SendServerEvent(static_cast<const ServerEventBase&>(serverEvent));
 	}
 
 	void Instance::SendServerEvent(const PlayerPtr& player, const ServerEventBase& serverEvent) {

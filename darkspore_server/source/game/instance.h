@@ -24,6 +24,7 @@
 
 #include "castpursuit.h"
 #include "recentdamage.h"
+#include "serverevent.h"
 
 // Game
 namespace Game {
@@ -276,12 +277,16 @@ namespace Game {
 			// A creature a script asks for (nObjectManager.CreateCreature), shown to every client.
 			ObjectPtr SpawnCreature(uint32_t nounId, const glm::vec3& position, const glm::quat& orientation);
 			void SendPendingCreates();
+			bool IsAwaitingCreate(uint32_t objectId) const;
 			void SendObjectDelete(const ObjectPtr& object);
 			void SendObjectDelete(const std::vector<ObjectPtr>& objects);
 			void SendObjectUpdate(const ObjectPtr& object);
 			void SendAnimationState(const ObjectPtr& object, uint32_t state, bool overlay = false, float scale = 1.f);
 			void SendObjectGfxState(const ObjectPtr& object, uint32_t state);
 			void SendServerEvent(const ServerEventBase& serverEvent);
+
+			// An effect on an object the client has not been sent yet waits for its create.
+			void SendServerEvent(const ServerEvent& serverEvent);
 			void SendServerEvent(const PlayerPtr& player, const ServerEventBase& serverEvent);
 			void SendCombatEvent(const CombatEvent& combatEvent);
 			void SendCooldownUpdate(const ObjectPtr& object, uint32_t id, uint64_t start, uint32_t duration);
@@ -313,6 +318,7 @@ namespace Game {
 			std::set<uint32_t> mEvents;
 			// Creatures a script made this step; sent once it has set their owner and team.
 			std::vector<ObjectPtr> mPendingCreates;
+			std::vector<ServerEvent> mEventsAwaitingCreate;
 			// Objects whose moves are held (MoveHold); one entry per hold, so holds may nest.
 			std::vector<uint32_t> mHeldMoves;
 
