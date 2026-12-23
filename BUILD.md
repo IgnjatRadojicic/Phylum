@@ -61,10 +61,11 @@ Needs no Visual Studio install. From PowerShell, in `scripts/windows`:
    ```powershell
    .\build.ps1 -GameBin "C:\Program Files (x86)\Steam\steamapps\common\Darkspore\DarksporeBin"
    ```
-4. Once the game's server data is installed, and again whenever it is rebuilt, write the AI's gambits into it. The installer's export leaves them out, and without them pets, turrets and sprites do nothing. It also garbles who fights at all, which the second script repairs. The third takes out the levels' walking maps, without which nothing knows where the ground is:
+4. Once the game's server data is installed, and again whenever it is rebuilt, write the AI's gambits into it. The installer's export leaves them out, and without them pets, turrets and sprites do nothing. It also garbles who fights at all, which the second script repairs. The third takes out the levels' walking maps, without which nothing knows where the ground is. The last mends 35 enemies the export cuts off, which stand still otherwise:
    ```powershell
    python ..\phase_gambits.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    python ..\aggro_types.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    python ..\nav_maps.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    python ..\challenge_values.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
+   python ..\elite_nouns.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```
