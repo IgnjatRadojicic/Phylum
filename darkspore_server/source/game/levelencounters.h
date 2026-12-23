@@ -23,8 +23,8 @@ namespace Game {
 	class Object;
 
 	// LevelEncounters
-	// What happens in a level when a hero gets somewhere: hordes, the doors that close for them, and the
-	// gates that throw a hero back in. Run by the level's own triggers and listeners; each names an engine
+	// What happens in a level when a hero gets somewhere: hordes, the doors that close for them, the
+	// gates that throw a hero back in, and the tunnels and teleporters from one part to another. Run by the level's own triggers and listeners; each names an engine
 	// function, and the ones done here are those of the client (docs/director.md).
 	class LevelEncounters {
 		public:
@@ -67,6 +67,7 @@ namespace Game {
 
 			void AddSpawnTrigger(const Marker& marker);
 			void AddScriptTrigger(const Marker& marker);
+			void AddTeleporter(const Marker& marker);
 			void AddListener(const Marker& marker, const EventListenerData& listener);
 
 			void StartHorde(const SpawnTriggerData& data);
@@ -79,8 +80,6 @@ namespace Game {
 			void WinLevel(const BossFight& fight);
 
 			void MoveDoor(uint32_t markerId, bool isOpen);
-			void OpenGate(const Marker& marker);
-			void ThrowBack(uint32_t hero, uint32_t destinationMarkerId);
 
 			bool IsAlive(uint32_t enemy) const;
 

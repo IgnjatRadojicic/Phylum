@@ -50,7 +50,15 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 - **A trigger** (0xa16130, 0xa161d0, 0xa16f40) counts each hero, the first one in, or all together, maybe after some seconds inside, maybe only once. A box is given in full sizes and turns with its marker.
 - 1-1 has two hordes and an empty alternative. The layout seed picks: a horde in 4 of 9 runs.
 
-The teleporters between the islands are not part of this. They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20.
+## Teleporters
+
+Many levels lie in parts that no walk joins. Three kinds of marker take a hero across:
+
+- **Security teleporters** (zelems, and the way to every boss). They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20.
+- **Tunnels** (`TunnelTeleporter_OnEnter`, 0xa1c820) on 1-3, 3-2, 4-1, 4-2, 4-4, 5-3 and 6-2. The hero walks in at one cave and out at another, by `TunnelTeleporterModifier`. It is told the exit, the entrance, and how both are turned, in radians.
+- **Plain teleporters** (`Teleporter_OnEnter`, 0xa1c740) on 6-3 and 6-4, by `TeleporterModifier`, which is told only where to.
+
+The last two are triggers like any other. `TeleporterRoute` says which modifier each kind asks for, the horde gates included. The client also lets a player's summons set them off; here only heroes do, and summons follow their hero.
 
 ## Trees and their roots
 

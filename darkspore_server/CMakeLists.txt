@@ -158,6 +158,7 @@ add_executable(recap_tests
     tests/hitdescription_test.cpp
     tests/levelevents_test.cpp
     tests/leveltrigger_test.cpp
+    tests/teleporterroute_test.cpp
     tests/abilitycost_test.cpp
     tests/hitroll_test.cpp
     tests/squadsharing_test.cpp
@@ -278,6 +279,7 @@ add_executable(recap_tests
     source/game/hitdescription.cpp
     source/game/levelevents.cpp
     source/game/leveltrigger.cpp
+    source/game/teleporterroute.cpp
     source/game/markercomponents.cpp)
 target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR} "${rapidjson_SOURCE_DIR}/include")
 target_link_libraries(recap_tests PRIVATE lua pugixml)

@@ -9,6 +9,7 @@
 #include "object.h"
 #include "objectmanager.h"
 #include "player.h"
+#include "teleporterroute.h"
 
 #include "utils/functions.h"
 
@@ -28,6 +29,9 @@ namespace Game {
 		for (const auto& marker : level.GetMarkers()) {
 			AddSpawnTrigger(*marker);
 			AddScriptTrigger(*marker);
+			if (const auto& teleporter = marker->GetTeleporterData(); teleporter && !teleporter->isDeferred) {
+				AddTeleporter(*marker);
+			}
 			if (!marker->GetDeathEvent().empty()) {
 				mDeathEvents[marker->GetId()] = marker->GetDeathEvent();
 			}
@@ -124,7 +128,7 @@ namespace Game {
 			mEvents.Listen(listener.event, [this, id, isOpen = listener.callback == "OpenDoor"] { MoveDoor(id, isOpen); });
 		} else if (listener.callback == "ActivateHordeGateTeleporter") {
 			// The level keeps its markers as long as this lives.
-			mEvents.Listen(listener.event, [this, &marker] { OpenGate(marker); });
+			mEvents.Listen(listener.event, [this, &marker] { AddTeleporter(marker); });
 		} else if (listener.callback == "DeactivateHordeGateTeleporter") {
 			mEvents.Listen(listener.event, [this, id] { mTriggers.erase(id); });
 		} else if (mGame.GetLua().GetLevelScripts().Has(listener.script)) {
@@ -273,23 +277,24 @@ namespace Game {
 		mGame.SendObjectGfxState(object, utils::hash_id(isOpen ? "door opened" : "door closed"));
 	}
 
-	void LevelEncounters::OpenGate(const Marker& marker) {
+	void LevelEncounters::AddTeleporter(const Marker& marker) {
 		const auto& data = marker.GetTeleporterData();
-		if (!data || data->trigger.onEnter != "HordeGateTeleporter_OnEnter") {
+		const auto destination = data ? mGame.GetMarker(data->destinationMarkerId) : nullptr;
+		if (!destination) {
+			return;
+		}
+		const auto route = TeleporterRoute::Through(data->trigger.onEnter,
+			{ marker.GetPosition(), marker.GetRotation().z }, { destination->GetPosition(), destination->GetRotation().z });
+		if (!route) {
 			return;
 		}
 		mTriggers.insert_or_assign(marker.GetId(), PlacedTrigger {
 			LevelTrigger(data->trigger, marker.GetPosition(), marker.GetRotation().z),
-			[this, destination = data->destinationMarkerId](uint32_t hero) { ThrowBack(hero, destination); }
+			[this, id = marker.GetId(), route = *route](uint32_t hero) {
+				mGame.GetLua().Trace(std::format("TELEPORTER marker={} hero={} by={}", id, hero, route.modifier));
+				mGame.GetModifiers().RequestByGuid(utils::hash_id(route.modifier), hero, route.properties);
+			}
 		});
-	}
-
-	// The game's own modifier slides the hero back; it takes the destination as its properties (0xa1c670).
-	void LevelEncounters::ThrowBack(uint32_t hero, uint32_t destinationMarkerId) {
-		if (const auto destination = mGame.GetMarker(destinationMarkerId)) {
-			const auto& position = destination->GetPosition();
-			mGame.GetModifiers().RequestByGuid(utils::hash_id("HordeGateTeleporter"), hero, { position.x, position.y, position.z });
-		}
 	}
 
 	bool LevelEncounters::IsAlive(uint32_t enemy) const {

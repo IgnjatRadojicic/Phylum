@@ -60,6 +60,7 @@ namespace Game {
 
 	struct TeleporterData {
 		uint32_t destinationMarkerId = 0;
+		bool isDeferred = false; // Shut until an event opens it, as the horde gates are
 		TriggerVolumeData trigger;
 
 		static TeleporterData Read(const pugi::xml_node& node);

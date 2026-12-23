@@ -49,6 +49,7 @@ namespace Game {
 	TeleporterData TeleporterData::Read(const pugi::xml_node& node) {
 		return {
 			.destinationMarkerId = node.child("destinationMarkerId").text().as_uint(),
+			.isDeferred = node.child("deferTriggerCreation").text().as_bool(),
 			.trigger = TriggerVolumeData::Read(node.child("triggerVolume"))
 		};
 	}

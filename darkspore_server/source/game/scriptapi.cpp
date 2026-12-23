@@ -631,6 +631,13 @@ namespace {
 			end
 		end
 
+		-- The same for one player, by slot (0xa115d0).
+		function nEvent.NotifyPlayer(event, player)
+			if event then
+				Player.Notify(player, event)
+			end
+		end
+
 		-- Planet affixes are loaded for their tables but never run. See docs/objectives.md.
 		nAffix = nAffix or {}
 		function nAffix.RegisterAffix() end
