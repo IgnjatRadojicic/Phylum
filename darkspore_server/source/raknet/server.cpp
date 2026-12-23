@@ -610,7 +610,7 @@ namespace RakNet {
 		// Game state data
 		auto& gameStateData = client->GetGameStateData();
 		gameStateData.state = static_cast<uint32_t>(GameState::Spaceship);
-		gameStateData.type = Blaze::GameType::Chain;
+		gameStateData.type = mGame.GetGameType();
 
 		// TODO: wait for party
 		SendHelloPlayer(client);
@@ -640,13 +640,17 @@ namespace RakNet {
 			}
 
 			case 0x04: {
+				// The campaign waits for the player to choose a squad; the tutorial has no such page.
+				if (mGame.IsTutorial()) {
+					PrepareGameStart(client, 0, client->GetUser()->get_account().defaultDeckPveId);
+				}
 				break;
 			}
 
 			case 0x08: {
 				auto& gameStateData = client->GetGameStateData();
 				gameStateData.state = static_cast<uint32_t>(GameState::Dungeon);
-				gameStateData.type = Blaze::GameType::Chain;
+				gameStateData.type = mGame.GetGameType();
 
 				SendGameStart(client);
 				SendDebugPing(client);
@@ -749,7 +753,7 @@ namespace RakNet {
 				Read<uint32_t>(mInStream, command.value);
 
 				// The client asks for no swap it knows is too early, and says so itself.
-				if (!player->CanSwap(mGame.GetTime())) {
+				if (!player->CanSwap(mGame.GetTime()) || !player->IsHeroOpen(command.value)) {
 					break;
 				}
 				RejectPendingBasicAttack(client);
@@ -1217,11 +1221,10 @@ namespace RakNet {
 				SendDirectorState(client, director);
 
 				SendQuickGame(client);
-				// SendTutorial(client);
 				// SendChainGame(client, 2);
 
 				mGame.OnPlayerStart(player);
-				mGame.SwapCharacter(player, 1);
+				mGame.SwapCharacter(player, player->IsHeroOpen(1) ? 1 : 0);
 				break;
 			}
 		}
@@ -1230,19 +1233,19 @@ namespace RakNet {
 	void Server::PrepareGameStart(const ClientPtr& client, uint8_t unknown, uint32_t squadId) {
 		const auto& player = client->GetPlayer();
 		if (!player) {
-			// Should never happen.
+			std::cout << "Could not prepare the game: no player" << std::endl;
 			return;
 		}
 
 		const auto& user = client->GetUser();
 		if (!user) {
-			// Nope, go away.
+			std::cout << "Could not prepare the game: no user" << std::endl;
 			return;
 		}
 
 		const auto& squad = user->GetSquadById(squadId);
 		if (!squad) {
-			// Should not happen.
+			std::cout << "Could not prepare the game: no squad " << squadId << std::endl;
 			return;
 		}
 
@@ -1380,7 +1383,7 @@ namespace RakNet {
 		Write<uint8_t>(outStream, static_cast<uint8_t>(GameState::Dungeon)); // mov [simulator+18h], value2 (default: 0)
 
 		// sub_9C16F0
-		Write<uint32_t>(outStream, static_cast<uint32_t>(Blaze::GameType::Chain));		// mov [simulator+3B420h], value (default: 0xFFFFFFFF)
+		Write<uint32_t>(outStream, static_cast<uint32_t>(mGame.GetGameType()));		// mov [simulator+3B420h], value (default: 0xFFFFFFFF)
 
 		// sub_9C16D0 - unused?
 		Write<uint32_t>(outStream, 1);			// mov [simulator+3B41Ch], value (default: 0)
@@ -2466,17 +2469,12 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendTutorial(const ClientPtr& client) {
+	void Server::SendTutorialComplete(const ClientPtr& client, uint32_t experience) {
+		// Kind 0. The client takes no experience for a tutorial that was not finished.
 		BitStream outStream(8);
 		outStream.Write(PacketID::TutorialGameMsgs);
-
-		bool unk = true;
-		Write<bool>(outStream, unk);
-
-		if (!unk) {
-			// send xp
-			Write<uint32_t>(outStream, 0);
-		}
+		Write<uint8_t>(outStream, 0);
+		Write<uint32_t>(outStream, experience);
 
 		Send(outStream, client);
 	}

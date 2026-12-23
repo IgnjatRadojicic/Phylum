@@ -25,6 +25,8 @@ namespace Game {
 	// Level 0 is the tutorial, which the list leaves out.
 	class Campaign {
 		public:
+			static constexpr uint32_t tutorial = 0;
+
 			explicit Campaign(std::vector<CampaignLevel> levels);
 
 			static const Campaign& Instance();

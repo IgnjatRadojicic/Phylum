@@ -34,6 +34,9 @@ namespace Game {
 			void Load(const Level& level, uint32_t difficulty, bool isFirstTime, uint32_t seed);
 			void Update();
 
+			// The enemies that stand in the level from the start. Only the tutorial has any.
+			void SpawnPlaced(const Level& level);
+
 			// One wave of a horde, spread over its spawn points and after the squad at once.
 			std::vector<uint32_t> SpawnHordeWave(const std::vector<glm::vec3>& points, float budget);
 

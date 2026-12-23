@@ -59,6 +59,7 @@ namespace Game {
 				HordeWaves waves;
 				float budget = 0.f;
 				std::optional<glm::vec3> captainAt {}; // Where the captain comes in with the last wave
+				bool isFinale = false; // Wins the level, in the one without a boss
 				std::string deathEvent;
 				std::vector<glm::vec3> points {};
 				std::vector<uint32_t> enemies {}; // Of the wave now
@@ -75,6 +76,7 @@ namespace Game {
 			void BringBoss(const glm::vec3& position, const std::string& deathEvent);
 			void Tell(ClientEventID message);
 			void UpdateBossFight();
+			void WinLevel(const BossFight& fight);
 
 			void MoveDoor(uint32_t markerId, bool isOpen);
 			void OpenGate(const Marker& marker);

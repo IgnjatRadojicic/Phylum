@@ -133,6 +133,11 @@ namespace Game {
 		TellLocks();
 	}
 
+	void Player::UnlockSecondHero() {
+		mLocks.UnlockSecondHero();
+		TellLocks();
+	}
+
 	void Player::UnlockOverdrive() {
 		ChangeOverdrive([](Overdrive& overdrive) { overdrive.Unlock(); });
 		TellLocks();
@@ -147,6 +152,7 @@ namespace Game {
 		mDataBits.set(PlayerDataBits::LockAbilityMin);
 		mDataBits.set(PlayerDataBits::LockCrystals);
 		mDataBits.set(PlayerDataBits::LockOverdrive);
+		mDataBits.set(PlayerDataBits::LockDeckIndexMin);
 		SetUpdateBits(PlayerUpdateBits::PlayerBits);
 	}
 
@@ -197,14 +203,14 @@ namespace Game {
 		mTeam = 1;
 		mPlayerOnlineId = mUser->get_id();
 		mLockCamera = false;
-		mLockedDeckIndexMin = 0xFF; // num creatures shown in squad
 
 		const auto& accountData = mUser->get_account();
 		mAvatarLevel = accountData.level;
 		mDNA = accountData.dna;
 		ShowExperience(accountData.xp);
 
-		mLocks = FeatureLocks::After(accountData.chainProgression);
+		const bool isTutorial = mInstance.IsTutorial();
+		mLocks = isTutorial ? FeatureLocks::InTutorial() : FeatureLocks::After(accountData.chainProgression);
 		if (FeatureLocks::IsOverdriveLockedAfter(accountData.chainProgression)) {
 			mOverdrive.Lock();
 		}
@@ -214,7 +220,6 @@ namespace Game {
 		mDataBits.set(PlayerDataBits::Team);
 		mDataBits.set(PlayerDataBits::PlayerOnlineId);
 		mDataBits.set(PlayerDataBits::LockCamera);
-		mDataBits.set(PlayerDataBits::LockDeckIndexMin);
 		mDataBits.set(PlayerDataBits::Level);
 		mDataBits.set(PlayerDataBits::DNA);
 		mDataBits.set(PlayerDataBits::Experience);
@@ -337,6 +342,8 @@ namespace Game {
 				creatureIndex++;
 			}
 			TellAbilityRanks();
+			FillEmptyPlaces();
+			TellLocks();
 		} else {
 			mDeckScore = 0;
 		}
@@ -346,6 +353,28 @@ namespace Game {
 		mDataBits.set(PlayerDataBits::DeckScore);
 
 		SetUpdateBits(PlayerUpdateBits::PlayerBits);
+	}
+
+	void Player::FillEmptyPlaces() {
+		const auto isEmpty = [](const Character& character) { return character.GetNoun() == 0; };
+		const auto hero = std::ranges::find_if_not(mCharacterData, isEmpty);
+		if (hero == mCharacterData.end()) {
+			return;
+		}
+		auto looks = *hero;
+		looks.mAbilityRanks.fill(0);
+		std::ranges::replace_if(mCharacterData, isEmpty, looks);
+	}
+
+	uint32_t Player::CountPlayableHeroes() const {
+		const auto last = std::find_if(mCharacterObjects.rbegin(), mCharacterObjects.rend(), [](const ObjectPtr& hero) { return hero != nullptr; });
+		const auto places = static_cast<size_t>(mCharacterObjects.rend() - last);
+		const auto open = mLocks.GetOpenHeroes();
+		return places == 0 || places == mCharacterObjects.size() ? open : std::min(open, static_cast<uint32_t>(places));
+	}
+
+	bool Player::IsHeroOpen(uint32_t index) const {
+		return index < mLocks.GetOpenHeroes() && GetCharacterObject(index);
 	}
 
 	void Player::TellAbilityRanks() {
@@ -559,7 +588,7 @@ namespace Game {
 		Write(stream, mLocks.GetOpenAbilities());
 
 		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x1420));
-		Write(stream, mLockedDeckIndexMin);
+		Write(stream, CountPlayableHeroes());
 
 		stream.SetWriteOffset(writeOffset + size);
 	}
@@ -592,7 +621,7 @@ namespace Game {
 			if (mDataBits.test(19)) { reflector.write<19>(mOverdrive.IsLocked()); }
 			if (mDataBits.test(20)) { reflector.write<20>(mLocks.AreCrystalsLocked()); }
 			if (mDataBits.test(21)) { reflector.write<21>(mLocks.GetOpenAbilities()); }
-			if (mDataBits.test(22)) { reflector.write<22>(mLockedDeckIndexMin); }
+			if (mDataBits.test(22)) { reflector.write<22>(CountPlayableHeroes()); }
 			if (mDataBits.test(23)) { reflector.write<23>(mDeckScore); }
 		}
 		reflector.end();

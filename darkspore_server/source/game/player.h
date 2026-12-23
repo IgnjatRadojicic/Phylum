@@ -100,6 +100,9 @@ namespace Game {
 			// From the levels' scripts, for a new player.
 			void UnlockNextAbility();
 			void UnlockCrystals();
+			void UnlockSecondHero();
+			// Whether the squad has a hero there, and the player may play it already.
+			bool IsHeroOpen(uint32_t index) const;
 			void UnlockOverdrive();
 			void UnlockEverything();
 
@@ -166,6 +169,10 @@ namespace Game {
 			bool NeedUpdate() const;
 
 			void SetCharacter(Character&& character, uint32_t index, const HeroGear& gear);
+			// The client draws every place of the squad, and crashes on one without a hero (0x41f950). So those get
+			// the looks of another, and are locked.
+			void FillEmptyPlaces();
+			uint32_t CountPlayableHeroes() const;
 			void TellAbilityRanks();
 			void SetSwapReadyAt(uint64_t time);
 
@@ -191,7 +198,6 @@ namespace Game {
 			uint32_t mCurrentCreatureId = 0;
 			uint32_t mAvatarLevel = 0;
 			uint32_t mChainProgression = 0;
-			uint32_t mLockedDeckIndexMin = 0;
 			uint32_t mDeckScore = 0;
 
 			uint64_t mSwapReadyAt = 0;

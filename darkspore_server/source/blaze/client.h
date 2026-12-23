@@ -20,13 +20,16 @@ namespace Blaze {
 	class Client : public Network::Client {
 		public:
 			Client(boost::asio::io_context& io_service, boost::asio::ssl::context& context);
+			~Client() override;
+
+			auto& get_io_service() { return mIoService; }
 
 			auto& get_socket() { return mSocket.lowest_layer(); }
 
 			auto get_id() const { return mId; }
 
 			const SporeNet::UserPtr& get_user() const { return mUser; }
-			void set_user(const SporeNet::UserPtr& user) { mUser = user; }
+			void set_user(const SporeNet::UserPtr& user);
 
 			const auto& get_request() const { return mParser.GetDocument(); }
 
@@ -36,6 +39,8 @@ namespace Blaze {
 			void start();
 
 			void notify(const TDF::Packet& packet, uint16_t component, uint16_t command, ErrorCode error = ErrorCode::NONE);
+			// Writes what waits to go out. Throws when the connection is gone.
+			void flush();
 			void reply(const Request& request, ErrorCode error = ErrorCode::NONE);
 			void reply(const Request& request, const TDF::Packet& packet, ErrorCode error = ErrorCode::NONE);
 

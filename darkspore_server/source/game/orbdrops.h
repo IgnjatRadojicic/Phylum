@@ -15,6 +15,7 @@
 namespace Game {
 	class DropThrower;
 	class Instance;
+	class Level;
 	class Object;
 
 	// OrbDrops
@@ -33,6 +34,9 @@ namespace Game {
 
 			// One object of a noun beside the source, to be clicked (0x9cc1f0).
 			void DropObject(uint32_t noun, const Object& source);
+
+			// The orbs that lie in the level from the start. Only the tutorial has any.
+			void Place(const Level& level);
 
 			// Lets heroes pick up what lies there.
 			void Update();

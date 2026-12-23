@@ -247,7 +247,7 @@ namespace RakNet {
 			void SendCinematic(const ClientPtr& client, float seconds, const glm::vec3& focus, float radius);
 			void SendGravityForce(const ClientPtr& client, uint32_t object, const GravityForce& force);
 			void SendExternalForce(const ClientPtr& client, const Game::ObjectPtr& object);
-			void SendTutorial(const ClientPtr& client);
+			void SendTutorialComplete(const ClientPtr& client, uint32_t experience);
 
 			void SendDebugPing(const ClientPtr& client);
 

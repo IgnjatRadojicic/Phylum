@@ -2,6 +2,7 @@
 // Include
 #include "client.h"
 #include "component.h"
+#include "onlineclients.h"
 
 #include "component/usersessioncomponent.h"
 
@@ -28,6 +29,18 @@ namespace Blaze {
 
 		mSocket.set_verify_mode(boost::asio::ssl::verify_none);
 		mReadBuffer.resize(10240);
+	}
+
+	Client::~Client() {
+		OnlineClients::Instance().Remove(*this);
+	}
+
+	void Client::set_user(const SporeNet::UserPtr& user) {
+		OnlineClients::Instance().Remove(*this);
+		mUser = user;
+		if (mUser) {
+			OnlineClients::Instance().Add(mUser->get_id(), *this);
+		}
 	}
 
 	void Client::start() {
@@ -118,6 +131,13 @@ namespace Blaze {
 		send(messageType, request.mMessageId, request.mComponent, request.mCommand, static_cast<uint32_t>(error) >> 16, buffer);
 	}
 
+	void Client::flush() {
+		for (const auto& buffer : mWriteBuffers) {
+			boost::asio::write(mSocket, boost::asio::buffer(buffer.data(), buffer.size()));
+		}
+		mWriteBuffers.clear();
+	}
+
 	void Client::handle_handshake(const boost::system::error_code& error) {
 		if (!error) {
 			mSocket.async_read_some(boost::asio::buffer(mReadBuffer.data(), mReadBuffer.capacity()),
@@ -143,9 +163,7 @@ namespace Blaze {
 
 #if 1
 			try {
-				for (const auto& buffer : mWriteBuffers) {
-					boost::asio::write(mSocket, boost::asio::buffer(buffer.data(), buffer.size()));
-				}
+				flush();
 
 				mSocket.async_read_some(boost::asio::buffer(mReadBuffer.data(), mReadBuffer.capacity()),
 					boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));

@@ -16,7 +16,9 @@
 // Game
 namespace Game {
 	namespace {
-		// The lessons on the ship are over from 9000 on.
+		// The client's steps: the tutorial below 3000, which only the server ends, then the lessons on the ship,
+		// which it counts itself up to 9000 (0x5187e0).
+		constexpr uint32_t tutorialDone = 3000;
 		constexpr uint32_t lessonsDone = 9500;
 	}
 
@@ -29,12 +31,12 @@ namespace Game {
 		account.defaultDeckPveId = 1;
 		account.defaultDeckPvpId = 1;
 		account.newPlayerInventory = 1;
-		account.newPlayerProgress = lessonsDone;
 		account.grantAllAccess = true; // The full game, not the trial
 		account.grantOnlineAccess = true;
 
 		user.ResetSquads();
 		if (Config::GetBool(CONFIG_TEST_EVERYTHING_UNLOCKED)) {
+			account.newPlayerProgress = lessonsDone;
 			GiveEverything(user);
 		} else {
 			GiveStart(user);
@@ -42,16 +44,9 @@ namespace Game {
 	}
 
 	void NewPlayer::GiveStart(SporeNet::User& user) {
-		// The tutorial's end as Darkspin has it, from recordings of the original.
-		constexpr uint32_t tutorialExperience = 335;
-		constexpr uint32_t tutorialDNA = 100;
-		constexpr uint32_t electroClaws = 268;
-		constexpr uint16_t electroClawsLevel = 5;
-
 		auto& account = user.get_account();
-		account.xp = tutorialExperience;
+		account.newPlayerProgress = 0;
 		account.level = PlayerLevels::Of(account.xp);
-		account.dna = tutorialDNA;
 		account.unlockCatalysts = 3;
 		account.unlockFuelTanks = 2;
 		account.unlockPveDecks = 1;
@@ -59,7 +54,7 @@ namespace Game {
 		account.unlockInventoryIdentify = 180;
 		account.unlockEditorFlairSlots = 3;
 
-		// Two heroes are given, and the third is the player's choice.
+		// Two heroes are given. The third is the player's choice, after the tutorial.
 		const auto& templates = SporeNet::Get().GetTemplateDatabase();
 		account.creatureRewards = 3;
 		uint8_t place = 0;
@@ -68,6 +63,28 @@ namespace Game {
 				user.get_squads().front()->SetCreatureId(place++, user.UnlockCreature(hero->GetNoun()));
 			}
 		}
+	}
+
+	bool NewPlayer::IsInTutorial(const SporeNet::User& user) {
+		return user.get_account().newPlayerProgress < tutorialDone;
+	}
+
+	void NewPlayer::FinishTutorial(SporeNet::User& user) {
+		// As Darkspin has it, from recordings of the original.
+		constexpr uint32_t tutorialExperience = 335;
+		constexpr uint32_t tutorialDNA = 100;
+		constexpr uint32_t electroClaws = 268;
+		constexpr uint16_t electroClawsLevel = 5;
+
+		if (!IsInTutorial(user)) {
+			return;
+		}
+		auto& account = user.get_account();
+		account.tutorialCompleted = true;
+		account.newPlayerProgress = tutorialDone;
+		account.xp = std::max(account.xp, tutorialExperience);
+		account.level = PlayerLevels::Of(account.xp);
+		account.dna = std::max(account.dna, tutorialDNA);
 
 		SporeNet::Part claws(electroClaws);
 		claws.SetLevel(electroClawsLevel);

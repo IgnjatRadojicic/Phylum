@@ -12,6 +12,7 @@
 #include "levellayout.h"
 #include "lua.h"
 #include "modifiersystem.h"
+#include "newplayer.h"
 #include "object.h"
 #include "objectives.h"
 
@@ -45,7 +46,11 @@ namespace Game {
 		if (mResultsAt && mGame.GetTime() >= *mResultsAt) {
 			mResultsAt.reset();
 			mIsOver = true;
-			ShowResults();
+			if (mGame.IsTutorial()) {
+				EndTutorial();
+			} else {
+				ShowResults();
+			}
 		}
 	}
 
@@ -88,6 +93,16 @@ namespace Game {
 
 	bool MissionEnd::HasBegun() const {
 		return mResultsAt || mIsOver;
+	}
+
+	void MissionEnd::EndTutorial() {
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			const auto& user = player->GetUser();
+			NewPlayer::FinishTutorial(*user);
+			user->Save();
+			mGame.GetLua().Trace(std::format("TUTORIAL complete player={} level={}", player->GetId(), user->get_account().level));
+		}
+		mGame.SendTutorialEnd();
 	}
 
 	void MissionEnd::ShowResults() {

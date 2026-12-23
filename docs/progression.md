@@ -16,9 +16,38 @@
 
 ## A new player
 
-`NewPlayer` gives an account what Darkspin's players have after the tutorial, which it took from recordings: 335
-experience (level 3), 100 DNA, Blitz and Sage, one hero to choose, the Electro Claws, three open
-crystal places and a bag for 180 items. Everything else is bought on the ship. `TEST_EVERYTHING_UNLOCKED` in the server config gives new accounts everything instead.
+A new account has Blitz and Sage, one hero to choose, three open crystal places, a bag for 180 items, and the
+tutorial before it (`NewPlayer`). Everything else is bought on the ship. `TEST_EVERYTHING_UNLOCKED` in the server
+config gives new accounts everything instead, and no tutorial.
+
+The client goes by the account's `new_player_progress`:
+
+| Progress | What | Who sets it |
+|---|---|---|
+| 0 | The prologue on the ship | the server |
+| 1000, 2000 | The tutorial | the client (0x52d2e2, 0x5174b9) |
+| 3000 | The tutorial is over; the lessons on the ship begin | the server |
+| 4000 to 9000 | The lessons, one room after the other | the client. It keeps 4000 and 5000 to itself (0x5187e0) |
+
+## The tutorial
+
+Level 0, `Darkspore_Tutorial_cryos_1`. Unlike all others, its enemies and capsules stand where its designers put
+them (`EnemySpawner::SpawnPlaced`, `OrbDrops::Place`).
+
+- It begins with Blitz and the basic attack. Triggers in the level open the rest with the scripts below:
+  `nTutorial_IntroAbilitySecond` two abilities, `nTutorial_IntroSecondCreatureUnlock` Sage. The field that locks
+  heroes is number 22 of the player's record.
+- The client asks for it with the game attribute `GameType` 1, not with a difficulty. There is no squad page: after
+  status 4 it waits for GamePrepareForStart.
+- The arena behind the teleporter has no captain. Its last wave wins the level (`LevelEncounters::WinLevel`).
+- "Return to ship" ends it without a results page: TutorialGameMsgs `0` with the account's experience makes the client
+  fade out, and Blaze's NotifyGameStateChange to post-game makes it leave the game (Darkspin's finding).
+- It is worth what Darkspin took from recordings: 335 experience (level 3), 100 DNA and the Electro Claws.
+
+## A squad with an empty place
+
+The client's hero bar draws all three places of the squad and crashes on one without a hero (0x41f950). An empty place
+gets the looks of the squad's first hero (`Player::FillEmptyPlaces`), and field 22 of the player's record keeps it shut.
 
 ## What the first levels open
 
@@ -36,7 +65,3 @@ client runs the other half by itself: HELIX and the message.
 - `FeatureLocks` holds what is open. A level already won has opened its part, so only `chain_progression` is saved.
 - A boss's trigger that names a script leaves its horde to it (`nGameDirector.ActivateHordeSpawn`), after the message.
 - The development command `unlock` opens everything in the running level.
-
-## Not done
-
-- The tutorial itself.

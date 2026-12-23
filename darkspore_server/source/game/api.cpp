@@ -1138,6 +1138,7 @@ namespace Game {
 				if (newPlayerProgress != 0) {
 					std::cout << "Old progress: " << account.newPlayerProgress << ", New: " << newPlayerProgress << std::endl;
 					account.newPlayerProgress = newPlayerProgress;
+					user->Save();
 				}
 
 				account.Write(docAccount);

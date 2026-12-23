@@ -4,6 +4,7 @@
 #include "dropsource.h"
 #include "dropthrower.h"
 #include "instance.h"
+#include "level.h"
 #include "lua.h"
 #include "objectmanager.h"
 #include "player.h"
@@ -81,6 +82,19 @@ namespace Game {
 
 	void OrbDrops::HeroDied() {
 		mResurrectOrbs.HeroDied(mGame.GetTime());
+	}
+
+	void OrbDrops::Place(const Level& level) {
+		for (const auto& marker : level.GetMarkers()) {
+			const bool isHealth = marker->GetNoun() == utils::hash_id("HealthOrbPlaced.Noun");
+			if (!isHealth && marker->GetNoun() != utils::hash_id("ManaOrbPlaced.Noun")) {
+				continue;
+			}
+			if (const auto orb = mGame.GetObjectManager().Create(marker)) {
+				mOrbs.push_back({ orb->GetId(), isHealth ? OrbKind::Health : OrbKind::Mana, 0,
+					LevelTrigger(DropSource::TouchArea(*orb), marker->GetPosition(), 0.f) });
+			}
+		}
 	}
 
 	void OrbDrops::Update() {

@@ -1,0 +1,39 @@
+
+#ifndef _BLAZE_ONLINECLIENTS_HEADER
+#define _BLAZE_ONLINECLIENTS_HEADER
+
+// Include
+#include "functions.h"
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
+
+// Blaze
+namespace Blaze {
+	class Client;
+
+	// OnlineClients
+	// The connections of the players who are logged in, so that a running game can tell a player something
+	// without being asked. Clients live and write on the network's thread only; a game calls from its own.
+	class OnlineClients {
+		public:
+			static OnlineClients& Instance();
+
+			void Add(int64_t userId, Client& client);
+			void Remove(const Client& client);
+
+			// Nothing for a player who is not there.
+			void Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command);
+
+		private:
+			Client* Find(int64_t userId);
+
+		private:
+			std::mutex mMutex;
+			std::map<int64_t, Client*> mClients;
+	};
+}
+
+#endif

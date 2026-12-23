@@ -1,0 +1,56 @@
+
+// Include
+#include "onlineclients.h"
+#include "client.h"
+
+#include <boost/asio/post.hpp>
+
+#include <exception>
+#include <iostream>
+#include <utility>
+
+// Blaze
+namespace Blaze {
+	OnlineClients& OnlineClients::Instance() {
+		static OnlineClients clients;
+		return clients;
+	}
+
+	void OnlineClients::Add(int64_t userId, Client& client) {
+		std::scoped_lock lock(mMutex);
+		mClients[userId] = &client;
+	}
+
+	void OnlineClients::Remove(const Client& client) {
+		std::scoped_lock lock(mMutex);
+		std::erase_if(mClients, [&](const auto& entry) { return entry.second == &client; });
+	}
+
+	void OnlineClients::Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command) {
+		std::scoped_lock lock(mMutex);
+		const auto found = mClients.find(userId);
+		if (found == mClients.end()) {
+			return;
+		}
+		boost::asio::post(found->second->get_io_service(), [this, userId, packet = std::move(packet), component, command] {
+			// It may have gone in the meantime. From here on it cannot: it ends on this thread.
+			const auto client = Find(userId);
+			if (!client) {
+				return;
+			}
+			try {
+				client->notify(*packet, component, command);
+				client->flush();
+			} catch (const std::exception& error) {
+				// Its own read finds the broken connection, and ends it.
+				std::cout << "Could not notify user " << userId << ": " << error.what() << std::endl;
+			}
+		});
+	}
+
+	Client* OnlineClients::Find(int64_t userId) {
+		std::scoped_lock lock(mMutex);
+		const auto found = mClients.find(userId);
+		return found != mClients.end() ? found->second : nullptr;
+	}
+}

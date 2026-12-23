@@ -1,5 +1,6 @@
 // Include
 #include "enemyspawner.h"
+#include "campaign.h"
 #include "directortuning.h"
 #include "instance.h"
 #include "level.h"
@@ -50,6 +51,9 @@ namespace {
 	// The levels are played in fours, and the last of each has the planet's boss. That is Darkspin's
 	// reading; the pools of captains (the level's) and bosses (the planet's) are the game's.
 	EnemySpawner::Leader LeaderOf(const Level& level, uint32_t difficulty) {
+		if (difficulty == Campaign::tutorial) {
+			return {}; // Its arena ends with a horde (footage)
+		}
 		constexpr uint32_t levelsPerWorld = 4;
 		const bool isCaptain = difficulty % levelsPerWorld != 0;
 		const auto kinds = KindsAt(isCaptain ? level.GetConfig().GetCaptains() : level.GetPlanetConfig().GetBosses(), difficulty);
@@ -78,8 +82,10 @@ namespace Game {
 
 	void EnemySpawner::Load(const Level& level, uint32_t difficulty, bool isFirstTime, uint32_t seed) {
 		mRandom.seed(seed);
-		mDifficulty = difficulty;
 		mLeader = LeaderOf(level, difficulty);
+		// The game's lists begin with the first level, the tutorial's own too.
+		difficulty = std::max(difficulty, Campaign::tutorial + 1);
+		mDifficulty = difficulty;
 
 		const auto firstTime = PoolAt(level.GetFirstTimeConfig(), difficulty);
 		if (isFirstTime && !firstTime.minions.empty()) {
@@ -134,6 +140,18 @@ namespace Game {
 			for (const auto& point : mPoints.Take(hero->GetPosition(), DirectorTuning::DirectorSpawnRadius)) {
 				const bool isSpike = point.kind == SpawnPoints::Kind::Spike;
 				Spawn(isSpike ? mDirector.Spike(point.section, IsSquadDoingWell()) : mDirector.Wanderers(point.section), point.position);
+			}
+		}
+	}
+
+	void EnemySpawner::SpawnPlaced(const Level& level) {
+		for (const auto& marker : level.GetMarkers()) {
+			if (!ClassOf(marker->GetNoun())) {
+				continue;
+			}
+			const auto facing = glm::angleAxis(glm::radians(marker->GetRotation().z), glm::vec3(0, 0, 1));
+			if (const auto enemy = mGame.SpawnCreature(marker->GetNoun(), marker->GetPosition(), facing)) {
+				mSpawned.push_back(enemy->GetId());
 			}
 		}
 	}

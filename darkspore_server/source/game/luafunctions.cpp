@@ -2523,6 +2523,11 @@ namespace Game {
 				player->UnlockNextAbility();
 			}
 		};
+		nPlayer["UnlockSecondCreature"] = [playerAt](uint32_t playerId) {
+			if (const auto player = playerAt(playerId)) {
+				player->UnlockSecondHero();
+			}
+		};
 		nPlayer["UnlockOverdrive"] = [playerAt](uint32_t playerId) {
 			if (const auto player = playerAt(playerId)) {
 				player->UnlockOverdrive();

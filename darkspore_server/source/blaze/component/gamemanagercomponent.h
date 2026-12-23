@@ -33,6 +33,8 @@ namespace Blaze {
 			static void NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason);
 			static void NotifyPlatformHostInitialized(Request& request, uint64_t gameId);
 			static void NotifyGameStateChange(Request& request, uint64_t gameId, GameState gameState);
+			// From anywhere, not as part of an answer.
+			static void NotifyGameStateChange(int64_t userId, uint64_t gameId, GameState gameState);
 			static void NotifyGameReset(Request& request, ReplicatedGameData& gameData);
 			static void NotifyGameSessionUpdated(Request& request, uint32_t gameId);
 			static void NotifyGamePlayerStateChange(Request& request, uint32_t gameId, uint32_t personaId, PlayerState playerState);

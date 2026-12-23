@@ -6,6 +6,7 @@
 
 #include "blaze/client.h"
 #include "blaze/functions.h"
+#include "blaze/onlineclients.h"
 #include "game/campaign.h"
 #include "game/gamemanager.h"
 #include "sporenet/instance.h"
@@ -912,6 +913,14 @@ namespace Blaze {
 		request.notify(packet, Id, PacketID::NotifyGameStateChange);
 	}
 
+	void GameManagerComponent::NotifyGameStateChange(int64_t userId, uint64_t gameId, GameState gameState) {
+		const auto packet = std::make_shared<TDF::Packet>();
+		packet->put_integer("GID", gameId);
+		packet->put_integer("GSTA", gameState);
+
+		OnlineClients::Instance().Notify(userId, packet, Id, PacketID::NotifyGameStateChange);
+	}
+
 	void GameManagerComponent::NotifyGameReset(Request& request, ReplicatedGameData& gameData) {
 		const auto& user = request.get_user();
 		if (!user) {
@@ -1232,7 +1241,9 @@ namespace Blaze {
 		}
 
 		// Game settings etc
-		auto levelId = utils::to_number<uint32_t>(gameInfo.attributes["SelectedDifficulty"]);
+		// The client asks for the tutorial by the kind of game, and names the first level with it.
+		const auto gameType = utils::to_number<GameType>(gameInfo.attributes["GameType"]);
+		const auto levelId = gameType == GameType::Tutorial ? Game::Campaign::tutorial : utils::to_number<uint32_t>(gameInfo.attributes["SelectedDifficulty"]);
 
 		auto& chainData = game->GetChainData();
 		game->CreateWorld();

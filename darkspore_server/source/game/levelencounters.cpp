@@ -167,11 +167,15 @@ namespace Game {
 
 			case HordeWaves::Step::Complete: {
 				// A captain's horde is over with the captain, who announces it.
-				const auto deathEvent = horde.captainAt ? std::string() : horde.deathEvent;
+				const auto deathEvent = horde.captainAt || horde.isFinale ? std::string() : horde.deathEvent;
+				const auto finale = horde.isFinale ? std::optional(BossFight { 0, false, horde.deathEvent }) : std::nullopt;
 				mHordes.erase(mHordes.begin() + (&horde - mHordes.data()));
 				mGame.GetLua().Trace("HORDE complete");
 				Tell(ClientEventID::HordeDefeated);
 				mEvents.Announce(deathEvent);
+				if (finale) {
+					WinLevel(*finale);
+				}
 				break;
 			}
 
@@ -184,16 +188,18 @@ namespace Game {
 	// points around the boss listen to the same event, and a captain comes with the last wave from them.
 	void LevelEncounters::StartBossFight(const glm::vec3& position, const SpawnTriggerData& data) {
 		const auto& leader = mSpawner.GetLeader();
-		if (!leader.isCaptain) {
+		if (leader.noun != 0 && !leader.isCaptain) {
 			BringBoss(position, data.deathEvent);
 			mEvents.Announce(data.trigger.onEnterEvent);
 			return;
 		}
 		const auto waves = DirectorTuning::HordeWaveCount(mGame.GetChainData().GetLevelIndex());
+		const auto captainAt = leader.noun != 0 ? std::optional(position) : std::nullopt;
 		mHordes.push_back({
-			.waves = HordeWaves(waves), .budget = DirectorTuning::HordeWaveChallenge, .captainAt = position, .deathEvent = data.deathEvent
+			.waves = HordeWaves(waves), .budget = DirectorTuning::HordeWaveChallenge, .captainAt = captainAt,
+			.isFinale = !captainAt, .deathEvent = data.deathEvent
 		});
-		mGame.GetLua().Trace(std::format("HORDE started waves={} captain=true", waves));
+		mGame.GetLua().Trace(std::format("HORDE started waves={} captain={}", waves, captainAt.has_value()));
 		mEvents.Announce(data.trigger.onEnterEvent);
 	}
 
@@ -240,6 +246,10 @@ namespace Game {
 		}
 		const auto fight = *mBossFight;
 		mBossFight.reset();
+		WinLevel(fight);
+	}
+
+	void LevelEncounters::WinLevel(const BossFight& fight) {
 		mIsBossDead = true;
 		mGame.GetLua().Trace(std::format("BOSS complete object={}", fight.boss));
 

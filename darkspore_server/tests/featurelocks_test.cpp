@@ -46,3 +46,26 @@ TEST_CASE("A locked Overdrive cannot start, and opens full") {
 	overdrive.Unlock();
 	CHECK(overdrive.CanStart());
 }
+
+TEST_CASE("The tutorial begins with one hero and its basic attack") {
+	auto locks = FeatureLocks::InTutorial();
+	CHECK(locks.IsAbilityOpen(0, 0));
+	CHECK_FALSE(locks.IsAbilityOpen(1, 0));
+	CHECK(locks.GetOpenHeroes() == 1);
+	CHECK(locks.AreCrystalsLocked());
+
+	locks.UnlockNextAbility();
+	locks.UnlockNextAbility();
+	CHECK(locks.GetOpenAbilities() == FeatureLocks::After(0).GetOpenAbilities());
+
+	locks.UnlockSecondHero();
+	CHECK(locks.GetOpenHeroes() == 2);
+}
+
+TEST_CASE("After the tutorial the whole squad is open") {
+	auto locks = FeatureLocks::After(0);
+	const auto heroes = locks.GetOpenHeroes();
+	CHECK(heroes >= 3);
+	locks.UnlockSecondHero();
+	CHECK(locks.GetOpenHeroes() == heroes);
+}

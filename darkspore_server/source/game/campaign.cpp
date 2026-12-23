@@ -11,7 +11,7 @@
 // Game
 namespace Game {
 	Campaign::Campaign(std::vector<CampaignLevel> levels) : mLevels(std::move(levels)) {
-		mLevels.insert(mLevels.begin(), CampaignLevel { .name = "Darkspore_Tutorial_cryos_1_v2" });
+		mLevels.insert(mLevels.begin(), CampaignLevel { .name = "Darkspore_Tutorial_cryos_1" });
 	}
 
 	const Campaign& Campaign::Instance() {

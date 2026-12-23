@@ -2,6 +2,8 @@
 // Include
 #include "featurelocks.h"
 
+#include <algorithm>
+
 // Game
 namespace Game {
 	namespace {
@@ -26,6 +28,14 @@ namespace Game {
 		return locks;
 	}
 
+	FeatureLocks FeatureLocks::InTutorial() {
+		FeatureLocks locks;
+		locks.mOpenAbilities = 1;
+		locks.mOpenHeroes = 1;
+		locks.mAreCrystalsLocked = true;
+		return locks;
+	}
+
 	bool FeatureLocks::IsOverdriveLockedAfter(uint32_t levelsWon) {
 		return levelsWon < overdriveLevel;
 	}
@@ -38,6 +48,10 @@ namespace Game {
 
 	void FeatureLocks::UnlockCrystals() {
 		mAreCrystalsLocked = false;
+	}
+
+	void FeatureLocks::UnlockSecondHero() {
+		mOpenHeroes = std::max(mOpenHeroes, 2u);
 	}
 
 	bool FeatureLocks::IsAbilityOpen(uint32_t place, uint32_t heroInSquad) const {

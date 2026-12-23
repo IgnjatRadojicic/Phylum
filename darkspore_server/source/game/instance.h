@@ -23,6 +23,7 @@
 #include <memory>
 #include <functional>
 
+#include "campaign.h"
 #include "cashout.h"
 #include "castpursuit.h"
 #include "chainrun.h"
@@ -198,6 +199,8 @@ namespace Game {
 
 			auto& GetChainData() { return mChainData; }
 			const auto& GetChainData() const { return mChainData; }
+			bool IsTutorial() const { return mChainData.GetLevelIndex() == Campaign::tutorial; }
+			Blaze::GameType GetGameType() const { return IsTutorial() ? Blaze::GameType::Tutorial : Blaze::GameType::Chain; }
 
 			auto& GetStateData() { return mStateData; }
 			const auto& GetStateData() const { return mStateData; }
@@ -258,6 +261,8 @@ namespace Game {
 			void SendTeleport(const ObjectPtr& object);
 			// The boss's health bar and the calls on the screen.
 			void SendMissionResults();
+			// The tutorial has no results: the client fades out with the experience it is told, and leaves the game.
+			void SendTutorialEnd();
 			void SendDirectorState(const RakNet::cAIDirector& director);
 			// While an object's moves are held, MoveObject still updates the server's state for it
 			// but sends the clients nothing. For a move that another replaces in the same tick: a

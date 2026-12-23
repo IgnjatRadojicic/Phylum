@@ -21,6 +21,7 @@
 #include "config.h"
 #include "testenemyring.h"
 
+#include "blaze/component/gamemanagercomponent.h"
 #include "raknet/server.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
@@ -165,7 +166,7 @@ namespace Game {
 		}
 		const auto testSeed = Config::GetU32(CONFIG_TEST_LAYOUT_SEED);
 		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? LevelLayout::RollSeed() : testSeed);
-		std::cout << "Level layout seed: " << mChainData.GetLayoutSeed() << std::endl;
+		std::cout << "Level " << index << " " << mChainData.GetName() << ", layout seed: " << mChainData.GetLayoutSeed() << std::endl;
 		return true;
 	}
 
@@ -574,6 +575,8 @@ namespace Game {
 			std::string levelName = mChainData.GetName().data();
 
 			CreateLevelObjects();
+			mEnemySpawner->SpawnPlaced(mLevel);
+			mOrbDrops->Place(mLevel);
 			mEncounters->Load(mLevel);
 
 			StartObjectives();
@@ -816,6 +819,15 @@ namespace Game {
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectivesComplete(client);
 			mServer->ShowMissionResults(client);
+		}
+	}
+
+	void Instance::SendTutorialEnd() {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			if (const auto& user = client->GetUser()) {
+				mServer->SendTutorialComplete(client, user->get_account().xp);
+				Blaze::GameManagerComponent::NotifyGameStateChange(user->get_id(), GetId(), Blaze::GameState::PostGame);
+			}
 		}
 	}
 
