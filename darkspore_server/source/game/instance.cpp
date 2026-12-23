@@ -1579,7 +1579,9 @@ namespace Game {
 			return;
 		}
 
-		if (object->IsPlayerControlled()) {
+		// Heroes and their summons; every enemy's would drown the rest.
+		const auto owner = object->GetOwnerObject();
+		if (object->IsPlayerControlled() || (owner && owner->IsPlayerControlled())) {
 			mLua->Trace("ANIM object=" + std::to_string(object->GetId()) + " state=" + std::to_string(state) +
 				" overlay=" + std::to_string(overlay) + " scale=" + std::to_string(scale));
 		}
