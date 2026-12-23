@@ -19,7 +19,7 @@ Sending teleports instead pins the shot at the hero. Every new object starts wit
 
 | Call | Arguments | Gives back |
 | --- | --- | --- |
-| `nThread.WaitForProjectile` | agent, projectile, parameters, target, validator | hit id, hit ground, x, y, z, range left |
+| `nThread.WaitForProjectile` | agent, projectile, parameters, target, validator | hit id, whether it hit anything (a creature or the ground), x, y, z, range left |
 | `nThread.WaitForLobbedProjectile` | agent, projectile, x, y, z, height, flight time, speed, strikes ground only, bounces, restitution, stop bounce on creatures | x, y, z, and a fourth value we do not send |
 | `nThread.CreateThreadForObject` | object, function, arguments | nothing |
 | `nGameObject.GetCenterPoint` | object | x, y, z |

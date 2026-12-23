@@ -35,7 +35,7 @@ namespace {
 			nThread.Create(projectile, function()
 				local remaining = range
 				repeat
-					local hit, hitGround, x, y, z, left = nThread.WaitForProjectile(agent, projectile, {
+					local hit, hasHit, x, y, z, left = nThread.WaitForProjectile(agent, projectile, {
 						mDirection = { 1, 0, 0 },
 						mSpeed = speed,
 						mRange = remaining,
@@ -43,6 +43,10 @@ namespace {
 					})
 					if hit ~= kObjIDNone then
 						hits[#hits + 1] = hit
+					end
+					-- The thorn rings go by this alone: a creature counts, the end of the range does not.
+					if hasHit ~= (hit ~= kObjIDNone or left > 0) then
+						hits.wrongAnswer = true
 					end
 					remaining = left
 				until hit == kObjIDNone or not piercing
@@ -338,7 +342,7 @@ namespace Game {
 				actual.push_back(hits.get<uint32_t>(index));
 			}
 
-			const bool finished = hits.get_or("done", false);
+			const bool finished = hits.get_or("done", false) && !hits.get_or("wrongAnswer", false);
 			report << "FLIGHT " << shot.name << (finished && actual == expected ? " good" : " wrong")
 				<< " ticks=" << ticks << " finished=" << finished << " stoppedAtX=" << projectile->GetPosition().x << " hits=";
 			for (uint32_t id : actual) {

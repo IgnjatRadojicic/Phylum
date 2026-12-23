@@ -1842,7 +1842,7 @@ namespace {
 		-- Scripts give the agent first and read the position as three numbers
 		nThread.EngineWaitForProjectile = nThread.WaitForProjectile
 		function nThread.WaitForProjectile(agent, projectile, parameters, target, validator)
-			local hitId, hitGround, position, remaining = nThread.EngineWaitForProjectile(agent, projectile, parameters, target, validator)
+			local hitId, hasHit, position, remaining = nThread.EngineWaitForProjectile(agent, projectile, parameters, target, validator)
 			-- With no such shot the client only yields (0xa0fbe0): the boss's twin laser asks for its beams
 			-- again after they are gone.
 			if not position then
@@ -1851,7 +1851,7 @@ namespace {
 			if hitId == 0 then
 				hitId = kObjIDNone
 			end
-			return hitId, hitGround, position.x, position.y, position.z, remaining
+			return hitId, hasHit, position.x, position.y, position.z, remaining
 		end
 
 		-- Scripts read where the shot landed as three numbers

@@ -2196,11 +2196,12 @@ namespace Game {
 				}
 
 				// Scripts take one result at a time: the creature hit or 0, whether the shot hit
-				// the ground, where it is, and how much range it has left.
+				// anything at all (a creature or the ground) before its range ran out, where it is, and
+				// how much range it has left (0xa08a50).
 				thread->set_resume_condition([this, chooseTarget, &objectManager, id = projectile->GetId(), position = projectile->GetPosition(), range = parameters.mRange](lua_State* L, sol::variadic_results& results) {
-					const auto finish = [&](uint32_t hitId, bool hitGround, const glm::vec3& at, float remaining) {
+					const auto finish = [&](uint32_t hitId, bool hasHit, const glm::vec3& at, float remaining) {
 						results.push_back({ L, sol::in_place, hitId });
-						results.push_back({ L, sol::in_place, hitGround });
+						results.push_back({ L, sol::in_place, hasHit });
 						results.push_back({ L, sol::in_place, at });
 						results.push_back({ L, sol::in_place, std::max(remaining, 0.f) });
 						return true;
@@ -2216,7 +2217,7 @@ namespace Game {
 
 					Game::SweepHit hit;
 					if (locomotionData->TakeProjectileHit(hit)) {
-						return finish(hit.id, false, hit.position, remaining);
+						return finish(hit.id, true, hit.position, remaining);
 					}
 
 					if (locomotionData->HasCollided()) {

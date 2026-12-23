@@ -220,7 +220,7 @@ namespace Game {
 					error("projectile loop never ended")
 				end
 				if projectileWaits == 1 then
-					return 2, false, { x = 1, y = 0, z = 0 }, 5
+					return 2, true, { x = 1, y = 0, z = 0 }, 5
 				end
 				return 0, false, { x = 2, y = 0, z = 0 }, 0
 			end
