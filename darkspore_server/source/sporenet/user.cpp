@@ -245,186 +245,24 @@ namespace SporeNet {
 	}
 
 	void User::ResetSquads() {
+		constexpr uint32_t count = 3;
 		mSquads.clear();
-
-		auto& squad1 = mSquads.emplace_back(std::make_shared<Squad>());
-		squad1->Reset(1);
-
-		auto& squad2 = mSquads.emplace_back(std::make_shared<Squad>());
-		squad2->Reset(2);
-
-		auto& squad3 = mSquads.emplace_back(std::make_shared<Squad>());
-		squad3->Reset(3);
-	}
-
-	void User::UpdateSquad(uint32_t slot, const std::string& creatureStringList, bool pvp) {
-		auto squad = GetSquadById(slot);
-		if (!squad) {
-			// Squad doesn't exist.
-			return;
-		}
-
-		auto creatureIds = utils::explode_string(creatureStringList, ',');
-
-		uint8_t creatureIndex = 0;
-		for (const auto& idString : creatureIds) {
-			auto id = utils::to_number<uint32_t>(idString);
-			if (id == 0) {
-				continue;
-			}
-
-			auto creature = mCreatures.Get(id);
-			if (creature) {
-				squad->SetCreatureId(creatureIndex++, creature->GetId());
-			}
-			/*
-			else {
-				auto templateCreature = SporeNet::Get().GetTemplateDatabase().Get(id);
-				if (templateCreature) {
-
-				}
-			}
-			*/
+		for (uint32_t id = 1; id <= count; ++id) {
+			mSquads.push_back(std::make_shared<Squad>(id));
 		}
 	}
 
-	bool User::UnlockUpgrade(uint32_t unlockId) {
-		constexpr std::array<uint32_t, 64> unlockCost {
-			0,
-
-			// Catalysts
-			2000, 6000, 16000,
-			30000, 80000, 150000,
-
-			// Catalyst diagonal bonus
-			300000,
-
-			// Stats
-			200, 350, 500,
-			700, 900, 1200,
-			1600, 4000, 8000,
-			13000, 19000, 29000,
-			42000, 57000, 76000,
-			100000, 160000, 250000,
-			
-			// Inventory
-			5000, 25000, 50000,
-			100000, 200000, 400000,
-			1000000, 2500000, 5000000,
-			10000000,
-
-			// PVE Squads
-			500, 4000,
-
-			// PVP Unlock
-			0,
-
-			// Nothing
-			0, 0, 0,
-
-			// Ship fuel tanks
-			400, 1200, 4000,
-
-			// Nothing
-			0,
-
-			// Editor detail slots
-			1000, 5000, 10000,
-
-			// Inventory (again)
-			200, 600, 1200,
-			20000000
-		};
-
-		if (unlockId >= unlockCost.size()) {
-			return false;
+	void User::SetSquads(std::span<const uint32_t> heroIds, uint32_t activeSquad) {
+		size_t place = 0;
+		for (const auto& squad : mSquads) {
+			for (uint8_t index = 0; index < Squad::places && place < heroIds.size(); ++index, ++place) {
+				const auto heroId = heroIds[place];
+				squad->SetCreatureId(index, mCreatures.Get(heroId) ? heroId : 0);
+			}
 		}
-
-		const auto cost = unlockCost[unlockId];
-		if (cost > mAccount.dna) {
-			return false;
+		if (GetSquadById(activeSquad)) {
+			mAccount.defaultDeckPveId = activeSquad;
 		}
-
-		mAccount.dna -= cost;
-		switch (unlockId) {
-			// Catalysts
-			case 1: case 2: case 3:
-			case 4: case 5: case 6: {
-				mAccount.unlockCatalysts = unlockId - 1 + 4;
-				break;
-			}
-
-			// Catalyst diagonal bonus
-			case 7: {
-				mAccount.unlockDiagonalCatalysts = 1;
-				break;
-			}
-			
-			// Stats
-			case 8: case 9: case 10:
-			case 11: case 12: case 13:
-			case 14: case 15: case 16:
-			case 17: case 18: case 19:
-			case 20: case 21: case 22:
-			case 23: case 24: case 25: {
-				mAccount.unlockStats = unlockId - 8 + 1;
-				break;
-			}
-
-			// Inventory
-			case 26: case 27: case 28:
-			case 29: case 30: case 31:
-			case 32: case 33: case 34:
-			case 35: {
-				mAccount.unlockInventory = unlockId - 26 + 4;
-				mAccount.unlockInventoryIdentify = 180 + 30 * mAccount.unlockInventory;
-				break;
-			}
-
-			// PVE Squads
-			case 36: case 37: {
-				// TODO: make squads solution better
-				mAccount.unlockPveDecks = unlockId - 36 + 2;
-				// mSquads.Create();
-				break;
-			}
-
-			// PVP Unlock
-			case 38: {
-				mAccount.unlockPvpDecks = 1;
-				break;
-			}
-
-			// Ship engine
-			case 42: case 43: case 44: {
-				mAccount.unlockFuelTanks = unlockId - 42 + 3;
-				break;
-			}
-
-			// Editor detail slots
-			case 46: case 47: case 48: {
-				mAccount.unlockEditorFlairSlots = unlockId - 46 + 4;
-				break;
-			}
-
-			// Inventory (again)
-			case 49: case 50: case 51: {
-				mAccount.unlockInventory = unlockId - 49 + 1;
-				mAccount.unlockInventoryIdentify = 180 + 30 * mAccount.unlockInventory;
-				break;
-			}
-
-			case 52: {
-				mAccount.unlockInventory = unlockId - 52 + 14;
-				mAccount.unlockInventoryIdentify = 180 + 30 * mAccount.unlockInventory;
-				break;
-			}
-
-			default:
-				break;
-		}
-
-		return true;
 	}
 
 	void User::AddPart(Part part) {
@@ -574,33 +412,29 @@ namespace SporeNet {
 
 	void User::WriteSquadsAPI(pugi::xml_node& node) const {
 		// Also known as "decks" internally
-		auto squadsNode = node.append_child("decks");
+		auto decks = node.append_child("decks");
 		for (const auto& squad : mSquads) {
-			if (!squad) {
-				continue;
-			}
+			const auto id = squad->GetId();
+			auto deck = decks.append_child("deck");
+			utils::xml_add_text_node(deck, "name", "Squad " + std::to_string(id));
+			utils::xml_add_text_node(deck, "category", "pve");
+			utils::xml_add_text_node(deck, "id", id);
+			utils::xml_add_text_node(deck, "slot", id);
+			utils::xml_add_text_node(deck, "locked", squad->IsLocked(mAccount.unlockPveDecks) ? 1 : 0);
 
-			auto squadNode = squadsNode.append_child("deck");
-			utils::xml_add_text_node(squadNode, "name", squad->GetName());
-			utils::xml_add_text_node(squadNode, "category", squad->GetCategory());
-			utils::xml_add_text_node(squadNode, "id", squad->GetId());
-			utils::xml_add_text_node(squadNode, "slot", squad->GetSlot());
-			utils::xml_add_text_node(squadNode, "locked", squad->IsLocked() ? 1 : 0);
-			
-			auto creaturesNode = squadNode.append_child("creatures");
-			for (uint32_t creatureId : squad->GetCreatureIds()) {
-				const auto& creature = mCreatures.Get(creatureId);
-				if (!creature) {
-					continue;
+			// The client fills the places in order, so an empty one needs a node too.
+			auto heroes = deck.append_child("creatures");
+			for (const auto heroId : squad->GetCreatureIds()) {
+				const auto hero = mCreatures.Get(heroId);
+				auto heroNode = heroes.append_child("creature");
+				utils::xml_add_text_node(heroNode, "id", hero ? hero->GetId() : 0);
+				utils::xml_add_text_node(heroNode, "noun_id", hero ? hero->GetNoun() : 0);
+				if (hero) {
+					utils::xml_add_text_node(heroNode, "name", hero->GetName());
+					utils::xml_add_text_node(heroNode, "version", hero->GetVersion());
+					utils::xml_add_text_node(heroNode, "gear_score", hero->GetGearScore());
+					utils::xml_add_text_node(heroNode, "item_points", hero->GetItemPoints());
 				}
-
-				auto creatureNode = creaturesNode.append_child("creature");
-				utils::xml_add_text_node(creatureNode, "id", creature->GetId());
-				utils::xml_add_text_node(creatureNode, "name", creature->GetName());
-				utils::xml_add_text_node(creatureNode, "noun_id", creature->GetNoun());
-				utils::xml_add_text_node(creatureNode, "version", creature->GetVersion());
-				utils::xml_add_text_node(creatureNode, "gear_score", creature->GetGearScore());
-				utils::xml_add_text_node(creatureNode, "item_points", creature->GetItemPoints());
 			}
 		}
 	}

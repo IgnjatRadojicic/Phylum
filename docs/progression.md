@@ -15,7 +15,7 @@
 ## A new player
 
 `NewPlayer` gives an account what Darkspin's players have after the tutorial, which it took from recordings: 335
-experience (level 3), 100 DNA, Blitz and Sage, one hero to choose, and the Electro Claws. Everything else is bought on
+experience (level 3), 100 DNA, Blitz and Sage, one hero to choose, the Electro Claws, three open crystal places and a bag for 180 items. Everything else is bought on
 the ship. `TEST_EVERYTHING_UNLOCKED` in the server config gives new accounts everything instead.
 
 ## Not done

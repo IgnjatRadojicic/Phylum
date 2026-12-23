@@ -16,6 +16,7 @@
 #include "sporenet/creature.h"
 #include "sporenet/vendor.h"
 #include "sporenet/heropictures.h"
+#include "sporenet/shipupgrades.h"
 
 #include "utils/functions.h"
 #include "utils/json.h"
@@ -1061,7 +1062,7 @@ namespace Game {
 
 		auto& account = user->get_account();
 		SporeNet::Buyer buyer {
-			.dna = account.dna, .level = account.level, .chainProgression = account.chainProgression, .inventorySize = account.unlockInventoryIdentify
+			.dna = account.dna, .level = account.level, .chainProgression = account.chainProgression, .inventorySize = account.unlockInventory
 		};
 		const auto bought = SporeNet::Get().GetVendor().Trade(session.get_request().uri.parameter("transactions"), user->get_parts(), buyer);
 
@@ -1451,7 +1452,10 @@ namespace Game {
 		auto [document, docResponse] = create_xml_response();
 		if (user) {
 			auto unlockId = request.uri.parameter<uint32_t>("unlock_id");
-			success = user->UnlockUpgrade(unlockId);
+			success = SporeNet::ShipUpgrades::Buy(user->get_account(), unlockId);
+			if (success) {
+				user->Save();
+			}
 
 			user->get_account().Write(docResponse);
 		}
@@ -1666,6 +1670,7 @@ namespace Game {
 		if (user) {
 			auto templateId = request.uri.parameter<uint32_t>("template_id");
 			auto creatureId = user->UnlockCreature(templateId);
+			user->Save();
 
 			utils::xml_add_text_node(docResponse, "creature_id", creatureId);
 		} else {
@@ -1787,8 +1792,12 @@ version = 1
 		}
 
 		const auto& request = session.get_request();
-		user->UpdateSquad(request.uri.parameter<uint32_t>("pve_active_slot"), request.uri.parameter("pve_creatures"), false);
-		user->UpdateSquad(request.uri.parameter<uint32_t>("pvp_active_slot"), request.uri.parameter("pvp_creatures"), true);
+		std::vector<uint32_t> heroIds;
+		for (const auto& id : utils::explode_string(request.uri.parameter("pve_creatures"), ',')) {
+			heroIds.push_back(utils::to_number<uint32_t>(id));
+		}
+		user->SetSquads(heroIds, request.uri.parameter<uint32_t>("pve_active_slot"));
+		user->Save();
 
 		auto [document, docResponse] = create_xml_response();
 		add_common_keys(docResponse);

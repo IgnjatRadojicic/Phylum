@@ -49,6 +49,17 @@ One request holds everything, such as `p12;s7` (0x435820). `Vendor::Trade` does 
 | `b` | buy back | for the same DNA, until the next login |
 | `f` | make decoration | free; it then gives nothing and takes no room |
 
+## Upgrades
+
+`ShipUpgrades` has all 48 of `UnlocksTuning` (0x50 bytes each: number, the upgrade before it, price, level, rank, kind,
+value). The installer's parser gets this file wrong. An upgrade needs its level, its price and the one before it. The
+bag's value is the number of places, and the client takes it from `unlock_inventory`.
+
+## Squads
+
+`api.deck.updateDecks` comes when the player leaves the hero room, with all nine places of the three squads in one list
+and 0 for an empty one. In the answers an empty place needs a node too, as the client fills them in order.
+
 ## Not done
 
 - The other offers, which changed with time.

@@ -5,6 +5,8 @@
 // Include
 #include "predefined.h"
 
+#include "account.h"
+#include "creature.h"
 #include "part.h"
 #include "squad.h"
 #include "room.h"
@@ -16,6 +18,7 @@
 #include <cstdint>
 #include <string>
 #include <map>
+#include <span>
 #include <pugixml.hpp>
 
 // SporeNet
@@ -25,53 +28,6 @@ namespace SporeNet {
 		Friend = 1,
 		Creature = 2,
 		Upgrade = 3
-	};
-
-	// Account
-	struct Account {
-		bool tutorialCompleted = false;
-		bool grantAllAccess = false;
-		bool grantOnlineAccess = false;
-
-		int64_t id = 1;
-
-		uint32_t chainProgression = 0;
-		uint32_t creatureRewards = 0;
-
-		uint32_t currentGameId = 1;
-		uint32_t currentPlaygroupId = 1;
-
-		uint32_t defaultDeckPveId = 1;
-		uint32_t defaultDeckPvpId = 1;
-
-		uint32_t level = 1;
-		uint32_t xp = 0;
-		uint32_t dna = 0;
-		uint32_t avatarId = 0;
-
-		uint32_t newPlayerInventory = 0;
-		uint32_t newPlayerProgress = 0;
-
-		uint32_t cashoutBonusTime = 0;
-		uint32_t starLevel = 0;
-
-		uint32_t unlockCatalysts = 0;
-		uint32_t unlockDiagonalCatalysts = 0;
-		uint32_t unlockInventory = 0;
-		uint32_t unlockFuelTanks = 0;
-		uint32_t unlockPveDecks = 0;
-		uint32_t unlockPvpDecks = 0;
-		uint32_t unlockStats = 0;
-		uint32_t unlockInventoryIdentify = 0;
-		uint32_t unlockEditorFlairSlots = 0;
-
-		uint32_t upsell = 0;
-
-		uint32_t capLevel = 0;
-		uint32_t capProgression = 0;
-
-		void Read(const pugi::xml_node& node);
-		void Write(pugi::xml_node& node) const;
 	};
 
 	// FeedItem
@@ -160,10 +116,8 @@ namespace SporeNet {
 
 			void ResetSquads();
 
-			void UpdateSquad(uint32_t slot, const std::string& creatureStringList, bool pvp);
-
-			// Upgrades
-			bool UnlockUpgrade(uint32_t unlockId);
+			// The heroes of all squads, one squad after the other, with 0 for an empty place.
+			void SetSquads(std::span<const uint32_t> heroIds, uint32_t activeSquad);
 
 			// Parts
 			void AddPart(Part part);

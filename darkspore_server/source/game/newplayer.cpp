@@ -30,7 +30,6 @@ namespace Game {
 		account.defaultDeckPvpId = 1;
 		account.newPlayerInventory = 1;
 		account.newPlayerProgress = lessonsDone;
-		account.unlockPvpDecks = 1;
 		account.grantAllAccess = true; // The full game, not the trial
 		account.grantOnlineAccess = true;
 
@@ -53,8 +52,10 @@ namespace Game {
 		account.xp = tutorialExperience;
 		account.level = PlayerLevels::Of(account.xp);
 		account.dna = tutorialDNA;
+		account.unlockCatalysts = 3;
 		account.unlockFuelTanks = 2;
 		account.unlockPveDecks = 1;
+		account.unlockInventory = 180;
 		account.unlockInventoryIdentify = 180;
 		account.unlockEditorFlairSlots = 3;
 
@@ -85,8 +86,9 @@ namespace Game {
 		account.unlockCatalysts = 9;
 		account.unlockDiagonalCatalysts = 1;
 		account.unlockFuelTanks = 5;
-		account.unlockInventory = 1;
+		account.unlockInventory = 2500;
 		account.unlockPveDecks = 2;
+		account.unlockPvpDecks = 1;
 		account.unlockStats = 1;
 		account.unlockInventoryIdentify = 2500;
 		account.unlockEditorFlairSlots = 1;
@@ -101,14 +103,15 @@ namespace Game {
 
 		const auto templates = SporeNet::Get().GetTemplateDatabase().List();
 		account.creatureRewards = static_cast<uint32_t>(templates.size());
+		std::vector<uint32_t> heroIds;
 		for (const auto& hero : templates) {
-			user.UnlockCreature(hero->GetNoun());
+			heroIds.push_back(user.UnlockCreature(hero->GetNoun()));
 		}
 		account.creatureRewards = 100;
 
 		size_t next = 0;
 		for (const auto& squad : user.get_squads()) {
-			squad->SetCreatureId(0, templates[next++]->GetNoun());
+			squad->SetCreatureId(0, heroIds[next++]);
 		}
 	}
 }

@@ -149,6 +149,7 @@ add_executable(recap_tests
     tests/herogear_test.cpp
     tests/inventory_test.cpp
     tests/heropictures_test.cpp
+    tests/shipupgrades_test.cpp
     tests/gravityfield_test.cpp
     tests/approachside_test.cpp
     tests/orbrules_test.cpp
@@ -199,6 +200,8 @@ add_executable(recap_tests
     source/sporenet/part.cpp
     source/sporenet/vendor.cpp
     source/sporenet/heropictures.cpp
+    source/sporenet/shipupgrades.cpp
+    source/sporenet/squad.cpp
     source/utils/functions.cpp
     source/utils/json.cpp
     source/game/scriptgaps.cpp
