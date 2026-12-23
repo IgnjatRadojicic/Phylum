@@ -64,6 +64,10 @@ The "Store" of the ship's web pages only opened EA's website. So the 381 weapons
 shop, and there are no changing offers to bring back.
 
 An item found while the bag is full is sold at once and waits under `b` (the game's text 0x0b874922).
+That text says to recover it "before going to another planet", so EA's server may have forgotten sold items then. Here they
+stay until the next login: nothing else says when, and this way nobody loses one by mistake.
+The program holds no reference to that text, and it was not seen after a level that ended with a full bag. An overfull
+bag gives "Inventory full - sell items to clear space" in the hero room, and its window stays open until there is room.
 
 ## Upgrades
 
