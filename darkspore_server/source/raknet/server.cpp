@@ -154,6 +154,8 @@ namespace RakNet {
 	void Server::start(uint16_t port) {
 		mThread = std::thread([this, port] {
 			CrashReport::GuardThread();
+			// Here and not in the generator, so the script checks roll the same every time.
+			utils::random::seed(std::random_device{}());
 			mSelf = RakNetworkFactory::GetRakPeerInterface();
 			// mSelf->SetTimeoutTime(30000, UNASSIGNED_SYSTEM_ADDRESS);
 			mSelf->SetTimeoutTime(0xFFFFFFFF, UNASSIGNED_SYSTEM_ADDRESS);

@@ -182,6 +182,9 @@ namespace utils {
 	// Helpers
 	class random {
 		public:
+			// For the calling thread. Seeds rand() too, which Lua's math.random uses.
+			static void seed(uint32_t value);
+
 			template<typename T> requires std::is_enum_v<T>
 			static T get(T min, T max) {
 				using Tu = std::underlying_type_t<T>;

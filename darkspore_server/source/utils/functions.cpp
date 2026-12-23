@@ -104,4 +104,9 @@ namespace utils {
 
 	// random
 	thread_local std::mt19937 random::sGenerator;
+
+	void random::seed(uint32_t value) {
+		sGenerator.seed(value);
+		std::srand(value);
+	}
 }
