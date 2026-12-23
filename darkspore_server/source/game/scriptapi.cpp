@@ -1467,7 +1467,9 @@ namespace {
 				maxStackCount = GetRankedValueHelper(modifier.maxStackCount or 0, rank) or 0,
 				activation = modifier.activationType or 0,
 				deactivation = modifier.deactivationType or 0,
-				bound = hasAnyFlag(debuffs, boundDebuffs),
+				-- An aura is not on its agent, it only runs from it: the item that shocks attackers calls
+				-- itself a shock too, and greyed out its wearer's abilities.
+				bound = modifier.modifierPriority ~= nModifierPriorities.Aura and hasAnyFlag(debuffs, boundDebuffs),
 				priority = tonumber(modifier.modifierPriority) or 0,
 				requiresAgent = modifier.requiresAgent == true,
 				endsOnInterrupt = modifier.deactivateOnInterrupt == true,

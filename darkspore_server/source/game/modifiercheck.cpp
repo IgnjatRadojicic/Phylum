@@ -501,6 +501,7 @@ namespace {
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
 				CheckShields();
+				CheckBlockingModifiers();
 				CheckProtectionsEnd();
 				CheckWeaknesses();
 				CheckDamageSource();
@@ -908,6 +909,19 @@ namespace {
 					"capped={:.1f} soaked={:.1f}+{:.1f} covered={:.1f} front={:.1f} back={:.1f}",
 					capped.damage, soaked.damage, soaked.absorbed, covered.damage, front.damage, back.damage
 				));
+			}
+
+			// A shock blocks its agent; the item that shocks attackers calls itself one too, but does not.
+			void CheckBlockingModifiers() {
+				const auto isBound = [&](const char* name) {
+					const auto agent = Spawn();
+					const auto* modifier = Manager().Get(Request(agent, agent, utils::hash_id(name)));
+					return modifier && modifier->spec.bound;
+				};
+				const bool shock = isBound("ShockModifier");
+				const bool stun = isBound("StunModifier");
+				const bool field = isBound("Loot_ShockField");
+				Report("blocking-modifiers", shock && stun && !field, std::format("shock={} stun={} shockfield={}", shock, stun, field));
 			}
 
 			// What ends the game's own protections: the Citadel shielder's shield goes when it is stunned, and a hidden

@@ -83,7 +83,8 @@ Bound means the modifier blocks actions, not only movement.
 
 - The order operations combine in is our best reading. The game's files name them, but the rule lived on EA's server: `(base + adds + best add) * (1 + percents + best percent)`, then the lowest clamp.
 - What each activation type does comes from its name.
-- Which debuffs count as crowd control, and which are bound, is chosen from their names.
+- Which debuffs count as crowd control, and which are bound, is chosen from their names. An `Aura` is never bound:
+  `Loot_ShockField` is marked as a shock for what it does to attackers, and a bound hero's abilities go dark.
 - Refusing a fully resisted modifier is our choice, and the scripts do not show what EA's server did. A script with no duration still lasts until something removes it.
 - Durations too long for the packet stop at the largest signed 32 bit value, about 24.8 days, because we do not know if the client reads the field as signed. Cinematic modifiers use 100000000 seconds to mean forever, and what the client shows for that has not been checked.
 - Child threads started with `CreateThreadForObject` end with their modifier. Ones started with plain `nThread.Create` do not, and no modifier script does that.
