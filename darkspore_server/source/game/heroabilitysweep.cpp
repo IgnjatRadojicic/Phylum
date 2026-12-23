@@ -193,6 +193,8 @@ namespace Game {
 					if (const auto& attributes = hero->GetAttributeData()) {
 						attributes->SetWeaponDamage(weaponDamageMin, weaponDamageMax);
 					}
+					// Scripts take a basic attack's damage from the weapon only for a player's hero.
+					hero->SetPlayerIndex(0);
 					// As in a game, where it starts once the client knows the hero (Soul Ravager's souls).
 					PassiveModifiers(mLua).Start(hero);
 
@@ -214,7 +216,7 @@ namespace Game {
 					cast.targetId = enemy->GetId();
 					cast.cursorPosition = enemy->GetPosition();
 					cast.targetPosition = enemy->GetPosition();
-					// The game turns only a player's hero to its target, and this one has no player.
+					// The client turns the hero to its target and sends that with the cast; here nobody does.
 					if (const auto& locomotion = hero->GetLocomotionData()) {
 						locomotion->SetFacing(enemy->GetPosition());
 						hero->SetOrientation(OrientationFromDirection(locomotion->GetFacing()).value_or(hero->GetOrientation()));
