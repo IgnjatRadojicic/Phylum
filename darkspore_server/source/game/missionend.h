@@ -24,6 +24,9 @@ namespace Game {
 			void Leave(const PlayerPtr& player);
 			void Update();
 
+			// Whether the next planet is on offer.
+			bool CanFlyOn() const;
+
 			// The player takes the rewards home. They get them once, however often the client asks.
 			void Collect(const PlayerPtr& player);
 
@@ -32,7 +35,9 @@ namespace Game {
 
 		private:
 			void ShowResults();
-			void KeepProgress() const;
+			uint32_t MostPlanets() const;
+			// True when a player had not finished this level before.
+			bool KeepProgress(uint32_t completed) const;
 
 		private:
 			Instance& mGame;

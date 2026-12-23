@@ -25,6 +25,7 @@
 
 #include "cashout.h"
 #include "castpursuit.h"
+#include "chainrun.h"
 #include "devcommands.h"
 #include "enemyspawner.h"
 #include "gravityfields.h"
@@ -123,6 +124,10 @@ namespace Game {
 
 			// Objects and scripts with no network, which is all a check needs.
 			void CreateWorld();
+			// Goes to a level of the campaign, with new enemies and paths. False when there is no such level.
+			bool ChooseLevel(uint32_t index);
+			// From the results to the planet on offer. The players and their connection stay.
+			void FlyOn();
 			void StartOffline(const SporeNet::UserPtr& user, std::function<void(std::string_view)> observer);
 			void Stop();
 
@@ -144,6 +149,8 @@ namespace Game {
 			uint32_t GetId() const;
 			uint64_t GetTime() const;
 			uint64_t GetTimeElapsed() const;
+			uint64_t GetLevelTime() const;
+			ChainRun& GetRun();
 
 			ObjectManager& GetObjectManager();
 			const ObjectManager& GetObjectManager() const;
@@ -305,6 +312,7 @@ namespace Game {
 			void StartCinematic(float seconds, const glm::vec3& focus, float radius) const;
 			void LeaveMission(const PlayerPtr& player);
 			void CollectRewards(const PlayerPtr& player);
+			MissionEnd& GetMissionEnd();
 
 			// Server stuff
 			void AddEffect();
@@ -342,6 +350,9 @@ namespace Game {
 			// Loot
 			void PickupLoot(const PlayerPtr& player, const ObjectPtr& object);
 			void PickupCatalyst(const PlayerPtr& player, const ObjectPtr& object);
+
+		private:
+			void DestroyWorld();
 
 		private:
 			std::unique_ptr<RakNet::Server> mServer;
@@ -382,10 +393,12 @@ namespace Game {
 			RakNet::GameStateData mStateData {};
 
 			CashOutData mCashOutData {};
+			ChainRun mRun {};
 
 			Blaze::ReplicatedGameData mData {};
 
 			uint64_t mGameStartTime = 0;
+			uint64_t mLevelStartTime = 0;
 			uint64_t mGameTime = 0;
 			uint64_t mGameTimeLua = 0;
 

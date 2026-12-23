@@ -2,6 +2,7 @@
 // Include
 #include "missionend.h"
 
+#include "campaign.h"
 #include "enemyspawner.h"
 #include "instance.h"
 #include "itemroller.h"
@@ -44,6 +45,11 @@ namespace Game {
 			mIsOver = true;
 			ShowResults();
 		}
+	}
+
+	bool MissionEnd::CanFlyOn() const {
+		const auto& result = mGame.GetChainData().GetResult();
+		return mIsOver && mPaidPlayers.empty() && result && result->mostPlanets != 0;
 	}
 
 	void MissionEnd::Collect(const PlayerPtr& player) {
@@ -89,54 +95,76 @@ namespace Game {
 	}
 
 	void MissionEnd::ShowResults() {
+		const auto& campaign = Campaign::Instance();
 		auto& chain = mGame.GetChainData();
+		auto& run = mGame.GetRun();
 		const auto completed = chain.GetLevelIndex();
 		const auto medals = mGame.GetObjectives().CountMedals();
+		run.Add(medals, mGame.GetMissionStats().GetPlayers());
 
 		RakNet::MissionResult result;
 		result.level = chain.GetLevel();
 		result.levelIndex = completed;
-		result.seconds = static_cast<uint32_t>(mGame.GetTimeElapsed() / 1000);
+		result.seconds = static_cast<uint32_t>(mGame.GetLevelTime() / 1000);
 		result.players = mGame.GetMissionStats().GetPlayers();
+		result.run = run.GetDeeds();
+		if (KeepProgress(completed)) {
+			result.film = campaign.FilmAfter(completed);
+		}
 
-		// The planet that comes next, as the player would find it.
-		if (chain.SetLevelByIndex(completed + 1)) {
+		// The planet that comes next, as the players will find it.
+		if (mGame.ChooseLevel(completed + 1)) {
+			chain.SetIntroduction(0, campaign.Get(completed + 1)->voice);
+			result.mostPlanets = MostPlanets();
 			Level next;
-			if (next.Load(chain.GetDifficultyName(), std::string(chain.GetName()), LevelLayout::RollSeed())) {
+			if (next.Load(chain.GetDifficultyName(), std::string(chain.GetName()), chain.GetLayoutSeed())) {
 				EnemySpawner spawner(mGame);
-				spawner.Load(next, chain.GetLevelIndex(), true, LevelLayout::RollSeed());
+				spawner.Load(next, chain.GetLevelIndex(), true, chain.GetLayoutSeed());
 				spawner.Describe(chain);
 			}
 		}
-		chain.SetProgression(1);
+		chain.SetProgression(run.GetPlanets());
 		chain.SetResult(result);
 
 		auto& cashOut = mGame.GetCashOutData();
-		cashOut.planetsCompleted = 1;
+		cashOut.planetsCompleted = run.GetPlanets();
 		for (const auto& [_, player] : mGame.GetPlayers()) {
 			if (const auto index = player->GetId(); index < medals.size()) {
 				const auto xp = player->GetUser()->get_account().xp;
+				const auto& earned = run.GetMedals()[index];
 				cashOut.players[index] = {
 					.startXp = xp, .finalXp = xp,
-					.goldMedals = medals[index].gold, .silverMedals = medals[index].silver, .bronzeMedals = medals[index].bronze
+					.goldMedals = earned.gold, .silverMedals = earned.silver, .bronzeMedals = earned.bronze
 				};
 			}
 		}
-		KeepProgress();
 
-		mGame.GetLua().Trace(std::format("MISSION complete level={} seconds={} kills={} gold={} silver={} bronze={}", completed,
-			result.seconds, result.players[0].kills, medals[0].gold, medals[0].silver, medals[0].bronze));
+		mGame.GetLua().Trace(std::format("MISSION complete level={} planets={} seconds={} kills={} gold={} silver={} bronze={}", completed,
+			run.GetPlanets(), result.seconds, result.players[0].kills, medals[0].gold, medals[0].silver, medals[0].bronze));
 		mGame.SendMissionResults();
 	}
 
-	void MissionEnd::KeepProgress() const {
-		const auto completed = mGame.GetChainData().GetResult()->levelIndex;
+	uint32_t MissionEnd::MostPlanets() const {
+		// The squad flies as far as its smallest ship.
+		uint32_t most = ChainRun::MostPlanets(~0u);
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			most = std::min<uint32_t>(most, ChainRun::MostPlanets(player->GetUser()->get_account().unlockFuelTanks));
+		}
+		return mGame.GetRun().GetPlanets() < most ? most : 0;
+	}
+
+	bool MissionEnd::KeepProgress(uint32_t completed) const {
+		bool isNew = false;
 		for (const auto& [_, player] : mGame.GetPlayers()) {
 			const auto& user = player->GetUser();
 			if (auto& account = user->get_account(); account.chainProgression < completed) {
+				isNew = true;
 				account.chainProgression = completed;
+				player->SetChainProgression(completed);
 				user->Save();
+				mGame.SendLabsPlayerUpdate(player);
 			}
 		}
+		return isNew;
 	}
 }

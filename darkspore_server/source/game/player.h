@@ -116,6 +116,12 @@ namespace Game {
 			bool SyncCharacterData(uint32_t characterIndex);
 
 			SporeNet::SquadPtr GetSquad() const;
+			// The last level this player has finished. The ship says something only about new ones.
+			void SetChainProgression(uint32_t level);
+
+			// The heroes' objects go with their world. The next squad brings new ones.
+			void LeaveWorld();
+
 			void SetSquad(const SporeNet::SquadPtr& squad);
 
 			const Character& GetCharacter(uint32_t index) const;

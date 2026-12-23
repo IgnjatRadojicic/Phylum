@@ -11,6 +11,7 @@
 #include "utils/functions.h"
 
 #include "game/instance.h"
+#include "game/missionend.h"
 #include "game/actionevents.h"
 #include "game/objectmanager.h"
 #include "game/serverevent.h"
@@ -1041,6 +1042,12 @@ namespace RakNet {
 				uint32_t squadId;
 				Read<uint32_t>(mInStream, squadId);
 
+				if (mGame.GetChainData().GetResult()) {
+					if (!mGame.GetMissionEnd().CanFlyOn()) {
+						break;
+					}
+					mGame.FlyOn();
+				}
 				PrepareGameStart(client, unknown, squadId);
 				break;
 			}
@@ -2217,7 +2224,8 @@ namespace RakNet {
 			2 = 0x01 bytes of data (StayInParty + go to CashOut)
 		*/
 
-		// In seconds. The one for the results is Darkspin's.
+		// In seconds. The one for the results is Darkspin's. At 0 the client waits for the server, and its page
+		// still works. The server cannot tell which squad or page is on the screen, so it leaves the choice open.
 		constexpr float untilDeployment = 30.f;
 		constexpr float untilCashOut = 150.f;
 		const float countdown = mGame.GetChainData().GetResult() ? untilCashOut : untilDeployment;

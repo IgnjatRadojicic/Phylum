@@ -1,52 +1,11 @@
 
 // Include
 #include "types.h"
+#include "game/campaign.h"
 #include "utils/functions.h"
 
 #include <cstring>
 #include <numbers>
-
-// Campaign level order
-constexpr std::array<std::string_view, 25> levelNames {
-	// tutorial
-	"Darkspore_Tutorial_cryos_1_v2",
-
-	// 1-1 to 1-4
-	"zelems_1",
-	"zelems_3",
-	"nocturna_4",
-	"nocturna_1",
-
-	// 2-1 to 2-4
-	"verdanth_1",
-	"verdanth_3",
-	"zelems_2",
-	"zelems_4",
-
-	// 3-1 to 3-4
-	"cryos_4",
-	"cryos_3",
-	"verdanth_2",
-	"verdanth_4",
-
-	// 4-1 to 4-4
-	"infinity_2",
-	"infinity_3",
-	"cryos_1",
-	"cryos_2",
-
-	// 5-1 to 5-4
-	"nocturna_3",
-	"nocturna_2",
-	"infinity_1",
-	"infinity_4",
-
-	// 6-1 to 6-4
-	"scaldron_1",
-	"scaldron_2",
-	"scaldron_3",
-	"scaldron_4"
-};
 
 // RakNet
 namespace RakNet {
@@ -1079,7 +1038,8 @@ namespace RakNet {
 	}
 
 	std::string_view ChainVoteData::GetName() const {
-		return levelNames[mLevelIndex];
+		const auto* level = Game::Campaign::Instance().Get(mLevelIndex);
+		return level ? std::string_view(level->name) : std::string_view();
 	}
 
 	uint32_t ChainVoteData::GetLevel() const {
@@ -1105,7 +1065,7 @@ namespace RakNet {
 	}
 
 	bool ChainVoteData::SetLevelByIndex(uint32_t index) {
-		if (index >= levelNames.size()) {
+		if (!Game::Campaign::Instance().Get(index)) {
 			return false;
 		}
 		mLevelIndex = index;
@@ -1174,6 +1134,15 @@ namespace RakNet {
 		mResult = result;
 	}
 
+	void ChainVoteData::ClearResult() {
+		mResult.reset();
+	}
+
+	void ChainVoteData::SetIntroduction(uint32_t film, uint32_t voice) {
+		mFilm = film;
+		mVoice = voice;
+	}
+
 	void ChainVoteData::WriteTo(RakNet::BitStream& stream) const {
 		// The client keeps it as it is (Darkspore.exe 0x449090). The places of the results are Darkspin's
 		// reading, checked against what the client does with them (0x43e9a0, 0x448f70).
@@ -1194,12 +1163,13 @@ namespace RakNet {
 		}
 		Write<uint32_t>(stream, mLeaderNoun);
 
+		seek(0x45);
+		Write<uint32_t>(stream, mVoice);
+
 		if (!mResult) {
-			// The first planet's film and the ship's voice.
-			seek(0x3D);
-			Write<uint32_t>(stream, utils::hash_id("fmv_02_zelems.vp6"));
-			Write<uint32_t>(stream, utils::hash_id("fmv_02_zelems.vp6"));
-			Write<uint32_t>(stream, utils::hash_id("vo_ship_flow_reinfect_zelems"));
+			// The client waits for the film to end before it shows the planet (0x449090).
+			seek(0x39);
+			Write<uint32_t>(stream, mFilm);
 
 			seek(0xE9);
 			Write<uint32_t>(stream, mLevel);
@@ -1207,19 +1177,19 @@ namespace RakNet {
 			return;
 		}
 
-		// How many planets the ship may fly on for. 0 offers the reward alone, as going on to the next
-		// planet is not done yet.
 		seek(0x49);
-		Write<uint32_t>(stream, 0);
+		Write<uint32_t>(stream, mResult->mostPlanets);
 
 		seek(0x51);
 		Write<uint32_t>(stream, mResult->levelIndex);
 
 		// All planets so far, and after the film between planets, this one.
 		seek(0x75);
-		for (const auto& player : mResult->players) {
+		for (const auto& player : mResult->run) {
 			player.WriteTo(stream);
 		}
+		seek(0xD9);
+		Write<uint32_t>(stream, mResult->film);
 		seek(0xE5);
 		Write<uint32_t>(stream, mResult->seconds);
 		Write<uint32_t>(stream, mResult->level);

@@ -48,12 +48,7 @@ namespace Game {
 	}
 
 	Instance::Instance(uint32_t id) : 
-		mEnemySpawner(std::make_unique<EnemySpawner>(*this)),
-		mEncounters(std::make_unique<LevelEncounters>(*this, *mEnemySpawner)),
-		mOrbDrops(std::make_unique<OrbDrops>(*this)),
-		mObjectives([this](const ObjectiveUpdate& update) { SendObjectiveUpdate(update); }),
-		mMissionEnd(std::make_unique<MissionEnd>(*this)),
-		mGravityFields(std::make_unique<GravityFields>(*this)) {
+		mObjectives([this](const ObjectiveUpdate& update) { SendObjectiveUpdate(update); }) {
 		mData.id = id;
 	}
 
@@ -62,13 +57,16 @@ namespace Game {
 	}
 
 	bool Instance::Start() {
-		Stop();
-
-		CreateWorld();
+		if (mServer && mServer->is_running()) {
+			Stop();
+		}
+		// Its level may have been chosen already.
+		if (!mServer) {
+			CreateWorld();
+		}
 
 		mServer->start(mData.hostNetwork.exip.port);
 		mGameStartTime = utils::get_milliseconds();
-		mScriptsReady = false;
 		return true;
 	}
 
@@ -77,13 +75,20 @@ namespace Game {
 		mLua = std::make_unique<Lua>(*this);
 		mModifiers = std::make_unique<ModifierSystem>(*this);
 		mSquadOverdrive = std::make_unique<SquadOverdrive>(*this);
+		mEnemySpawner = std::make_unique<EnemySpawner>(*this);
+		mEncounters = std::make_unique<LevelEncounters>(*this, *mEnemySpawner);
+		mOrbDrops = std::make_unique<OrbDrops>(*this);
+		mMissionEnd = std::make_unique<MissionEnd>(*this);
+		mGravityFields = std::make_unique<GravityFields>(*this);
 		mTriggerVolumes = std::make_unique<ScriptTriggerVolumes>([this](const sol::main_function& callback, uint32_t volume, uint32_t objectId) {
 			mLua->CallCoroutine<void>(nullptr, sol::function(callback), volume, objectId);
 		});
 		mEventDelivery = std::make_unique<AbilityEventDelivery>(*mLua, *mModifiers);
 		mDamageEvents = std::make_unique<DamageEvents>(*mEventDelivery);
 		mActionEvents = std::make_unique<ActionEvents>(*mEventDelivery);
-		mServer = std::make_unique<RakNet::Server>(*this);
+		if (!mServer) {
+			mServer = std::make_unique<RakNet::Server>(*this);
+		}
 	}
 
 	void Instance::StartOffline(const SporeNet::UserPtr& user, std::function<void(std::string_view)> observer) {
@@ -92,6 +97,16 @@ namespace Game {
 	}
 
 	void Instance::Stop() {
+		if (mServer && mServer->is_running()) {
+			mServer->stop();
+			// wait until it stops
+		}
+
+		DestroyWorld();
+		mServer.reset();
+	}
+
+	void Instance::DestroyWorld() {
 		if (!mEvents.empty()) {
 			auto& scheduler = GetApp().GetScheduler();
 			for (uint32_t id : mEvents) {
@@ -100,12 +115,20 @@ namespace Game {
 		}
 
 		mEvents.clear();
-		if (mServer && mServer->is_running()) {
-			mServer->stop();
-			// wait until it stops
+		mPendingCreates.clear();
+		mEventsAwaitingCreate.clear();
+		mHeldMoves.clear();
+		mObjects.clear();
+		for (const auto& [_, player] : mPlayers) {
+			player->LeaveWorld();
 		}
-
-		mServer.reset();
+		mObjectives.Start({}, 0);
+		mGravityFields.reset();
+		mMissionEnd.reset();
+		mOrbDrops.reset();
+		mEncounters.reset();
+		mEnemySpawner.reset();
+		mSquadOverdrive.reset();
 		mDamageEvents.reset();
 		mActionEvents.reset();
 		mEventDelivery.reset();
@@ -115,6 +138,34 @@ namespace Game {
 		// which must let go while the Lua state still exists.
 		mObjectManager.reset();
 		mLua.reset();
+
+		mMissionStats = {};
+		mIsLevelCleared = false;
+		mRecentDamage = {};
+		mCastPursuit = {};
+		mMarkers.clear();
+		mPlayerSpawnpoints.clear();
+		mLevel = {};
+		mScriptsReady = false;
+		mGameStarted = false;
+		mLevelLoaded = false;
+	}
+
+	bool Instance::ChooseLevel(uint32_t index) {
+		if (!mChainData.SetLevelByIndex(index)) {
+			return false;
+		}
+		const auto testSeed = Config::GetU32(CONFIG_TEST_LAYOUT_SEED);
+		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? LevelLayout::RollSeed() : testSeed);
+		std::cout << "Level layout seed: " << mChainData.GetLayoutSeed() << std::endl;
+		return true;
+	}
+
+	void Instance::FlyOn() {
+		DestroyWorld();
+		CreateWorld();
+		mChainData.ClearResult();
+		LoadLevel();
 	}
 
 	bool Instance::LoadLevel() {
@@ -123,10 +174,6 @@ namespace Game {
 		}
 
 		std::string levelName = mChainData.GetName().data();
-		const auto testSeed = Config::GetU32(CONFIG_TEST_LAYOUT_SEED);
-		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? LevelLayout::RollSeed() : testSeed);
-		std::cout << "Level layout seed: " << mChainData.GetLayoutSeed() << std::endl;
-
 		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
 			mNavigation.Load(levelName);
@@ -215,6 +262,14 @@ namespace Game {
 
 	uint64_t Instance::GetTimeElapsed() const {
 		return utils::get_milliseconds() - mGameStartTime;
+	}
+
+	uint64_t Instance::GetLevelTime() const {
+		return utils::get_milliseconds() - mLevelStartTime;
+	}
+
+	ChainRun& Instance::GetRun() {
+		return mRun;
 	}
 
 	ObjectManager& Instance::GetObjectManager() {
@@ -491,6 +546,7 @@ namespace Game {
 		}
 
 		mGameStarted = LoadLevel();
+		mLevelStartTime = utils::get_milliseconds();
 
 		if (mGameStarted) {
 			std::string levelName = mChainData.GetName().data();
@@ -1508,6 +1564,10 @@ namespace Game {
 
 	void Instance::CollectRewards(const PlayerPtr& player) {
 		mMissionEnd->Collect(player);
+	}
+
+	MissionEnd& Instance::GetMissionEnd() {
+		return *mMissionEnd;
 	}
 
 	/*

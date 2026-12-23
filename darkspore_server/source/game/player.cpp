@@ -192,6 +192,16 @@ namespace Game {
 		}
 	}
 
+	void Player::SetChainProgression(uint32_t level) {
+		mChainProgression = level;
+		mDataBits.set(PlayerDataBits::ChainProgression);
+		SetUpdateBits(PlayerUpdateBits::PlayerBits);
+	}
+
+	void Player::LeaveWorld() {
+		mCharacterObjects.fill(nullptr);
+	}
+
 	void Player::Setup() {
 		SetStatus(0, 0.f);
 

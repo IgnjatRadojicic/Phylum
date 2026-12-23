@@ -6,6 +6,7 @@
 
 #include "blaze/client.h"
 #include "blaze/functions.h"
+#include "game/campaign.h"
 #include "game/gamemanager.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
@@ -1234,7 +1235,11 @@ namespace Blaze {
 		auto levelId = utils::to_number<uint32_t>(gameInfo.attributes["SelectedDifficulty"]);
 
 		auto& chainData = game->GetChainData();
-		chainData.SetLevelByIndex(levelId);
+		game->CreateWorld();
+		game->ChooseLevel(levelId);
+		if (const auto* level = Game::Campaign::Instance().Get(levelId); level && user->get_account().chainProgression < levelId) {
+			chainData.SetIntroduction(level->film, level->voice);
+		}
 		chainData.SetStarLevel(0);
 		chainData.SetCompleted(false);
 

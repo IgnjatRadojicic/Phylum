@@ -1,0 +1,45 @@
+
+#ifndef _GAME_CAMPAIGN_HEADER
+#define _GAME_CAMPAIGN_HEADER
+
+// Include
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+// Game
+namespace Game {
+	// CampaignLevel
+	// The films and the voice are hashes of their names, 0 for none.
+	struct CampaignLevel {
+		std::string name;
+		uint32_t film = 0;        // On the way there from the ship
+		uint32_t filmBetween = 0; // On the way there from another planet
+		uint32_t filmAfter = 0;   // Once it is finished: the epilogue
+		uint32_t voice = 0;       // What the ship says about it
+	};
+
+	// Campaign
+	// The game's own list of levels (ChainLevels): the 24 planets, 1-1 to 6-4, in three rounds that get harder.
+	// Level 0 is the tutorial, which the list leaves out.
+	class Campaign {
+		public:
+			explicit Campaign(std::vector<CampaignLevel> levels);
+
+			static const Campaign& Instance();
+			static std::vector<CampaignLevel> Read(const std::filesystem::path& path);
+
+			// Nothing for a level that is not there.
+			const CampaignLevel* Get(uint32_t index) const;
+			uint32_t GetLast() const;
+
+			// The film between two planets, for a player who sees the next one for the first time.
+			uint32_t FilmAfter(uint32_t index) const;
+
+		private:
+			std::vector<CampaignLevel> mLevels;
+	};
+}
+
+#endif

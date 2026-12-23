@@ -13,7 +13,14 @@ What happens from the boss's death until the player is back on the ship.
 
 `MissionEnd` runs these steps.
 
-"Continue" to the next planet is off for now: the continuation limit in the record is 0.
+6. "Continue" shows the next planet with its enemies and the squads, and "Continue" there is ChainPlayerMsgs `1`,
+   the same as before a first mission. `Instance::FlyOn` then replaces the world (objects, scripts, level) and
+   keeps the players, their crystals and overdrive, and the connection.
+
+The countdown ends nothing. At 0 the client waits for the server, and its page still works. The server is not told
+which page or squad is on the screen, so it leaves the choice to the player.
+
+See [campaign.md](campaign.md) for how many planets fit into a run.
 
 ## The results record (ChainVoteMsgs, 0x151 bytes)
 
@@ -23,12 +30,13 @@ What happens from the boss's death until the player is back on the ship.
 | 0x0C | Seconds left, a float |
 | 0x10 | Planets completed since the ship. Not 0 means "show results" |
 | 0x11 | Six enemies and two bosses of the next planet |
-| 0x39 | Films. The client waits for one to end if it is not 0 |
-| 0x49 | How many planets a player may go on for |
+| 0x39 | Film to the planet from the ship. The client waits for it to end |
+| 0x45 | What the ship says about the planet. Only for a player who has just finished the one before it |
+| 0x49 | How many planets the ship may fly to in a row, 0 when it has to go home ("Ship engine upgrade required") |
 | 0x51 | Number of the completed planet |
 | 0x55, 0x65 | DNA and XP for each of four players |
 | 0x75 | A row for each player, all planets so far |
-| 0xD9 | Films between two planets |
+| 0xD9 | Film after the completed planet, instead of the one at 0x39 |
 | 0xE5 | Seconds the planet took, 0xE9 its hash |
 | 0xED | A row for each player, this planet only |
 

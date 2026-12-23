@@ -3,6 +3,7 @@
 #define _RAKNET_TYPES_HEADER
 
 // Include
+#include "planetdata.h"
 #include "wirequaternion.h"
 #include "blaze/types.h"
 
@@ -724,27 +725,16 @@ namespace RakNet {
 		void WriteReflection(BitStream& stream) const;
 	};
 
-	// PlanetData
-	struct PlanetData {
-		uint32_t kills = 0;
-		uint32_t unk = 0;
-
-		float damageDealt { 0.f };
-		float damageTaken { 0.f };
-		float healingDone { 0.f };
-		float healingReceived { 0.f };
-
-		uint8_t playerIndex { 0xFF };
-
-		void WriteTo(BitStream& stream) const;
-	};
-
 	// What a finished level leaves for the results screen.
 	struct MissionResult {
 		uint32_t level = 0; // The hash of its file
 		uint32_t levelIndex = 0;
 		uint32_t seconds = 0;
+		uint32_t film = 0; // Between this planet and the next
+		// How many planets the ship may fly to in a row. 0 when it has to go home.
+		uint32_t mostPlanets = 0;
 		std::array<PlanetData, 4> players {};
+		std::array<PlanetData, 4> run {}; // All planets since the ship
 	};
 
 	// ChainVoteData
@@ -787,6 +777,10 @@ namespace RakNet {
 
 			const std::optional<MissionResult>& GetResult() const;
 			void SetResult(const MissionResult& result);
+			void ClearResult();
+
+			// On the way to this planet: a film (0 for none), and what the ship says about it.
+			void SetIntroduction(uint32_t film, uint32_t voice);
 
 			void WriteTo(RakNet::BitStream& stream) const;
 
@@ -797,6 +791,9 @@ namespace RakNet {
 			std::optional<MissionResult> mResult;
 
 			float mTimeRemaining = 0.f;
+
+			uint32_t mFilm = 0;
+			uint32_t mVoice = 0;
 
 			uint32_t mLevel = 0;
 			uint32_t mLevelIndex = 0;
