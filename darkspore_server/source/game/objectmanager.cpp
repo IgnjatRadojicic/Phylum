@@ -284,21 +284,6 @@ namespace Game {
 		return objects;
 	}
 
-	std::optional<float> ObjectManager::GetGroundHeightNear(const glm::vec3& position) const {
-		constexpr float searchRadius = 40.f;
-
-		std::optional<float> height;
-		float nearest = searchRadius * searchRadius;
-		for (const auto& object : GetObjectsInRadius(BoundingSphere(position, searchRadius), { NounType::Creature })) {
-			const auto offset = glm::vec2(object->GetPosition()) - glm::vec2(position);
-			if (const float distance = glm::dot(offset, offset); distance < nearest) {
-				nearest = distance;
-				height = object->GetPosition().z;
-			}
-		}
-		return height;
-	}
-
 	// Approximate: how far from a mob's centre a shot still counts, and how far to look for mobs.
 	constexpr float smallestTargetRadius = 0.5f;
 	constexpr float largestTargetRadius = 15.f;

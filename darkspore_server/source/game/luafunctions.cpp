@@ -464,15 +464,16 @@ namespace LuaFunction {
 			}
 
 			// The client takes both ends on the ground (GetGroundPosition 0xa0aff0, and its jump 0xa15240
-			// snaps to it), so a jump goes across the ground. The server has no ground, and a knockback
-			// from a caster standing higher pointed down and threw the creature under the floor.
+			// snaps to it), so a jump goes across the ground: a knockback from a caster standing higher
+			// points down.
 			const glm::vec3 across(direction.x, direction.y, 0.f);
 			const glm::vec3 facing = faceX ? glm::vec3(*faceX, faceY.value_or(0.f), faceZ.value_or(0.f)) : across;
 			const auto& locomotion = object->GetLocomotionData();
 			const auto* arc = locomotion->Jump(across, distance, speed, facing,
 				minHeight.value_or(0.f), maxHeight.value_or(0.f), rangeToHitMaxHeight.value_or(0.f), true);
 			if (!arc) {
-				return false;
+				// Against a wall it starts and lands on the spot, which the client counts as a jump too.
+				return distance > 0 && speed > 0 && glm::length(across) > 0;
 			}
 
 			// A knockback faces its target back at the attacker while it flies (the script's -dir).
@@ -2072,14 +2073,17 @@ namespace Game {
 				// *(undefined4*)&object->locomotion->field_0x14 = 0;
 
 				// The client sweeps the whole flight through the level's geometry here (0xa33800). The server
-				// has none, so only a shot from above lands, at the height the nearest creature stands at.
-				// Any other shot ends at its range.
+				// knows the ground only, so a shot from above lands on it and any other ends at its range.
 				std::optional<glm::vec3> landing;
 				const Game::FallingShot shot(projectile->GetPosition(), parameters.mDirection, parameters.mRange);
 				if (shot.IsFalling()) {
-					if (const auto ground = mGame.GetObjectManager().GetGroundHeightNear(projectile->GetPosition())) {
-						landing = shot.LandingAt(*ground);
+					// Where it lands depends on the ground's height, which depends on where it lands.
+					const auto& navigation = mGame.GetNavigation();
+					auto ground = navigation.Closest(projectile->GetPosition());
+					if (const auto first = shot.LandingAt(ground.z)) {
+						ground = navigation.Closest(*first);
 					}
+					landing = shot.LandingAt(ground.z);
 				}
 				if (landing || locomotion->GetExpectedGeoCollision() != glm::zero<glm::vec3>()) {
 					locomotion->SetExpectedGeoCollision(landing.value_or(glm::zero<glm::vec3>()));
@@ -2368,6 +2372,30 @@ namespace Game {
 		locomotion["MoveToCircleEdge"] = &LuaFunction::Locomotion::MoveToCircleEdge;
 		locomotion["MoveToPointWithinRange"] = &LuaFunction::Locomotion::MoveToPointWithinRange;
 		locomotion["MoveToObject"] = &LuaFunction::Locomotion::MoveToObject;
+
+		// The ground (Navigation), for the nLocomotion functions of the same kind. The walker is an object.
+		const auto walker = [](const Object& object) {
+			return Navigation::Walker { object.GetPosition(), object.GetFootprintRadius() };
+		};
+		const auto coordinates = [](const glm::vec3& point) { return std::make_tuple(point.x, point.y, point.z); };
+		locomotion["ClosestGround"] = [this, coordinates](float x, float y, float z) {
+			return coordinates(mGame.GetNavigation().Closest({ x, y, z }));
+		};
+		locomotion["ClosestGroundFor"] = [this, coordinates](const Object& object, float x, float y, float z) {
+			return coordinates(mGame.GetNavigation().Closest({ x, y, z }, object.GetFootprintRadius()));
+		};
+		locomotion["ClosestReachable"] = [this, walker, coordinates](const Object& object, float x, float y, float z) {
+			return coordinates(mGame.GetNavigation().ClosestReachable(walker(object), { x, y, z }));
+		};
+		locomotion["IsReachable"] = [this, walker](const Object& object, float x, float y, float z) {
+			return mGame.GetNavigation().IsReachable(walker(object), { x, y, z });
+		};
+		locomotion["IsReachableExact"] = [this, walker](const Object& object, float x, float y, float z) {
+			return mGame.GetNavigation().IsReachableExact(walker(object), { x, y, z });
+		};
+		locomotion["RollTo"] = [this, walker, coordinates](const Object& object, float x, float y, float z) {
+			return coordinates(mGame.GetNavigation().Roll(walker(object), { x, y, z }));
+		};
 		locomotion["FollowAsPet"] = &LuaFunction::Locomotion::FollowAsPet;
 
 		locomotion["ApplyExternalVelocity"] = &LuaFunction::Locomotion::ApplyExternalVelocity;
@@ -2517,12 +2545,22 @@ namespace Game {
 		object["GetFacing"] = &LuaFunction::Object::GetFacing;
 		object["GetObjectAngleDeg"] = &LuaFunction::Object::GetObjectAngleDeg;
 		object["GetFootprintRadius"] = &Object::GetFootprintRadius;
-		object["GetNearbySpot"] = [](const Object& center, float range, bool inCircle) {
-			const float first = utils::random::get(0.f, 1.f);
-			const float second = utils::random::get(0.f, 1.f);
-			const auto spot = inCircle
-				? NearbySpot::InCircle(center.GetPosition(), range, first, second)
-				: NearbySpot::InSquare(center.GetPosition(), center.GetOrientation(), range, first, second);
+		object["GetNearbySpot"] = [this](const Object& center, float range, bool inCircle) {
+			// As often as the client tries (0xa0dbe0).
+			constexpr int mostTries = 20;
+
+			const Navigation::Walker walker { center.GetPosition(), center.GetFootprintRadius() };
+			auto spot = walker.position;
+			for (int i = 0; i < mostTries; ++i) {
+				const float first = utils::random::get(0.f, 1.f);
+				const float second = utils::random::get(0.f, 1.f);
+				spot = inCircle
+					? NearbySpot::InCircle(walker.position, range, first, second)
+					: NearbySpot::InSquare(walker.position, center.GetOrientation(), range, first, second);
+				if (mGame.GetNavigation().IsReachable(walker, spot)) {
+					break;
+				}
+			}
 			return std::make_tuple(spot.x, spot.y, spot.z);
 		};
 		object["GetCreatureType"] = &Object::GetCreatureType;

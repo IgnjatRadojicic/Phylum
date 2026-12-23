@@ -10,8 +10,8 @@
 // Game
 namespace Game {
 	// FallingShot
-	// Where a shot that comes down from above lands (Thunderstorm's bolts, falling rocks). The server
-	// has no level geometry, so the caller gives the height of the ground. Shots that fly across the
+	// Where a shot that comes down from above lands (Thunderstorm's bolts, falling rocks). The caller
+	// gives the height of the ground. Shots that fly across the
 	// level never land here: on a slope a flat ground would stop them short.
 	class FallingShot {
 		public:

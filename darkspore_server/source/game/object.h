@@ -474,6 +474,8 @@ namespace Game {
 
 			float GetCurrentSpeed() const;
 			float GetModifiedMovementSpeed() const;
+			// The speed the client walks it at.
+			float GetWalkingSpeed() const;
 			
 			// Physics
 			std::vector<ObjectPtr> GetCollidingObjectsWith(const CollisionVolume& collisionVolume, const std::vector<NounType>& types) const;

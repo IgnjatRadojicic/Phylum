@@ -12,6 +12,7 @@
 
 #include "player.h"
 #include "level.h"
+#include "navigation.h"
 
 #include <cstdint>
 #include <string>
@@ -223,6 +224,10 @@ namespace Game {
 			// such as a script's charge, which the client must be told to make.
 			enum class MoveOrigin { Server, Player };
 			void MoveObject(const ObjectPtr& object, const Locomotion& locomotionData, MoveOrigin origin = MoveOrigin::Server);
+			// Tells the clients the next corner (the partial goal) of an object's walk.
+			void SendWalkCorner(const ObjectPtr& object);
+			// Where creatures can stand and walk in this level.
+			const Navigation& GetNavigation() const;
 			void SendTeleport(const ObjectPtr& object);
 			// While an object's moves are held, MoveObject still updates the server's state for it
 			// but sends the clients nothing. For a move that another replaces in the same tick: a
@@ -348,6 +353,7 @@ namespace Game {
 			uint64_t mGameTimeLua = 0;
 
 			Level mLevel {};
+			Navigation mNavigation {};
 
 			bool mScriptsReady = false;
 			bool mGameStarted = false;

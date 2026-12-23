@@ -162,6 +162,8 @@ namespace Game {
 
 		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
+			mNavigation.Load(levelName);
+
 			LevelConfig config;
 			if (mChainData.IsCompleted()) {
 				config = mLevel.GetConfig();
@@ -683,7 +685,7 @@ namespace Game {
 		const auto positions = TestEnemyRing::Positions(mPlayerSpawnpoints[player->GetId()], count);
 		for (size_t i = 0; i < positions.size(); ++i) {
 			if (const auto& object = mObjectManager->Create(enemyNouns[i % enemyNouns.size()])) {
-				object->SetPosition(positions[i]);
+				object->SetPosition(mNavigation.ClosestReachable({ mPlayerSpawnpoints[player->GetId()], object->GetFootprintRadius() }, positions[i]));
 			}
 		}
 	}
@@ -711,11 +713,8 @@ namespace Game {
 
 		const bool held = std::find(mHeldMoves.begin(), mHeldMoves.end(), object->GetId()) != mHeldMoves.end();
 		if (mLua && !held) {
-			// MOVE is a player's walk; GOAL is one the server gives a pet or a mob (for tools/ingame/probe.py):
-			// the point it walks to, which for a follow stops short of the owner's centre.
-			// A player's own walk goes to its full goal; its partial goal is where the hero is now.
-			const bool whole = (locomotionData.GetGoalFlags() & 0x020) || origin == MoveOrigin::Player;
-			const auto& goal = whole ? locomotionData.GetGoalPosition() : locomotionData.GetPartialGoalPosition();
+			// MOVE is a player's walk; GOAL is one the server gives a pet or a mob (for tools/ingame/probe.py).
+			const auto& goal = locomotionData.GetGoalPosition();
 			mLua->Trace(std::format("{} object={} goal={:.1f},{:.1f},{:.1f}", object->IsPlayerControlled() ? "MOVE" : "GOAL",
 				object->GetId(), goal.x, goal.y, goal.z));
 		}
@@ -748,30 +747,16 @@ namespace Game {
 				}
 			}
 		} else {
-			// A hero the server walks stops short by its stop distance, where the client stops it.
-			const auto goal = serverMovesHero
-				? StopShort(object->GetPosition(), locomotionData.GetPartialGoalPosition(), locomotionData.GetDesiredStopDistance())
-				: locomotionData.GetPartialGoalPosition();
-			// A pet's speed reads 0 (its MovementSpeedBuff is 0) though the client walks it at its speed
-			// attribute; timed at 0 it counted as there at once and bit from afar while still running.
-			float speed = object->GetModifiedMovementSpeed();
-			if (speed <= 0 && object->HasAttributeData()) {
-				speed = object->GetAttributeValue(object->IsInCombat() ? AttributeType::CombatSpeed : AttributeType::NonCombatSpeed);
-			}
-			if (serverMovesHero) {
-				// Followed on the way: a charge's pass-through trigger and its closing move read where the
-				// hero is. Placed on the goal at once, it hit at the start and then snapped the client ahead.
-				object->GetLocomotionData()->StartTrackedWalk(object->GetPosition(), goal, speed);
-			} else if (origin == MoveOrigin::Player) {
-				object->GetLocomotionData()->StartPlayerWalk(object->GetPosition(), locomotionData.GetGoalPosition(), speed);
+			const auto& walk = object->GetLocomotionData();
+			const Navigation::Walker walker { object->GetPosition(), object->GetFootprintRadius() };
+			if (origin == MoveOrigin::Player) {
+				walk->StartPlayerWalk(mNavigation.Route(walker, locomotionData.GetGoalPosition()));
 			} else {
-				object->GetLocomotionData()->StartWalk(object->GetPosition(), goal, speed);
-				object->SetPosition(goal);
+				// The client takes how far the partial goal lies from the goal off the stop distance (0x9ea1a0).
+				const auto partialGoal = locomotionData.GetPartialGoalPosition();
+				const float stop = locomotionData.GetDesiredStopDistance() - glm::distance(partialGoal, locomotionData.GetGoalPosition());
+				walk->StartWalk(StopShort(walker.position, mNavigation.Route(walker, partialGoal), stop));
 			}
-			// Anything a player doesn't steer also gets its goal in a locomotion update, as Darkspin
-			// sends every pet follow and mob pursuit. Without it the client walked a pet to the
-			// goal it had never been given (0,0,0), up the level and away from Sage.
-			const bool steered = object->IsPlayerControlled();
 			for (const auto& [_, client] : mServer->GetClients()) {
 				if (held) {
 					break;
@@ -781,16 +766,30 @@ namespace Game {
 					continue;
 				}
 				mServer->SendObjectPlayerMove(client, object, locomotionData);
-				if (!steered) {
-					// The point it walks to: the client (0x539810) writes it as the partial goal and
-					// walks every creature but the player's own there each tick (0x9ea4e5). The full
-					// goal of a follow is the owner's centre, so sent that the pet stood inside Sage.
-					mServer->SendLocomotionDataUnreliableUpdate(client, object, goal);
-				}
+			}
+			// Anything a player doesn't steer walks to the corners it is given (SendWalkCorner), the first
+			// now. Without it the client walked a pet to the goal it had never been given (0,0,0).
+			if (!held && !object->IsPlayerControlled()) {
+				SendWalkCorner(object);
 			}
 			// Sent; the update must not send the whole locomotion block on top of it.
 			object->SetFlags(object->GetFlags() & ~Object::UpdateLocomotion);
 		}
+	}
+
+	void Instance::SendWalkCorner(const ObjectPtr& object) {
+		// The client walks every creature but the player's own hero to its partial goal each tick
+		// (0x9ea4e5). This update sets it apart from the goal, which ObjectPlayerMove does not.
+		const auto& locomotion = *object->GetLocomotionData();
+		const auto& corner = locomotion.GetPartialGoalPosition();
+		mLua->Trace(std::format("CORNER object={} at={:.1f},{:.1f},{:.1f}", object->GetId(), corner.x, corner.y, corner.z));
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendLocomotionMove(client, object, locomotion);
+		}
+	}
+
+	const Navigation& Instance::GetNavigation() const {
+		return mNavigation;
 	}
 
 	void Instance::HoldMoves(uint32_t objectId) {

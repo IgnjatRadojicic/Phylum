@@ -224,17 +224,14 @@ namespace Game {
 				float minJumpHeight, float maxJumpHeight, float rangeToHitMaxJumpHeight, bool param_9);
 			bool IsJumping() const;
 
-			// The server puts a walking object on its goal at once while the client walks it there.
-			// This times the client's walk from where the object stood, at its move speed.
-			void StartWalk(const glm::vec3& from, const glm::vec3& to, float speed);
-			// The same, but the server moves the object along the walk each update instead of placing
-			// it on the goal: for a hero's charge, whose hits and end depend on where it is on the way.
-			void StartTrackedWalk(const glm::vec3& from, const glm::vec3& to, float speed);
+			// The client walks an object from corner to corner; the server moves it along each update at
+			// the same speed, as hits and casts depend on where it is on the way.
+			void StartWalk(const std::vector<glm::vec3>& corners);
 			// Forgets the walk without moving the object: it was put somewhere else (a teleport).
 			void EndWalk();
-			// The walk of a player's own hero, which its client makes: tracked until the client
-			// reports where the hero really is. Tells whether there was such a walk.
-			void StartPlayerWalk(const glm::vec3& from, const glm::vec3& to, float speed);
+			// The walk of a player's own hero, which its client makes: followed until the client
+			// reports where the hero really is. EndPlayerWalk tells whether there was such a walk.
+			void StartPlayerWalk(const std::vector<glm::vec3>& corners);
 			bool EndPlayerWalk();
 			float GetWalkDistanceLeft() const;
 
@@ -301,7 +298,6 @@ namespace Game {
 			std::optional<JumpArc> mJumpArc;
 			float mJumpSeconds = 0;
 			WalkTimer mWalk;
-			bool mWalkTracked = false;
 			bool mPlayerWalk = false;
 
 			std::deque<SweepHit> mPendingHits;

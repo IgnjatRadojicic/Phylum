@@ -409,7 +409,7 @@ namespace Game {
 			return;
 		}
 		mPursuedId = 0;
-		// Still on its way there: the server already holds it at the goal, the client not yet.
+		// Still on its way there.
 		if (const auto& locomotion = mObject.GetLocomotionData(); locomotion && locomotion->GetWalkDistanceLeft() > 0) {
 			return;
 		}
@@ -596,10 +596,13 @@ namespace Game {
 		if (!locomotion || !cast.target) {
 			return;
 		}
-		// Sent again once the target has moved a step, as a follow is.
+		// Sent again once the target has moved a step, as a follow is, or something (a knockback) took
+		// the agent off its way.
 		constexpr float resendDistance = 1.f;
 		const auto target = cast.target->GetPosition();
-		if (mPursuedId == cast.target->GetId() && glm::distance(mPursuedAt, target) < resendDistance) {
+		const bool onItsWay = locomotion->GetWalkDistanceLeft() > 0
+			|| glm::distance(mObject.GetPosition(), locomotion->GetPartialGoalPosition()) < resendDistance;
+		if (onItsWay && mPursuedId == cast.target->GetId() && glm::distance(mPursuedAt, target) < resendDistance) {
 			return;
 		}
 		glm::vec3 away = mObject.GetPosition() - target;
@@ -1310,6 +1313,16 @@ namespace Game {
 		// As the client walks it: the buff is a fraction on top (read in game: 8.2 plain, 24.8 with
 		// Wild Charge's buff). Multiplied by the bare buff, an object with none read 0.
 		return GetAttributeValue(attribute) * (1.f + GetAttributeValue(AttributeType::MovementSpeedBuff));
+	}
+
+	float Object::GetWalkingSpeed() const {
+		// A pet's speed reads 0 (its MovementSpeedBuff is 0) though the client walks it at its speed
+		// attribute; timed at 0 it counted as there at once and bit from afar while still running.
+		const float speed = GetModifiedMovementSpeed();
+		if (speed > 0 || !HasAttributeData()) {
+			return speed;
+		}
+		return GetAttributeValue(IsInCombat() ? AttributeType::CombatSpeed : AttributeType::NonCombatSpeed);
 	}
 
 	// Physics

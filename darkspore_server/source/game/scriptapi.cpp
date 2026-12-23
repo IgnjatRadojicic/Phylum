@@ -1480,9 +1480,9 @@ namespace {
 			return id
 		end
 
-		-- Without a navigation mesh there is no better spot to offer, so the asked one is given back.
+		-- Approximate: for no size in particular, while the client looks for the noun's.
 		function nLocomotion.GetClosestSpawnPosition(noun, x, y, z)
-			return x or 0, y or 0, z or 0
+			return Locomotion.ClosestGround(x or 0, y or 0, z or 0)
 		end
 
 		-- Trigger volumes (ScriptTriggerVolumes). The client calls a volume's enter, exit and stay
@@ -1711,7 +1711,7 @@ namespace {
 
 		-- WaitForNearGoal(id, [distance, fraction, timeout, giveUpIfNotCloser]): until the object's walk
 		-- comes within distance of its goal (true), or the object is gone or the timeout runs out
-		-- (false). The server places the object at once, so it waits on what the client still walks.
+		-- (false). The server follows the walk the client makes.
 		-- The fraction and the give-up flag are left out: a counted walk always gets closer.
 		function nThread.WaitForNearGoal(id, distance, fraction, timeout, giveUpIfNotCloser)
 			distance = math.max(tonumber(distance) or 0, 0)
@@ -1748,7 +1748,7 @@ namespace {
 			return Game.GetRecentDamage(id, tonumber(cap) or 0, tonumber(seconds) or 0)
 		end
 
-		-- The server has no navigation mesh yet, so there is nothing to walk through.
+		-- The server knows no obstacles yet, so there is nothing to walk through.
 		function nGameObject.SetNavCollision(id, collides)
 		end
 
@@ -1765,14 +1765,15 @@ namespace {
 		function nPhysics.SetObjectAsCollidable(id, collidable)
 		end
 
-		-- The server keeps no terrain, so a point is already on the ground.
+		-- Approximate: the walkable ground's height, where the client asks the terrain itself.
 		function nLocomotion.GetTerrainHeight(x, y, z)
-			return tonumber(z) or 0
+			local _, _, height = Locomotion.ClosestGround(tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
+			return height
 		end
 
 		-- FindGoodMeleePosition(agent, target): found, x, y, z. The spot touching the target on the
 		-- agent's side (0xa0caf0). Approximate: when something stands there, the client tries round the
-		-- target until a spot is free and has ground, which needs the level's geometry.
+		-- target until a spot is free.
 		function nLocomotion.FindGoodMeleePosition(agentId, targetId)
 			local agent, target = get(agentId), get(targetId)
 			if not agent or not target then
@@ -1791,38 +1792,51 @@ namespace {
 			end
 
 			local reach = agent:GetBodyRadius() + target:GetBodyRadius()
-			return true, to.x + dx / length * reach, to.y + dy / length * reach, to.z
+			return true, Locomotion.ClosestGroundFor(agent, to.x + dx / length * reach, to.y + dy / length * reach, to.z)
 		end
 
-		-- Whether an agent can get to a point (Chrono Blink, Blitz's strike, fleeing). Approximate:
-		-- the server has no navigation mesh yet, so every point counts as reachable.
+		-- Whether an agent can get to a point (Chrono Blink, Blitz's strike, fleeing).
 		function nLocomotion.IsPositionReachable(agentId, x, y, z)
-			return get(agentId) ~= nil
+			local agent = get(agentId)
+			return agent ~= nil and Locomotion.IsReachable(agent, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
 		end
-		nLocomotion.IsPositionReachableExact = nLocomotion.IsPositionReachable
+		function nLocomotion.IsPositionReachableExact(agentId, x, y, z)
+			local agent = get(agentId)
+			return agent ~= nil and Locomotion.IsReachableExact(agent, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
+		end
 
-		-- FindBallRollPosition(agent, x, y, z): found, x, y, z. The client rolls along its navigation
-		-- mesh toward the point to the last spot it reaches; with no mesh that is the point itself.
+		-- FindBallRollPosition(agent, x, y, z): found, x, y, z. The last spot toward the point that the
+		-- agent can get to.
 		function nLocomotion.FindBallRollPosition(agentId, x, y, z)
-			if not get(agentId) then
+			local agent = get(agentId)
+			if not agent then
 				return false, 0, 0, 0
 			end
-			return true, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0
+			return true, Locomotion.RollTo(agent, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
 		end
 
 		-- The closest walkable point to a point, as three numbers (global.lua's random point, the
-		-- Lightning Tempest, charges, flee). With no navigation mesh that is the point itself.
+		-- Lightning Tempest, charges, flee).
 		function nLocomotion.GetClosestPositionFromPoint(x, y, z)
-			return tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0
+			return Locomotion.ClosestGround(tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
 		end
 
+		-- The same for the agent's size.
 		function nLocomotion.GetClosestPosition(agentId, x, y, z)
-			return nLocomotion.GetClosestPositionFromPoint(x, y, z)
+			local agent = get(agentId)
+			if not agent then
+				return nLocomotion.GetClosestPositionFromPoint(x, y, z)
+			end
+			return Locomotion.ClosestGroundFor(agent, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
 		end
 
-		-- The closest point the agent can walk to (the Beast's OwnerUnreachable condition): three
-		-- numbers, the point itself while there is no navigation mesh.
-		nLocomotion.GetClosestReachablePosition = nLocomotion.GetClosestPosition
+		-- The closest point the agent can walk to (the Beast's OwnerUnreachable condition).
+		function nLocomotion.GetClosestReachablePosition(agentId, x, y, z)
+			local agent = get(agentId)
+			if agent then
+				return Locomotion.ClosestReachable(agent, tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
+			end
+		end
 	)lua";
 }
 

@@ -13,8 +13,8 @@ namespace Game {
 	// The path of an object that jumps or slides (nLocomotion.JumpInDirection and SlideToPoint):
 	// a steady speed along its direction, with a height that rises and falls once. The client
 	// plays the same move from the ObjectJump packet, so the server only follows along.
-	// Approximate: the client fits the jump to its navigation mesh, which the server does not
-	// have, and how it shapes the height is not known. Here the height grows from the minimum to
+	// Locomotion::Jump fits it to the ground.
+	// Approximate: how the client shapes the height is not known. Here the height grows from the minimum to
 	// the maximum as the distance reaches rangeToHitMaxHeight, on a parabola.
 	class JumpArc {
 		public:

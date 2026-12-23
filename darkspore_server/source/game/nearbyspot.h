@@ -7,7 +7,7 @@
 
 // Game
 // Random spots around an object, for creatures that wander or stroll (client 0xa0dbe0). The client
-// tries up to 20 until one is free of obstacles; the server has no level geometry, so the first serves.
+// tries up to 20 until one is free; here the one that asks tries until it can walk there.
 // The rolls are random numbers from 0 to 1.
 namespace Game::NearbySpot {
 	// Anywhere in the square that reaches range to each side of the object and turns with it.

@@ -125,8 +125,8 @@ Not used yet:
 - `value`, which the client only uses when it is not 0.
 - `extra`, which the client only reads for a player's creature.
 
-`nLocomotion.GetClosestSpawnPosition` gives back the position it is asked about. The game moves it to
-the nearest free spot on the navigation mesh, which the server does not have yet (Stage 2).
+`nLocomotion.GetClosestSpawnPosition` gives the nearest ground (`navigation.md`). Approximate: the
+game also looks for a spot that is free and big enough for the noun.
 
 
 ## Trigger volumes
@@ -189,8 +189,6 @@ positions. Both return true when the move starts. `WaitForJumpComplete` waits un
 teleport or a stop ends a jump early.
 
 Approximate:
-- The client fits the jump to its navigation mesh, so it can stop short at a wall. The server has
-  no mesh yet and always covers the whole distance (Stage 2).
 - The height: it grows from the lowest to the highest as the distance reaches the range to the
   highest, on a parabola. The client's curve is not known; it only matters for where the server
   thinks the object is in the air.
@@ -208,9 +206,8 @@ Approximate:
   the client reads (client 0xa05020, 0xa05070). Quantum Blink locks it while it blinks.
 - `nThread.WaitForNearGoal(id, distance, fraction, timeout, giveUpIfNotCloser)` (client 0xa08d40)
   waits until the object's walk comes within distance of its goal and gives true, or gives false
-  when the object is gone or the timeout (seconds, none when below 0) runs out. The server places a
-  walking object on its goal at once, so `Locomotion` counts down the ground distance the client
-  still walks, at the object's move speed. The fraction and the give-up flag are not used.
+  when the object is gone or the timeout (seconds, none when below 0) runs out. `Locomotion`
+  follows the walk and knows the ground distance left. The fraction and the give-up flag are not used.
 - A player's own walk is followed step by step at its move speed (`StartPlayerWalk`), so a cast or a
   hit in the middle of a walk happens where the player sees the hero. The next command carries the
   client's position and corrects the rest. Four walks measured in game were off by 0.2 to 2 units.
@@ -224,11 +221,12 @@ Approximate:
   keeps the last 1024 hits of the game (`RecentDamage`). The client leaves out some marked hits
   unless includeAll is true; what marks them is not known, so every hit counts.
 - `nLocomotion.FindGoodMeleePosition(agent, target)` gives true and the spot touching the target on
-  the agent's side (the two body radii apart). Approximate: the client picks it on its navigation
-  mesh, away from other creatures.
+  the agent's side (the two body radii apart). Approximate: the client picks it away from
+  other creatures.
 - `nGameObject.GetModifiedMoveSpeed(id)` is the move speed with modifiers, in or out of combat.
-- With no terrain, navigation mesh or physics on the server yet: `nLocomotion.GetTerrainHeight`
-  gives the point's own height, `nGameObject.SetNavCollision` does nothing, `nPhysics.IsDynamic`
+- `nLocomotion.GetTerrainHeight` gives the height of the nearest ground (`navigation.md`), where the
+  client asks the terrain itself.
+- With no obstacles or physics on the server yet: `nGameObject.SetNavCollision` does nothing, `nPhysics.IsDynamic`
   is false (creatures have no moving physics body in the client either), and `AddPhysicsForObject`,
   `RemovePhysicsForObject` and `SetObjectAsCollidable` do nothing.
 - `nObjectManager.GetObjectsInRadius_SortedByFurthestDistance` is the nearest-first list turned

@@ -182,10 +182,16 @@ namespace Game {
 				mJumpArc.reset();
 			}
 		}
-		mWalk.Advance(deltaTime);
-		if (mWalkTracked) {
+		if (mWalk.IsWalking()) {
+			if (const float speed = mObject->GetWalkingSpeed(); speed > 0) {
+				mWalk.SetSpeed(speed);
+			}
+			mWalk.Advance(deltaTime);
 			mObject->SetPositionSimulated(mWalk.GetPosition());
-			mWalkTracked = mWalk.IsWalking();
+			if (const auto corner = mWalk.TakeNextCorner(); corner && !mObject->IsPlayerControlled()) {
+				mPartialGoalPosition = *corner;
+				mObject->GetGame().SendWalkCorner(mObject);
+			}
 		}
 
 		switch (mObject->GetMovementType()) {
@@ -587,10 +593,8 @@ LAB_009ef634:
 		mAllowedStopDistance = distance;
 		mDesiredStopDistance = distance;
 
-		// It walks up to the stop distance from the object, not onto it.
-		const auto offset = mGoalPosition - mObject->GetPosition();
-		const float gap = glm::length(offset);
-		mPartialGoalPosition = gap > distance ? mGoalPosition - offset / gap * distance : mObject->GetPosition();
+		// The walk there stops short by the distance (MoveObject).
+		mPartialGoalPosition = mGoalPosition;
 
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLocomotion);
 	}
@@ -625,13 +629,7 @@ LAB_009ef634:
 			mObject->SetPositionSimulated(mJumpArc->GetGroundAt(mJumpSeconds));
 		}
 		mJumpArc.reset();
-		// A walk cut short stops where the client has it by now, not at the goal the server already
-		// stands on: stopped there, the client jumped ahead (2.5 units as a pet left its follow).
-		if (mWalk.IsWalking()) {
-			mObject->SetPositionSimulated(mWalk.GetPosition());
-		}
 		mWalk.Clear();
-		mWalkTracked = false;
 
 		// reset data
 		mTargetId = 0;
@@ -702,7 +700,7 @@ LAB_009ef634:
 
 		// set data
 		mGoalFlags = 0x100 | 0x002;
-		mGoalPosition = mObject->GetPosition();
+		HoldPosition();
 		mTargetId = object->GetId();
 		mFacing = FacingToward(mGoalPosition, object->GetPosition(), mFacing);
 		TurnObject(*mObject, mFacing);
@@ -783,12 +781,19 @@ LAB_009ef634:
 		return Jump(delta, glm::length(delta), speed, delta, 0.f, 0.f, 0.f, false);
 	}
 
-	// The client fits the jump to its navigation mesh (Darkspore.exe 0xa15240); see JumpArc.
+	// It lands where it is aimed or, as in the client (Darkspore.exe 0xa15240), where the ground ends
+	// on the way there.
 	const JumpArc* Locomotion::Jump(
 		const glm::vec3& direction, float distance, float speed, const glm::vec3& facing,
 		float minJumpHeight, float maxJumpHeight, float rangeToHitMaxJumpHeight, bool param_9
 	) {
-		mJumpArc = JumpArc::Build(mObject->GetPosition(), direction, distance, speed, minJumpHeight, maxJumpHeight, rangeToHitMaxJumpHeight);
+		const auto& start = mObject->GetPosition();
+		const float length = glm::length(direction);
+		const auto aim = length > 0 ? start + direction * (distance / length) : start;
+		const auto landing = mObject->GetGame().GetNavigation().Slide({ start, mObject->GetFootprintRadius() }, aim);
+
+		mWalk.Clear();
+		mJumpArc = JumpArc::Build(start, landing - start, glm::distance(landing, start), speed, minJumpHeight, maxJumpHeight, rangeToHitMaxJumpHeight);
 		mJumpSeconds = 0;
 		if (!mJumpArc) {
 			return nullptr;
@@ -806,32 +811,26 @@ LAB_009ef634:
 		return mJumpArc.has_value();
 	}
 
-	void Locomotion::StartWalk(const glm::vec3& from, const glm::vec3& to, float speed) {
-		mWalk.Start(from, to, speed);
-		mWalkTracked = false;
+	void Locomotion::StartWalk(const std::vector<glm::vec3>& corners) {
+		mWalk.Start(mObject->GetPosition(), corners, mObject->GetWalkingSpeed());
 		mPlayerWalk = false;
+		if (!mObject->IsPlayerControlled()) {
+			mPartialGoalPosition = mWalk.TakeNextCorner().value_or(mWalk.GetPosition());
+		}
+		// An untimed walk (no speed) counts as there at once.
+		mObject->SetPositionSimulated(mWalk.GetPosition());
 	}
 
 	void Locomotion::EndWalk() {
 		mWalk.Clear();
-		mWalkTracked = false;
 		mPlayerWalk = false;
 	}
 
-	void Locomotion::StartTrackedWalk(const glm::vec3& from, const glm::vec3& to, float speed) {
-		mWalk.Start(from, to, speed);
-		mWalkTracked = mWalk.IsWalking();
-		mPlayerWalk = false;
-		// An untimed walk (no speed) counts as there at once.
-		mObject->SetPositionSimulated(mWalkTracked ? mWalk.GetPosition() : to);
-	}
-
-	// The player's own hero, which its client walks. Straight to the goal: the client goes round
-	// what is in the way, so the next command may put the hero elsewhere.
-	void Locomotion::StartPlayerWalk(const glm::vec3& from, const glm::vec3& to, float speed) {
-		if (speed > 0) {
-			StartTrackedWalk(from, to, speed);
-			mPlayerWalk = mWalkTracked;
+	// The next command may put the hero elsewhere: the client's own walk need not be the same.
+	void Locomotion::StartPlayerWalk(const std::vector<glm::vec3>& corners) {
+		if (mObject->GetWalkingSpeed() > 0) {
+			StartWalk(corners);
+			mPlayerWalk = mWalk.IsWalking();
 		}
 	}
 
