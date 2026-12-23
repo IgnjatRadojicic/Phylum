@@ -1102,14 +1102,12 @@ LAB_009ef634:
 
 		if (!mProjectileParameters.mIgnoreGroundCollide) {
 			if (mExpectedGeoCollision != glm::zero<glm::vec3>()) {
-				const auto& delta = mExpectedGeoCollision - movementSpeed;
-				if (glm::dot(delta, delta) < glm::dot(movementSpeed, movementSpeed)) {
+				const auto toGround = mExpectedGeoCollision - mObject->GetPosition();
+				if (glm::dot(toGround, toGround) <= glm::dot(movementSpeed, movementSpeed)) {
 					mObject->SetPositionSimulated(mExpectedGeoCollision);
 					mHasCollided = true;
 					return;
 				}
-			} else {
-
 			}
 		}
 

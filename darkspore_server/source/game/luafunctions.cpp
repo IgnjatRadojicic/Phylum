@@ -9,6 +9,7 @@
 #include "actionevents.h"
 #include "serverevent.h"
 #include "scripttriggervolumes.h"
+#include "fallingshot.h"
 #include "finitevector.h"
 #include "gamefile.h"
 
@@ -2039,7 +2040,7 @@ namespace Game {
 			sol::optional<sol::object> targetValue,
 			sol::optional<sol::protected_function> callbackValue
 		) {
-			const auto CalculateExpectedGeoCollision = [=](const auto& locomotion, const auto& parameters) {
+			const auto CalculateExpectedGeoCollision = [this](const auto& projectile, const auto& locomotion, const auto& parameters) {
 				locomotion->SetHasCollidedWithCreature(false);
 				locomotion->SetHasCollided(false);
 				locomotion->SetReflectedLastUpdate(1000);
@@ -2047,16 +2048,19 @@ namespace Game {
 				// *(undefined*)&object->locomotion->field_0x10 = 0;
 				// *(undefined4*)&object->locomotion->field_0x14 = 0;
 
-				auto something = parameters.mDirection * parameters.mRange;
-				/*
-				pLVar1 = object->locomotion;
-				local_28.z = (pLVar1->projectile_parameters).range;
-				local_28.x = local_28.z * (pLVar1->projectile_parameters).direction.x;
-				local_28.y = (pLVar1->projectile_parameters).direction.y * local_28.z;
-				local_28.z = (pLVar1->projectile_parameters).direction.z * local_28.z;
-				bVar2 = FUN_00a33800(&local_1c, object, &local_28);
-				*/
-				// Ground collision needs the level's geometry, which the server cannot test yet. Shots end at their range.
+				// The client sweeps the whole flight through the level's geometry here (0xa33800). The server
+				// has none, so only a shot from above lands, at the height the nearest creature stands at.
+				// Any other shot ends at its range.
+				std::optional<glm::vec3> landing;
+				const Game::FallingShot shot(projectile->GetPosition(), parameters.mDirection, parameters.mRange);
+				if (shot.IsFalling()) {
+					if (const auto ground = mGame.GetObjectManager().GetGroundHeightNear(projectile->GetPosition())) {
+						landing = shot.LandingAt(*ground);
+					}
+				}
+				if (landing || locomotion->GetExpectedGeoCollision() != glm::zero<glm::vec3>()) {
+					locomotion->SetExpectedGeoCollision(landing.value_or(glm::zero<glm::vec3>()));
+				}
 			};
 
 			const auto ProjectileFlagsOne = [=](const Game::ObjectPtr& projectile, const Game::ObjectPtr& target) {
@@ -2107,7 +2111,7 @@ namespace Game {
 
 					projectile->SetLinearVelocity(newDirection * parameters.mSpeed);
 
-					CalculateExpectedGeoCollision(projectileLocomotion, parameters);
+					CalculateExpectedGeoCollision(projectile, projectileLocomotion, parameters);
 					// *(undefined4*)&object->locomotion->field_0xd0 = 0x7f7fffff;
 				}
 
@@ -2163,7 +2167,7 @@ namespace Game {
 					}
 					ProjectileFlagsOne(projectile, target);
 				} else {
-					CalculateExpectedGeoCollision(locomotion, parameters);
+					CalculateExpectedGeoCollision(projectile, locomotion, parameters);
 				}
 
 				// Scripts take one result at a time: the creature hit or 0, whether the shot hit

@@ -14,6 +14,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <set>
+#include <optional>
 #include <vector>
 
 // Game
@@ -77,6 +78,10 @@ namespace Game {
 
 			std::vector<ObjectPtr> GetObjectsInRegion(const BoundingBox& region, const std::vector<NounType>& types) const;
 			std::vector<ObjectPtr> GetObjectsInRadius(const BoundingSphere& region, const std::vector<NounType>& types) const;
+			// The feet of the creature nearest to a point across the ground, as a stand-in for the height of
+			// the ground there: the server has no level geometry.
+			std::optional<float> GetGroundHeightNear(const glm::vec3& position) const;
+
 			// Every living object whose owner is this one (summons, a boss's adds), as the client's
 			// nObjectManager.GetObjectsOfOwner walks all objects (0xa00b50).
 			std::vector<ObjectPtr> GetObjectsOfOwner(uint32_t ownerId) const;
