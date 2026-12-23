@@ -1235,7 +1235,7 @@ namespace {
 
 			// Blitz's Plasma Wreath (bytecode of modifier_lightningrogue_support.lua): every checkInterval
 			// (2 s) one orb strikes the first enemy within 5, and the wreath ends with its last orb.
-			// Rank 2 has 4 orbs: strikes at about 0, 2, 4 and 6 s.
+			// Rank 2 has 4 orbs: strikes at about 2, 4, 6 and 8 s.
 			void CheckWreathOrbsStrikeAndEnd() {
 				const glm::vec3 spot(-500.f, 500.f, 0.f);
 				auto agent = Spawn();
@@ -1249,7 +1249,7 @@ namespace {
 				sol::protected_function spid = mState["nUtil"]["SPID"];
 				const auto id = Request(agent, agent, spid("LightningRogueSupportModifier"), 2);
 				std::string timeline;
-				for (int step = 0; step < 15; ++step) {
+				for (int step = 0; step < 19; ++step) {
 					Wait(500);
 					timeline += " " + std::to_string(static_cast<int>(before - enemy->GetHealth()));
 				}

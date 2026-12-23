@@ -165,3 +165,21 @@ TEST_CASE("reading a script converts bytecode and leaves text alone") {
 
 	std::filesystem::remove(path);
 }
+
+TEST_CASE("Scripts are listed by name whatever the case, without other files") {
+	const auto folder = std::filesystem::temp_directory_path() / "recap_script_list_test";
+	std::filesystem::remove_all(folder);
+	std::filesystem::create_directories(folder);
+	for (const auto* name : { "modifier_thorns.lua", "Crystal_thorns.lua", "0x1.lua", "notes.txt" }) {
+		std::ofstream(folder / name) << "return 1";
+	}
+
+	const auto scripts = ScriptSource::List(folder);
+	REQUIRE(scripts.size() == 3);
+	CHECK(scripts[0].filename() == "0x1.lua");
+	CHECK(scripts[1].filename() == "Crystal_thorns.lua");
+	CHECK(scripts[2].filename() == "modifier_thorns.lua");
+	CHECK(ScriptSource::List(folder / "missing").empty());
+
+	std::filesystem::remove_all(folder);
+}

@@ -2,9 +2,12 @@
 // Include
 #include "scriptsource.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <stdexcept>
 
@@ -151,6 +154,26 @@ namespace Game {
 
 		std::string data = buffer.str();
 		return IsGameBytecode(data) ? ConvertBytecode(data) : data;
+	}
+
+	std::vector<std::filesystem::path> ScriptSource::List(const std::filesystem::path& folder) {
+		std::vector<std::filesystem::path> scripts;
+		if (!std::filesystem::exists(folder)) {
+			return scripts;
+		}
+
+		for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+			if (entry.is_regular_file() && entry.path().extension() == ".lua") {
+				scripts.push_back(entry.path());
+			}
+		}
+
+		std::ranges::sort(scripts, std::less {}, [](const std::filesystem::path& path) {
+			auto name = path.filename().string();
+			std::ranges::transform(name, name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+			return name;
+		});
+		return scripts;
 	}
 
 	bool ScriptSource::IsGameBytecode(const std::string& data) {

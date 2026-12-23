@@ -122,6 +122,7 @@ bool Application::OnInit() {
 		(void)Game::NounDatabase::Instance();
 		Game::GlobalLua::Instance().Initialize();
 		Game::ScriptCheck::WriteReport("script-report.txt");
+		Game::GlobalLua::Instance().Shutdown();
 		exit(0);
 	}
 
@@ -129,6 +130,7 @@ bool Application::OnInit() {
 		(void)Game::NounDatabase::Instance();
 		Game::GlobalLua::Instance().Initialize();
 		Game::ScriptCheck::WriteHeroReport("script-heroes.txt", sHeroFilter);
+		Game::GlobalLua::Instance().Shutdown();
 		exit(0);
 	}
 
@@ -212,6 +214,8 @@ int Application::OnExit() {
 
 	mScheduler->Shutdown();
 	mScheduler.reset();
+
+	Game::GlobalLua::Instance().Shutdown();
 	return 0;
 }
 

@@ -6,6 +6,7 @@
 #include "abilitycost.h"
 #include "attributes.h"
 #include "runningcasts.h"
+#include "scriptgaps.h"
 
 #include <fstream>
 #include <glm/glm.hpp>
@@ -14,6 +15,7 @@
 #define SOL_PRINT_ERRORS 1
 #include <sol/sol.hpp>
 
+#include <map>
 #include <unordered_map>
 #include <unordered_set>
 #include <functional>
@@ -186,10 +188,14 @@ namespace Game {
 			void Initialize() override;
 			void Reload() override;
 
+			// Closes the Lua state. Call it before the program exits: closing uses sol2's own statics,
+			// which are destroyed before this one.
+			void Shutdown();
+
 			const sol::bytecode& GetAbility(const std::string& abilityName) const;
 			const sol::bytecode& GetAbility(uint32_t abilityId) const;
 
-			const std::unordered_map<uint32_t, sol::bytecode>& GetLoadedAbilities() const;
+			const std::map<uint32_t, sol::bytecode>& GetLoadedAbilities() const;
 
 		private:
 			void LoadAbilities();
@@ -197,7 +203,7 @@ namespace Game {
 		private:
 			static GlobalLua sInstance;
 
-			std::unordered_map<uint32_t, sol::bytecode> mLoadedAbilities;
+			std::map<uint32_t, sol::bytecode> mLoadedAbilities;   // ordered, so scripts run in the same order everywhere
 	};
 
 	// Lua
@@ -303,6 +309,8 @@ namespace Game {
 			Instance& mGame;
 
 			std::string mGapLogPath = "script-missing.txt";
+			std::unique_ptr<std::ofstream> mGapLog;
+			std::unique_ptr<ScriptGaps> mScriptGaps;
 			std::string mTracePath = "script-live.txt";
 			std::ofstream mTrace;
 			std::function<void(const std::string&)> mTraceObserver;

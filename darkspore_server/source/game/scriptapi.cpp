@@ -1909,11 +1909,14 @@ namespace Game {
 			return std::format("0x{:08X}", utils::hash_id(name));
 		};
 
-		auto gapLog = std::make_shared<std::ofstream>(mGapLogPath, std::ios::app);
-		auto gaps = std::make_shared<ScriptGaps>(*gapLog);
+		// Bound functions must capture only what needs no destructor, such as this. sol2 names a
+		// function's cleanup after its lambda type, and GCC gives lambdas with the same parameters the
+		// same name, so one lambda's cleanup may run on another.
+		mGapLog = std::make_unique<std::ofstream>(mGapLogPath, std::ios::app);
+		mScriptGaps = std::make_unique<ScriptGaps>(*mGapLog);
 		sol::table scriptGaps = mState.create_named_table("ScriptGaps");
-		scriptGaps["Record"] = [gapLog, gaps](const std::string& name) {
-			gaps->Record(name);
+		scriptGaps["Record"] = [this](const std::string& name) {
+			mScriptGaps->Record(name);
 		};
 
 		// The cast's agent hears the events sent to it while it runs (see AbilityEventDelivery).

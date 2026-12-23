@@ -313,6 +313,11 @@ namespace Game {
 		LoadAbilities();
 	}
 
+	void GlobalLua::Shutdown() {
+		mLoadedAbilities.clear();
+		mState = sol::state();
+	}
+
 	const sol::bytecode& GlobalLua::GetAbility(const std::string& abilityName) const {
 		return GetAbility(utils::hash_id(abilityName));
 	}
@@ -323,7 +328,7 @@ namespace Game {
 		return it != mLoadedAbilities.end() ? it->second : emptyBytecode;
 	}
 
-	const std::unordered_map<uint32_t, sol::bytecode>& GlobalLua::GetLoadedAbilities() const {
+	const std::map<uint32_t, sol::bytecode>& GlobalLua::GetLoadedAbilities() const {
 		return mLoadedAbilities;
 	}
 
@@ -337,28 +342,23 @@ namespace Game {
 		std::cout << "Loading ability scripts...";
 
 		size_t failed = 0;
-		for (const auto& entry : std::filesystem::directory_iterator(dataPath)) {
-			const auto& path = entry.path();
-			if (entry.is_regular_file() && path.extension() == ".lua") {
-				auto result = mState.load(ScriptSource::Read(path), "@" + path.string());
-				if (!result.valid()) {
-					if (failed++ == 0) {
-						std::cout << std::endl;
-					}
-
-					sol::error err = result;
-					std::string what = err.what();
-
-					std::cout << "GlobalLua: Could not load " << path << "." << std::endl;
-					std::cout << err.what() << std::endl << std::endl;
-					continue;
+		for (const auto& path : ScriptSource::List(dataPath)) {
+			auto result = mState.load(ScriptSource::Read(path), "@" + path.string());
+			if (!result.valid()) {
+				if (failed++ == 0) {
+					std::cout << std::endl;
 				}
-				
-				const auto& [it, inserted] = mLoadedAbilities.try_emplace(utils::hash_id(path.stem().string()));
-				if (inserted) {
-					sol::protected_function target = result.get<sol::protected_function>();
-					it->second = target.dump();
-				}
+
+				sol::error err = result;
+				std::cout << "GlobalLua: Could not load " << path << "." << std::endl;
+				std::cout << err.what() << std::endl << std::endl;
+				continue;
+			}
+
+			const auto& [it, inserted] = mLoadedAbilities.try_emplace(utils::hash_id(path.stem().string()));
+			if (inserted) {
+				sol::protected_function target = result.get<sol::protected_function>();
+				it->second = target.dump();
 			}
 		}
 
@@ -420,9 +420,9 @@ namespace Game {
 		}
 
 		sol::protected_function require = mState["require"];
-		for (const auto& entry : std::filesystem::directory_iterator(folder)) {
-			const auto name = entry.path().filename().string();
-			if (name.starts_with("0x") && entry.path().extension() == ".lua") {
+		for (const auto& path : ScriptSource::List(folder)) {
+			const auto name = path.filename().string();
+			if (name.starts_with("0x")) {
 				sol::protected_function_result result = require("Lua!" + name);
 				if (!result.valid()) {
 					sol::error err = result;
@@ -442,9 +442,9 @@ namespace Game {
 		sol::protected_function require = mState["require"];
 
 		size_t failed = 0;
-		for (const auto& entry : std::filesystem::directory_iterator(folder)) {
-			const auto name = entry.path().filename().string();
-			if (entry.path().extension() != ".lua" || !utils::string_iequals(std::string_view(name).substr(0, 10), "condition_")) {
+		for (const auto& path : ScriptSource::List(folder)) {
+			const auto name = path.filename().string();
+			if (!utils::string_iequals(std::string_view(name).substr(0, 10), "condition_")) {
 				continue;
 			}
 
@@ -472,12 +472,8 @@ namespace Game {
 		sol::protected_function require = mState["require"];
 
 		size_t loaded = 0, failed = 0;
-		for (const auto& entry : std::filesystem::directory_iterator(folder)) {
-			if (entry.path().extension() != ".lua") {
-				continue;
-			}
-
-			sol::protected_function_result result = require("behaviors!" + entry.path().filename().string());
+		for (const auto& path : ScriptSource::List(folder)) {
+			sol::protected_function_result result = require("behaviors!" + path.filename().string());
 			if (result.valid()) {
 				++loaded;
 			} else {
@@ -537,12 +533,8 @@ namespace Game {
 		sol::protected_function require = mState["require"];
 
 		size_t failed = 0;
-		for (const auto& entry : std::filesystem::directory_iterator(folder)) {
-			if (entry.path().extension() != ".lua") {
-				continue;
-			}
-
-			sol::protected_function_result result = require("Modifiers!" + entry.path().filename().string());
+		for (const auto& path : ScriptSource::List(folder)) {
+			sol::protected_function_result result = require("Modifiers!" + path.filename().string());
 			if (!result.valid()) {
 				sol::error err = result;
 				std::cout << err.what() << std::endl;
