@@ -111,4 +111,6 @@ A stun, a fear or a knockback takes a creature over. Read from the client (0x9de
 - **Only the controller's tick can move the agent.** For any other modifier's tick the walks, jumps and `Stop` return false and do nothing, and `WaitForNearGoal` gives up. `WaitForControlOfAgent` then waits for its turn, so a fear goes on after a knockback. Abilities, Activate and Deactivate are not held back.
 - **A controlled creature has no will of its own.** Its AI puts this right after death and before all else (0xa20e70): it leaves its idle, and a cast whose ability has `requiresAgent` ends.
 
+- **A controlled hero does not walk.** The client still sends the player's orders, but its hero stands, so the server leaves them out too. It had walked up to 9 away from where the player saw the hero.
+
 Not done: a hero's own cast does not end this way.

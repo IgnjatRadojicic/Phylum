@@ -739,6 +739,11 @@ namespace Game {
 			return;
 		}
 
+		// The client sends an order given during a knockback or a stun, but does not walk either.
+		if (origin == MoveOrigin::Player && GetModifiers().GetManager().GetController(object->GetId()) != 0) {
+			return;
+		}
+
 		// The client drops ObjectPlayerMove for the player's own hero (0x5393d0), so a move the server
 		// gives a hero, such as a charge, goes as a locomotion update, which every object takes (0x539900).
 		const bool serverMovesHero = object->IsPlayerControlled() && origin == MoveOrigin::Server;
