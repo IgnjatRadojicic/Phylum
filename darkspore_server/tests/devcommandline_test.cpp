@@ -1,5 +1,7 @@
 #include <doctest/doctest.h>
 
+#include <ostream>
+
 #include "game/devcommandline.h"
 
 using Game::DevCommandLine;
