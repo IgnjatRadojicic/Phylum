@@ -4,98 +4,16 @@
 
 // Include
 #include "levellayout.h"
+#include "markercomponents.h"
 #include "noun.h"
 
 #include <functional>
 #include <unordered_map>
 #include <memory>
+#include <optional>
 
 // Game
 namespace Game {
-	// TriggerVolumeShape
-	enum class TriggerVolumeShape : uint32_t {
-		Sphere = 0,
-		Box,
-		Capsule
-	};
-
-	// TriggerVolumeActivationType
-	enum class TriggerVolumeActivationType : uint32_t {
-		EachObject = 0,
-		EachPlayer,
-		AnyObject,
-		AllPlayers
-	};
-
-	// TriggerVolumeEvents
-	class TriggerVolumeEvents {
-		public:
-			void Read(pugi::xml_node node);
-
-		private:
-			std::string mOnEnter;
-			std::string mOnExit;
-	};
-
-	// TriggerVolumeData
-	class TriggerVolumeData {
-		public:
-			void Read(pugi::xml_node node);
-
-			const BoundingBox& GetBoundingBox() const;
-
-			const glm::vec3& GetOffset() const;
-
-			TriggerVolumeShape GetShape() const;
-			TriggerVolumeActivationType GetActivationType() const;
-
-			float GetTimeToActivate() const;
-
-		private:
-			BoundingBox mBoundingBox;
-
-			TriggerVolumeEvents mEvents;
-
-			glm::vec3 mOffset {};
-
-			std::string mOnEnter;
-			std::string mOnExit;
-			std::string mOnStay;
-			std::string mLuaCallbackOnEnter;
-			std::string mLuaCallbackOnExit;
-			std::string mLuaCallbackOnStay;
-
-			TriggerVolumeShape mShape = TriggerVolumeShape::Sphere;
-			TriggerVolumeActivationType mActivationType = TriggerVolumeActivationType::EachObject;
-
-			float mTimeToActivate = 0;
-
-			bool mUseObjectDimensions = false;
-			bool mIsKinematic = false;
-			bool mPersistentTimer = false;
-			bool mTriggerOnceOnly = false;
-			bool mTriggerIfNotBeaten = false;
-	};
-
-	// TeleporterData
-	class TeleporterData {
-		public:
-			void Read(pugi::xml_node node);
-
-			const std::unique_ptr<TriggerVolumeData>& GetTriggerVolumeData() const;
-
-			uint32_t GetDestinationId() const;
-
-			bool DeferTriggerCreation() const;
-
-		private:
-			std::unique_ptr<TriggerVolumeData> mTriggerVolumeData;
-
-			uint32_t mDestinationMarkerId = 0;
-
-			bool mDeferTriggerCreation = false;
-	};
-
 	// MarkerInteractableData
 	class MarkerInteractableData {
 		public:
@@ -124,7 +42,9 @@ namespace Game {
 		public:
 			void Read(pugi::xml_node node);
 
-			const std::unique_ptr<TeleporterData>& GetTeleporterData() const;
+			const std::optional<TeleporterData>& GetTeleporterData() const;
+			const std::optional<SpawnTriggerData>& GetSpawnTriggerData() const;
+			const std::vector<EventListenerData>& GetEventListeners() const;
 			const std::unique_ptr<MarkerInteractableData>& GetInteractableData() const;
 
 			const glm::vec3& GetPosition() const;
@@ -143,7 +63,9 @@ namespace Game {
 			bool HasCollision() const;
 
 		private:
-			std::unique_ptr<TeleporterData> mTeleporterData;
+			std::optional<TeleporterData> mTeleporterData;
+			std::optional<SpawnTriggerData> mSpawnTriggerData;
+			std::vector<EventListenerData> mEventListeners;
 			std::unique_ptr<MarkerInteractableData> mInteractableData;
 
 			glm::vec3 mPosition;

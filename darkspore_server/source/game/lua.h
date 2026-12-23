@@ -309,7 +309,6 @@ namespace Game {
 			void RegisterObject();
 			void RegisterAbility();
 			void RegisterObjective();
-			void RegisterTriggerVolume();
 
 		private:
 			Instance& mGame;

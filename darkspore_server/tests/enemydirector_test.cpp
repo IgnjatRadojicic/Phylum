@@ -145,3 +145,24 @@ TEST_CASE("a struggling squad gets smaller fights and breaks between them") {
 	CHECK(skipped > 0);
 	CHECK(skipped < 300);
 }
+
+TEST_CASE("a horde wave is within its budget and has few specials on an easy level") {
+	std::mt19937 random(3);
+	EnemyDirector director(Roster(random), Challenge, 3);
+	for (int run = 0; run < 200; ++run) {
+		const auto wave = director.HordeWave(Section::B, 100.f, 1);
+		REQUIRE_FALSE(wave.empty());
+		CHECK(Cost(wave) <= 100.f);
+		CHECK(std::ranges::count_if(wave, [](uint32_t noun) { return noun >= 100; }) <= 2);
+	}
+}
+
+TEST_CASE("a horde leaves out kinds that may not be in one") {
+	std::mt19937 random(4);
+	const auto roster = EnemyRoster::Split({ { 1, true }, { 2, false } }, { { 101, false } }, random);
+	EnemyDirector director(roster, Challenge, 4);
+	for (int run = 0; run < 50; ++run) {
+		const auto wave = director.HordeWave(Section::A, 50.f, 1);
+		CHECK(std::ranges::all_of(wave, [](uint32_t noun) { return noun == 1; }));
+	}
+}

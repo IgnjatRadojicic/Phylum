@@ -138,6 +138,9 @@ add_executable(recap_tests
     tests/damageevents_test.cpp
     tests/actionevents_test.cpp
     tests/difficultytuning_test.cpp
+    tests/hordewaves_test.cpp
+    tests/levelevents_test.cpp
+    tests/leveltrigger_test.cpp
     tests/abilitycost_test.cpp
     tests/hitroll_test.cpp
     tests/attackerdamage_test.cpp
@@ -215,7 +218,12 @@ add_executable(recap_tests
     source/game/enemyroster.cpp
     source/game/enemygroup.cpp
     source/game/enemydirector.cpp
-    source/game/spawnpoints.cpp)
+    source/game/spawnpoints.cpp
+    source/game/directortuning.cpp
+    source/game/hordewaves.cpp
+    source/game/levelevents.cpp
+    source/game/leveltrigger.cpp
+    source/game/markercomponents.cpp)
 target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR})
 target_link_libraries(recap_tests PRIVATE lua pugixml)
 

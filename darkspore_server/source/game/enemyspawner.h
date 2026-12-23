@@ -23,10 +23,15 @@ namespace Game {
 			void Load(const Level& level, uint32_t difficulty, bool isFirstTime, uint32_t seed);
 			void Update();
 
+			// One wave of a horde, spread over its spawn points and after the squad at once.
+			std::vector<uint32_t> SpawnHordeWave(const std::vector<glm::vec3>& points, float budget);
+
 			const EnemyRoster& GetRoster() const;
 
 		private:
-			void Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point);
+			// The ids of those that came.
+			std::vector<uint32_t> Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point);
+			void SendAfterSquad(uint32_t enemy) const;
 			glm::vec3 FindSpot(const glm::vec3& point, float radius, const std::vector<glm::vec4>& taken);
 			bool IsSquadDoingWell() const;
 
@@ -38,6 +43,7 @@ namespace Game {
 			EnemyDirector mDirector;
 			SpawnPoints mPoints;
 			std::mt19937 mRandom;
+			uint32_t mDifficulty = 0;
 			uint64_t mNextUpdate = 0;
 	};
 }

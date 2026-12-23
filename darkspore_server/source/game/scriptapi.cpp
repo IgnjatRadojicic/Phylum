@@ -994,11 +994,6 @@ namespace {
 		function nObjectManager.IsValidObject(id)
 			return get(id) ~= nil
 		end
-
-		nGameDirector = nGameDirector or {}
-		function nGameDirector.IsHordeActive()
-			return false
-		end
 	)lua";
 
 	// The game's scripts pass positions as x, y, z. Server functions take and return a vec3.
@@ -1941,6 +1936,8 @@ namespace Game {
 			const sol::object agent = thread->get_value(BehaviorRunner::agentKey);
 			return agent.get_type() == sol::type::number ? agent.as<uint32_t>() : 0;
 		};
+
+		mState.create_named_table("nGameDirector")["IsHordeActive"] = [this] { return GetGame().IsHordeActive(); };
 
 		sol::table simulator = mState.create_named_table("nGameSimulator");
 		simulator["GetGameTime"] = [this]() {

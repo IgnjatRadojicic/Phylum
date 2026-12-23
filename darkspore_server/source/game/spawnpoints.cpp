@@ -13,24 +13,30 @@ namespace {
 
 namespace Game {
 	void SpawnPoints::Add(std::string_view markerSet, Kind kind, const glm::vec3& position) {
-		mPoints.push_back({ position, kind, SectionOf(markerSet).value_or(EnemyRoster::Section::Any) });
+		const auto section = SectionOf(markerSet);
+		mPoints.push_back({ position, kind, section.value_or(EnemyRoster::Section::Any) });
+		if (section && kind == Kind::Wanderer) {
+			mSectionMarks.push_back(mPoints.back());
+		}
 	}
 
 	void SpawnPoints::FillSections() {
-		std::vector<Point> known;
-		std::ranges::copy_if(mPoints, std::back_inserter(known), [](const Point& point) {
-			return point.kind == Kind::Wanderer && point.section != EnemyRoster::Section::Any;
-		});
-		if (known.empty()) {
-			return;
-		}
 		for (auto& point : mPoints) {
 			if (point.section == EnemyRoster::Section::Any) {
-				point.section = std::ranges::min_element(known, {}, [&point](const Point& other) {
-					return glm::distance(point.position, other.position);
-				})->section;
+				point.section = SectionAt(point.position);
 			}
 		}
+	}
+
+	void SpawnPoints::RemoveWithin(const TriggerArea& area) {
+		std::erase_if(mPoints, [&area](const Point& point) { return area.Touches(point.position, 0.f); });
+	}
+
+	EnemyRoster::Section SpawnPoints::SectionAt(const glm::vec3& position) const {
+		const auto nearest = std::ranges::min_element(mSectionMarks, {}, [&position](const Point& mark) {
+			return glm::distance(position, mark.position);
+		});
+		return nearest != mSectionMarks.end() ? nearest->section : EnemyRoster::Section::Any;
 	}
 
 	std::vector<SpawnPoints::Point> SpawnPoints::Take(const glm::vec3& hero, float radius) {

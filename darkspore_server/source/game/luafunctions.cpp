@@ -67,19 +67,6 @@ namespace {
 		return result;
 	}
 
-	auto LuaGetTrigger(const Game::ObjectManager& objectManager, sol::object& value) {
-		Game::TriggerVolumePtr result;
-		if (value.valid()) {
-			// Scripts can pass a pointer or an id, and an unchecked cast of the wrong one crashes.
-			if (value.is<Game::TriggerVolumePtr>()) {
-				result = value.as<Game::TriggerVolumePtr>();
-			} else if (value.is<uint32_t>()) {
-				result = objectManager.GetTrigger(value.as<uint32_t>());
-			}
-		}
-		return result;
-	}
-
 	// Scripts give a point as a vector or as a plain list of three numbers (the targeted AOE template
 	// notifies its aoeEffect at {x, y, z}). Anything else leaves the point as it was.
 	void LuaReadPoint(const sol::object& value, glm::vec3& point) {
@@ -242,11 +229,6 @@ namespace LuaFunction {
 		}
 
 		return object;
-	}
-
-	auto nObjectManager_GetTrigger(sol::this_state L, uint32_t id) {
-		auto& game = LuaGetGame(L);
-		return game.GetObjectManager().GetTrigger(id);
 	}
 
 	// Trigger volumes for scripts (ScriptTriggerVolumes). A missing callback comes as false.
@@ -1356,25 +1338,21 @@ namespace LuaFunction {
 			}
 		}
 
-		auto GetTeleporterDestination(sol::this_state L, sol::object objectValue) {
+		// Three numbers, as scripts take a position. Where it stands when it leads nowhere.
+		std::tuple<float, float, float> GetTeleporterDestination(sol::this_state L, sol::object objectValue) {
 			auto& game = LuaGetGame(L);
-			auto object = LuaGetObject(game.GetObjectManager(), objectValue);
-
-			glm::vec3 destination {};
-			if (object) {
-				const auto& marker = game.GetMarker(object->GetMarkerId());
-				if (marker) {
-					const auto& teleporterData = marker->GetTeleporterData();
-					if (teleporterData) {
-						const auto& destinationMarker = game.GetMarker(teleporterData->GetDestinationId());
-						if (destinationMarker) {
-							destination = destinationMarker->GetPosition();
-						}
-					}
-				}
+			const auto object = LuaGetObject(game.GetObjectManager(), objectValue);
+			if (!object) {
+				return {};
 			}
 
-			return destination;
+			auto position = object->GetPosition();
+			if (const auto marker = game.GetMarker(object->GetMarkerId()); marker && marker->GetTeleporterData()) {
+				if (const auto destination = game.GetMarker(marker->GetTeleporterData()->destinationMarkerId)) {
+					position = destination->GetPosition();
+				}
+			}
+			return { position.x, position.y, position.z };
 		}
 
 		auto IsStealthed(sol::this_state L, sol::object objectValue) {
@@ -1866,7 +1844,6 @@ namespace Game {
 		RegisterObject();
 		RegisterAbility();
 		RegisterObjective();
-		RegisterTriggerVolume();
 	}
 
 	void Lua::RetargetShot(const sol::protected_function& chooseTarget, const Object& shot) {
@@ -2345,7 +2322,6 @@ namespace Game {
 		};
 		objectManager["CreateObject"] = &LuaFunction::nObjectManager_CreateObject;
 
-		objectManager["GetTrigger"] = &LuaFunction::nObjectManager_GetTrigger;
 		objectManager["AttachTriggerVolume"] = &LuaFunction::nObjectManager_AttachTriggerVolume;
 		objectManager["CreateTriggerVolume"] = &LuaFunction::nObjectManager_CreateTriggerVolume;
 		objectManager["CreateTriggerVolumeBox"] = &LuaFunction::nObjectManager_CreateTriggerVolumeBox;
@@ -2807,33 +2783,5 @@ namespace Game {
 		local_8 = "GetRegisteredDestructibles";
 		local_4 = &LAB_00a01890;
 		*/
-	}
-
-	void Lua::RegisterTriggerVolume() {
-		auto triggerVolume = mState.new_usertype<TriggerVolume>("TriggerVolume", sol::no_constructor, sol::base_classes, sol::bases<Object>());
-
-		triggerVolume["Attach"] = [this](sol::this_state L, sol::object triggerValue, sol::object objectValue) {
-			const auto& objectManager = mGame.GetObjectManager();
-
-			auto trigger = LuaGetTrigger(objectManager, triggerValue);
-			auto object = LuaGetObject(objectManager, objectValue);
-			if (trigger && object) {
-				trigger->Attach(object);
-			}
-		};
-
-		triggerVolume["Detach"] = [this](sol::this_state L, sol::object triggerValue, sol::object objectValue) {
-			const auto& objectManager = mGame.GetObjectManager();
-
-			auto trigger = LuaGetTrigger(objectManager, triggerValue);
-			auto object = LuaGetObject(objectManager, objectValue);
-			if (trigger && object) {
-				trigger->Detach(object);
-			}
-		};
-
-		triggerVolume["SetOnEnterCallback"] = &TriggerVolume::SetOnEnterCallback;
-		triggerVolume["SetOnExitCallback"] = &TriggerVolume::SetOnExitCallback;
-		triggerVolume["SetOnStayCallback"] = &TriggerVolume::SetOnStayCallback;
 	}
 }

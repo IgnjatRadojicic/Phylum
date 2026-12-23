@@ -1,6 +1,6 @@
 # The spawn director
 
-Fills a level with enemies as the heroes come to them. `EnemySpawner` runs it, `EnemyRoster` chooses the kinds, `EnemyDirector` decides what a spawn point gives, `EnemyGroup` fills a group, `SpawnPoints` keeps the places.
+Fills a level with enemies as the heroes come to them. `EnemySpawner` runs it, `EnemyRoster` chooses the kinds, `EnemyDirector` decides what a spawn point gives, `EnemyGroup` fills a group, `SpawnPoints` keeps the places. `LevelEncounters` runs the hordes and what goes with them.
 
 ## Where it comes from
 
@@ -26,6 +26,22 @@ A group's cost is the sum of its members' challenge, times 1 + 0.2 for every mem
 
 A spike is big, half as big or skipped by the last two and by whether the squad does well: 60% health or more (`directorDoingWellPercent`). Doing well, it is never skipped.
 
+## Hordes
+
+A level's markers say what happens where. `MarkerComponents` reads what they carry, `LevelTrigger` decides when one goes off, `LevelEvents` passes on what it announces, `HordeWaves` counts the waves. For the first horde of 1-1:
+
+1. A hero comes into the trigger `HordeTrigger_OnEnterPlayer`. It announces "horde triggered".
+2. Its spawn points register, the doors close, and the gate teleporters outside them open. Those throw a hero who was shut out back in, with the game's own `modifier_horde_gate_teleporter`.
+3. The waves come: 4 on levels 1 to 4, 5 up to 36, 6 up to 60, then 7. Each is a group for 50 challenge points, unless the trigger says otherwise.
+4. When the last is dead, "horde complete" opens the doors.
+
+- **The group** (0x9fdd50) is filled like a spike's, from kinds that say `hordeLegal`. Minions: after 7 a neighbouring section's join, after 13 all. Specials: 20% as many as the difficulty allows (2 below 9, 3 below 21, 4 below 33), 5% two, 35% one.
+- **The number of waves** is the table `HordeDifficultyWave`, which the installer's parser calls `DamagePercentIncrease`.
+- **A trigger** (0xa16130, 0xa161d0, 0xa16f40) counts each hero, the first one in, or all together, maybe after some seconds inside, maybe only once. A box is given in full sizes and turns with its marker.
+- 1-1 has two hordes and an empty alternative. The layout seed picks: a horde in 4 of 9 runs.
+
+The teleporters between the islands are not part of this. They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20.
+
 ## Approximate
 
 - That a point counts at `directorSpawnRadius`, and that "doing well" means health: from the names only.
@@ -33,4 +49,6 @@ A spike is big, half as big or skipped by the last two and by whether the squad 
 - Spike points within 20 of each other are one fight. The alternatives of one fight have from 1 to 12 points in the data, which would differ far too much otherwise.
 - Agents never come: the client only wants them with two players or more.
 - Elites are missing. They start at difficulty 5 (minions) and 13 (specials), so 1-1 has none.
-- Hordes are missing.
+- Points inside a horde's trigger give nothing, as in Darkspin. Both would come at once otherwise.
+- The next wave of a horde comes half a second after the last one is dead (Darkspin's). EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about it.
+- A horde's enemies go for the heroes at once.

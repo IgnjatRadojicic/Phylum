@@ -35,101 +35,6 @@ namespace Game {
 		return data;
 	};
 
-	// TriggerVolumeEvents
-	void TriggerVolumeEvents::Read(pugi::xml_node node) {
-		mOnEnter = utils::xml_get_text_node(node, "onEnterEvent");
-		mOnExit = utils::xml_get_text_node(node, "onExitEvent");
-	}
-
-	// TriggerVolumeData
-	void TriggerVolumeData::Read(pugi::xml_node node) {
-		mShape = utils::xml_get_text_node<TriggerVolumeShape>(node, "shape");
-		mActivationType = utils::xml_get_text_node<TriggerVolumeActivationType>(node, "triggerActivationType");
-
-		mOffset = read_vec3(node.child("offset"));
-
-		mOnEnter = utils::xml_get_text_node(node, "onEnter");
-		mOnExit = utils::xml_get_text_node(node, "onExit");
-		mOnStay = utils::xml_get_text_node(node, "onStay");
-		mLuaCallbackOnEnter = utils::xml_get_text_node(node, "luaCallbackOnEnter");
-		mLuaCallbackOnExit = utils::xml_get_text_node(node, "luaCallbackOnExit");
-		mLuaCallbackOnStay = utils::xml_get_text_node(node, "luaCallbackOnStay");
-
-		mTimeToActivate = utils::xml_get_text_node<float>(node, "timeToActivate");
-
-		mUseObjectDimensions = utils::xml_get_text_node<bool>(node, "useGameObjectDimensions");
-		mIsKinematic = utils::xml_get_text_node<bool>(node, "isKinematic");
-		mPersistentTimer = utils::xml_get_text_node<bool>(node, "persistentTimer");
-		mTriggerOnceOnly = utils::xml_get_text_node<bool>(node, "triggerOnceOnly");
-		mTriggerIfNotBeaten = utils::xml_get_text_node<bool>(node, "triggerIfNotBeaten");
-
-		switch (mShape) {
-			case TriggerVolumeShape::Sphere:
-				mBoundingBox.extent = glm::vec3(utils::xml_get_text_node<float>(node, "sphereRadius"));
-				break;
-
-			case TriggerVolumeShape::Box:
-				mBoundingBox.extent = glm::vec3(
-					utils::xml_get_text_node<float>(node, "boxWidth"),
-					utils::xml_get_text_node<float>(node, "boxHeight"),
-					utils::xml_get_text_node<float>(node, "boxLength")
-				);
-				break;
-
-			case TriggerVolumeShape::Capsule:
-				auto radius = utils::xml_get_text_node<float>(node, "capsuleRadius");
-				mBoundingBox.extent = glm::vec3(radius, utils::xml_get_text_node<float>(node, "capsuleHeight"), radius);
-				break;
-		}
-
-		if (auto eventsNode = node.child("events")) {
-			mEvents.Read(eventsNode);
-		}
-	}
-
-	const BoundingBox& TriggerVolumeData::GetBoundingBox() const {
-		return mBoundingBox;
-	}
-
-	const glm::vec3& TriggerVolumeData::GetOffset() const {
-		return mOffset;
-	}
-
-	TriggerVolumeShape TriggerVolumeData::GetShape() const {
-		return mShape;
-	}
-
-	TriggerVolumeActivationType TriggerVolumeData::GetActivationType() const {
-		return mActivationType;
-	}
-
-	float TriggerVolumeData::GetTimeToActivate() const {
-		return mTimeToActivate;
-	}
-
-	// TeleporterData
-	void TeleporterData::Read(pugi::xml_node node) {
-		mDestinationMarkerId = utils::xml_get_text_node<uint32_t>(node, "destinationMarkerId");
-		mDeferTriggerCreation = utils::xml_get_text_node<bool>(node, "deferTriggerCreation");
-
-		if (auto triggerVolumeNode = node.child("triggerVolume")) {
-			mTriggerVolumeData = std::make_unique<TriggerVolumeData>();
-			mTriggerVolumeData->Read(triggerVolumeNode);
-		}
-	}
-
-	const std::unique_ptr<TriggerVolumeData>& TeleporterData::GetTriggerVolumeData() const {
-		return mTriggerVolumeData;
-	}
-
-	uint32_t TeleporterData::GetDestinationId() const {
-		return mDestinationMarkerId;
-	}
-
-	bool TeleporterData::DeferTriggerCreation() const {
-		return mDeferTriggerCreation;
-	}
-
 	// MarkerInteractableData
 	void MarkerInteractableData::Read(pugi::xml_node node) {
 		mAbility = utils::xml_get_text_node(node, "interactableAbility");
@@ -182,30 +87,32 @@ namespace Game {
 		mOverrideAssetId = utils::xml_get_text_node<uint64_t>(node, "assetOverrideId");
 		mTargetId = utils::xml_get_text_node<uint32_t>(node, "targetMarkerId");
 
-		if (auto componentDataNode = node.child("componentData")) {
-			if (auto teleporterNode = componentDataNode.child("teleporter")) {
-				mTeleporterData = std::make_unique<TeleporterData>();
-				mTeleporterData->Read(teleporterNode);
-			}
-
-			if (auto interactableNode = componentDataNode.child("interactable")) {
-				mInteractableData = std::make_unique<MarkerInteractableData>();
-				mInteractableData->Read(interactableNode);
-			}
-			/*
-			SharedComponentData->add("eventListenerDef", nullable_type, std::tuple(0x08, EventListenerDef));
-			SharedComponentData->add("spawnPointDef", nullable_type, std::tuple(0x10, SpawnPointDef));
-			SharedComponentData->add("spawnTrigger", nullable_type, std::tuple(0x0C, SpawnTriggerDef));
-			SharedComponentData->add("defaultGfxState", nullable_type, std::tuple(0x18, GameObjectGfxStateTuning));
-			SharedComponentData->add("combatant", nullable_type, std::tuple(0x1C, CombatantDef));
-			SharedComponentData->add("triggerComponent", nullable_type, std::tuple(0x20, TriggerVolumeComponentDef));
-			SharedComponentData->add("spaceshipSpawnPoint", nullable_type, std::tuple(0x24, SpaceshipSpawnPointDef));
-			*/
+		const auto components = node.child("SharedComponentData");
+		if (const auto teleporter = components.child("teleporter")) {
+			mTeleporterData = TeleporterData::Read(teleporter);
+		}
+		if (const auto spawnTrigger = components.child("spawnTrigger")) {
+			mSpawnTriggerData = SpawnTriggerData::Read(spawnTrigger);
+		}
+		if (const auto listeners = components.child("eventListenerDef")) {
+			mEventListeners = EventListenerData::ReadAll(listeners);
+		}
+		if (const auto interactable = components.child("interactable")) {
+			mInteractableData = std::make_unique<MarkerInteractableData>();
+			mInteractableData->Read(interactable);
 		}
 	}
 
-	const std::unique_ptr<TeleporterData>& Marker::GetTeleporterData() const {
+	const std::optional<TeleporterData>& Marker::GetTeleporterData() const {
 		return mTeleporterData;
+	}
+
+	const std::optional<SpawnTriggerData>& Marker::GetSpawnTriggerData() const {
+		return mSpawnTriggerData;
+	}
+
+	const std::vector<EventListenerData>& Marker::GetEventListeners() const {
+		return mEventListeners;
 	}
 
 	const std::unique_ptr<MarkerInteractableData>& Marker::GetInteractableData() const {

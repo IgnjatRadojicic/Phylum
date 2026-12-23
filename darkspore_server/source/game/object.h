@@ -384,7 +384,6 @@ namespace Game {
 
 			virtual void Initialize();
 
-			virtual bool IsTrigger() const { return false; }
 			bool IsCreature() const;
 
 			virtual void OnActivate();

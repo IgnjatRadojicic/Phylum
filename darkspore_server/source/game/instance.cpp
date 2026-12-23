@@ -71,7 +71,9 @@ namespace Game {
 		return InstancePtr(new Instance(id));
 	}
 
-	Instance::Instance(uint32_t id) : mEnemySpawner(std::make_unique<EnemySpawner>(*this)) {
+	Instance::Instance(uint32_t id) : 
+		mEnemySpawner(std::make_unique<EnemySpawner>(*this)),
+		mEncounters(std::make_unique<LevelEncounters>(*this, *mEnemySpawner)) {
 		mData.id = id;
 
 		constexpr std::array<std::string_view, 5> objectiveTypes {
@@ -272,6 +274,10 @@ namespace Game {
 		return *mSquadOverdrive;
 	}
 
+	bool Instance::IsHordeActive() const {
+		return mEncounters->IsHordeActive();
+	}
+
 	ScriptTriggerVolumes* Instance::GetTriggerVolumes() {
 		return mTriggerVolumes.get();
 	}
@@ -375,6 +381,7 @@ namespace Game {
 			mActionEvents->NearbyDeath(object->GetId(), witnesses);
 		}
 
+		mLua->Trace(std::format("DEATH object={}", object->GetId()));
 		mModifiers->OnAgentDeath(object->GetId());
 		if (object->IsPlayerControlled()) {
 			mSquadOverdrive->HeroGone(object->GetPlayer());
@@ -442,23 +449,8 @@ namespace Game {
 		if (mGameStarted) {
 			std::string levelName = mChainData.GetName().data();
 
-			// create level objects and whatnot
 			CreateLevelObjects();
-
-			Markerset markerset;
-			constexpr std::array<const char*, 2> designSets { "_design", "_design_spawners" };
-			for (const char* designSet : designSets) {
-				if (mLevel.GetMarkerset(levelName + designSet + ".Markerset", markerset)) {
-					for (const auto& marker : markerset.GetMarkers()) {
-						mMarkers[marker->GetId()] = marker;
-
-						const auto& teleporterData = marker->GetTeleporterData();
-						if (teleporterData) {
-							mObjectManager->Create(marker);
-						}
-					}
-				}
-			}
+			mEncounters->Load(mLevel);
 
 			SpawnTestEnemies(player);
 		}
@@ -555,6 +547,7 @@ namespace Game {
 			mModifiers->Update();
 			SendPendingCreates();
 			if (mGameStarted) {
+				mEncounters->Update();
 				mEnemySpawner->Update();
 				SendPendingCreates();
 			}
@@ -582,6 +575,8 @@ namespace Game {
 	void Instance::CreateLevelObjects() {
 		const auto& nouns = NounDatabase::Instance();
 		for (const auto& marker : mLevel.GetMarkers()) {
+			mMarkers[marker->GetId()] = marker;
+
 			const auto noun = nouns.Get(marker->GetNoun());
 			if (!noun) {
 				continue;
@@ -591,6 +586,13 @@ namespace Game {
 				case NounType::Door:
 				case NounType::Interactable:
 					mObjectManager->Create(marker);
+					break;
+
+				case NounType::Trigger:
+					// The teleporters between the islands work by their own passive.
+					if (PassiveModifiers::NamedBy(*noun) != 0) {
+						mObjectManager->Create(marker);
+					}
 					break;
 
 				default:

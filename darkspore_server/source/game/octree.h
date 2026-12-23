@@ -28,7 +28,6 @@ namespace Game {
 		protected:
 			void GetObjectsInRegion(std::vector<ObjectPtr>& objects, const BoundingBox& region, const std::vector<NounType>& types) const;
 			void GetObjectsInRadius(std::vector<ObjectPtr>& objects, const BoundingSphere& region, const std::vector<NounType>& types) const;
-			void GetTriggerInteractions(std::vector<std::tuple<TriggerVolumePtr, ObjectPtr>>& collisions, std::vector<TriggerVolumePtr> parentTriggers) const;
 
 			OctTree* CreateNode(const BoundingBox& region, const std::vector<ObjectPtr>& objectList);
 			OctTree* CreateNode(const BoundingBox& region, const ObjectPtr& object);

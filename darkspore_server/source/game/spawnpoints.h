@@ -3,6 +3,7 @@
 
 // Include
 #include "enemyroster.h"
+#include "triggerarea.h"
 
 #include <glm/glm.hpp>
 
@@ -26,8 +27,14 @@ namespace Game {
 
 			// A marker set's name says which section its points are in ("zelems_1_AI_WandererB").
 			void Add(std::string_view markerSet, Kind kind, const glm::vec3& position);
-			// Gives points that say none the section of the nearest wanderer point that does.
+			// Gives points that say none the section they are in.
 			void FillSections();
+
+			// Leaves out the points in an area, which something else fills with enemies.
+			void RemoveWithin(const TriggerArea& area);
+
+			// The section of the nearest wanderer point that says one. Any when none does.
+			EnemyRoster::Section SectionAt(const glm::vec3& position) const;
 
 			// The points within reach, nearest first, which are then used up. Spike points close together are
 			// one fight: the nearest uses up the others.
@@ -37,6 +44,7 @@ namespace Game {
 
 		private:
 			std::vector<Point> mPoints;
+			std::vector<Point> mSectionMarks; // The wanderer points that say one, kept once they are used up
 	};
 }
 

@@ -56,6 +56,7 @@ namespace Game {
 
 	void EnemySpawner::Load(const Level& level, uint32_t difficulty, bool isFirstTime, uint32_t seed) {
 		mRandom.seed(seed);
+		mDifficulty = difficulty;
 
 		const auto firstTime = PoolAt(level.GetFirstTimeConfig(), difficulty);
 		if (isFirstTime && !firstTime.minions.empty()) {
@@ -82,6 +83,13 @@ namespace Game {
 			}
 		});
 		mPoints.FillSections();
+
+		// Approximate, as Darkspin does: a horde's area is the horde's alone.
+		for (const auto& marker : level.GetMarkers()) {
+			if (const auto& horde = marker->GetSpawnTriggerData(); horde && horde->IsHorde()) {
+				mPoints.RemoveWithin(horde->trigger.AreaAt(marker->GetPosition(), marker->GetRotation().z));
+			}
+		}
 	}
 
 	void EnemySpawner::Update() {
@@ -103,11 +111,39 @@ namespace Game {
 		}
 	}
 
+	std::vector<uint32_t> EnemySpawner::SpawnHordeWave(const std::vector<glm::vec3>& points, float budget) {
+		if (points.empty()) {
+			return {};
+		}
+		const auto wave = mDirector.HordeWave(mPoints.SectionAt(points.front()), budget, mDifficulty);
+
+		std::vector<uint32_t> enemies;
+		for (size_t point = 0; point < points.size(); ++point) {
+			std::vector<uint32_t> share;
+			for (size_t i = point; i < wave.size(); i += points.size()) {
+				share.push_back(wave[i]);
+			}
+			const auto spawned = Spawn(share, points[point]);
+			enemies.insert(enemies.end(), spawned.begin(), spawned.end());
+		}
+		std::ranges::for_each(enemies, [this](uint32_t enemy) { SendAfterSquad(enemy); });
+		return enemies;
+	}
+
 	const EnemyRoster& EnemySpawner::GetRoster() const {
 		return mRoster;
 	}
 
-	void EnemySpawner::Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point) {
+	void EnemySpawner::SendAfterSquad(uint32_t enemy) const {
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (const auto hero = player->GetDeployedCharacterObject(); hero && !hero->IsDead()) {
+				mGame.AngerVictim(enemy, hero->GetId(), 0.f);
+			}
+		}
+	}
+
+	std::vector<uint32_t> EnemySpawner::Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point) {
+		std::vector<uint32_t> enemies;
 		std::vector<glm::vec4> taken; // Each one's place and radius
 		for (const auto noun : nouns) {
 			const auto orientation = glm::angleAxis(Roll() * glm::two_pi<float>(), glm::vec3(0, 0, 1));
@@ -119,7 +155,9 @@ namespace Game {
 			const auto spot = FindSpot(point, radius, taken);
 			enemy->SetPosition(spot);
 			taken.emplace_back(spot, radius);
+			enemies.push_back(enemy->GetId());
 		}
+		return enemies;
 	}
 
 	// Up to 8 tries beside the point for a free spot it can walk to, and otherwise the point itself (0x9fb180).

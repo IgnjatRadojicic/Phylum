@@ -25,6 +25,7 @@
 
 #include "castpursuit.h"
 #include "enemyspawner.h"
+#include "levelencounters.h"
 #include "recentdamage.h"
 #include "serverevent.h"
 
@@ -164,6 +165,7 @@ namespace Game {
 			// The player's Overdrive command. False when the bar is not full or the hero cannot act.
 			bool UseOverdrive(const PlayerPtr& player);
 			ScriptTriggerVolumes* GetTriggerVolumes();
+			bool IsHordeActive() const;
 
 			// A hit that landed, for the scripts that react to damage.
 			void ReportDamage(const DamageReport& hit);
@@ -329,6 +331,7 @@ namespace Game {
 			std::unique_ptr<ActionEvents> mActionEvents;
 			std::unique_ptr<SquadOverdrive> mSquadOverdrive;
 			std::unique_ptr<EnemySpawner> mEnemySpawner;
+			std::unique_ptr<LevelEncounters> mEncounters;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
 

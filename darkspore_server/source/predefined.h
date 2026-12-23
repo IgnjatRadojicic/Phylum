@@ -15,7 +15,6 @@ namespace Game {
 	class Player;
 	class Object;
 	class Catalyst;
-	class TriggerVolume;
 	class ServerEventBase;
 	class CombatEvent;
 	class Attributes;
@@ -29,7 +28,6 @@ namespace Game {
 	using InstancePtr = std::shared_ptr<Instance>;
 	using PlayerPtr = std::shared_ptr<Player>;
 	using ObjectPtr = std::shared_ptr<Object>;
-	using TriggerVolumePtr = std::shared_ptr<TriggerVolume>;
 }
 
 // RakNet

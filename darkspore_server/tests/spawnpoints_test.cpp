@@ -48,3 +48,14 @@ TEST_CASE("spike points close together are one fight, also those still out of re
 	CHECK(points.Take({}, 50.f).size() == 3);
 	CHECK(points.Take({ 55, 0, 0 }, 50.f).empty());
 }
+
+TEST_CASE("points in a horde's area are left out, but still say what section it is in") {
+	SpawnPoints points;
+	points.Add("zelems_1_AI_WandererB", SpawnPoints::Kind::Wanderer, { 0, 0, 0 });
+	points.Add("zelems_1_AI_SpikeB2", SpawnPoints::Kind::Spike, { 50, 0, 0 });
+	points.FillSections();
+	points.RemoveWithin(Game::TriggerArea::Sphere({ 0, 0, 0 }, 15.f));
+	CHECK(points.Take({ 0, 0, 0 }, 20.f).empty());
+	CHECK(points.Take({ 50, 0, 0 }, 20.f).size() == 1);
+	CHECK(points.SectionAt({ 0, 0, 0 }) == Game::EnemyRoster::Section::B);
+}

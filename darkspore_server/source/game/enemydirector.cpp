@@ -2,9 +2,56 @@
 #include "enemydirector.h"
 #include "directortuning.h"
 
+#include <algorithm>
+#include <array>
 #include <limits>
 
 // Game
+namespace {
+	using namespace Game;
+
+	using Kinds = std::vector<EnemyKind>;
+
+	Kinds Join(Kinds first, const Kinds& second) {
+		first.insert(first.end(), second.begin(), second.end());
+		return first;
+	}
+
+	Kinds HordeLegal(Kinds kinds) {
+		std::erase_if(kinds, [](const EnemyKind& kind) { return !kind.isHordeLegal; });
+		return kinds;
+	}
+
+	// The kinds a group's next minion or special may be, which widens as it gets more of them.
+	struct Choice {
+		Kinds ofSection;
+		Kinds ofTwoSections;
+		Kinds ofAll;
+		size_t sectionLimit = 0;
+		size_t twoSectionsLimit = 0;
+		size_t count = 0;
+
+		Kinds& Now() {
+			return count < sectionLimit ? ofSection : count < twoSectionsLimit ? ofTwoSections : ofAll;
+		}
+	};
+
+	// Specials first, up to their limit, and then minions, until the budget is spent.
+	std::vector<uint32_t> Fill(EnemyGroup group, Choice minions, Choice specials, size_t mostSpecials) {
+		while (!group.IsFull()) {
+			const bool wantsSpecial = specials.count < mostSpecials && !specials.Now().empty();
+			auto& choice = wantsSpecial ? specials : minions;
+			if (choice.Now().empty()) {
+				break;
+			}
+			if (group.TryAdd(choice.Now())) {
+				++choice.count;
+			}
+		}
+		return group.GetNouns();
+	}
+}
+
 namespace Game {
 	EnemyDirector::EnemyDirector(EnemyRoster roster, EnemyGroup::ChallengeOf challengeOf, uint32_t seed)
 		: mRoster(std::move(roster)), mChallengeOf(std::move(challengeOf)), mRandom(seed) {}
@@ -53,39 +100,51 @@ namespace Game {
 	}
 
 	std::vector<uint32_t> EnemyDirector::FillSpike(Section section, float budget) {
-		auto sectionMinions = mRoster.GetMinions(section);
-		auto nearMinions = mRoster.GetMinions(EnemyRoster::Next(section));
-		nearMinions.insert(nearMinions.end(), sectionMinions.begin(), sectionMinions.end());
-		auto allMinions = mRoster.GetMinions(Section::Any);
-		auto sectionSpecials = mRoster.GetSpecials(section);
-		auto allSpecials = mRoster.GetSpecials(Section::Any);
+		Choice minions {
+			mRoster.GetMinions(section),
+			Join(mRoster.GetMinions(EnemyRoster::Next(section)), mRoster.GetMinions(section)),
+			mRoster.GetMinions(Section::Any),
+			DirectorTuning::GroupMinionSectionLimit, DirectorTuning::GroupMinionNextSectionLimit
+		};
+		Choice specials {
+			mRoster.GetSpecials(section), {}, mRoster.GetSpecials(Section::Any),
+			DirectorTuning::GroupSpecialSectionLimit, DirectorTuning::GroupSpecialSectionLimit
+		};
+		const auto mostSpecials = RollMostSpecials(DirectorTuning::GroupSpecialMaxChance, DirectorTuning::GroupSpecialTwoChance,
+			DirectorTuning::GroupSpecialOneChance, std::numeric_limits<size_t>::max());
+		return Fill(EnemyGroup(budget, mChallengeOf, mRandom), std::move(minions), std::move(specials), mostSpecials);
+	}
 
-		size_t mostSpecials = 0;
-		if (const auto roll = Roll(); roll < DirectorTuning::GroupSpecialMaxChance) {
-			mostSpecials = std::numeric_limits<size_t>::max();
-		} else if (roll < DirectorTuning::GroupSpecialMaxChance + DirectorTuning::GroupSpecialTwoChance) {
-			mostSpecials = 2;
-		} else if (roll < DirectorTuning::GroupSpecialMaxChance + DirectorTuning::GroupSpecialTwoChance + DirectorTuning::GroupSpecialOneChance) {
-			mostSpecials = 1;
-		}
+	std::vector<uint32_t> EnemyDirector::HordeWave(Section section, float budget, uint32_t difficulty) {
+		// The section after this one or the one before it, and specials from any one section.
+		const auto next = EnemyRoster::Next(section);
+		const auto beside = Roll() < 0.5f ? EnemyRoster::Next(next) : next;
+		const std::array sections { Section::A, Section::B, Section::C };
+		const auto specialSection = sections[std::uniform_int_distribution<size_t>(0, sections.size() - 1)(mRandom)];
 
-		EnemyGroup group(budget, mChallengeOf, mRandom);
-		size_t minions = 0;
-		size_t specials = 0;
-		while (!group.IsFull()) {
-			auto& minionKinds = minions < DirectorTuning::GroupMinionSectionLimit ? sectionMinions
-				: minions < DirectorTuning::GroupMinionNextSectionLimit ? nearMinions : allMinions;
-			auto& specialKinds = specials < DirectorTuning::GroupSpecialSectionLimit ? sectionSpecials : allSpecials;
+		Choice minions {
+			HordeLegal(mRoster.GetMinions(section)),
+			HordeLegal(Join(mRoster.GetMinions(beside), mRoster.GetMinions(section))),
+			HordeLegal(mRoster.GetMinions(Section::Any)),
+			DirectorTuning::HordeMinionSectionLimit, DirectorTuning::HordeMinionNextSectionLimit
+		};
+		Choice specials {
+			HordeLegal(mRoster.GetSpecials(specialSection)), {}, HordeLegal(mRoster.GetSpecials(Section::Any)),
+			DirectorTuning::HordeSpecialSectionLimit, DirectorTuning::HordeSpecialSectionLimit
+		};
+		const size_t any = difficulty < DirectorTuning::HordeSpecialMaxTwo ? 2
+			: difficulty < DirectorTuning::HordeSpecialMaxThree ? 3
+			: difficulty < DirectorTuning::HordeSpecialMaxFour ? 4 : std::numeric_limits<size_t>::max();
+		const auto mostSpecials = RollMostSpecials(DirectorTuning::HordeSpecialMaxChance, DirectorTuning::HordeSpecialTwoChance,
+			DirectorTuning::HordeSpecialOneChance, any);
+		return Fill(EnemyGroup(budget, mChallengeOf, mRandom), std::move(minions), std::move(specials), mostSpecials);
+	}
 
-			const bool wantsSpecial = specials < mostSpecials && !specialKinds.empty();
-			if (!wantsSpecial && minionKinds.empty()) {
-				break;
-			}
-			if (group.TryAdd(wantsSpecial ? specialKinds : minionKinds)) {
-				++(wantsSpecial ? specials : minions);
-			}
-		}
-		return group.GetNouns();
+	size_t EnemyDirector::RollMostSpecials(float anyChance, float twoChance, float oneChance, size_t any) {
+		const auto roll = Roll();
+		return roll < anyChance ? any
+			: roll < anyChance + twoChance ? 2
+			: roll < anyChance + twoChance + oneChance ? 1 : 0;
 	}
 
 	float EnemyDirector::Roll() {

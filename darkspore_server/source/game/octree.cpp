@@ -123,15 +123,6 @@ namespace Game {
 			mObjects.erase(std::find(mObjects.begin(), mObjects.end(), movedObject));
 			current->Insert(movedObject);
 		}
-
-		if (!mParentNode) {
-			std::vector<std::tuple<TriggerVolumePtr, ObjectPtr>> collisions;
-			GetTriggerInteractions(collisions, {});
-
-			for (const auto& [trigger, object] : collisions) {
-				trigger->AddObject(object);
-			}
-		}
 	}
 
 	void OctTree::BuildTree() {
@@ -367,88 +358,6 @@ namespace Game {
 			for (const auto& childNode : mChildNode) {
 				if (childNode && region.Intersects(childNode->mRegion)) {
 					childNode->GetObjectsInRadius(objects, region, types);
-				}
-			}
-		}
-	}
-
-	void OctTree::GetTriggerInteractions(std::vector<std::tuple<TriggerVolumePtr, ObjectPtr>>& collisions, std::vector<TriggerVolumePtr> parentTriggers) const {
-		// TODO: just store triggers in a seperate vector as to not fetch them each time?
-		if (!mObjects.empty()) {
-			decltype(parentTriggers) localTriggers;
-			if (parentTriggers.empty()) {
-				for (const auto& object : mObjects) {
-					if (object->IsTrigger() && !object->GetBoundingBox().IsPoint()) {
-						localTriggers.push_back(std::static_pointer_cast<TriggerVolume>(object));
-					}
-				}
-			} else {
-				for (const auto& trigger : parentTriggers) {
-					const auto& triggerBox = trigger->GetBoundingBox();
-					for (const auto& object : mObjects) {
-						const auto& objectBox = object->GetBoundingBox();
-						if (object->IsTrigger()) {
-							if (!objectBox.IsPoint()) {
-								localTriggers.push_back(std::static_pointer_cast<TriggerVolume>(object));
-							}
-							continue;
-						}
-
-						if (object != trigger->GetOwnerObject() && triggerBox.Intersects(objectBox)) {
-							collisions.push_back(std::make_tuple(trigger, object));
-						}
-					}
-				}
-			}
-
-			if (!localTriggers.empty()) {
-#if 1
-				auto node = this;
-				while (node) {
-					if (!node->mParentNode) {
-						break;
-					}
-					node = node->mParentNode;
-				}
-
-				for (const auto& trigger : localTriggers) {
-					std::vector<ObjectPtr> foundObjects;
-					node->GetObjectsInRegion(foundObjects, trigger->GetBoundingBox(), {});
-
-					for (const auto& object : foundObjects) {
-						if (object->IsTrigger() || object == trigger->GetOwnerObject()) {
-							continue;
-						}
-						collisions.push_back(std::make_tuple(trigger, object));
-					}
-			}
-#else
-				auto current = this;
-				while (current) {
-					for (const auto& trigger : localTriggers) {
-						const auto& triggerBox = trigger->GetBoundingBox();
-						for (const auto& object : current->mObjects) {
-							if (object->IsTrigger()) {
-								continue;
-							}
-
-							if (object != trigger->GetOwnerObject() && triggerBox.Intersects(object->GetBoundingBox())) {
-								collisions.push_back(std::make_tuple(trigger, object));
-							}
-						}
-					}
-					current = current->mParentNode;
-				}
-#endif
-			}
-
-			parentTriggers.insert(parentTriggers.end(), localTriggers.begin(), localTriggers.end());
-		}
-
-		if (mActiveNodes) {
-			for (const auto& childNode : mChildNode) {
-				if (childNode) {
-					childNode->GetTriggerInteractions(collisions, parentTriggers);
 				}
 			}
 		}

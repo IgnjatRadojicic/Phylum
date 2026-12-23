@@ -34,6 +34,21 @@ namespace Game::DirectorTuning {
 	constexpr size_t GroupSpecialSectionLimit = 2;
 	constexpr size_t GroupMinionSectionLimit = 4; // Our name; the last two were not recovered
 	constexpr size_t GroupMinionNextSectionLimit = 8;
+
+	constexpr float HordeWaveChallenge = 50.f;
+	// As for a spike, but what counts as any number grows with the difficulty.
+	constexpr float HordeSpecialMaxChance = 0.2f;
+	constexpr float HordeSpecialTwoChance = 0.05f;
+	constexpr float HordeSpecialOneChance = 0.35f;
+	constexpr uint32_t HordeSpecialMaxTwo = 9; // Two below this difficulty
+	constexpr uint32_t HordeSpecialMaxThree = 21;
+	constexpr uint32_t HordeSpecialMaxFour = 33;
+	constexpr size_t HordeSpecialSectionLimit = 3;
+	constexpr size_t HordeMinionSectionLimit = 7; // Our names, as above
+	constexpr size_t HordeMinionNextSectionLimit = 13;
+
+	// How many waves a horde has at a difficulty: 4 on 1-1, up to 7.
+	uint32_t HordeWaveCount(uint32_t difficulty);
 }
 
 #endif
