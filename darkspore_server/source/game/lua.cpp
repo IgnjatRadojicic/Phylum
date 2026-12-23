@@ -428,7 +428,8 @@ namespace Game {
 	}
 
 	void Lua::PreloadLibraries() {
-		// These have hashed names, so no script can require them, but scripts call what they define.
+		// No script requires these, but scripts use what they define: those with hashed names, and the planet affixes,
+		// whose health drain sets the pace of a Nocturna enemy's curse.
 		const std::filesystem::path folder = "data/serverdata/lua";
 		if (!std::filesystem::exists(folder)) {
 			return;
@@ -437,7 +438,7 @@ namespace Game {
 		sol::protected_function require = mState["require"];
 		for (const auto& path : ScriptSource::List(folder)) {
 			const auto name = path.filename().string();
-			if (name.starts_with("0x")) {
+			if (name.starts_with("0x") || name.starts_with("Affix_")) {
 				sol::protected_function_result result = require("Lua!" + name);
 				if (!result.valid()) {
 					sol::error err = result;

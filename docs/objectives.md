@@ -50,3 +50,13 @@ second, which showed up as "94%". Numbers from the scripts go through a float be
 `objective_LootCrystals` drops a crystal each time another 13.5% of the planet's enemies are dead. Bronze takes
 3, silver 5 and gold 7. A crystal is loot to the client but not an item: clicking it runs its own ability,
 `PickUpQuestCrystal`, which counts it.
+
+## Planet affixes (not run)
+
+The game's data also has effects for a whole planet: `default.LevelObjectives` lists helpful ones (enemies get stunned now
+and then, power comes back, enemy projectiles are slow), minor ones (enemies heal, enemies are faster) and major ones
+(heroes lose health, void zones, meteor showers). `default.AffixTuning` gives each group a chance by difficulty: none on
+the first, 10% on the second, up to about 33%. Eleven scripts (`Affix_*.lua`) and spawn points on five maps go with it.
+
+We do not know that the released game used them. The client has no message or page that would tell the player about one,
+one of its texts is a note to finish it later, and Darkspin has nothing either. They stay off until someone finds footage.

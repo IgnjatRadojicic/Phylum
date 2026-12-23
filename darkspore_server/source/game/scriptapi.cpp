@@ -631,6 +631,10 @@ namespace {
 			end
 		end
 
+		-- Planet affixes are loaded for their tables but never run. See docs/objectives.md.
+		nAffix = nAffix or {}
+		function nAffix.RegisterAffix() end
+
 		-- The maps name events for using an object, but none of the campaign's listens for one. See docs/events.md.
 		function nEvent.NotifyOptionalInteractibleEvent() end
 	)lua";
