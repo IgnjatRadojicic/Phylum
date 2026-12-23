@@ -504,6 +504,9 @@ namespace {
 				CheckWeaknesses();
 				CheckDamageSource();
 				CheckRejectedModifiers();
+				CheckStrafeMoves();
+				CheckDistanceToLine();
+				CheckAllyDeathIsKnown();
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
 				CheckCastKeepsItsTargetPoint();
@@ -950,6 +953,44 @@ namespace {
 				agent->SetAttributeValue(Game::AttributeType::RejectModifier, 0.f);
 				const auto taken = Request(agent, caster, guid);
 				Report("rejects-modifiers", refused == 0 && taken != 0, std::format("while={} after={}", refused, taken));
+			}
+
+			// Scripts give the place as three numbers, and then whom to face.
+			void CheckStrafeMoves() {
+				const auto agent = Spawn();
+				const auto target = Spawn();
+				sol::protected_function strafe = mState["nLocomotion"]["MoveToPointWhileFacingTarget"];
+				const sol::protected_function_result moved = strafe(agent->GetId(), 3.f, 4.f, 0.f, target->GetId());
+				const auto goal = agent->GetLocomotionData()->GetGoalPosition();
+				Report("strafe-moves", moved.valid() && goal.x == 3.f && goal.y == 4.f, std::format("goal={:.1f},{:.1f}", goal.x, goal.y));
+			}
+
+			// Beside the line, and past its end.
+			void CheckDistanceToLine() {
+				sol::protected_function distance = mState["nMathUtil"]["DistanceToLine"];
+				const sol::optional<float> beside = distance(5.f, 2.f, 0.f, 0.f, 0.f, 0.f, 10.f, 0.f, 0.f);
+				const sol::optional<float> past = distance(13.f, 4.f, 0.f, 0.f, 0.f, 0.f, 10.f, 0.f, 0.f);
+				Report("distance-to-line", beside == 2.f && past == 5.f, std::format("beside={} past={}", beside.value_or(-1.f), past.value_or(-1.f)));
+			}
+
+			// Those near it know of a death, and those far away do not.
+			void CheckAllyDeathIsKnown() {
+				const auto dying = Spawn();
+				const auto near = Spawn();
+				const auto far = Spawn();
+				near->SetPosition(glm::vec3(3.f, 0.f, 0.f));
+				far->SetPosition(glm::vec3(300.f, 0.f, 0.f));
+				dying->SetHealth(0.f);
+				Wait(100);
+
+				sol::protected_function isActive = mState["nGameObject"]["IsStimulusActive"];
+				sol::table flags = mState["nStimulusFlags"];
+				const auto knows = [&](const Game::ObjectPtr& ally, const char* flag) {
+					const sol::optional<bool> answer = isActive(ally->GetId(), flags[flag]);
+					return answer.value_or(false);
+				};
+				const bool isKnown = knows(near, "AllyDied") && knows(near, "AllyOfSameTypeDied");
+				Report("ally-death-is-known", isKnown && !knows(far, "AllyDied"), std::format("near={}", isKnown));
 			}
 
 			// The client looks up the class of whoever hurts its hero, and crashes on something without one.

@@ -1079,6 +1079,11 @@ namespace {
 			return object ~= nil and object:GetHealth() > 0
 		end
 
+		-- Whether something it reacts to happened to it lately. See Stimuli.
+		function nGameObject.IsStimulusActive(id, flag)
+			return nAgent.IsStimulusActive(id, flag)
+		end
+
 		-- Scripts pass the caster's team, not the caster (nGameObject.GetTeam(agent), or a stored myTeam).
 		function nGameObject.ValidateHostileTarget(team, targetId)
 			local target = get(targetId)
@@ -1795,6 +1800,17 @@ namespace {
 			return result.x, result.y, result.z
 		end
 
+		-- How far a point is from the stretch between two others (0x7b2010).
+		function nMathUtil.DistanceToLine(x, y, z, fromX, fromY, fromZ, toX, toY, toZ)
+			local alongX, alongY, alongZ = toX - fromX, toY - fromY, toZ - fromZ
+			local awayX, awayY, awayZ = x - fromX, y - fromY, z - fromZ
+			local length = alongX * alongX + alongY * alongY + alongZ * alongZ
+			local part = alongX * awayX + alongY * awayY + alongZ * awayZ
+			part = length > 0 and math.min(math.max(part / length, 0), 1) or 0
+			awayX, awayY, awayZ = awayX - alongX * part, awayY - alongY * part, awayZ - alongZ * part
+			return math.sqrt(awayX * awayX + awayY * awayY + awayZ * awayZ)
+		end
+
 		local circleIntersectsArc = nMathUtil.CircleIntersectsArc
 		-- Scripts give no height, and the engine function reads the radius from the third number
 		function nMathUtil.CircleIntersectsArc(x, y, radius, ...)
@@ -1929,7 +1945,8 @@ namespace {
 		-- Locomotion functions take an object, then a position, then anything else
 		for _, name in ipairs({
 			"TeleportObject", "JumpInDirection", "SlideToPoint", "MoveToPointExact", "MoveToCircleEdge",
-			"MoveToPointWithinRange", "ApplyExternalVelocity", "TurnToFace", "SetTargetPosition"
+			"MoveToPointWithinRange", "ApplyExternalVelocity", "TurnToFace", "SetTargetPosition",
+			"MoveToPointWhileFacingTarget"
 		}) do
 			local move = Locomotion[name]
 			nLocomotion[name] = function(id, x, y, z, ...)
@@ -1944,7 +1961,8 @@ namespace {
 		-- These answer whether the script may move the object, and do nothing when it may not.
 		for _, name in ipairs({
 			"FollowAsPet", "Stop", "ClearExternalVelocity", "SlideToPoint", "JumpInDirection", "MoveToPointExact",
-			"MoveToCircleEdge", "MoveToPointWithinRange", "ApplyExternalVelocity", "MoveToObject"
+			"MoveToCircleEdge", "MoveToPointWithinRange", "ApplyExternalVelocity", "MoveToObject",
+			"MoveToPointWhileFacingTarget"
 		}) do
 			local move = nLocomotion[name]
 			nLocomotion[name] = function(id, ...)
@@ -2236,6 +2254,11 @@ namespace Game {
 		};
 		agent["GetTargetsOnAggroList"] = [aggroList](uint32_t agentId) {
 			return sol::as_table(aggroList(agentId));
+		};
+		agent["IsStimulusActive"] = [this](uint32_t agentId, uint32_t flags) {
+			const auto object = GetGame().GetObjectManager().Get(agentId);
+			const auto* ai = object ? object->GetAI() : nullptr;
+			return ai && ai->HasStimulus(flags);
 		};
 		agent["InPerceptionCircle"] = [this](uint32_t agentId, float x, float y, float z, sol::optional<float> radius) {
 			const auto object = GetGame().GetObjectManager().Get(agentId);

@@ -84,6 +84,18 @@ ends at its next wait, and a modifier whose own thread is running ends at the ne
 `ModifierInstanceAdded` (512), `ModifierInstanceRemoved` (1024) and `NearbyDamage` (128), used by
 the Nomad, Citadel, NPC affix and Trapper scripts. `CrystalBonus` (16384) waits for stage 5.
 
+## Stimuli
+
+An NPC remembers for a while what happened to it, and its conditions ask with `nGameObject.IsStimulusActive`
+(0xa030f0). `Stimuli` keeps them. The server raises two, both used by the game's gambits:
+
+- `AllyOfSameTypeDied` (64): Verdanth's basic melee enemies step back once when one of them dies.
+- `AllyDied` (256): only `CreatureX` asks for it.
+
+The client has no code that raises them, so who hears of a death (anyone within its own `alertRange`) and for how
+long (10 s, as the client keeps the aggro stimuli) are estimates. It is over once the NPC has acted, as the client
+does with the ones it answers (0xa64780).
+
 ## Map events for using an object (not sent)
 
 An interactable's marker can name three events: `startInteractEvent`, raised when a use begins (0x9e0f89),

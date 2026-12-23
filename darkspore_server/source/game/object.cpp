@@ -406,6 +406,8 @@ namespace Game {
 			lua.EndCast(mObject.GetLuaThread());
 		}
 
+		TellAlliesOfDeath();
+
 		const auto* definition = Definition();
 		if (definition && definition->GetDeathAbility() != 0) {
 			Cast(definition->GetDeathAbility(), nullptr, mObject.GetPosition());
@@ -485,6 +487,8 @@ namespace Game {
 		if (cast->target && cast->target.get() != &mObject) {
 			game.TraceReach(mObject.shared_from_this(), cast->target, cast->ability->GetId(), runner.Range(*cast));
 		}
+		// Its answer to what it heard, as the client drops a stimulus once it acted on it (0xa64780).
+		mStimuli.Clear(StimulusFlag::AllyDied | StimulusFlag::AllyOfSameTypeDied);
 		Cast(cast->ability, cast->target, cast->position);
 	}
 
@@ -561,6 +565,31 @@ namespace Game {
 				ally->GetAI()->HearCall(target, glm::distance(position, ally->GetPosition()));
 			}
 		}
+	}
+
+	void AI::TellAlliesOfDeath() const {
+		for (const auto& ally : mObject.GetObjectManager().GetObjectsInRadius(BoundingSphere(mObject.GetPosition(), furthestAlert), { NounType::Creature })) {
+			if (ally.get() != &mObject && ally->GetTeam() == mObject.GetTeam() && ally->GetAI()) {
+				ally->GetAI()->HearOfDeath(mObject);
+			}
+		}
+	}
+
+	void AI::HearOfDeath(const Object& ally) {
+		const auto& data = mObject.GetNoun()->GetNonPlayerClassData();
+		if (!data || mObject.IsDead() || glm::distance(ally.GetPosition(), mObject.GetPosition()) > data->GetAlertRange()) {
+			return;
+		}
+		const auto now = mObject.GetGame().GetTime();
+		mStimuli.Raise(StimulusFlag::AllyDied, now);
+		// A kind has several nouns, one for each strength, that share one definition.
+		if (ally.GetNoun()->GetAIDefinition() == mObject.GetNoun()->GetAIDefinition()) {
+			mStimuli.Raise(StimulusFlag::AllyOfSameTypeDied, now);
+		}
+	}
+
+	bool AI::HasStimulus(uint32_t flags) const {
+		return mStimuli.IsActive(flags, mObject.GetGame().GetTime());
 	}
 
 	void AI::HearCall(const Object& target, float distance) {

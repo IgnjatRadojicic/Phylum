@@ -190,6 +190,7 @@ add_executable(recap_tests
     tests/levellayout_test.cpp
     tests/aiopening_test.cpp
     tests/nearbyspot_test.cpp
+    tests/stimuli_test.cpp
     tests/threatlist_test.cpp
     tests/navlayer_test.cpp
     tests/navigation_test.cpp
@@ -250,6 +251,7 @@ add_executable(recap_tests
     source/game/levellayout.cpp
     source/game/aiopening.cpp
     source/game/nearbyspot.cpp
+    source/game/stimuli.cpp
     source/game/threatlist.cpp
     source/game/navlayer.cpp
     source/game/navmesh.cpp

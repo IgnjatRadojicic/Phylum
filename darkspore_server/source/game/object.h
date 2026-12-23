@@ -9,6 +9,7 @@
 #include "herogear.h"
 #include "attributestack.h"
 #include "aiopening.h"
+#include "stimuli.h"
 #include "threatlist.h"
 #include "behaviorrunner.h"
 #include "hitdescription.h"
@@ -263,6 +264,8 @@ namespace Game {
 
 			// AlertObject (0x9e4870): it knows of the target now, and opens as if an ally had called.
 			void Alert(const Object& target);
+			// Whether something of these flags happened to it lately, and it has not acted since.
+			bool HasStimulus(uint32_t flags) const;
 			void OverrideOpening(uint32_t ability);
 			void SkipOpening();
 
@@ -293,6 +296,10 @@ namespace Game {
 			// was called does not call others. How EA's server passed it on is not known.
 			void CallAllies(const Object& target);
 			void HearCall(const Object& target, float distance);
+			// Those near enough to hear it know that it died. How far EA's server told it is not known; this is
+			// as far as a call for help carries.
+			void TellAlliesOfDeath() const;
+			void HearOfDeath(const Object& ally);
 
 			const AIDefinition* Definition() const;
 			bool KeepsThreat() const;
@@ -333,6 +340,7 @@ namespace Game {
 
 			std::optional<AIOpening> mOpening;
 			ThreatList mThreat;
+			Stimuli mStimuli;
 			// An ally's alarm brought it into the fight, which it joins at this time.
 			uint64_t mReactAt = 0;
 			bool mAlerted = false;
