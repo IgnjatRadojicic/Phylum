@@ -65,6 +65,12 @@ namespace {
 		return noun ? noun->GetNonPlayerClassData() : nullptr;
 	}
 
+	// Trees and plants have a class as well, but come with the rest of the map.
+	bool IsPlacedEnemy(uint32_t nounId) {
+		const auto noun = NounDatabase::Instance().Get(nounId);
+		return noun && noun->IsCreature() && noun->GetNonPlayerClassData();
+	}
+
 	// A class with affixes of its own is a captain already (0x9fe7d0).
 	bool MayBeElite(const NonPlayerClass& npcClass) {
 		const auto type = npcClass.GetType();
@@ -146,7 +152,7 @@ namespace Game {
 
 	void EnemySpawner::SpawnPlaced(const Level& level) {
 		for (const auto& marker : level.GetMarkers()) {
-			if (!ClassOf(marker->GetNoun())) {
+			if (!IsPlacedEnemy(marker->GetNoun())) {
 				continue;
 			}
 			const auto facing = glm::angleAxis(glm::radians(marker->GetRotation().z), glm::vec3(0, 0, 1));
