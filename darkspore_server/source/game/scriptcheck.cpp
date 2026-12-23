@@ -53,6 +53,10 @@ namespace Game {
 				function object:SetStealthType() end
 				function object:SetAttributeSnapshot() end
 				function object:AddEffect() return 1 end
+				function object:RemoveEffect() end
+				function object:MirrorBaseAttributes() end
+				function object:UseAbility() return true end
+				function object:GetRightDirection() return 1, 0, 0 end
 				function object:GetTeam() return team end
 				function object:GetHealth() return 100 end
 				function object:GetMaxHealth() return 100 end
