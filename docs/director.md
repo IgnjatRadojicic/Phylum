@@ -27,6 +27,14 @@ A group's cost is the sum of its members' challenge, times 1 + 0.2 for every mem
 
 A spike is big, half as big or skipped by the last two and by whether the squad does well: 60% health or more (`directorDoingWellPercent`). Doing well, it is never skipped.
 
+## Elites
+
+`EliteTuning`, `EliteDraw` and `EnemySpawner::MakeElite`, after the client's director (0x9fe7d0).
+
+- **When.** Each enemy that comes rolls once. The chance is in `EliteNPCGlobals`, by difficulty: a minion's goes from 0.2% on 2-1 to 15% on 18-4, a special's from 2% on 4-1 to 35%. Below difficulty 5 (minions) and 13 (specials) there are none.
+- **Instead of a special.** From 4-1 on, 2% of the specials do not come and an elite minion does (`eliteReplaceSpecialChance`).
+- **What it is.** `EliteCreateModifier` makes it bigger and stronger: a minion has 400% more health and 150% more damage, a special 75% and 50%. On top come one to four affixes, such as Swift or Spiky, as many as the table says.
+
 ## Hordes
 
 A level's markers say what happens where. `MarkerComponents` reads what they carry, `LevelTrigger` decides when one goes off, `LevelEvents` passes on what it announces, `HordeWaves` counts the waves. For the first horde of 1-1:
@@ -82,7 +90,7 @@ The players' texts call them capsules: green for health, blue for power. `OrbDro
 - The order of big, half and skipped spikes, and that half is half: Darkspin's, which cites a talk by EA.
 - Spike points within 20 of each other are one fight. The alternatives of one fight have from 1 to 12 points in the data, which would differ far too much otherwise.
 - Agents never come: the client only wants them with two players or more.
-- Elites are missing. They start at difficulty 5 (minions) and 13 (specials), so 1-1 has none.
+- An elite's affixes are drawn from those the captains have at that difficulty, without the auras. The original took a finished enemy from EA's servers, by the noun's `eliteAssetIds`; only its number of affixes is in the data.
 - Points inside a horde's trigger give nothing, as in Darkspin. Both would come at once otherwise.
 - The next wave of a horde comes half a second after the last one is dead (Darkspin's). EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about it.
 - A horde's enemies go for the heroes at once.

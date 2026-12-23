@@ -35,6 +35,12 @@ namespace Game::DirectorTuning {
 	constexpr size_t GroupMinionSectionLimit = 4; // Our name; the last two were not recovered
 	constexpr size_t GroupMinionNextSectionLimit = 8;
 
+	// Below these no minion and no special is an elite, whatever its table says. Our names: the file has
+	// the numbers at 0xAF478C01 and 0x0D57DF60, where the client's code has 13 and 25 until it is read.
+	constexpr uint32_t EliteMinionFirstDifficulty = 5;
+	constexpr uint32_t EliteSpecialFirstDifficulty = 13;
+	constexpr float EliteReplaceSpecialChance = 0.02f;
+
 	constexpr float HordeWaveChallenge = 50.f;
 	// As for a spike, but what counts as any number grows with the difficulty.
 	constexpr float HordeSpecialMaxChance = 0.2f;

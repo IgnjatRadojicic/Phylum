@@ -752,6 +752,9 @@ namespace Game {
 			std::shared_ptr<NonPlayerClass> GetNonPlayerClass(uint32_t id) const;
 			std::shared_ptr<PlayerClass> GetPlayerClass(uint32_t id) const;
 			std::shared_ptr<NpcAffix> GetNpcAffix(uint32_t id) const;
+			// The modifiers of the affixes the game's captains have at a difficulty, each once and in order,
+			// without the auras, which are a captain's own.
+			std::vector<uint32_t> GetEliteAffixModifiers(uint32_t difficulty) const;
 			std::shared_ptr<ClassAttributes> GetClassAttributes(uint32_t id) const;
 			std::shared_ptr<AIDefinition> GetAIDefinition(uint32_t id) const;
 			std::shared_ptr<CharacterAnimation> GetCharacterAnimation(uint32_t id) const;

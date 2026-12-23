@@ -238,8 +238,8 @@ namespace Game {
 
 		std::vector<ObjectPtr> enemies;
 		for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
-			// A boss's portals are no creatures, but they fight for its team. Barrels and such have none.
-			const bool canFight = object->IsCreature() || (object->HasCombatantData() && object->GetTeam() != 0);
+			// A boss's portals are no creatures either, but unlike barrels they do not come with the level.
+			const bool canFight = object->IsCreature() || (object->HasCombatantData() && object->GetMarkerId() == 0);
 			if (canFight && object->GetTeam() != hero->GetTeam() &&
 				!object->IsDead() && !object->IsMarkedForDeletion() && distance(object) <= radius) {
 				enemies.push_back(object);

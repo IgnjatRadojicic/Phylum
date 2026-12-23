@@ -500,44 +500,23 @@ namespace LuaFunction {
 			}
 		}
 
+		// The wait for the arrival is in the adapter (nLocomotion.MoveToPointWithinRange).
 		auto MoveToPointWithinRange(sol::this_state L, sol::object objectValue, glm::vec3 position, float distance, sol::optional<bool> setSomeFlag) {
 			auto& game = LuaGetGame(L);
-			auto& lua = game.GetLua();
-
-			auto thread = lua.GetThread(L);
-			if (!thread) {
-				return;
+			auto object = LuaGetObject(game.GetObjectManager(), objectValue);
+			if (!object || !object->HasLocomotionData() || !AcceptScriptPosition(L, game, "MoveToPointWithinRange", object, position)) {
+				return false;
 			}
 
-			auto& objectManager = game.GetObjectManager();
-			auto object = LuaGetObject(objectManager, objectValue);
-			if (object && object->HasLocomotionData() && AcceptScriptPosition(L, game, "MoveToPointWithinRange", object, position)) {
-				const auto& locomotion = object->GetLocomotionData();
-				locomotion->SetGoalPositionWithDistance(position, distance);
-
-				if (setSomeFlag.value_or(false)) {
-					locomotion->SetGoalFlags(locomotion->GetGoalFlags() | 0x800);
-				}
-
-				game.MoveObject(object, *locomotion);
-				RaiseStartedNewAction(game, object);
-
-				thread->set_resume_condition([&objectManager, objectId = object->GetId(), position, distance](lua_State* L, sol::variadic_results& results) {
-					auto object = objectManager.Get(objectId);
-					if (!object) {
-						return true;
-					}
-
-					auto delta = object->GetPosition() - position;
-					if ((object->GetFootprintRadius() + distance) <= glm::length(delta)) {
-						return false;
-					}
-
-					return true;
-				});
-
-				lua.YieldThread(thread);
+			const auto& locomotion = object->GetLocomotionData();
+			locomotion->SetGoalPositionWithDistance(position, distance);
+			if (setSomeFlag.value_or(false)) {
+				locomotion->SetGoalFlags(locomotion->GetGoalFlags() | 0x800);
 			}
+
+			game.MoveObject(object, *locomotion);
+			RaiseStartedNewAction(game, object);
+			return true;
 		}
 
 		auto MoveToObject(sol::this_state L, sol::object objectValue, sol::object targetValue, sol::optional<float> distance, sol::optional<bool> setSomeFlag) {

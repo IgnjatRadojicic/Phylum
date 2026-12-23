@@ -3,6 +3,7 @@
 #include "directortuning.h"
 #include "instance.h"
 #include "level.h"
+#include "lua.h"
 #include "modifiersystem.h"
 #include "noun.h"
 #include "object.h"
@@ -55,9 +56,19 @@ namespace {
 		return { kinds.empty() ? 0 : kinds.front().noun, isCaptain };
 	}
 
-	float ChallengeOf(uint32_t nounId) {
+	std::shared_ptr<NonPlayerClass> ClassOf(uint32_t nounId) {
 		const auto noun = NounDatabase::Instance().Get(nounId);
-		const auto data = noun ? noun->GetNonPlayerClassData() : nullptr;
+		return noun ? noun->GetNonPlayerClassData() : nullptr;
+	}
+
+	// A class with affixes of its own is a captain already (0x9fe7d0).
+	bool MayBeElite(const NonPlayerClass& npcClass) {
+		const auto type = npcClass.GetType();
+		return (type == NpcType::Minion || type == NpcType::Special) && npcClass.GetEliteAffixes().empty();
+	}
+
+	float ChallengeOf(uint32_t nounId) {
+		const auto data = ClassOf(nounId);
 		return data ? static_cast<float>(data->GetChallengeValue()) : 0.f;
 	}
 }
@@ -80,6 +91,8 @@ namespace Game {
 			}, difficulty, mRandom);
 		}
 		mDirector = EnemyDirector(mRoster, ChallengeOf, static_cast<uint32_t>(mRandom()));
+
+		mEliteAffixes = NounDatabase::Instance().GetEliteAffixModifiers(difficulty);
 
 		mPoints = {};
 		mSpawned.clear();
@@ -220,7 +233,20 @@ namespace Game {
 	std::vector<uint32_t> EnemySpawner::Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point) {
 		std::vector<uint32_t> enemies;
 		std::vector<glm::vec4> taken; // Each one's place and radius
-		for (const auto noun : nouns) {
+		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom);
+		for (auto noun : nouns) {
+			const auto npcClass = ClassOf(noun);
+			bool isSpecial = npcClass && npcClass->GetType() == NpcType::Special;
+			auto outcome = npcClass && MayBeElite(*npcClass) ? elites.Draw(isSpecial) : EliteDraw::Outcome::Common;
+			if (outcome == EliteDraw::Outcome::EliteMinionInstead) {
+				if (const auto& minions = mRoster.GetMinions(EnemyRoster::Section::Any); !minions.empty()) {
+					noun = minions[std::uniform_int_distribution<size_t>(0, minions.size() - 1)(mRandom)].noun;
+					isSpecial = false;
+				} else {
+					outcome = EliteDraw::Outcome::Common;
+				}
+			}
+
 			const auto orientation = glm::angleAxis(Roll() * glm::two_pi<float>(), glm::vec3(0, 0, 1));
 			const auto enemy = mGame.SpawnCreature(noun, point, orientation);
 			if (!enemy) {
@@ -232,8 +258,22 @@ namespace Game {
 			taken.emplace_back(spot, radius);
 			enemies.push_back(enemy->GetId());
 			mSpawned.push_back(enemy->GetId());
+			if (outcome != EliteDraw::Outcome::Common) {
+				MakeElite(enemy->GetId(), isSpecial, elites);
+			}
 		}
 		return enemies;
+	}
+
+	void EnemySpawner::MakeElite(uint32_t enemy, bool isSpecial, EliteDraw& elites) {
+		auto& modifiers = mGame.GetModifiers();
+		modifiers.RequestByGuid(utils::hash_id("EliteCreateModifier"), enemy, {});
+
+		const auto affixes = elites.DrawAffixes(isSpecial, mEliteAffixes);
+		for (const auto affix : affixes) {
+			modifiers.RequestByGuid(affix, enemy, {});
+		}
+		mGame.GetLua().Trace(std::format("ELITE object={} special={} affixes={}", enemy, isSpecial, affixes.size()));
 	}
 
 	// Up to 8 tries beside the point for a free spot it can walk to, and otherwise the point itself (0x9fb180).

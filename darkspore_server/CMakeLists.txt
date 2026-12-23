@@ -183,6 +183,7 @@ add_executable(recap_tests
     tests/navlayer_test.cpp
     tests/navigation_test.cpp
     tests/enemydirector_test.cpp
+    tests/elites_test.cpp
     tests/spawnpoints_test.cpp
     source/game/scriptsource.cpp
     source/game/scriptgaps.cpp
@@ -231,6 +232,7 @@ add_executable(recap_tests
     source/game/enemyroster.cpp
     source/game/enemygroup.cpp
     source/game/enemydirector.cpp
+    source/game/elites.cpp
     source/game/spawnpoints.cpp
     source/game/directortuning.cpp
     source/game/hordewaves.cpp

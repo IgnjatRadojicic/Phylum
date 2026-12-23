@@ -8,6 +8,7 @@
 #include "utils/log.h"
 
 #include <filesystem>
+#include <set>
 
 // Game
 namespace Game {
@@ -1065,6 +1066,18 @@ namespace Game {
 			return it->second;
 		}
 		return nullptr;
+	}
+
+	std::vector<uint32_t> NounDatabase::GetEliteAffixModifiers(uint32_t difficulty) const {
+		std::set<uint32_t> modifiers;
+		for (const auto& [_, npcClass] : mNonPlayerClasses) {
+			for (const auto& elite : npcClass->GetEliteAffixes()) {
+				if (const auto& affix = elite.GetAffix(); affix && !affix->GetParent() && elite.IsFor(static_cast<int32_t>(difficulty))) {
+					modifiers.insert(utils::hash_id(affix->GetModifier()));
+				}
+			}
+		}
+		return { modifiers.begin(), modifiers.end() };
 	}
 
 	std::shared_ptr<NpcAffix> NounDatabase::GetNpcAffix(uint32_t id) const {

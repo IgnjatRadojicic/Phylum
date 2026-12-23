@@ -2,6 +2,7 @@
 #define _GAME_ENEMYSPAWNER_HEADER
 
 // Include
+#include "elites.h"
 #include "enemydirector.h"
 #include "spawnpoints.h"
 
@@ -63,6 +64,7 @@ namespace Game {
 			// The ids of those that came.
 			std::vector<uint32_t> Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point);
 			void SendAfterSquad(uint32_t enemy) const;
+			void MakeElite(uint32_t enemy, bool isSpecial, EliteDraw& elites);
 			glm::vec3 FindSpot(const glm::vec3& point, float radius, const std::vector<glm::vec4>& taken);
 			bool IsSquadDoingWell() const;
 
@@ -76,6 +78,7 @@ namespace Game {
 			SpawnPoints mPoints;
 			std::vector<uint32_t> mSpawned; // All there ever were
 			std::map<uint32_t, EnemyRoster::Pool> mListPools; // By list, because a boss asks for the same few again and again
+			std::vector<uint32_t> mEliteAffixes; // Their modifiers
 			std::mt19937 mRandom;
 			uint32_t mDifficulty = 0;
 			uint64_t mNextUpdate = 0;

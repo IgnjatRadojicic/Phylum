@@ -786,6 +786,9 @@ namespace Game {
 	}
 
 	void Lua::ReturnThreadToPool(LuaThread* thread) {
+		// One that is asked to sleep but ends instead would be woken as whatever runs on it next.
+		mYieldedThreads.erase(thread);
+
 		sol::main_table cast = std::move(thread->mCastContext);
 		thread->mCastContext = sol::main_table();
 		thread->mEndRequested = false;

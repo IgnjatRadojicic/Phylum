@@ -1984,13 +1984,18 @@ namespace {
 			end
 		end
 
-		-- The same for a place (0xa08ea0).
-		function nThread.MoveTowardPoint(id, x, y, z, distance)
-			if nLocomotion.MoveToPointWithinRange(id, x, y, z, tonumber(distance) or 0) == false then
+		-- Unlike the other moves this one waits until the object is there (0xa09fd0, wake test 0xa08740).
+		-- Without the wait an enemy that flees stopped where it stood, as its script ends right after.
+		local startMoveToPoint = nLocomotion.MoveToPointWithinRange
+		function nLocomotion.MoveToPointWithinRange(id, x, y, z, distance, ...)
+			if startMoveToPoint(id, x, y, z, tonumber(distance) or 0, ...) == false then
 				return false
 			end
 			return nThread.WaitForNearGoal(id, 0)
 		end
+
+		-- The same for a place (0xa08ea0).
+		nThread.MoveTowardPoint = nLocomotion.MoveToPointWithinRange
 
 		function nGameObject.GetModifiedMoveSpeed(id)
 			local object = get(id)
