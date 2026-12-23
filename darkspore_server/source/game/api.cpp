@@ -1968,24 +1968,10 @@ version = 1
 	}
 
 	void API::add_broadcasts(pugi::xml_node& node) {
-		if (auto broadcasts = node.append_child("broadcasts")) {
-			
-			if (auto broadcast = broadcasts.append_child("broadcast")) {
-				utils::xml_add_text_node(broadcast, "id", 0x10);
-				utils::xml_add_text_node(broadcast, "end", 0x11);
-				utils::xml_add_text_node(broadcast, "start", 0x12);
-				utils::xml_add_text_node(broadcast, "type", 0x13);
-				utils::xml_add_text_node(broadcast, "message", "Bananas for sale! Come get your bananas for only 50 bucks each!");
-				utils::xml_add_text_node(broadcast, "tokens", "12345678");
-				/*
-				if (auto tokens = broadcast.append_child("tokens")) {
-					utils::xml_add_text_node(broadcast, "token", "12345");
-				}
-				*/
-			}
-			
-		}
+		// News lines for the chat window, as "broadcast" nodes: id, start, end, type, message, tokens. There is none to tell.
+		node.append_child("broadcasts");
 	}
+
 
 	void API::add_common_keys(pugi::xml_node& node, bool success, uint32_t successStatus) {
 		if (success) {
