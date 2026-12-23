@@ -28,7 +28,7 @@ namespace Game {
 		if (rules.isBuff) {
 			seconds *= 1.f + rules.buffIncrease;
 		} else if (rules.isDebuff) {
-			seconds *= 1.f - rules.debuffReduction;
+			seconds *= (1.f + rules.debuffIncrease) * (1.f - rules.debuffReduction);
 		}
 
 		if (rules.isDoT) {

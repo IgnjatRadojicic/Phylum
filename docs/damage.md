@@ -68,6 +68,23 @@ in mode 3). It is left out, because the modes are not identified.
 Bit 2 of the descriptors is `IsBasic`. Darkspin reads it as Resonance, and replaces step 3's
 defense start value, so its numbers differ there and in the ignored amount (it uses −1).
 
+## The victim's side
+
+After the critical roll (`VictimDamage`), and before the reductions and shields:
+
+1. **From behind.** Direct damage × (1 + the attacker's `BehindDirectDamageIncrease`) into the back, and `BehindOrSide…`
+   also into a side. Skar's passive sets them. The sides are those of `HitReaction`.
+2. **Weaknesses.** + `PhysicalDamageIncreaseFlat`, then × (1 + `PhysicalDamageIncrease`), or their energy twins. The
+   debuffs called vulnerability set them on the victim.
+3. **Type resistance.** × (1 − `LifeTypeResistance` and its four sisters), which elites can have.
+
+Then shields take their part ([modifiers.md](./modifiers.md)).
+
+**Stealing.** The attacker gains `LifeSteal` of what was dealt as health, and `ManaSteal` of it as power (`DamageSteal`).
+The attributes are those the attack was made with: some abilities raise them only for their own snapshot.
+
+Approximate: the client has the names and the values, but not the code, so the order is ours.
+
 ## Difficulty
 
 `DifficultyTuning` has one value for each level, 1 at 1-1:

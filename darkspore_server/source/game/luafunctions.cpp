@@ -9,6 +9,7 @@
 #include "projectilemotion.h"
 #include "castpayment.h"
 #include "damageevents.h"
+#include "damagesteal.h"
 #include "actionevents.h"
 #include "serverevent.h"
 #include "scripttriggervolumes.h"
@@ -1091,6 +1092,10 @@ namespace LuaFunction {
 				const auto range = Game::ScaleForAttacker(
 					attacker.get(), attributes, std::make_tuple(damageRange.raw_get_or(1, 0.f), damageRange.raw_get_or(2, 0.f)),
 					damageType, damageSource, damageCoefficient, descriptors);
+				auto wentTo = combatEvent.mDirection;
+				if (attacker && glm::dot(wentTo, wentTo) <= 0.f) {
+					wentTo = object->GetPosition() - attacker->GetPosition();
+				}
 				const auto& result = object->TakeDamage(
 					attributes,
 					range,
@@ -1099,7 +1104,7 @@ namespace LuaFunction {
 					damageCoefficient,
 					descriptors,
 					damageMultiplier.value_or(1.0f),
-					combatEvent.mDirection
+					wentTo
 				);
 
 				combatEvent.mDeltaHealth = result.damage;
@@ -1121,6 +1126,9 @@ namespace LuaFunction {
 				game.ReportDamage(hit);
 				if (result.outcome == Game::HitOutcome::Dodged) {
 					game.ReportDodge(hit.victim, hit.attacker);
+				}
+				if (attacker) {
+					Game::DamageSteal(game).Apply(*attacker, attributes, result.damage);
 				}
 				return std::make_tuple(result.landed, result.damage, result.critical);
 			}

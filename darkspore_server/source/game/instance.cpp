@@ -549,6 +549,9 @@ namespace Game {
 		}
 
 		mLua->Trace(std::format("HIT object={} by={} took={:.1f} of={:.0f}", hit.victim, hit.attacker, hit.amount, victim->GetMaxHealth()));
+		if (victim->GetAttributeValue(AttributeType::GetHitAnimDisabled) > 0) {
+			return;
+		}
 		const auto facing = victim->GetOrientation() * glm::vec3(0, 1, 0);
 		SendAnimationState(victim, HitReaction(facing, direction, hit.amount / victim->GetMaxHealth()), true);
 	}

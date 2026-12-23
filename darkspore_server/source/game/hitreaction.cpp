@@ -13,29 +13,27 @@ namespace {
 	constexpr float BehindDamageAngle = 135.f;
 	constexpr float MediumHitShare = 0.03f;
 	constexpr float HeavyHitShare = 0.06f;
+}
 
-	enum Side { Front, Back, Left, Right };
-
-	Side SideHit(const glm::vec3& facing, const glm::vec3& direction) {
+namespace Game {
+	HitSide SideHit(const glm::vec3& facing, const glm::vec3& direction) {
 		const glm::vec2 ahead(facing);
 		const glm::vec2 source(-direction);
 		if (glm::dot(ahead, ahead) <= 0.f || glm::dot(source, source) <= 0.f) {
-			return Front;
+			return HitSide::Front;
 		}
 
 		const float turn = ahead.x * source.y - ahead.y * source.x; // Above zero is to the left
 		const float angle = glm::degrees(std::atan2(std::abs(turn), glm::dot(ahead, source)));
 		if (angle < SideDamageAngle) {
-			return Front;
+			return HitSide::Front;
 		}
 		if (angle > BehindDamageAngle) {
-			return Back;
+			return HitSide::Back;
 		}
-		return turn > 0.f ? Left : Right;
+		return turn > 0.f ? HitSide::Left : HitSide::Right;
 	}
-}
 
-namespace Game {
 	uint32_t HitReaction(const glm::vec3& facing, const glm::vec3& direction, float healthShare) {
 		using utils::hash_id;
 		constexpr std::array<std::array<uint32_t, 3>, 4> states {{
@@ -46,6 +44,6 @@ namespace Game {
 		}};
 
 		const size_t strength = healthShare >= HeavyHitShare ? 2 : healthShare >= MediumHitShare ? 1 : 0;
-		return states[SideHit(facing, direction)][strength];
+		return states[static_cast<size_t>(SideHit(facing, direction))][strength];
 	}
 }

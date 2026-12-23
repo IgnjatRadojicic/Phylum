@@ -6,6 +6,8 @@
 #include "aicontrol.h"
 #include "aitargeting.h"
 #include "attackerdamage.h"
+#include "hitreaction.h"
+#include "victimdamage.h"
 #include "attributemirror.h"
 #include "facing.h"
 #include "gambitrunner.h"
@@ -1878,6 +1880,19 @@ namespace Game {
 		return false;
 	}
 
+	float Object::BonusFromBehind(const AttributesPtr& attacker, const glm::vec3& direction) const {
+		if (!attacker) {
+			return 0.f;
+		}
+		const float behind = attacker->GetValue(AttributeType::BehindDirectDamageIncrease);
+		const float behindOrSide = attacker->GetValue(AttributeType::BehindOrSideDirectDamageIncrease);
+		if (behind <= 0 && behindOrSide <= 0) {
+			return 0.f;
+		}
+		const auto side = SideHit(GetOrientation() * glm::vec3(0, 1, 0), direction);
+		return (side == HitSide::Back ? behind : 0.f) + (side != HitSide::Front ? behindOrSide : 0.f);
+	}
+
 	DamageResult Object::TakeDamage(
 		const AttributesPtr& attackerAttributes,
 		const std::tuple<float, float>& damageRange,
@@ -1913,6 +1928,19 @@ namespace Game {
 		if (result.critical) {
 			damage *= HitRoll::CriticalMultiplier(numbers.criticalDamageBonus, attackerAttributes->GetValue(AttributeType::CriticalDamageIncrease));
 		}
+
+		if (!descriptorFlags.test(Descriptors::IsDoT)) {
+			damage *= 1.f + BonusFromBehind(attackerAttributes, direction);
+		}
+
+		const bool isPhysical = damageSource == DamageSource::Physical;
+		VictimTraits traits;
+		traits.increase = GetAttributeValue(isPhysical ? AttributeType::PhysicalDamageIncrease : AttributeType::EnergyDamageIncrease);
+		traits.flat = GetAttributeValue(isPhysical ? AttributeType::PhysicalDamageIncreaseFlat : AttributeType::EnergyDamageIncreaseFlat);
+		if (const auto resistance = VictimDamage::ResistanceTo(damageType); resistance) {
+			traits.typeResistance = GetAttributeValue(*resistance);
+		}
+		damage = VictimDamage::Apply(damage, traits);
 
 		// Reductions are fractions (a full physical shield sets 1). Approximate: each one
 		// takes its share of what is left.

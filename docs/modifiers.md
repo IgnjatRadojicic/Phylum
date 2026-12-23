@@ -129,3 +129,9 @@ contract is read from the scripts that have them:
   steeply from above.
 - Approximate: which numbers the first two arguments of `ImmuneToDamage` are, since no script reads them.
 - What a shield took goes to the client as the event's absorbed amount. Scripts hear `TookDamage` even if nothing is left.
+
+## What keeps a modifier off
+
+As in the client (0x9e16c0): `ImmuneToDebuffs` above 0 refuses every debuff, and `Surefooted` is the chance to refuse a
+slow or a root. Everything else that refuses is in the script's own `CanUseModifier`. `RejectModifier` is not used by any
+script, so it is left out.

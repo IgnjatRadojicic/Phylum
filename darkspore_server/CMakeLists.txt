@@ -162,6 +162,7 @@ add_executable(recap_tests
     tests/hitroll_test.cpp
     tests/squadsharing_test.cpp
     tests/attackerdamage_test.cpp
+    tests/victimdamage_test.cpp
     tests/statshares_test.cpp
     tests/cooldowntable_test.cpp
     tests/triggervolume_test.cpp
@@ -221,6 +222,7 @@ add_executable(recap_tests
     source/game/hitroll.cpp
     source/game/squadsharing.cpp
     source/game/attackerdamage.cpp
+    source/game/victimdamage.cpp
     source/game/magicnumbers.cpp
     source/game/statshares.cpp
     source/game/cooldowntable.cpp

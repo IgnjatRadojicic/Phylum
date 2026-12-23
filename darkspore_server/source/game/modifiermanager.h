@@ -73,6 +73,7 @@ namespace Game {
 	// ModifierDurationRules
 	struct ModifierDurationRules {
 		float buffIncrease = 0;
+		float debuffIncrease = 0;
 		float debuffReduction = 0;
 		float dotReduction = 0;
 		float crowdControlReduction = 0;

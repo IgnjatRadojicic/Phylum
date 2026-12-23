@@ -260,7 +260,8 @@ namespace Game {
 	}
 
 	bool Player::CanSwap(uint64_t now) const {
-		return now >= mSwapReadyAt;
+		const auto hero = GetDeployedCharacterObject();
+		return now >= mSwapReadyAt && !(hero && hero->GetAttributeValue(AttributeType::SwapDisabled) > 0);
 	}
 
 	void Player::StartSwapWait(uint64_t now) {

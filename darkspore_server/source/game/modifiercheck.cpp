@@ -501,6 +501,7 @@ namespace {
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
 				CheckShields();
+				CheckWeaknesses();
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
 				CheckCastKeepsItsTargetPoint();
@@ -899,6 +900,41 @@ namespace {
 				Report("shields-take-damage", isAbsorbed && isBlocked, std::format(
 					"capped={:.1f} soaked={:.1f}+{:.1f} covered={:.1f} front={:.1f} back={:.1f}",
 					capped.damage, soaked.damage, soaked.absorbed, covered.damage, front.damage, back.damage
+				));
+			}
+
+			// The game's own weaknesses: a debuff that makes hits hurt more, Skar's passive, which does so from behind,
+			// and a shield that keeps debuffs off.
+			void CheckWeaknesses() {
+				const glm::vec3 facing(0.f, 1.f, 0.f); // As they spawn
+				const auto damageTo = [&](const Game::ObjectPtr& victim, const Game::ObjectPtr& attacker, const glm::vec3& direction) {
+					const auto attributes = std::make_shared<Game::Attributes>(*attacker->GetAttributeData());
+					attributes->SetValue(Game::AttributeType::CriticalRating, 0.f);
+					// Physical defense could dodge it.
+					victim->SetAttributeValue(Game::AttributeType::PhysicalDefense, 0.f);
+					return victim->TakeDamage(
+						attributes, { 100.f, 100.f }, Game::DamageType::Life, Game::DamageSource::Physical, 0.f, Game::Descriptors::IsMelee, 1.f, direction
+					).damage;
+				};
+
+				auto attacker = Spawn();
+				auto weakened = Spawn();
+				Request(weakened, attacker, utils::hash_id("PhysicalVulnerabilityModifier"));
+				Wait(100);
+				const float moreDamage = damageTo(weakened, attacker, -facing);
+
+				auto skar = Spawn();
+				Request(skar, skar, utils::hash_id("ShadowRavagerPassive"));
+				Wait(100);
+				const float front = damageTo(Spawn(), skar, -facing);
+				const float back = damageTo(Spawn(), skar, facing);
+
+				auto shielded = Spawn();
+				Request(shielded, shielded, utils::hash_id("OmniShieldModifier"));
+				const auto debuff = Request(shielded, attacker, utils::hash_id("PhysicalVulnerabilityModifier"));
+
+				Report("weaknesses-raise-damage", moreDamage > 101.f && front == 100.f && std::abs(back - 125.f) < 0.1f && debuff == 0, std::format(
+					"weakened={:.1f} front={:.1f} back={:.1f} debuff={}", moreDamage, front, back, debuff
 				));
 			}
 
