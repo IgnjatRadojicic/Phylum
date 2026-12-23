@@ -783,7 +783,7 @@ namespace Game {
 			// TODO: Unlocking everything from start to test; remove that in the future
 			SporeNet::Account& account = user->get_account();
 			account.tutorialCompleted = false;
-			account.chainProgression = 24;
+			account.chainProgression = 0;
 			account.creatureRewards = 100;
 			account.currentGameId = 1;
 			account.currentPlaygroupId = 1;
