@@ -81,6 +81,7 @@ namespace Game {
 		mRewardDrops = std::make_unique<RewardDrops>(*this);
 		mCrystalEffects = std::make_unique<CrystalEffects>(*this);
 		mEnemyDrops = std::make_unique<EnemyDrops>(*this);
+		mExperience = std::make_unique<Experience>(*this);
 		mMissionEnd = std::make_unique<MissionEnd>(*this);
 		mGravityFields = std::make_unique<GravityFields>(*this);
 		mTriggerVolumes = std::make_unique<ScriptTriggerVolumes>([this](const sol::main_function& callback, uint32_t volume, uint32_t objectId) {
@@ -128,6 +129,7 @@ namespace Game {
 		mObjectives.Start({}, 0);
 		mGravityFields.reset();
 		mMissionEnd.reset();
+		mExperience.reset();
 		mEnemyDrops.reset();
 		mCrystalEffects.reset();
 		mRewardDrops.reset();
@@ -325,6 +327,10 @@ namespace Game {
 		}
 	}
 
+	void Instance::ReportFoundDNA(const Player& player, uint32_t amount) {
+		mMissionStats.FoundDNA(player.GetId(), amount);
+	}
+
 	void Instance::ReportObjectiveDeath(const Object& victim) {
 		const auto killer = mObjectManager->Get(victim.GetLastHit().attacker);
 		mMissionStats.Killed(killer.get(), victim);
@@ -439,6 +445,7 @@ namespace Game {
 			mSquadOverdrive->EnemyDied(*object);
 			mOrbDrops->EnemyDied(*object);
 			mEnemyDrops->EnemyDied(*object);
+			mExperience->EnemyDied(*object);
 		}
 		ReportObjectiveDeath(*object);
 
@@ -1348,6 +1355,10 @@ namespace Game {
 
 	RewardDrops& Instance::GetRewardDrops() {
 		return *mRewardDrops;
+	}
+
+	Experience& Instance::GetExperience() {
+		return *mExperience;
 	}
 
 	CrystalEffects& Instance::GetCrystalEffects() {

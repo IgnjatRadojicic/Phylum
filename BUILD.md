@@ -40,6 +40,8 @@ Set `TEST_LAYOUT_SEED` to a number to get the same layout of a level every time 
 
 Set `TEST_START_AT` to a position, such as `-177 -86 0`, to start the level at the ground nearest to it instead of at its start.
 
+Set `TEST_EVERYTHING_UNLOCKED` to `true` before you register to get an account with every hero, part and upgrade. Without it a new player starts as after the tutorial: level 3, 100 DNA, Blitz, Sage and one hero to choose.
+
 `build.ps1` builds and runs the unit tests in `darkspore_server/tests`, and stops if one fails.
 
 To check that game scripts have not got worse, run this with the game installed:

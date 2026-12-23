@@ -1,0 +1,114 @@
+
+// Include
+#include "newplayer.h"
+
+#include "config.h"
+#include "playerlevels.h"
+
+#include "sporenet/instance.h"
+#include "sporenet/part.h"
+#include "sporenet/user.h"
+#include "utils/functions.h"
+#include "utils/json.h"
+
+#include <filesystem>
+
+// Game
+namespace Game {
+	namespace {
+		// The lessons on the ship are over from 9000 on.
+		constexpr uint32_t lessonsDone = 9500;
+	}
+
+	void NewPlayer::SetUp(SporeNet::User& user) {
+		auto& account = user.get_account();
+		account.tutorialCompleted = false;
+		account.chainProgression = 0;
+		account.currentGameId = 1;
+		account.currentPlaygroupId = 1;
+		account.defaultDeckPveId = 1;
+		account.defaultDeckPvpId = 1;
+		account.newPlayerInventory = 1;
+		account.newPlayerProgress = lessonsDone;
+		account.unlockPvpDecks = 1;
+		account.grantAllAccess = true; // The full game, not the trial
+		account.grantOnlineAccess = true;
+
+		user.ResetSquads();
+		if (Config::GetBool(CONFIG_TEST_EVERYTHING_UNLOCKED)) {
+			GiveEverything(user);
+		} else {
+			GiveStart(user);
+		}
+	}
+
+	void NewPlayer::GiveStart(SporeNet::User& user) {
+		// The tutorial's end as Darkspin has it, from recordings of the original.
+		constexpr uint32_t tutorialExperience = 335;
+		constexpr uint32_t tutorialDNA = 100;
+		constexpr uint32_t electroClaws = 268;
+		constexpr uint16_t electroClawsLevel = 5;
+
+		auto& account = user.get_account();
+		account.xp = tutorialExperience;
+		account.level = PlayerLevels::Of(account.xp);
+		account.dna = tutorialDNA;
+		account.unlockFuelTanks = 2;
+		account.unlockPveDecks = 1;
+		account.unlockInventoryIdentify = 180;
+		account.unlockEditorFlairSlots = 3;
+
+		// Two heroes are given, and the third is the player's choice.
+		const auto& templates = SporeNet::Get().GetTemplateDatabase();
+		account.creatureRewards = 3;
+		uint8_t place = 0;
+		for (const auto name : { "Blitz Alpha", "Sage Alpha" }) {
+			if (const auto hero = templates.Get(std::string(name))) {
+				user.get_squads().front()->SetCreatureId(place++, user.UnlockCreature(hero->GetNoun()));
+			}
+		}
+
+		SporeNet::Part claws(electroClaws);
+		claws.SetLevel(electroClawsLevel);
+		claws.SetRarity(SporeNet::PartRarity::Basic);
+		claws.SetCreationDate(utils::get_unix_time());
+		user.AddPart(claws);
+	}
+
+	void NewPlayer::GiveEverything(SporeNet::User& user) {
+		auto& account = user.get_account();
+		account.xp = PlayerLevels::MostExperience();
+		account.level = PlayerLevels::highest;
+		account.dna = 10000000;
+		account.cashoutBonusTime = 1;
+		account.starLevel = 10;
+		account.unlockCatalysts = 9;
+		account.unlockDiagonalCatalysts = 1;
+		account.unlockFuelTanks = 5;
+		account.unlockInventory = 1;
+		account.unlockPveDecks = 2;
+		account.unlockStats = 1;
+		account.unlockInventoryIdentify = 2500;
+		account.unlockEditorFlairSlots = 1;
+		account.upsell = 1;
+
+		if (const auto& parts = Config::Get(CONFIG_TEMPLATE_CREATURE_PARTS_PATH); std::filesystem::exists(parts)) {
+			auto list = utils::json::FromFile(parts);
+			for (auto& part : list.GetArray()) {
+				user.AddPart(SporeNet::Part(part));
+			}
+		}
+
+		const auto templates = SporeNet::Get().GetTemplateDatabase().List();
+		account.creatureRewards = static_cast<uint32_t>(templates.size());
+		for (const auto& hero : templates) {
+			user.UnlockCreature(hero->GetNoun());
+		}
+		account.creatureRewards = 100;
+
+		size_t next = 0;
+		for (const auto& squad : user.get_squads()) {
+			squad->SetCreatureId(0, templates[next++]->GetNoun());
+		}
+	}
+}

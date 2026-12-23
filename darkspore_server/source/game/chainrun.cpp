@@ -6,12 +6,13 @@
 
 // Game
 namespace Game {
-	void ChainRun::Add(const Medals& medals, const Players& deeds) {
+	void ChainRun::Add(const Medals& medals, const Players& deeds, const PlayerEarnings& earnings) {
 		++mPlanets;
 		for (size_t i = 0; i < mMedals.size(); ++i) {
 			mMedals[i].bronze += medals[i].bronze;
 			mMedals[i].silver += medals[i].silver;
 			mMedals[i].gold += medals[i].gold;
+			mEarnings[i] += earnings[i];
 
 			auto& sum = mDeeds[i];
 			sum.playerIndex = deeds[i].playerIndex;

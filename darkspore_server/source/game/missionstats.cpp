@@ -40,6 +40,12 @@ namespace Game {
 		}
 	}
 
+	void MissionStats::FoundDNA(uint8_t player, uint32_t amount) {
+		if (player < mEarnings.size()) {
+			mEarnings[player].dna += amount;
+		}
+	}
+
 	const MissionStats::Players& MissionStats::GetPlayers() const {
 		return mPlayers;
 	}

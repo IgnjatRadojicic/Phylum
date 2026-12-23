@@ -3,6 +3,7 @@
 #define _GAME_MISSIONSTATS_HEADER
 
 // Include
+#include "earnings.h"
 #include "raknet/types.h"
 
 #include <array>
@@ -23,8 +24,10 @@ namespace Game {
 			void Damaged(const Object* attacker, const Object& victim, float amount);
 			void Healed(const Object* healer, const Object& target, float amount);
 			void Killed(const Object* killer, const Object& victim);
+			void FoundDNA(uint8_t player, uint32_t amount);
 
 			const Players& GetPlayers() const;
+			const PlayerEarnings& GetEarnings() const { return mEarnings; }
 
 			// The player it fights for, or 0xFF.
 			static uint8_t PlayerOf(const Object* object);
@@ -35,6 +38,7 @@ namespace Game {
 
 		private:
 			Players mPlayers {};
+			PlayerEarnings mEarnings {};
 	};
 }
 

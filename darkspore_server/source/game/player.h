@@ -79,9 +79,6 @@ namespace Game {
 	// Player
 	class Player {
 		public:
-			static uint32_t GetXPForLevel(uint32_t level);
-
-		public:
 			Player(Instance& instance, const SporeNet::UserPtr& user, uint8_t playerIndex);
 
 			const SporeNet::UserPtr& GetUser() const;
@@ -138,6 +135,10 @@ namespace Game {
 			uint16_t GetUpdateBits() const;
 			// Kept in the account, which is saved with the next thing worth it and at the end of a level.
 			void AddDNA(uint32_t amount);
+
+			uint32_t GetLevel() const;
+			// What the player sees, whether it is in the account already or not. True when it reaches a new level.
+			bool ShowExperience(uint32_t total);
 
 			void SetUpdateBits(uint16_t bits);
 			void ResetUpdateBits();

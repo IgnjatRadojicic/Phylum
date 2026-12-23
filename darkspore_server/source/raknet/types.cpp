@@ -1183,6 +1183,14 @@ namespace RakNet {
 		seek(0x51);
 		Write<uint32_t>(stream, mResult->levelIndex);
 
+		seek(0x55);
+		for (const auto& player : mResult->earnings) {
+			Write<uint32_t>(stream, player.dna);
+		}
+		for (const auto& player : mResult->earnings) {
+			Write<uint32_t>(stream, player.experience);
+		}
+
 		// All planets so far, and after the film between planets, this one.
 		seek(0x75);
 		for (const auto& player : mResult->run) {

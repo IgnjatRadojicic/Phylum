@@ -96,9 +96,12 @@ namespace Game {
 		auto& run = mGame.GetRun();
 		const auto completed = chain.GetLevelIndex();
 		const auto medals = mGame.GetObjectives().CountMedals();
-		run.Add(medals, mGame.GetMissionStats().GetPlayers());
+		auto earnings = mGame.GetMissionStats().GetEarnings();
+		mGame.GetExperience().Keep(earnings);
+		run.Add(medals, mGame.GetMissionStats().GetPlayers(), earnings);
 
 		RakNet::MissionResult result;
+		result.earnings = earnings;
 		result.level = chain.GetLevel();
 		result.levelIndex = completed;
 		result.seconds = static_cast<uint32_t>(mGame.GetLevelTime() / 1000);
@@ -128,8 +131,9 @@ namespace Game {
 			if (const auto index = player->GetId(); index < medals.size()) {
 				const auto xp = player->GetUser()->get_account().xp;
 				const auto& earned = run.GetMedals()[index];
+				const auto& found = run.GetEarnings()[index];
 				cashOut.players[index] = {
-					.startXp = xp, .finalXp = xp,
+					.dna = found.dna, .startXp = xp - found.experience, .finalXp = xp,
 					.goldMedals = earned.gold, .silverMedals = earned.silver, .bronzeMedals = earned.bronze
 				};
 			}

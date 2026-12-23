@@ -84,6 +84,8 @@ namespace Game {
 				mConfig[CONFIG_TEST_LAYOUT_SEED] = value;
 			} else if (name == "TEST_START_AT") {
 				mConfig[CONFIG_TEST_START_AT] = value;
+			} else if (name == "TEST_EVERYTHING_UNLOCKED") {
+				mConfig[CONFIG_TEST_EVERYTHING_UNLOCKED] = value;
 			} else if (name == "AI_MOBS") {
 				mConfig[CONFIG_AI_MOBS] = value;
 			} else if (name == "DEV_COMMANDS") {
@@ -119,6 +121,7 @@ namespace Game {
 		mConfig[CONFIG_TEST_ENEMIES_AT_SPAWN] = "0";
 		mConfig[CONFIG_TEST_LAYOUT_SEED] = "0";
 		mConfig[CONFIG_TEST_START_AT] = "";
+		mConfig[CONFIG_TEST_EVERYTHING_UNLOCKED] = "false";
 		mConfig[CONFIG_AI_MOBS] = "true";
 		mConfig[CONFIG_DEV_COMMANDS] = "false";
 
@@ -202,6 +205,7 @@ namespace Game {
 				case CONFIG_TEST_ENEMIES_AT_SPAWN: return "TEST_ENEMIES_AT_SPAWN";
 				case CONFIG_TEST_LAYOUT_SEED: return "TEST_LAYOUT_SEED";
 				case CONFIG_TEST_START_AT: return "TEST_START_AT";
+				case CONFIG_TEST_EVERYTHING_UNLOCKED: return "TEST_EVERYTHING_UNLOCKED";
 				case CONFIG_AI_MOBS: return "AI_MOBS";
 				case CONFIG_DEV_COMMANDS: return "DEV_COMMANDS";
 				default: return "UNKNOWN";

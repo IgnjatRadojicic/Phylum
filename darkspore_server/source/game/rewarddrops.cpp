@@ -176,6 +176,7 @@ namespace Game {
 	void RewardDrops::GiveDNA(uint32_t amount) {
 		for (const auto& [_, player] : mGame.GetPlayers()) {
 			player->AddDNA(amount);
+			mGame.ReportFoundDNA(*player, amount);
 			if (const auto hero = player->GetDeployedCharacterObject()) {
 				ServerEvent event;
 				event.mServerEventDef = utils::hash_id("dna_pickup.ServerEventDef");

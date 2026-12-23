@@ -6,6 +6,7 @@
 #include "planetdata.h"
 #include "wirequaternion.h"
 #include "blaze/types.h"
+#include "game/earnings.h"
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -733,6 +734,7 @@ namespace RakNet {
 		uint32_t film = 0; // Between this planet and the next
 		// How many planets the ship may fly to in a row. 0 when it has to go home.
 		uint32_t mostPlanets = 0;
+		Game::PlayerEarnings earnings {};
 		std::array<PlanetData, 4> players {};
 		std::array<PlanetData, 4> run {}; // All planets since the ship
 	};

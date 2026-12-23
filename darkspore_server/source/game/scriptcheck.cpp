@@ -52,6 +52,7 @@ namespace Game {
 				function object:GetSharedAbilityOffset() return 0, 0, 0 end
 				function object:SetTeam() end
 				function object:SetCanDropLoot() end
+				function object:SetWorthExperience() end
 				function object:SetVisible() end
 				function object:SetStealthType() end
 				function object:SetAttributeSnapshot() end

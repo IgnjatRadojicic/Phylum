@@ -890,7 +890,7 @@ namespace {
 			end
 		end
 
-		-- Copies and the resurrected give nothing. The server gives no XP for a kill yet.
+		-- Copies and the resurrected give nothing.
 		function nGameObject.MarkCantDropLoot(id)
 			local object = get(id)
 			if object then
@@ -898,6 +898,10 @@ namespace {
 			end
 		end
 		function nGameObject.MarkNotWorthXP(id)
+			local object = get(id)
+			if object then
+				object:SetWorthExperience(false)
+			end
 		end
 
 		function nGameObject.CompareIDs(first, second)

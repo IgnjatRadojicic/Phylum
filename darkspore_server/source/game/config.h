@@ -39,6 +39,8 @@ namespace Game {
 		// The seed that chooses the level's layout, to test the same one every time. 0 rolls a new one.
 		CONFIG_TEST_LAYOUT_SEED,
 		CONFIG_TEST_START_AT,
+		// true gives new accounts every hero, part and upgrade, for testing.
+		CONFIG_TEST_EVERYTHING_UNLOCKED,
 		// true lets mobs run their AI gambits too. Off, only hero summons (pets, turrets) do, and mobs
 		// keep the first-aggro cast they had before.
 		CONFIG_AI_MOBS,

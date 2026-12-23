@@ -4,6 +4,7 @@
 #include "config.h"
 #include "gamemanager.h"
 #include "devcommands.h"
+#include "newplayer.h"
 
 #include "http/session.h"
 #include "http/router.h"
@@ -764,60 +765,8 @@ namespace Game {
 		try {
 			const auto& user = SporeNet::Get().GetUserManager().SignUp(name, mail, pass);
 		
-			const auto& templateCreaturePartsPath = Game::Config::Get(Game::ConfigKey::CONFIG_TEMPLATE_CREATURE_PARTS_PATH);
-			if (std::filesystem::exists(templateCreaturePartsPath)) {
-				auto templatesList = utils::json::FromFile(templateCreaturePartsPath);
-				for (auto& templateNode : templatesList.GetArray()) {
-					auto templatePart = SporeNet::Part(templateNode);
-					user->AddPart(templatePart);
-				}
-			}
-
-			// TODO: Unlocking all creatures from start to test; remove that in the future
-			const auto templates = SporeNet::Get().GetTemplateDatabase().List();
-			user->get_account().creatureRewards = templates.size();
-			for (auto& templateCreature : templates) {
-				user->UnlockCreature(templateCreature->GetNoun());
-			}
-
-			// TODO: Unlocking everything from start to test; remove that in the future
-			SporeNet::Account& account = user->get_account();
-			account.tutorialCompleted = false;
-			account.chainProgression = 0;
-			account.creatureRewards = 100;
-			account.currentGameId = 1;
-			account.currentPlaygroupId = 1;
-			account.defaultDeckPveId = 1;
-			account.defaultDeckPvpId = 1;
-			account.level = 100;
-			account.avatarId = stoi(avatar);
-			account.dna = 10000000;
-			account.newPlayerInventory = 1;
-			account.newPlayerProgress = 9500;
-			account.cashoutBonusTime = 1;
-			account.starLevel = 10;
-			account.unlockCatalysts = 9;
-			account.unlockDiagonalCatalysts = 1;
-			account.unlockFuelTanks = 5;
-			account.unlockInventory = 1;
-			account.unlockPveDecks = 2;
-			account.unlockPvpDecks = 1;
-			account.unlockStats = 1;
-			account.unlockInventoryIdentify = 2500;
-			account.unlockEditorFlairSlots = 1;
-			account.upsell = 1;
-			account.xp = 10000;
-			account.grantAllAccess = true;
-			account.grantOnlineAccess = true;
-
-			user->ResetSquads();
-			auto squads = user->get_squads();
-			for (uint16_t squadSlot = 1; squadSlot <= 3; squadSlot++) {
-				uint16_t templateId = squadSlot - 1;
-				auto squad1 = squads[squadSlot - 1];
-				squad1->SetCreatureId(0, templates[templateId]->GetNoun());
-			}
-
+			user->get_account().avatarId = stoi(avatar);
+			NewPlayer::SetUp(*user);
 			user->Save();
 
 			rapidjson::Document document = utils::json::NewDocumentObject();

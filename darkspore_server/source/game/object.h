@@ -670,6 +670,9 @@ namespace Game {
 			// Copies and the resurrected give nothing (nGameObject.MarkCantDropLoot).
 			bool CanDropLoot() const;
 			void SetCanDropLoot(bool canDropLoot);
+			// nGameObject.MarkNotWorthXP.
+			bool IsWorthExperience() const;
+			void SetWorthExperience(bool isWorthExperience);
 			// The rank an NPC casts its abilities at.
 			int32_t GetNPCRank() const;
 			bool IsTargetable() const;
@@ -759,6 +762,7 @@ namespace Game {
 			bool mVisible = true;
 			bool mInSquadReserve = false;
 			bool mCanDropLoot = true;
+			bool mIsWorthExperience = true;
 			bool mbHasCollision = true;
 			bool mDisableRepulsion = false;
 

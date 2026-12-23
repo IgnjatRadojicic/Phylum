@@ -27,12 +27,15 @@ TEST_CASE("A run adds up its planets") {
 	deeds[0].playerIndex = 0;
 	deeds[0].kills = 7;
 	deeds[0].damageDealt = 1.5f;
-	run.Add(medals, deeds);
-	run.Add(medals, deeds);
+	const Game::PlayerEarnings earnings { { { .dna = 5, .experience = 60 } } };
+	run.Add(medals, deeds, earnings);
+	run.Add(medals, deeds, earnings);
 
 	CHECK(run.GetPlanets() == 2);
 	CHECK(run.GetMedals()[0].gold == 4);
 	CHECK(run.GetDeeds()[0].kills == 14);
+	CHECK(run.GetEarnings()[0].dna == 10);
+	CHECK(run.GetEarnings()[0].experience == 120);
 	CHECK(run.GetDeeds()[0].damageDealt == 3.f);
 	CHECK(run.GetDeeds()[0].playerIndex == 0);
 	CHECK(run.GetDeeds()[1].playerIndex == 0xFF);

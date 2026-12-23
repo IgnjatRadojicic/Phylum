@@ -2292,6 +2292,14 @@ if (health <= 0) {
 		mCanDropLoot = canDropLoot;
 	}
 
+	bool Object::IsWorthExperience() const {
+		return mIsWorthExperience;
+	}
+
+	void Object::SetWorthExperience(bool isWorthExperience) {
+		mIsWorthExperience = isWorthExperience;
+	}
+
 	bool Object::IsElite() const {
 		return GetGame().GetModifiers().GetManager().HasAny(GetId(), eliteModifier);
 	}

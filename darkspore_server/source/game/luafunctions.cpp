@@ -2718,6 +2718,7 @@ namespace Game {
 		object["UseAbility"] = &LuaFunction::Object::UseAbility;
 		object["DropLoot"] = &LuaFunction::Object::DropLoot;
 		object["SetCanDropLoot"] = &Object::SetCanDropLoot;
+		object["SetWorthExperience"] = &Object::SetWorthExperience;
 
 		object["GetSharedAbilityOffset"] = &LuaFunction::Object::GetSharedAbilityOffset;
 

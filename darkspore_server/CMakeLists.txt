@@ -144,6 +144,7 @@ add_executable(recap_tests
     tests/campaign_test.cpp
     tests/cashout_test.cpp
     tests/drops_test.cpp
+    tests/playerlevels_test.cpp
     tests/gravityfield_test.cpp
     tests/approachside_test.cpp
     tests/orbrules_test.cpp
@@ -187,6 +188,7 @@ add_executable(recap_tests
     tests/elites_test.cpp
     tests/spawnpoints_test.cpp
     source/game/scriptsource.cpp
+    source/game/playerlevels.cpp
     source/game/scriptgaps.cpp
     source/game/projectilesweep.cpp
     source/game/lobarc.cpp

@@ -35,6 +35,7 @@
 #include "objectives.h"
 #include "crystaleffects.h"
 #include "enemydrops.h"
+#include "experience.h"
 #include "orbdrops.h"
 #include "rewarddrops.h"
 #include "recentdamage.h"
@@ -225,6 +226,8 @@ namespace Game {
 			EnemySpawner& GetEnemySpawner();
 			const EnemySpawner& GetEnemySpawner() const;
 			const MissionStats& GetMissionStats() const { return mMissionStats; }
+			void ReportFoundDNA(const Player& player, uint32_t amount);
+			Experience& GetExperience();
 			// Its death animation, by the hit that killed it.
 			void ShowDeath(const ObjectPtr& object);
 			void ShowHitReaction(const DamageReport& hit);
@@ -370,6 +373,7 @@ namespace Game {
 			std::unique_ptr<RewardDrops> mRewardDrops;
 			std::unique_ptr<CrystalEffects> mCrystalEffects;
 			std::unique_ptr<EnemyDrops> mEnemyDrops;
+			std::unique_ptr<Experience> mExperience;
 			Objectives mObjectives;
 			std::unique_ptr<MissionEnd> mMissionEnd;
 			std::unique_ptr<GravityFields> mGravityFields;
