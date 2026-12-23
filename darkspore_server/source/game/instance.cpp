@@ -517,6 +517,14 @@ namespace Game {
 		const auto& client = mServer->GetClient(player->GetId());
 		if (client) {
 			mServer->SendObjectivesInitForLevel(client);
+
+			// Before they are created, which starts the passive of a hero in the world: a parked Sage grew
+			// saplings that followed it, and a parked Char's passive kept hitting the mob beside the spawn.
+			for (uint32_t i = 0; i < 3; ++i) {
+				if (const auto& hero = player->GetCharacterObject(i)) {
+					hero->SetInSquadReserve(i != player->GetCurrentDeckIndex());
+				}
+			}
 			for (uint8_t i = 0, l = static_cast<uint8_t>(mObjectives.size()); i < l; ++i) {
 				mServer->SendObjectiveUpdate(client, i, 0);
 			}
@@ -560,12 +568,6 @@ namespace Game {
 			// be clicked as a cast's target.
 			const bool deployed = i == player->GetCurrentDeckIndex();
 			characterObject->SetVisible(deployed);
-			characterObject->SetInSquadReserve(!deployed);
-			if (!deployed) {
-				// Its passive started when it was created. Left on, parked Sage grew saplings that
-				// followed it, and parked Char's passive kept hitting the mob beside the spawn.
-				StopPassive(characterObject);
-			}
 
 			characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
 
@@ -1528,12 +1530,6 @@ namespace Game {
 	void Instance::StartPassive(const ObjectPtr& object) {
 		if (mLua && mScriptsReady && !object->IsInSquadReserve()) {
 			PassiveModifiers(*mLua).Start(object);
-		}
-	}
-
-	void Instance::StopPassive(const ObjectPtr& object) {
-		if (mLua && mScriptsReady) {
-			PassiveModifiers(*mLua).Stop(object);
 		}
 	}
 

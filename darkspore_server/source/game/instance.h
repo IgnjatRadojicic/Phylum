@@ -188,7 +188,6 @@ namespace Game {
 			// Not on a parked hero: only the deployed one has its passive (Soul Link borrows the
 			// parked ones' passives, which only makes sense if they are off).
 			void StartPassive(const ObjectPtr& object);
-			void StopPassive(const ObjectPtr& object);
 
 			Lua& GetLua();
 			const Lua& GetLua() const;
