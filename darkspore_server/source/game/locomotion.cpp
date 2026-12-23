@@ -8,15 +8,13 @@
 
 #include "actionevents.h"
 #include "facing.h"
+#include "orbit.h"
 #include "projectilemotion.h"
 
 #include "raknet/types.h"
 #include "utils/functions.h"
 
 #include <algorithm>
-
-// internal floats
-constexpr size_t TEST_VALUE = 0x37800000U;
 
 // unknown functions
 namespace {
@@ -1180,82 +1178,42 @@ LAB_009ef634:
 		}
 	}
 
-	void Locomotion::OrbitOwner(float value) {
+	void Locomotion::OrbitOwner(float deltaTime) {
 		const auto& noun = mObject->GetNoun();
-		if (!noun) {
+		const auto& owner = mObject->GetOwnerObject();
+		if (!noun || !noun->GetOrbitData() || !owner) {
 			return;
 		}
 
-		const auto& orbitData = noun->GetOrbitData();
-		if (!orbitData) {
-			return;
+		const auto& data = *noun->GetOrbitData();
+		const Orbit orbit(data.GetHeight(), data.GetRadius(), data.GetSpeed() * (1 + mObject->GetAttributeValue(AttributeType::MovementSpeedBuff)));
+		if (mOffset == glm::zero<glm::vec3>()) {
+			mOffset = Orbit::GetDirection(owner->GetPosition(), mObject->GetPosition(), owner->GetOrientation() * glm::vec3(0, 1, 0));
 		}
-
-		const auto& ownerObject = mObject->GetOwnerObject();
-		if (!ownerObject) {
-			return;
-		}
-
-		if (mOffset != glm::zero<glm::vec3>()) {
-			auto delta = mObject->GetPosition() - ownerObject->GetPosition();
-			if (glm::dot(delta, delta) <= *reinterpret_cast<float*>(TEST_VALUE)) {
-				mOffset = GetFacing();
-			} else {
-				mOffset = glm::normalize(delta);
-			}
-		}
-
-		float speedBuff = mObject->GetAttributeValue(AttributeType::MovementSpeedBuff) + 1;
-		float speed = orbitData->GetSpeed();
-		float radius = std::max<float>(1, orbitData->GetRadius());
-
-		float unk = ((speed * speedBuff * value) / radius) * 0.5f;
-		float unkSin = glm::sin(unk);
-		float unkCos = glm::cos(unk);
-
-		auto orientationEuler = glm::eulerAngles(ownerObject->GetOrientation());
-
-		glm::quat unkQuat;
-		unkQuat.x = orientationEuler.x * unkSin;
-		unkQuat.y = orientationEuler.y * unkSin;
-		unkQuat.z = orientationEuler.z * unkSin;
-		unkQuat.w = unkCos;
-
-		mOffset *= 0;
-
-		// mObject.SetOrientation(glm::quat(u, v));
+		mOffset = orbit.Turn(mOffset, owner->GetOrientation() * glm::vec3(0, 0, 1), deltaTime);
+		mObject->SetPositionSimulated(orbit.GetPosition(owner->GetPosition(), mOffset));
 	}
 
-	void Locomotion::GroundRoll(float value) {
-		if (mProjectileParameters.mSpeed == 0 || mReflectedCurrentUpdate != mReflectedLastUpdate) {
-			const auto& velocity = mObject->GetLinearVelocity();
+	void Locomotion::GroundRoll(float deltaTime) {
+		const auto& velocity = mObject->GetLinearVelocity();
+		const float stretch = glm::length(glm::vec2(velocity)) * deltaTime;
+		if (stretch > 0) {
+			const auto& navigation = mObject->GetGame().GetNavigation();
+			const auto here = mObject->GetPosition();
+			const auto ground = navigation.Closest(here).z;
+			const auto ahead = navigation.Closest(here + glm::vec3(velocity.x, velocity.y, 0) * deltaTime).z;
 
-			mProjectileParameters.mSpeed = glm::sqrt(glm::dot(velocity, velocity));
-			if (mProjectileParameters.mSpeed == 0) {
-				mObject->SetLinearVelocity(glm::zero<glm::vec3>());
-				mObject->SetAngularVelocity(glm::zero<glm::vec3>());
-				mProjectileParameters.mSpeed = 1;
-			} else {
-				mInitialDirection = velocity * (1.f / mProjectileParameters.mSpeed);
+			const auto along = ProjectileMotion::RollAlong(velocity, stretch, ahead - ground);
+			if (!along) {
+				mHasCollided = true;
+				return;
 			}
-
-			mReflectedCurrentUpdate = mReflectedLastUpdate;
+			mObject->SetPositionSimulated({ here.x, here.y, ground });
+			mObject->SetLinearVelocity(*along);
 		}
-
-		if (mExternalForce != glm::zero<glm::vec3>()) {
-			mObject->SetLinearVelocity(mObject->GetLinearVelocity() + mExternalForce * value);
-			mExpectedGeoCollision = glm::zero<glm::vec3>();
-		}
-
-		float speed = mObject->GetAttributeValue(AttributeType::MovementSpeedBuff);
-		if (speed != 0) {
-			speed = (speed + 1) * mProjectileParameters.mSpeed;
-		} else {
-			speed = mProjectileParameters.mSpeed;
-		}
-
-		// Disassembly too annoying to read from here.
+		Projectile(deltaTime);
 	}
+
 
 	bool Locomotion::JumpSimulation(float value) {
 		return false;

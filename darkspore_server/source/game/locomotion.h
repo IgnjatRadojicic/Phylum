@@ -258,8 +258,8 @@ namespace Game {
 			void FlyLob(float deltaTime);
 
 			void Projectile(float value);
-			void OrbitOwner(float value);
-			void GroundRoll(float value);
+			void OrbitOwner(float deltaTime);
+			void GroundRoll(float deltaTime);
 			bool JumpSimulation(float value);
 
 

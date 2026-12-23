@@ -51,6 +51,19 @@ Hits are ordered by distance along the path, then the intended target, then lowe
 
 `LobArc` holds the curve: steady speed along the ground, with height as `start + linear * distance + quadratic * distance * distance`. The lob data block is 84 bytes and carries the start, destination, height and duration as well as the curve.
 
+## Circling
+
+Drones, trapped souls and the ends of the Citadel boss turrets' beams circle their owner (movement type 5, client
+0xa2f2f0): owner + direction x radius + height, the direction turning about the owner's up axis by speed x time /
+radius. `Orbit` holds the rule. The client flies it by itself, so the server only follows along and sends nothing. It
+does not turn the object to face along the circle, as the client does.
+
+## Rolling
+
+The Citadel's rolling grenade (movement type 7, client 0xa31750) keeps its speed along the ground, up and down slopes,
+and ends at ground too steep to roll over. Everything else is the straight flight's. The heights come from the walking
+map, so walls that stand on it do not stop the grenade.
+
 ## Turned round and shot down
 
 Andromeda's `RepulsionWave` turns enemy shots back and gives them to its own side: `SetLinearVelocity`,

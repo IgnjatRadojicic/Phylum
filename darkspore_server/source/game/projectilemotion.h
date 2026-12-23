@@ -6,6 +6,7 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <optional>
 
 // Game
 namespace Game {
@@ -23,6 +24,10 @@ namespace Game {
 			// Turns level by at most this angle and keeps the speed. Its climb is the direction's at
 			// once (0xa2e8b0). Within about 8 degrees the client leaves a shot as it is.
 			static glm::vec3 TurnToward(const glm::vec3& velocity, const glm::vec3& direction, float maxRadians);
+
+			// The same speed along ground that climbs this much over this stretch, for a shot that rolls
+			// (0xa31750). Nothing when it is a wall: the ground's normal points up by less than 0.2.
+			static std::optional<glm::vec3> RollAlong(const glm::vec3& velocity, float stretch, float climb);
 
 			// How a homing shot weaves (0xa2ec2f): how far in the first byte, which way each turn goes
 			// in the second. The client reads them one by one (0xa2e770).

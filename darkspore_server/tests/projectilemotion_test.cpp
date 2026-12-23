@@ -49,3 +49,19 @@ TEST_CASE("a weave keeps how far and which way apart") {
 	CHECK(ProjectileMotion::PackWeave(5.f, 1) == (1 << 8 | 255));
 	CHECK(ProjectileMotion::PackWeave(-1.f, 0) == 0);
 }
+
+TEST_CASE("a rolling shot follows the ground at its own speed") {
+	const auto level = ProjectileMotion::RollAlong({ 0, 8, 0 }, 0.4f, 0);
+	REQUIRE(level);
+	CHECK(level->y == doctest::Approx(8));
+	CHECK(level->z == doctest::Approx(0));
+
+	const auto uphill = ProjectileMotion::RollAlong({ 0, 8, 0 }, 0.3f, 0.4f);
+	REQUIRE(uphill);
+	CHECK(uphill->y == doctest::Approx(4.8f));
+	CHECK(uphill->z == doctest::Approx(6.4f));
+}
+
+TEST_CASE("a shot does not roll up a wall") {
+	CHECK_FALSE(ProjectileMotion::RollAlong({ 0, 8, 0 }, 0.1f, 1));
+}

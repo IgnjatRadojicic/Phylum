@@ -9,6 +9,8 @@
 namespace Game {
 	// The client compares this cosine before it turns a shot (0xfd3ab0).
 	constexpr float alignedCosine = 0.99f;
+	// And how far up the ground must face for a shot to roll over it (0xfd575c).
+	constexpr float steepestGround = 0.2f;
 
 	// ProjectileMotion
 	glm::vec3 ProjectileMotion::Accelerate(const glm::vec3& velocity, float acceleration, float seconds) {
@@ -17,6 +19,21 @@ namespace Game {
 			return velocity;
 		}
 		return velocity * ((speed + acceleration * seconds) / speed);
+	}
+
+	std::optional<glm::vec3> ProjectileMotion::RollAlong(const glm::vec3& velocity, float stretch, float climb) {
+		const glm::vec2 level(velocity.x, velocity.y);
+		const float levelSpeed = glm::length(level);
+		if (levelSpeed <= 0 || stretch <= 0) {
+			return velocity;
+		}
+
+		const float way = std::hypot(stretch, climb);
+		const float facesUp = stretch / way;
+		if (facesUp < steepestGround) {
+			return std::nullopt;
+		}
+		return glm::vec3(level * (facesUp / levelSpeed), climb / way) * glm::length(velocity);
 	}
 
 	glm::vec3 ProjectileMotion::TurnToward(const glm::vec3& velocity, const glm::vec3& direction, float maxRadians) {

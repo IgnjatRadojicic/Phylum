@@ -212,7 +212,7 @@ namespace Game {
 
 		// The game's own script, from the cast to the hit. Its waits follow the real clock.
 		float scriptLane = -500;
-		for (const char* abilityName : { "Fireball", "Frostbolt", "HomingFireball", "FireToss", "Trapper_Grenade", "VoodooTempestBasic" }) {
+		for (const char* abilityName : { "Fireball", "Frostbolt", "HomingFireball", "FireToss", "Trapper_Grenade", "CitadelGrenadeRoll", "VoodooTempestBasic" }) {
 			scriptLane -= laneSpacing;
 			const auto& ability = lua.GetAbility(abilityName);
 			if (!ability) {
