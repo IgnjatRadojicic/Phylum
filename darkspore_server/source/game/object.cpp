@@ -1,6 +1,7 @@
 
 // Include
 #include "object.h"
+#include "approachside.h"
 
 #include "aicontrol.h"
 #include "aitargeting.h"
@@ -632,23 +633,25 @@ namespace Game {
 		// the agent off its way.
 		constexpr float resendDistance = 1.f;
 		const auto target = cast.target->GetPosition();
-		const bool onItsWay = locomotion->GetWalkDistanceLeft() > 0
-			|| glm::distance(mObject.GetPosition(), locomotion->GetPartialGoalPosition()) < resendDistance;
-		if (onItsWay && mPursuedId == cast.target->GetId() && glm::distance(mPursuedAt, target) < resendDistance) {
+		const bool isWalking = locomotion->GetWalkDistanceLeft() > 0;
+		const bool hasArrived = !isWalking && glm::distance(mObject.GetPosition(), locomotion->GetPartialGoalPosition()) < resendDistance;
+		const bool isSameWalk = mPursuedId == cast.target->GetId() && glm::distance(mPursuedAt, target) < resendDistance;
+		if (isWalking && isSameWalk) {
 			return;
 		}
+		// Arrived and still out of reach: something keeps it from the side it wanted.
+		mPursuitAttempt = hasArrived && isSameWalk ? mPursuitAttempt + 1 : 0;
+
 		glm::vec3 away = mObject.GetPosition() - target;
 		away.z = 0;
 		if (glm::length(away) <= 0.0001f) {
 			return;
 		}
 
-		// Each agent takes its own side of the target, turned by its id, or two pets coming from
-		// the same side stood inside each other. A walk to that point, not a follow: the client walks
-		// a follow straight at the target, and the turn before the bite (sent at the server's spot)
-		// then walked the pet back to the side spot and broke the bite.
-		constexpr float spreadRadians = 1.f;
-		const float angle = (static_cast<float>(mObject.GetId() % 4) - 1.5f) * spreadRadians;
+		// A walk to a point beside the target, not a follow: the client walks a follow straight at the
+		// target, and the turn before the bite (sent at the server's spot) then walked the pet back to
+		// the side spot and broke the bite.
+		const float angle = ApproachSide(mObject.GetId(), mPursuitAttempt);
 		const glm::vec3 side = glm::angleAxis(angle, glm::vec3(0.f, 0.f, 1.f)) * glm::normalize(away);
 
 		// The idle's exit stops the agent, so it goes before the walk, not after. That stop is not

@@ -74,10 +74,13 @@ namespace Game {
 		GambitCast cast { ability };
 		if (result.targetId != 0) {
 			cast.target = mObject.GetObjectManager().Get(result.targetId);
-		} else if (!conditions.Contains(gambit.GetCondition())) {
-			// No condition: the gambit fights whatever the AI is fighting.
+		} else if (!result.position) {
+			// The condition named neither someone nor a place (Distance only says yes or no), so the
+			// gambit goes at whatever the AI is fighting. The client has no chooser to read this from;
+			// nearly every ability behind such a condition is an attack that needs a target.
 			cast.target = mBestTarget();
-			if (!cast.target) {
+			// Behind a condition it may be for the agent itself (a pet follows its owner).
+			if (!cast.target && !conditions.Contains(gambit.GetCondition())) {
 				return std::nullopt;
 			}
 		}

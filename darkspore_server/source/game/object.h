@@ -318,6 +318,7 @@ namespace Game {
 			bool mDied = false;
 
 			// The target the last pursuit walked to, and where it stood then.
+			uint32_t mPursuitAttempt = 0;
 			glm::vec3 mPursuedAt {};
 			uint32_t mPursuedId = 0;
 
