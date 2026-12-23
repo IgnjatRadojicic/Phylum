@@ -83,3 +83,12 @@ ends at its next wait, and a modifier whose own thread is running ends at the ne
 
 `ModifierInstanceAdded` (512), `ModifierInstanceRemoved` (1024) and `NearbyDamage` (128), used by
 the Nomad, Citadel, NPC affix and Trapper scripts. `CrystalBonus` (16384) waits for stage 5.
+
+## Map events for using an object (not sent)
+
+An interactable's marker can name three events: `startInteractEvent`, raised when a use begins (0x9e0f89),
+`endInteractEvent`, raised when it ends (0x9e0a87), and `optionalInteractEvent`, raised by the security switch's script
+(0xa05810). The server reads them but raises none. In the campaign only `cryos_2`, `cryos_3` and `nocturna_3` name any, and
+no file in the game listens for those. The switch puzzles that do more (`infinity_2_SwitchPuzzle1` to `3`) belong to no level.
+
+`ThinIce` is the other leftover: no file places it, so its `nThread.GetCurrentThreadID` and `WakeUp` are missing on purpose.

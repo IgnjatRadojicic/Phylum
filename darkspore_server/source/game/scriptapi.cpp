@@ -630,6 +630,9 @@ namespace {
 				Game.Notify(event)
 			end
 		end
+
+		-- The maps name events for using an object, but none of the campaign's listens for one. See docs/events.md.
+		function nEvent.NotifyOptionalInteractibleEvent() end
 	)lua";
 
 	constexpr const char* objectApi = R"lua(
@@ -2289,6 +2292,7 @@ namespace Game {
 		simulator["GetGameTime"] = [this]() {
 			return GetGame().GetTime() / 1000.0;
 		};
+		simulator["IsGameSidekicking"] = [] { return false; }; // Playing below one's level with a friend
 		// A chain is the campaign, as opposed to the arena, and immunities only count in one.
 		simulator["IsChainGame"] = [] {
 			return true;
