@@ -32,6 +32,15 @@ A script loops on `WaitForProjectile`. A normal shot stops at its first hit. A p
 
 A shot's caster data travels on the projectile through `SetAttributeSnapshot`, and `TakeDamage` needs it when the shot lands.
 
+## Flight
+
+`ProjectileMotion` follows the client's rules, or the server's hits come at other times than the player sees them.
+
+- Straight (client 0xa2fc20): the speed grows by the acceleration first, then the shot moves. The step is multiplied by 1 plus the shot's `MovementSpeedBuff`.
+- Homing (0xa30450, turn 0xa2e8b0): a level turn of at most the turn rate times the tick, pi radians a second unless the script sets one. A shot already within a cosine of 0.99 of its target is left alone.
+- The caster's `RangeIncrease` and `ProjectileSpeedIncrease` count from the launch (0xa0fbe0).
+- `homingTargetValidator` runs on every tick and can hand the shot a new target. That is how Affliction Bolt hops between enemies and comes back.
+
 ## Hits
 
 `ProjectileSweep` tests the whole path of a tick, so a fast shot cannot jump over a mob. It sweeps the projectile's box, from its noun's `creatureCollisionVolume`, against a box around each mob, so a shot can pass over a short mob. A mob's box comes from its footprint and height.
@@ -45,7 +54,7 @@ Hits are ordered by distance along the path, then the intended target, then lowe
 ## Approximate or missing
 
 - Shots ignore walls, because the server cannot test level geometry.
-- Homing turns straight at the target, ignoring turn rate and delay.
+- The homing delay (only Zelem's ranged attack sets one) and the weave (client 0xa2e770) are not done.
 - Bounces are approximate on the server: each keeps its ground speed and is shorter by the restitution. Only `Trapper_Grenade` bounces.
 - A lob never hits a creature in flight, and bounces do not stop on creatures on the server, whatever the script asks.
 - The fourth result of a lob is not sent. In the toss template it only reaches `ProjectileLanded`, which is empty there.

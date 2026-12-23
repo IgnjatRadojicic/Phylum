@@ -203,7 +203,7 @@ Approximate:
   `GetPlayerControlledObjectID(player)` gives the deployed hero and `GetPlayerControlledObjects()`
   all of them. `GetPlayerIdForObject(id)` gives the slot of the player that controls the object, or
   0 for any other object, as the client does (`Darkspore.exe` 0xa04910).
-  `IsOverdriveActive(player)` is true while the player's overdrive is charged.
+  `IsOverdriveActive(player)` is true while the player's Overdrive runs (see `overdrive.md`).
 - `nPlayer.LockCamera(player)` and `UnlockCamera(player)` set the player's `mLockCamera` flag, which
   the client reads (client 0xa05020, 0xa05070). Quantum Blink locks it while it blinks.
 - `nThread.WaitForNearGoal(id, distance, fraction, timeout, giveUpIfNotCloser)` (client 0xa08d40)
@@ -211,6 +211,14 @@ Approximate:
   when the object is gone or the timeout (seconds, none when below 0) runs out. The server places a
   walking object on its goal at once, so `Locomotion` counts down the ground distance the client
   still walks, at the object's move speed. The fraction and the give-up flag are not used.
+- A player's own walk is followed step by step at its move speed (`StartPlayerWalk`), so a cast or a
+  hit in the middle of a walk happens where the player sees the hero. The next command carries the
+  client's position and corrects the rest. Four walks measured in game were off by 0.2 to 2 units.
+- `nLocomotion.TeleportObject` (client 0xa09a90) breaks roots, stops the object, moves it and sends
+  ObjectTeleport (0xa20110). Without that packet the client never showed a blink, such as Blitz's.
+- Entangling Rush sometimes ends just out of reach and does no damage. That is the game's own rule: the
+  charge has arrived 2.23 units from the enemy (`WaitForNearGoal`, client 0xa15940), and only hits
+  within 2 (`hitGap`, `GetObjectDistance` 0xa0b5c0). It depends on where the last step lands.
 - `nGameObject.GetRecentDamage(id, cap, seconds, includeAll)` (client 0xa03460, 0xa22cc0) adds up
   the damage the object took in the last seconds and stops at the cap. Like the client, the server
   keeps the last 1024 hits of the game (`RecentDamage`). The client leaves out some marked hits
