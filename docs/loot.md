@@ -34,7 +34,7 @@ up to 130, then 1 %. It is taken by touch.
 
 ## Crystals
 
-They drop from 1-3 on, as in footage.
+They drop from 1-4 on. The one in footage of 1-3 is a gift of the level's script, and as good as one of 1-4: level 14.
 
 `CrystalTuning` gives the weights: 100 for a common one, 20 rare, 4 epic. `PickUpCrystal` puts one into the first open
 slot of the grid; with none open it stays on the ground.

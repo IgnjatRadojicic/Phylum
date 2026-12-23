@@ -94,7 +94,8 @@ namespace Game {
 	}
 
 	void RewardDrops::DropRandomCrystal(DropThrower& thrower) {
-		const auto level = ItemLevel::Step(mGame.GetChainData().GetLevelIndex());
+		// A gift on 1-3 is already one of 1-4 (0xa0bb10).
+		const auto level = ItemLevel::Step(std::max(mGame.GetChainData().GetLevelIndex(), DropOdds::crystalFirstDifficulty));
 		if (const auto* entry = CrystalTable::Instance().Pick(level, Chance)) {
 			DropCrystal(thrower, Catalyst(entry->noun, static_cast<uint16_t>(level)));
 		}
