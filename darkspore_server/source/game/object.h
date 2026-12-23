@@ -484,6 +484,9 @@ namespace Game {
 
 			const BoundingBox& GetBoundingBox() const;
 
+			// What an area around a point has to reach for the object to be in it (BodySphere).
+			BoundingSphere GetBoundingSphere() const;
+
 			const glm::vec3& GetExtent() const;
 			void SetExtent(const glm::vec3& extent);
 

@@ -153,6 +153,7 @@ add_executable(recap_tests
     tests/shipupgrades_test.cpp
     tests/gravityfield_test.cpp
     tests/approachside_test.cpp
+    tests/bodysphere_test.cpp
     tests/orbrules_test.cpp
     tests/hitreaction_test.cpp
     tests/hitdescription_test.cpp
@@ -230,6 +231,7 @@ add_executable(recap_tests
     source/game/statshares.cpp
     source/game/cooldowntable.cpp
     source/game/triggeroccupancy.cpp
+    source/game/bodysphere.cpp
     source/game/triggerarea.cpp
     source/game/jumparc.cpp
     source/game/orbit.cpp

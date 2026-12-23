@@ -208,6 +208,22 @@ Approximate:
   thinks the object is in the air.
 - Before this, `JumpInDirection` read its direction as a position and teleported the object there.
 
+## Who an area reaches
+
+`nObjectManager.GetObjectsInRadius` (0xa10260) is what every area attack and cone asks for its victims.
+The game keeps each object as one ball in a tree of balls (`SP_Simulator/GameWorld/SphereTree`, search 0x9f72c0):
+
+- The ball sits at the object's position, its feet, and reaches the furthest corner of its body (server side
+  0x9d8220): √(width² / 2 + height²) × scale for a size class, the furthest corner of its box for any other noun.
+  That is 3.9 for a ravager, 2.5 for a small minion and 9.5 for a large boss.
+- It is found when the two balls touch, so a tall creature is hit from well outside the attack's own radius.
+- The attacker's body does not count, while a cast's range is counted from edge to edge (0x9de710). An enemy whose
+  range equals its radius (`CitadelMinionMelee_Flamethrower`, 4 and 4) hits from the edge of its range only because of
+  the victim's ball.
+- A cone then keeps those within half its angle, by their position alone.
+
+Not done: some objects take the size of their 3D model instead (0x9d7f50).
+
 ## Players, walking and recent damage
 
 - A player id is the player's slot, 0 to 3. `nPlayer.GetPlayerIds()` lists the slots in use (scripts

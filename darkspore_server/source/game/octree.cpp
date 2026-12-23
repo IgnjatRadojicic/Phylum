@@ -5,6 +5,8 @@
 
 #include "utils/log.h"
 
+#include <algorithm>
+
 // TODO: just change this octree to focus on triggers
 
 // Game
@@ -122,6 +124,10 @@ namespace Game {
 
 			mObjects.erase(std::find(mObjects.begin(), mObjects.end(), movedObject));
 			current->Insert(movedObject);
+		}
+
+		if (!mParentNode) {
+			mLargestBody = FindLargestBody();
 		}
 	}
 
@@ -295,12 +301,14 @@ namespace Game {
 
 	std::vector<ObjectPtr> OctTree::GetObjectsInRadius(const BoundingSphere& region, const std::vector<NounType>& types) const {
 		std::vector<ObjectPtr> objects;
-		GetObjectsInRadius(objects, region, types);
+		GetObjectsInRadius(objects, region, types, mLargestBody);
 		return objects;
 	}
 
 	void OctTree::GetObjectsInRegion(std::vector<ObjectPtr>& objects, const BoundingBox& region, const std::vector<NounType>& types) const {
-		if (!mBuilt) {
+		// Only the root waits for its first build: a node made for an object that just moved in has
+		// its objects at once, or that object could not be hit until the next tick.
+		if (!mBuilt && !mParentNode) {
 			return;
 		}
 
@@ -331,36 +339,37 @@ namespace Game {
 		}
 	}
 
-	void OctTree::GetObjectsInRadius(std::vector<ObjectPtr>& objects, const BoundingSphere& region, const std::vector<NounType>& types) const {
-		if (!mBuilt) {
+	void OctTree::GetObjectsInRadius(std::vector<ObjectPtr>& objects, const BoundingSphere& region, const std::vector<NounType>& types, float largestBody) const {
+		if (!mBuilt && !mParentNode) {
 			return;
 		}
 
 		for (const auto& object : mObjects) {
-			if (types.empty()) {
-				if (region.Intersects(object->GetBoundingBox())) {
-					objects.push_back(object);
-				}
-			} else {
-				auto type = object->GetType();
-				for (auto acceptedType : types) {
-					if (type == acceptedType) {
-						if (region.Intersects(object->GetBoundingBox())) {
-							objects.push_back(object);
-						}
-						break;
-					}
-				}
+			const bool isAccepted = types.empty() || std::ranges::find(types, object->GetType()) != types.end();
+			if (isAccepted && region.Intersects(object->GetBoundingSphere())) {
+				objects.push_back(object);
 			}
 		}
 
-		if (mActiveNodes) {
-			for (const auto& childNode : mChildNode) {
-				if (childNode && region.Intersects(childNode->mRegion)) {
-					childNode->GetObjectsInRadius(objects, region, types);
-				}
+		const BoundingSphere reach(region.center, region.radius + largestBody);
+		for (const auto& childNode : mChildNode) {
+			if (childNode && reach.Intersects(childNode->mRegion)) {
+				childNode->GetObjectsInRadius(objects, region, types, largestBody);
 			}
 		}
+	}
+
+	float OctTree::FindLargestBody() const {
+		float largest = 0;
+		for (const auto& object : mObjects) {
+			largest = std::max(largest, object->GetBoundingSphere().radius);
+		}
+		for (const auto& childNode : mChildNode) {
+			if (childNode) {
+				largest = std::max(largest, childNode->FindLargestBody());
+			}
+		}
+		return largest;
 	}
 
 	OctTree* OctTree::CreateNode(const BoundingBox& region, const std::vector<ObjectPtr>& objectList) {

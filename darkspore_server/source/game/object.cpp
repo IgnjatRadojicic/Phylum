@@ -6,6 +6,7 @@
 #include "aicontrol.h"
 #include "aitargeting.h"
 #include "attackerdamage.h"
+#include "bodysphere.h"
 #include "hitreaction.h"
 #include "victimdamage.h"
 #include "attributemirror.h"
@@ -1304,6 +1305,20 @@ namespace Game {
 
 	const BoundingBox& Object::GetBoundingBox() const {
 		return mBoundingBox;
+	}
+
+	BoundingSphere Object::GetBoundingSphere() const {
+		float radius = glm::length(mBoundingBox.extent);
+		if (mNoun && !mNoun->GetProjectileData()) {
+			const auto& [size, scale] = Noun::GetExtents(mNoun->GetPresetExtents());
+			if (scale == 0) {
+				const auto& box = mNoun->GetBoundingBox();
+				radius = BodySphere::RadiusOfBox(box.GetMin(), box.GetMax()) * GetScale();
+			} else {
+				radius = BodySphere::RadiusOfSize(size) * GetScale();
+			}
+		}
+		return BoundingSphere(GetPosition(), radius);
 	}
 
 	const glm::vec3& Object::GetExtent() const {
