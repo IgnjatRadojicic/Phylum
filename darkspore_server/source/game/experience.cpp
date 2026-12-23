@@ -68,13 +68,12 @@ namespace Game {
 	}
 
 	uint32_t Experience::Worth(int32_t challenge, size_t players, float bonus) {
-		// The game's own rule was on EA's servers only. These numbers are Darkspin's.
-		constexpr float perChallenge = 2.f;
+		// The game's own rule was on EA's servers only. Footage shows an enemy gives its challenge value; the rest is Darkspin's.
 		constexpr float perOtherPlayer = 0.2f;
 		if (challenge <= 0 || players == 0) {
 			return 0;
 		}
 		const float company = 1.f + static_cast<float>(players - 1) * perOtherPlayer;
-		return static_cast<uint32_t>(std::lround(static_cast<float>(challenge) * perChallenge * company * std::max(0.f, 1.f + bonus)));
+		return static_cast<uint32_t>(std::lround(static_cast<float>(challenge) * company * std::max(0.f, 1.f + bonus)));
 	}
 }
