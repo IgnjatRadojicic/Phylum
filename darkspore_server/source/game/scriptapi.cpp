@@ -1448,6 +1448,7 @@ namespace {
 				endsOnInterrupt = modifier.deactivateOnInterrupt == true,
 				isBuff = hasFlag(descriptors, nDescriptors.IsBuff),
 				isDebuff = hasFlag(descriptors, nDescriptors.IsDebuff),
+				isRejectable = modifier.rejectable ~= false, -- Unless it says otherwise (0x9df6a6)
 				isSlowOrRoot = hasAnyFlag(debuffs, { "IsSlow", "IsRoot" }),
 				isDoT = hasFlag(descriptors, nDescriptors.IsDoT),
 				isCrowdControl = hasAnyFlag(debuffs, crowdControlDebuffs)
@@ -2390,12 +2391,13 @@ namespace Game {
 			const auto target = objects.Get(agent);
 			const auto source = objects.Get(initiator);
 
-			// What the target keeps off (0x9e16c0): every debuff, or with some luck a slow or a root.
+			// What the target keeps off (0x9e16c0): anything while it rejects modifiers, every debuff, or with some luck a slow or a root.
 			if (target) {
+				const bool isRejected = settings.get<bool>("isRejectable") && target->GetAttributeValue(AttributeType::RejectModifier) > 0;
 				const bool isKeptOff = settings.get<bool>("isDebuff") && target->GetAttributeValue(AttributeType::ImmuneToDebuffs) > 0;
 				const bool isShrugged = settings.get<bool>("isSlowOrRoot") &&
 					utils::random::get<float>(0.f, 1.f) < target->GetAttributeValue(AttributeType::Surefooted);
-				if (isKeptOff || isShrugged) {
+				if (isRejected || isKeptOff || isShrugged) {
 					Trace(std::format("MODIFIER kept off guid={} agent={}", spec.guid, agent));
 					return 0u;
 				}

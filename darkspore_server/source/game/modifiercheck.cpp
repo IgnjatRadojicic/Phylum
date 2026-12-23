@@ -503,6 +503,7 @@ namespace {
 				CheckShields();
 				CheckWeaknesses();
 				CheckDamageSource();
+				CheckRejectedModifiers();
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
 				CheckCastKeepsItsTargetPoint();
@@ -937,6 +938,18 @@ namespace {
 				Report("weaknesses-raise-damage", moreDamage > 101.f && front == 100.f && std::abs(back - 125.f) < 0.1f && debuff == 0, std::format(
 					"weakened={:.1f} front={:.1f} back={:.1f} debuff={}", moreDamage, front, back, debuff
 				));
+			}
+
+			// Someone who rejects modifiers, like a charging enemy, takes none.
+			void CheckRejectedModifiers() {
+				const auto caster = Spawn();
+				const auto agent = Spawn();
+				const auto guid = utils::hash_id("PhysicalVulnerabilityModifier");
+				agent->SetAttributeValue(Game::AttributeType::RejectModifier, 1.f);
+				const auto refused = Request(agent, caster, guid);
+				agent->SetAttributeValue(Game::AttributeType::RejectModifier, 0.f);
+				const auto taken = Request(agent, caster, guid);
+				Report("rejects-modifiers", refused == 0 && taken != 0, std::format("while={} after={}", refused, taken));
 			}
 
 			// The client looks up the class of whoever hurts its hero, and crashes on something without one.

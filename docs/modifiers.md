@@ -133,5 +133,5 @@ contract is read from the scripts that have them:
 ## What keeps a modifier off
 
 As in the client (0x9e16c0): `ImmuneToDebuffs` above 0 refuses every debuff, and `Surefooted` is the chance to refuse a
-slow or a root. Everything else that refuses is in the script's own `CanUseModifier`. `RejectModifier` is not used by any
-script, so it is left out.
+slow or a root. `RejectModifiers` (charging enemies, a banished hero) refuses every modifier whose script does not
+set `rejectable` to false, which only the one for going back to the ship does (the default is true, 0x9df6a6). Everything else that refuses is in the script's own `CanUseModifier`.
