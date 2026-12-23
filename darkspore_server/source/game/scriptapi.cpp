@@ -2142,7 +2142,7 @@ namespace Game {
 		sol::table director = mState.create_named_table("nGameDirector");
 		director["IsHordeActive"] = [this] { return GetGame().IsHordeActive(); };
 		director["GetKillPercent"] = [this] { return GetGame().GetEnemySpawner().GetKillShare(); };
-
+		director["SetBossId"] = [this](sol::optional<uint32_t> boss) { GetGame().GetEncounters().SetBoss(boss.value_or(0)); };
 
 		sol::table objective = mState.create_named_table("nObjective");
 		objective["RegisterObjective"] = [this](const std::string& name, sol::table definition) {
@@ -2173,6 +2173,12 @@ namespace Game {
 		// A chain is the campaign, as opposed to the arena, and immunities only count in one.
 		simulator["IsChainGame"] = [] {
 			return true;
+		};
+		simulator["StartCinematic"] = [this](float seconds, float x, float y, float z, float radius) {
+			GetGame().StartCinematic(seconds, { x, y, z }, radius);
+		};
+		mState["nGameObject"]["SetGravityForce"] = [this](uint32_t object, float radius, float force, float forceForMover) {
+			GetGame().GetGravityFields().Set(object, { radius, force, forceForMover });
 		};
 
 		// Scripts run both in the client and here, and take the server's branch on false.

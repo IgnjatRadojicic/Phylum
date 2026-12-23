@@ -33,6 +33,9 @@ namespace Game {
 			void Update();
 
 			bool IsHordeActive() const;
+			// The boss's own script can name another in its place (the Scaldron boss's second form), or nobody
+			// for now, and then the fight goes on.
+			void SetBoss(uint32_t boss);
 			bool IsBossDead() const { return mIsBossDead; }
 
 		private:

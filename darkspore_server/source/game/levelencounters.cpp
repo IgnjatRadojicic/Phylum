@@ -155,8 +155,22 @@ namespace Game {
 		mGame.SendDirectorState(state);
 	}
 
+	void LevelEncounters::SetBoss(uint32_t boss) {
+		if (!mBossFight) {
+			return;
+		}
+		mBossFight->boss = boss;
+		mGame.GetLua().Trace(std::format("BOSS now={}", boss));
+
+		RakNet::cAIDirector state;
+		state.mBossId = boss;
+		state.mbBossSpawned = true;
+		state.mbCaptainSpawned = mBossFight->isCaptain;
+		mGame.SendDirectorState(state);
+	}
+
 	void LevelEncounters::UpdateBossFight() {
-		if (!mBossFight || IsAlive(mBossFight->boss)) {
+		if (!mBossFight || mBossFight->boss == 0 || IsAlive(mBossFight->boss)) {
 			return;
 		}
 		const auto fight = *mBossFight;

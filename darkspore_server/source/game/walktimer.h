@@ -24,10 +24,16 @@ namespace Game {
 			float GetDistanceLeft() const;
 			bool IsWalking() const;
 			glm::vec3 GetPosition() const;
+			// The way it goes now, with a length of 1. No length when it stands.
+			glm::vec3 GetDirection() const;
 
 			// The corner to walk to now, once for each. It comes a moment before the one in front of it is
 			// reached, so the message is there in time and the client does not stop at the corner.
 			std::optional<glm::vec3> TakeNextCorner();
+
+		private:
+			// The corner in front.
+			size_t GetNextCorner() const;
 
 		private:
 			std::vector<glm::vec3> mCorners;

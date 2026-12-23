@@ -44,9 +44,21 @@ namespace Game {
 		if (!IsWalking()) {
 			return mCorners.empty() ? glm::vec3(0) : mCorners.back();
 		}
-		const size_t next = std::ranges::upper_bound(mDistances, mWalked) - mDistances.begin();
+		const size_t next = GetNextCorner();
 		const float leg = mDistances[next] - mDistances[next - 1];
 		return glm::mix(mCorners[next - 1], mCorners[next], (mWalked - mDistances[next - 1]) / leg);
+	}
+
+	glm::vec3 WalkTimer::GetDirection() const {
+		if (!IsWalking()) {
+			return glm::vec3(0);
+		}
+		const size_t next = GetNextCorner();
+		return glm::vec3(glm::normalize(glm::vec2(mCorners[next]) - glm::vec2(mCorners[next - 1])), 0.f);
+	}
+
+	size_t WalkTimer::GetNextCorner() const {
+		return std::ranges::upper_bound(mDistances, mWalked) - mDistances.begin();
 	}
 
 	std::optional<glm::vec3> WalkTimer::TakeNextCorner() {

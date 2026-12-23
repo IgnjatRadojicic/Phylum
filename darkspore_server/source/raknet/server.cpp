@@ -2449,21 +2449,33 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendCinematic(const ClientPtr& client) {
+	void Server::SendCinematic(const ClientPtr& client, float seconds, const glm::vec3& focus, float radius) {
 		BitStream outStream(8);
 		outStream.Write(PacketID::CinematicMsgs);
 
-		// 0x08, unknown so far
-		Write<uint32_t>(outStream, 9500); // dword_11C61B8, this might be player progress
-		Write<uint32_t>(outStream, 10000); // dword_11C61BC
+		Write<uint64_t>(outStream, static_cast<uint64_t>(seconds * 1000.f));
+		Write(outStream, focus);
+		Write<float>(outStream, radius);
 
-		// 0x0C, object position
-		Write<float>(outStream, 100.f); // dword_11C61C0
-		Write<float>(outStream, 100.f); // dword_11C61C4
-		Write<float>(outStream, 100.f); // dword_11C61C8
+		Send(outStream, client);
+	}
 
-		// 0x04, multiplies object position?
-		Write<float>(outStream, 1.52f);
+	void Server::SendGravityForce(const ClientPtr& client, uint32_t object, const GravityForce& force) {
+		BitStream outStream(8);
+		outStream.Write(PacketID::GravityForceUpdate);
+
+		Write<uint32_t>(outStream, object);
+		force.WriteReflection(outStream);
+
+		Send(outStream, client);
+	}
+
+	void Server::SendExternalForce(const ClientPtr& client, const Game::ObjectPtr& object) {
+		BitStream outStream(8);
+		outStream.Write(PacketID::LocomotionDataUpdate);
+
+		Write<uint32_t>(outStream, object->GetId());
+		object->GetLocomotionData()->WriteForceReflection(outStream);
 
 		Send(outStream, client);
 	}

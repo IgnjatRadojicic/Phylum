@@ -105,3 +105,14 @@ TEST_CASE("a negative speed is an untimed walk, not one that runs backwards") {
 	CHECK_FALSE(walk.IsWalking());
 	CHECK(walk.GetPosition() == glm::vec3(10, 0, 0));
 }
+
+TEST_CASE("A walk knows which way it goes") {
+	WalkTimer walk;
+	CHECK(walk.GetDirection() == glm::vec3(0));
+	walk.Start({ 0, 0, 5 }, { { 10, 0, 7 }, { 10, 10, 7 } }, 5);
+	CHECK(walk.GetDirection() == glm::vec3(1, 0, 0));
+	walk.Advance(3);
+	CHECK(walk.GetDirection() == glm::vec3(0, 1, 0));
+	walk.Advance(3);
+	CHECK(walk.GetDirection() == glm::vec3(0));
+}

@@ -52,7 +52,8 @@ namespace Game {
 		mEncounters(std::make_unique<LevelEncounters>(*this, *mEnemySpawner)),
 		mOrbDrops(std::make_unique<OrbDrops>(*this)),
 		mObjectives([this](const ObjectiveUpdate& update) { SendObjectiveUpdate(update); }),
-		mMissionEnd(std::make_unique<MissionEnd>(*this)) {
+		mMissionEnd(std::make_unique<MissionEnd>(*this)),
+		mGravityFields(std::make_unique<GravityFields>(*this)) {
 		mData.id = id;
 	}
 
@@ -626,6 +627,7 @@ namespace Game {
 				mOrbDrops->Update();
 				SendPendingCreates();
 			}
+			mGravityFields->Update();
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
 			for (const auto& [_, player] : mPlayers) {
 				mSquadOverdrive->Update(player, delta / 1000.f);
@@ -1474,6 +1476,29 @@ namespace Game {
 
 			mObjects.push_back(std::move(object));
 			position.x += 5;
+		}
+	}
+
+	GravityFields& Instance::GetGravityFields() {
+		return *mGravityFields;
+	}
+
+	void Instance::SendGravityField(uint32_t object, const GravityField& field) const {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendGravityForce(client, object, { field.radius, field.force, field.forceForMover });
+		}
+	}
+
+	void Instance::SendExternalForce(const ObjectPtr& object) const {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendExternalForce(client, object);
+		}
+	}
+
+	void Instance::StartCinematic(float seconds, const glm::vec3& focus, float radius) const {
+		mLua->Trace(std::format("CINEMATIC seconds={:.1f} at={:.1f},{:.1f},{:.1f} radius={:.1f}", seconds, focus.x, focus.y, focus.z, radius));
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendCinematic(client, seconds, focus, radius);
 		}
 	}
 

@@ -27,6 +27,7 @@
 #include "castpursuit.h"
 #include "devcommands.h"
 #include "enemyspawner.h"
+#include "gravityfields.h"
 #include "levelencounters.h"
 #include "missionend.h"
 #include "missionstats.h"
@@ -297,6 +298,11 @@ namespace Game {
 
 			//
 			// The player pressed "Return to ship".
+			GravityFields& GetGravityFields();
+			void SendGravityField(uint32_t object, const GravityField& field) const;
+			void SendExternalForce(const ObjectPtr& object) const;
+			// The players' cameras look at this place for as long, and nobody can act.
+			void StartCinematic(float seconds, const glm::vec3& focus, float radius) const;
 			void LeaveMission(const PlayerPtr& player);
 			void CollectRewards(const PlayerPtr& player);
 
@@ -352,6 +358,7 @@ namespace Game {
 			std::unique_ptr<OrbDrops> mOrbDrops;
 			Objectives mObjectives;
 			std::unique_ptr<MissionEnd> mMissionEnd;
+			std::unique_ptr<GravityFields> mGravityFields;
 			MissionStats mMissionStats;
 			bool mIsLevelCleared = false;
 			RecentDamage mRecentDamage;

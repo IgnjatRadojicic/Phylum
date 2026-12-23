@@ -1,6 +1,7 @@
 
 // Include
 #include "locomotion.h"
+#include "gravityfield.h"
 #include "object.h"
 #include "objectmanager.h"
 #include "instance.h"
@@ -184,7 +185,7 @@ namespace Game {
 		}
 		if (mWalk.IsWalking()) {
 			if (const float speed = mObject->GetWalkingSpeed(); speed > 0) {
-				mWalk.SetSpeed(speed);
+				mWalk.SetSpeed(speed * GravityField::WalkingScale(mExternalForce, mWalk.GetDirection()));
 			}
 			mWalk.Advance(deltaTime);
 			mObject->SetPositionSimulated(mWalk.GetPosition());
@@ -456,6 +457,10 @@ LAB_009ef634:
 
 	const glm::vec3& Locomotion::GetExternalForce() const {
 		return mExternalForce;
+	}
+
+	void Locomotion::SetExternalForce(const glm::vec3& force) {
+		mExternalForce = force;
 	}
 
 	const glm::vec3& Locomotion::GetTargetPosition() const {
@@ -915,6 +920,13 @@ LAB_009ef634:
 			if (mDataBits.test(16)) { reflector.write<16>(mOffset); }
 			if (mDataBits.test(17)) { reflector.write<17>(mReflectedLastUpdate); }
 		}
+		reflector.end();
+	}
+
+	void Locomotion::WriteForceReflection(RakNet::BitStream& stream) const {
+		RakNet::reflection_serializer<18> reflector(stream);
+		reflector.begin();
+		reflector.write<9>(mExternalForce);
 		reflector.end();
 	}
 

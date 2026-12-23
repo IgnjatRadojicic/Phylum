@@ -52,6 +52,17 @@ The teleporters between the islands are not part of this. They work by their own
 - **What makes a captain.** `CaptainCreateModifier` calls `nGameObject.MakeElite` and adds `CaptainModifier`. With `EliteModifier` that is +400% health; both raise damage, and the captain's class names its affixes (Illust: Swift and its aura).
 - **The client** hears of it through DirectorState: the boss's id, a captain or not, and when it is dead.
 
+- **The entrance.** A planet's boss plays its own first ability (`ability_firstaggro_*`): cinema bars, the camera on the boss, its name. `nGameSimulator.StartCinematic` sends CinematicMsgs: 8 bytes of milliseconds, the place, and a radius.
+- **Another boss.** `nGameDirector.SetBossId` changes who has to die, and with nobody named the fight goes on. The Scaldron boss uses it between its two forms.
+
+## Gravity
+
+Polaris' orb and the Scaldron sinkhole pull at what is near (`nGameObject.SetGravityForce`). `GravityField` has the rules, `GravityFields` applies them.
+
+- The client works out the pull on its own hero from GravityForceUpdate, four times a second (0x9bec30), so the server's numbers have to be the same. Read in the running client, both gave the same direction and strength.
+- The pull is whole where the two touch and nothing at the edge. Only the other team feels it.
+- **A walker is not moved.** It walks faster with the pull, up to double, and slower against it, down to a tenth (0x9ea73d). **A shot** is moved.
+
 ## Orbs
 
 The players' texts call them capsules: green for health, blue for power. `OrbDrops`, `OrbRules` and `DropRing`.

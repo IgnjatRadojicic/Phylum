@@ -158,6 +158,7 @@ namespace Game {
 			const glm::vec3& GetFacing() const;
 			const glm::vec3& GetExternalLinearVelocity() const;
 			const glm::vec3& GetExternalForce() const;
+			void SetExternalForce(const glm::vec3& force);
 			const glm::vec3& GetTargetPosition() const;
 			const glm::vec3& GetExpectedGeoCollision() const;
 			const glm::vec3& GetInitialDirection() const;
@@ -240,6 +241,7 @@ namespace Game {
 			// Only the fields of a move (goal flags to target position), all of them. The client's
 			// reflected receiver (0x539900) takes it for every object, the player's own hero too.
 			void WriteMoveReflection(RakNet::BitStream& stream) const;
+			void WriteForceReflection(RakNet::BitStream& stream) const;
 
 		private:
 			bool CanHit(const ObjectPtr& collidingObject) const;

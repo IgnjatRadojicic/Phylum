@@ -141,6 +141,7 @@ add_executable(recap_tests
     tests/hordewaves_test.cpp
     tests/objectives_test.cpp
     tests/cashout_test.cpp
+    tests/gravityfield_test.cpp
     tests/approachside_test.cpp
     tests/orbrules_test.cpp
     tests/hitreaction_test.cpp
@@ -233,6 +234,7 @@ add_executable(recap_tests
     source/game/hordewaves.cpp
     source/game/objectives.cpp
     source/game/cashoutrules.cpp
+    source/game/gravityfield.cpp
     source/game/itemroller.cpp
     source/game/approachside.cpp
     source/game/hitreaction.cpp
