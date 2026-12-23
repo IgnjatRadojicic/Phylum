@@ -275,6 +275,13 @@ namespace Game {
 			mMarkersByNoun[marker->mNoun].push_back(marker);
 			mMarkers.push_back(std::move(marker));
 		}
+
+		mLayoutOption.group = utils::hash_id(utils::xml_get_text_node(node, "group"));
+		mLayoutOption.weight = utils::xml_get_text_node<float>(node, "weight");
+	}
+
+	const LevelLayout::Option& Markerset::GetLayoutOption() const {
+		return mLayoutOption;
 	}
 
 	const std::vector<MarkerPtr>& Markerset::GetMarkers() const {
@@ -352,7 +359,7 @@ namespace Game {
 
 	}
 
-	bool Level::Load(const std::string& difficultyName, const std::string& levelName) {
+	bool Level::Load(const std::string& difficultyName, const std::string& levelName, uint32_t layoutSeed) {
 		const std::string fullPath = GameFile::Find(levelDataPath + levelName + ".level.xml").string();
 		if (fullPath.empty()) {
 			std::cout << "Level: Could not find '" << levelName << "'." << std::endl;
@@ -366,6 +373,7 @@ namespace Game {
 				return false;
 			}
 
+			std::vector<uint32_t> loadOrder;
 			for (const auto& child : node.child("markersets")) {
 				if (!utils::string_iequals(child.name(), "entry")) {
 					continue;
@@ -379,9 +387,12 @@ namespace Game {
 				const auto& [it, added] = mMarkersets.try_emplace(utils::hash_id(markersetAsset));
 				if (added) {
 					it->second.mName = markersetAsset;
-					it->second.Load(difficultyName, markersetAsset);
+					if (it->second.Load(difficultyName, markersetAsset)) {
+						loadOrder.push_back(it->first);
+					}
 				}
 			}
+			SelectMarkersets(loadOrder, layoutSeed);
 
 			mConfig.Read(node.child("levelConfig"));
 			mFirstTimeConfig.Read(node.child("firstTimeConfig"));
@@ -396,6 +407,29 @@ namespace Game {
 			std::cout << "Level: Could not load '" << fullPath << "'." << std::endl;
 		}
 		return false;
+	}
+
+	void Level::SelectMarkersets(const std::vector<uint32_t>& loadOrder, uint32_t layoutSeed) {
+		std::vector<LevelLayout::Option> options;
+		options.reserve(loadOrder.size());
+		for (const uint32_t id : loadOrder) {
+			options.push_back(mMarkersets.at(id).GetLayoutOption());
+		}
+
+		std::unordered_map<uint32_t, Markerset> selected;
+		for (const size_t index : LevelLayout::Select(options, layoutSeed)) {
+			selected.insert(mMarkersets.extract(loadOrder[index]));
+		}
+		mMarkersets = std::move(selected);
+	}
+
+	std::vector<MarkerPtr> Level::GetMarkersByType(uint32_t noun) const {
+		std::vector<MarkerPtr> markers;
+		for (const auto& [id, markerset] : mMarkersets) {
+			const auto found = markerset.GetMarkersByType(noun);
+			markers.insert(markers.end(), found.begin(), found.end());
+		}
+		return markers;
 	}
 
 	bool Level::GetMarkerset(const std::string& name, Markerset& markerset) const {

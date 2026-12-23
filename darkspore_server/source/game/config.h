@@ -36,6 +36,8 @@ namespace Game {
 		CONFIG_TEST_FULL_OVERDRIVE,
 		// How many of the level's enemies to put around the hero's spawn point, for testing. 0 puts none.
 		CONFIG_TEST_ENEMIES_AT_SPAWN,
+		// The seed that chooses the level's layout, to test the same one every time. 0 rolls a new one.
+		CONFIG_TEST_LAYOUT_SEED,
 		// true lets mobs run their AI gambits too. Off, only hero summons (pets, turrets) do, and mobs
 		// keep the first-aggro cast they had before.
 		CONFIG_AI_MOBS,

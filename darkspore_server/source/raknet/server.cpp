@@ -2123,7 +2123,7 @@ namespace RakNet {
 			// sub_9DB270(_, _, markerset, last_value);
 
 			Write<uint32_t>(outStream, chainData.GetLevel()); // level file
-			Write<uint32_t>(outStream, chainData.GetMarkerSet()); // markerset file? (sub_AEAAE0?) // chainData.GetMarkerSet()
+			Write<uint32_t>(outStream, chainData.GetLayoutSeed());
 			Write<uint32_t>(outStream, 1); // before this updates its set to 8... unknown use. (argC in sub_9C2590, arg8 in sub_9DB650) 0b1011
 			// 0bABCD | 1 bit per player?
 

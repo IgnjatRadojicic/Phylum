@@ -36,6 +36,8 @@ Set `TEST_FULL_OVERDRIVE` to `1` to start with a full Overdrive bar.
 
 Set `TEST_ENEMIES_AT_SPAWN` to a number (at most 12) to put that many of the level's special enemies in a ring 6 m around the hero's spawn point, so abilities can be tried straight away. Only specials are used: minions placed by hand have stayed invisible or crashed the client. Zero, the default, puts none. The server has no navigation mesh yet, so on a very small island one may stand past the edge.
 
+Set `TEST_LAYOUT_SEED` to a number to get the same layout of a level every time (which obelisks, objects and spawn points it uses). Zero, the default, rolls a new one for each game.
+
 `build.ps1` builds and runs the unit tests in `darkspore_server/tests`, and stops if one fails.
 
 To check that game scripts have not got worse, run this with the game installed:

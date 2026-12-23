@@ -1127,13 +1127,12 @@ namespace RakNet {
 		mLevelIndex = index;
 	}
 
-	uint32_t ChainVoteData::GetMarkerSet() const {
-		std::string markerSet = "levelshop";
-		markerSet = "ai_1";
+	uint32_t ChainVoteData::GetLayoutSeed() const {
+		return mLayoutSeed;
+	}
 
-		std::string levelName = GetName().data();
-		levelName += "_" + markerSet + ".Markerset";
-		return utils::hash_id(levelName);
+	void ChainVoteData::SetLayoutSeed(uint32_t seed) {
+		mLayoutSeed = seed;
 	}
 
 	uint32_t ChainVoteData::GetMinorDifficulty() const {

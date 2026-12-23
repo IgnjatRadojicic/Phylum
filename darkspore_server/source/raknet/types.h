@@ -768,7 +768,10 @@ namespace RakNet {
 			void SetLevelByIndex(uint32_t index);
 			void SetLevelInstance(uint32_t index);
 
-			uint32_t GetMarkerSet() const;
+			// What both sides choose the level's marker sets with (Game::LevelLayout).
+			uint32_t GetLayoutSeed() const;
+			void SetLayoutSeed(uint32_t seed);
+
 			uint32_t GetMinorDifficulty() const;
 			uint32_t GetMajorDifficulty() const;
 
@@ -795,6 +798,7 @@ namespace RakNet {
 			uint32_t mLevel = 0;
 			uint32_t mLevelIndex = 0;
 			uint32_t mStarLevel = 0;
+			uint32_t mLayoutSeed = 0;
 
 			uint32_t mPlayerAsset = 0;
 

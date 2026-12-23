@@ -3,6 +3,7 @@
 #define _GAME_LEVEL_HEADER
 
 // Include
+#include "levellayout.h"
 #include "noun.h"
 
 #include <unordered_map>
@@ -174,11 +175,16 @@ namespace Game {
 			const std::vector<MarkerPtr>& GetMarkers() const;
 			std::vector<MarkerPtr> GetMarkersByType(uint32_t noun) const;
 
+			// The group it is an alternative in, and its share of that group.
+			const LevelLayout::Option& GetLayoutOption() const;
+
 		private:
 			std::unordered_map<uint32_t, std::vector<MarkerPtr>> mMarkersByNoun;
 			std::vector<MarkerPtr> mMarkers;
 
 			std::string mName;
+
+			LevelLayout::Option mLayoutOption;
 
 			friend class Level;
 	};
@@ -229,13 +235,20 @@ namespace Game {
 			Level();
 			~Level();
 
-			bool Load(const std::string& difficultyName, const std::string& levelName);
+			// Keeps only the marker sets that the layout seed selects.
+			bool Load(const std::string& difficultyName, const std::string& levelName, uint32_t layoutSeed);
+
+			// The markers of one noun in all of the level's sets.
+			std::vector<MarkerPtr> GetMarkersByType(uint32_t noun) const;
 
 			bool GetMarkerset(const std::string& name, Markerset& markerset) const;
 
 			const LevelConfig& GetConfig() const;
 			const LevelConfig& GetFirstTimeConfig() const;
 			const LevelConfig& GetPlanetConfig() const;
+
+		private:
+			void SelectMarkersets(const std::vector<uint32_t>& loadOrder, uint32_t layoutSeed);
 
 		private:
 			std::unordered_map<uint32_t, Markerset> mMarkersets;

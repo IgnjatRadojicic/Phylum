@@ -80,6 +80,8 @@ namespace Game {
 				mConfig[CONFIG_TEST_FULL_OVERDRIVE] = value;
 			} else if (name == "TEST_ENEMIES_AT_SPAWN") {
 				mConfig[CONFIG_TEST_ENEMIES_AT_SPAWN] = value;
+			} else if (name == "TEST_LAYOUT_SEED") {
+				mConfig[CONFIG_TEST_LAYOUT_SEED] = value;
 			} else if (name == "AI_MOBS") {
 				mConfig[CONFIG_AI_MOBS] = value;
 			} else if (name == "TEMPLATE_CREATURE_PARTS_PATH") {
@@ -111,6 +113,7 @@ namespace Game {
 		mConfig[CONFIG_TEST_FREE_MANA] = "0";
 		mConfig[CONFIG_TEST_FULL_OVERDRIVE] = "0";
 		mConfig[CONFIG_TEST_ENEMIES_AT_SPAWN] = "0";
+		mConfig[CONFIG_TEST_LAYOUT_SEED] = "0";
 		mConfig[CONFIG_AI_MOBS] = "false";
 
 		pugi::xml_document document;
@@ -191,6 +194,7 @@ namespace Game {
 				case CONFIG_TEST_FREE_MANA: return "TEST_FREE_MANA";
 				case CONFIG_TEST_FULL_OVERDRIVE: return "TEST_FULL_OVERDRIVE";
 				case CONFIG_TEST_ENEMIES_AT_SPAWN: return "TEST_ENEMIES_AT_SPAWN";
+				case CONFIG_TEST_LAYOUT_SEED: return "TEST_LAYOUT_SEED";
 				case CONFIG_AI_MOBS: return "AI_MOBS";
 				default: return "UNKNOWN";
 			}

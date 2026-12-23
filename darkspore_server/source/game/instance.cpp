@@ -156,7 +156,11 @@ namespace Game {
 		}
 
 		std::string levelName = mChainData.GetName().data();
-		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName);
+		const auto testSeed = Config::GetU32(CONFIG_TEST_LAYOUT_SEED);
+		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? LevelLayout::RollSeed() : testSeed);
+		std::cout << "Level layout seed: " << mChainData.GetLayoutSeed() << std::endl;
+
+		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
 			LevelConfig config;
 			if (mChainData.IsCompleted()) {
@@ -439,19 +443,13 @@ namespace Game {
 			std::string levelName = mChainData.GetName().data();
 
 			// create level objects and whatnot
-			Markerset markerset;
-			if (mLevel.GetMarkerset(levelName + "_obelisk_1.Markerset", markerset)) {
-				const auto& healthObelisks = markerset.GetMarkersByType(utils::hash_id("prefab_health_obelisk.Noun"));
-				for (const auto& marker : healthObelisks) {
-					mObjectManager->Create(marker);
-				}
-
-				const auto& bossObelisks = markerset.GetMarkersByType(utils::hash_id("prefab_boss_obelisk.Noun"));
-				for (const auto& marker : bossObelisks) {
+			for (const auto obelisk : { utils::hash_id("prefab_health_obelisk.Noun"), utils::hash_id("prefab_boss_obelisk.Noun") }) {
+				for (const auto& marker : mLevel.GetMarkersByType(obelisk)) {
 					mObjectManager->Create(marker);
 				}
 			}
 
+			Markerset markerset;
 			constexpr std::array<const char*, 2> designSets { "_design", "_design_spawners" };
 			for (const char* designSet : designSets) {
 				if (mLevel.GetMarkerset(levelName + designSet + ".Markerset", markerset)) {
