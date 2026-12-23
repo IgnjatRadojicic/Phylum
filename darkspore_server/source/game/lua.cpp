@@ -637,6 +637,12 @@ namespace Game {
 		mThreads.emplace(thread->lua_state(), thread);
 	}
 
+	void Lua::ShareThreadData(LuaThread* thread, const sol::table& data) {
+		if (sol::optional<sol::protected_function> share = mState["CastContext"]["ShareData"]) {
+			(*share)(thread->mThread, data);
+		}
+	}
+
 	uint64_t Lua::TrackThread(LuaThread* thread) {
 		// One ticket per thread, so a thread tracked twice can still be found by the first.
 		if (thread->mTicket != 0) {

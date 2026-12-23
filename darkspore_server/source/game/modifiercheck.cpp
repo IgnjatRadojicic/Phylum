@@ -3,6 +3,7 @@
 #include "modifiercheck.h"
 
 #include "actionevents.h"
+#include "behaviorrunner.h"
 #include "damageevents.h"
 #include "instance.h"
 #include "lua.h"
@@ -175,6 +176,16 @@ namespace {
 				result.stale = CastContext.Get() ~= nil
 			end)
 		end
+
+		-- A behavior that picks a number in its first step and reads it in the others, as Wander does.
+		ModifierCheckBehavior = {
+			function() nThreadData.SetInt(5, 42) end,
+			function()
+				ModifierCheckBehavior.ticked = nThreadData.GetInt(5)
+				coroutine.yield()
+			end,
+			function() ModifierCheckBehavior.left = nThreadData.GetInt(5) end
+		}
 
 		-- An ability that ends at once, so its thread goes straight back to the pool.
 		local finishes = {}
@@ -483,6 +494,7 @@ namespace {
 				CheckCanUseReadsItsOwnContext();
 				CheckFailedStartEndsIt();
 				CheckReusedThreadForgetsItsCast();
+				CheckBehaviorStepsShareTheirData();
 				CheckReusedThreadHasPlainGlobals();
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
@@ -776,6 +788,20 @@ namespace {
 				const bool stale = result.get_or("stale", true);
 				Report("reused-thread-forgets-its-cast", reused && !stale,
 					"reused=" + std::to_string(reused) + " stale=" + std::to_string(stale));
+			}
+
+			void CheckBehaviorStepsShareTheirData() {
+				auto object = Spawn();
+				sol::table behavior = mState["ModifierCheckBehavior"];
+
+				Game::BehaviorRunner runner(*object);
+				runner.Run("ModifierCheckBehavior");
+				runner.Exit();
+				const int ticked = behavior.get_or("ticked", 0);
+				const int left = behavior.get_or("left", 0);
+
+				Report("behavior-steps-share-their-data", ticked == 42 && left == 42,
+					"ticked=" + std::to_string(ticked) + " left=" + std::to_string(left));
 			}
 
 			// A cast gives its thread the ability's environment. The thread is renewed when it is

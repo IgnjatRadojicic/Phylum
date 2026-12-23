@@ -390,6 +390,12 @@ namespace {
 			looseData[thread] = nil
 		end
 
+		-- An AI behavior's steps each run on a thread of their own, but keep their data together: what
+		-- Wander picks in its first step, its second walks to.
+		function CastContext.ShareData(thread, data)
+			looseData[thread] = data
+		end
+
 		-- A name gives a separate table. The engine fills "RequestModifierParams" with the table a
 		-- modifier was requested with (RequestModifier's sixth argument: the knockback's direction).
 		local function namedTables(owner)
@@ -836,6 +842,14 @@ namespace {
 			local x, y, z = to.x - from.x, to.y - from.y, to.z - from.z
 			local gap = math.sqrt(x * x + y * y + z * z) - first:GetFootprintRadius() - second:GetFootprintRadius()
 			return math.max(gap, 0)
+		end
+
+		-- A random spot for the agent around an object. The client answers nothing without either.
+		function nGameObject.GetPositionWithinRangeOfObject(agentId, objectId, range, inCircle)
+			local agent, object = get(agentId), get(objectId)
+			if agent and object then
+				return object:GetNearbySpot(range, inCircle and true or false)
+			end
 		end
 
 		function nGameObject.GetHitPoints(id)

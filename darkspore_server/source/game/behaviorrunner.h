@@ -3,6 +3,8 @@
 #define _GAME_BEHAVIORRUNNER_HEADER
 
 // Include
+#include <sol/sol.hpp>
+
 #include <cstdint>
 #include <string>
 
@@ -15,7 +17,8 @@ namespace Game {
 	// (nBehavior_FollowOwner): [1] runs once when it starts (0xa68f10), [2] runs as a coroutine
 	// that the server resumes every update for as long as it waits (0xa68eb0), and [3] runs when it
 	// is left (0xa68e10), where every pet behavior stops its agent. Each step runs on its own
-	// thread, which nBehaviorTree.GetMyObjectID reads its agent from.
+	// thread, which nBehaviorTree.GetMyObjectID reads its agent from, and they share their
+	// nThreadData.
 	class BehaviorRunner {
 		public:
 			// The thread value GetMyObjectID reads.
@@ -40,6 +43,8 @@ namespace Game {
 		private:
 			Object& mAgent;
 			std::string mName;
+			// What the running behavior keeps in nThreadData.
+			sol::table mData;
 			uint64_t mTicket = 0;
 			// No script defines mName, so it is not started again until the name changes.
 			bool mMissing = false;

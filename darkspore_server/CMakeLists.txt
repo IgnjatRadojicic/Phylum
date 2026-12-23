@@ -164,6 +164,7 @@ add_executable(recap_tests
     tests/simstep_test.cpp
     tests/levellayout_test.cpp
     tests/aiopening_test.cpp
+    tests/nearbyspot_test.cpp
     source/game/scriptsource.cpp
     source/game/scriptgaps.cpp
     source/game/projectilesweep.cpp
@@ -199,7 +200,8 @@ add_executable(recap_tests
     source/game/projectilemotion.cpp
     source/game/overdrive.cpp
     source/game/levellayout.cpp
-    source/game/aiopening.cpp)
+    source/game/aiopening.cpp
+    source/game/nearbyspot.cpp)
 target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR})
 target_link_libraries(recap_tests PRIVATE lua pugixml)
 

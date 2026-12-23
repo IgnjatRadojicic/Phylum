@@ -279,6 +279,10 @@ namespace Game {
 
 			// A pooled thread can be reused or deleted, so anything holding on to one keeps a ticket.
 			uint64_t TrackThread(LuaThread* thread);
+
+			// The thread keeps its nThreadData in this table, which other threads may share.
+			void ShareThreadData(LuaThread* thread, const sol::table& data);
+
 			void StopThread(uint64_t ticket);
 			// Whether the tracked thread still waits to go on; a finished one is back in the pool.
 			bool IsThreadRunning(uint64_t ticket) const;

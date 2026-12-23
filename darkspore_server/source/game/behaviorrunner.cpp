@@ -32,6 +32,7 @@ namespace Game {
 			mMissing = true;
 			return;
 		}
+		mData = sol::state_view(lua.GetState()).create_table();
 		if (Call(name, 1, false)) {
 			Call(name, 2, true);
 		}
@@ -48,6 +49,7 @@ namespace Game {
 		const auto name = std::move(mName);
 		mName.clear();
 		Call(name, 3, false);
+		mData = sol::table();
 	}
 
 	bool BehaviorRunner::Call(const std::string& name, int step, bool keep) {
@@ -67,6 +69,7 @@ namespace Game {
 
 		auto* thread = lua.SpawnThread();
 		thread->set_value(agentKey, sol::make_object(state, mAgent.GetId()));
+		lua.ShareThreadData(thread, mData);
 
 		// Tracked before it runs: a step that ends at once goes back to the pool inside call.
 		const auto ticket = keep ? lua.TrackThread(thread) : 0;

@@ -4,6 +4,7 @@
 
 #include "instance.h"
 #include "squadoverdrive.h"
+#include "nearbyspot.h"
 #include "objectmanager.h"
 #include "projectilemotion.h"
 #include "castpayment.h"
@@ -2516,6 +2517,14 @@ namespace Game {
 		object["GetFacing"] = &LuaFunction::Object::GetFacing;
 		object["GetObjectAngleDeg"] = &LuaFunction::Object::GetObjectAngleDeg;
 		object["GetFootprintRadius"] = &Object::GetFootprintRadius;
+		object["GetNearbySpot"] = [](const Object& center, float range, bool inCircle) {
+			const float first = utils::random::get(0.f, 1.f);
+			const float second = utils::random::get(0.f, 1.f);
+			const auto spot = inCircle
+				? NearbySpot::InCircle(center.GetPosition(), range, first, second)
+				: NearbySpot::InSquare(center.GetPosition(), center.GetOrientation(), range, first, second);
+			return std::make_tuple(spot.x, spot.y, spot.z);
+		};
 		object["GetCreatureType"] = &Object::GetCreatureType;
 		object["GetRightDirection"] = &LuaFunction::Object::GetRightDirection;
 		object["GetCenterPoint"] = &Object::GetCenterPoint;
