@@ -707,10 +707,14 @@ namespace RakNet {
 		}
 
 		// The client moves its hero itself and stamps every command with where the hero is.
-		// The server does not walk heroes, so this is the only place it learns where one
-		// stopped or stands when casting, and shots start from there. Taken for the player's
-		// own hero only, and simulated only, so nothing is sent back to move the client's pose.
+		// Between commands the server only times the walk in a straight line, so this corrects it,
+		// and shots start from there. Taken for the player's own hero only, and simulated only, so
+		// nothing is sent back to move the client's pose.
 		if (object == player->GetDeployedCharacterObject()) {
+			if (const auto& locomotion = object->GetLocomotionData(); locomotion && locomotion->EndPlayerWalk()) {
+				mGame.GetLua().Trace(std::format("WALK object={} off={:.1f}", object->GetId(),
+					glm::distance(object->GetPosition(), command.data.position)));
+			}
 			object->SetPositionSimulated(command.data.position);
 		}
 #if 0

@@ -232,6 +232,10 @@ namespace Game {
 			void StartTrackedWalk(const glm::vec3& from, const glm::vec3& to, float speed);
 			// Forgets the walk without moving the object: it was put somewhere else (a teleport).
 			void EndWalk();
+			// The walk of a player's own hero, which its client makes: tracked until the client
+			// reports where the hero really is. Tells whether there was such a walk.
+			void StartPlayerWalk(const glm::vec3& from, const glm::vec3& to, float speed);
+			bool EndPlayerWalk();
 			float GetWalkDistanceLeft() const;
 
 			void WriteTo(RakNet::BitStream& stream) const;
@@ -298,6 +302,7 @@ namespace Game {
 			float mJumpSeconds = 0;
 			WalkTimer mWalk;
 			bool mWalkTracked = false;
+			bool mPlayerWalk = false;
 
 			std::deque<SweepHit> mPendingHits;
 			std::unordered_set<uint32_t> mHitIds;

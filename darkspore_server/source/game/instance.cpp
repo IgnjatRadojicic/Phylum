@@ -679,7 +679,9 @@ namespace Game {
 		if (mLua && !held) {
 			// MOVE is a player's walk; GOAL is one the server gives a pet or a mob (for tools/ingame/probe.py):
 			// the point it walks to, which for a follow stops short of the owner's centre.
-			const auto& goal = (locomotionData.GetGoalFlags() & 0x020) ? locomotionData.GetGoalPosition() : locomotionData.GetPartialGoalPosition();
+			// A player's own walk goes to its full goal; its partial goal is where the hero is now.
+			const bool whole = (locomotionData.GetGoalFlags() & 0x020) || origin == MoveOrigin::Player;
+			const auto& goal = whole ? locomotionData.GetGoalPosition() : locomotionData.GetPartialGoalPosition();
 			mLua->Trace(std::format("{} object={} goal={:.1f},{:.1f},{:.1f}", object->IsPlayerControlled() ? "MOVE" : "GOAL",
 				object->GetId(), goal.x, goal.y, goal.z));
 		}
@@ -726,6 +728,8 @@ namespace Game {
 				// Followed on the way: a charge's pass-through trigger and its closing move read where the
 				// hero is. Placed on the goal at once, it hit at the start and then snapped the client ahead.
 				object->GetLocomotionData()->StartTrackedWalk(object->GetPosition(), goal, speed);
+			} else if (origin == MoveOrigin::Player) {
+				object->GetLocomotionData()->StartPlayerWalk(object->GetPosition(), locomotionData.GetGoalPosition(), speed);
 			} else {
 				object->GetLocomotionData()->StartWalk(object->GetPosition(), goal, speed);
 				object->SetPosition(goal);

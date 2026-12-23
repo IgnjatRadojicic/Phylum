@@ -798,18 +798,39 @@ LAB_009ef634:
 	void Locomotion::StartWalk(const glm::vec3& from, const glm::vec3& to, float speed) {
 		mWalk.Start(from, to, speed);
 		mWalkTracked = false;
+		mPlayerWalk = false;
 	}
 
 	void Locomotion::EndWalk() {
 		mWalk.Clear();
 		mWalkTracked = false;
+		mPlayerWalk = false;
 	}
 
 	void Locomotion::StartTrackedWalk(const glm::vec3& from, const glm::vec3& to, float speed) {
 		mWalk.Start(from, to, speed);
 		mWalkTracked = mWalk.IsWalking();
+		mPlayerWalk = false;
 		// An untimed walk (no speed) counts as there at once.
 		mObject->SetPositionSimulated(mWalkTracked ? mWalk.GetPosition() : to);
+	}
+
+	// The player's own hero, which its client walks. Straight to the goal: the client goes round
+	// what is in the way, so the next command may put the hero elsewhere.
+	void Locomotion::StartPlayerWalk(const glm::vec3& from, const glm::vec3& to, float speed) {
+		if (speed > 0) {
+			StartTrackedWalk(from, to, speed);
+			mPlayerWalk = mWalkTracked;
+		}
+	}
+
+	bool Locomotion::EndPlayerWalk() {
+		// The walk may have reached its goal by now; it was the player's all the same.
+		const bool ended = mPlayerWalk;
+		if (ended) {
+			EndWalk();
+		}
+		return ended;
 	}
 
 	float Locomotion::GetWalkDistanceLeft() const {
