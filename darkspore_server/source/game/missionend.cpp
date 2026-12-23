@@ -71,10 +71,16 @@ namespace Game {
 			.silver = static_cast<uint8_t>(reward.silverMedals),
 			.gold = static_cast<uint8_t>(reward.goldMedals)
 		};
-		reward.odds = mGame.GetLua().GetCashOutOdds(cashOut.planetsCompleted, ItemLevel::World(completed), medals, false);
+		const auto& user = player->GetUser();
+		auto& lastBonus = user->get_account().cashoutBonusTime;
+		const auto now = utils::get_unix_time();
+		reward.hasDailyBonus = CashOutRules::HasDailyBonus(lastBonus, now);
+		if (reward.hasDailyBonus) {
+			lastBonus = static_cast<uint32_t>(now);
+		}
+		reward.odds = mGame.GetLua().GetCashOutOdds(cashOut.planetsCompleted, ItemLevel::World(completed), medals, reward.hasDailyBonus);
 
 		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
-		const auto& user = player->GetUser();
 		for (uint32_t i = 0; i < CashOutRules::ItemCount(cashOut.planetsCompleted); ++i) {
 			const auto roll = utils::random::get<uint32_t>(1, 100);
 			const auto rarity = CashOutRules::RarityOf(roll, reward.odds);
@@ -83,8 +89,8 @@ namespace Game {
 				continue;
 			}
 			auto item = MakeOwnedPart(*rolled);
-			mGame.GetLua().Trace(std::format("REWARD player={} part={:#010x} level={} rarity={} roll={} rare={} epic={}", player->GetId(),
-				item.GetRigblockAssetHash(), item.GetLevel(), static_cast<int>(item.GetRarity()), roll, reward.odds.rare, reward.odds.epic));
+			mGame.GetLua().Trace(std::format("REWARD player={} part={:#010x} level={} rarity={} roll={} rare={} epic={} daily={}", player->GetId(),
+				item.GetRigblockAssetHash(), item.GetLevel(), static_cast<int>(item.GetRarity()), roll, reward.odds.rare, reward.odds.epic, reward.hasDailyBonus));
 			user->TakePart(item);
 			reward.items.push_back({ std::move(item), roll });
 		}

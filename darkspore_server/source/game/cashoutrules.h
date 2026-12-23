@@ -25,6 +25,8 @@ namespace Game {
 			static uint32_t ItemCount(uint32_t planets);
 			// A roll from 1 to 100, which the screen shows next to the item.
 			static SporeNet::PartRarity RarityOf(uint32_t roll, const CashOutOdds& odds);
+			// The first reward of a day has better odds. Times in seconds; 0 is an account that never had it.
+			static bool HasDailyBonus(uint64_t lastBonus, uint64_t now);
 	};
 }
 

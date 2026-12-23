@@ -34,6 +34,7 @@ namespace Game {
 			uint32_t silverMedals = 0;
 			uint32_t bronzeMedals = 0;
 			CashOutOdds odds;
+			bool hasDailyBonus = false;
 			// The client takes a player without an item for nobody (0x407ec9), and its screen hangs.
 			std::vector<Item> items;
 		};

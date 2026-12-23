@@ -72,3 +72,11 @@ TEST_CASE("Prices grow three percent a level, in tens") {
 	CHECK(SporeNet::PriceOfLevel(11) == 30);
 	CHECK(SporeNet::PriceOfLevel(50) == 90);
 }
+
+TEST_CASE("The daily bonus comes back 22 hours after the last one") {
+	constexpr uint64_t last = 1'000'000;
+	CHECK(CashOutRules::HasDailyBonus(0, last));
+	CHECK_FALSE(CashOutRules::HasDailyBonus(last, last + 60));
+	CHECK_FALSE(CashOutRules::HasDailyBonus(last, last + 22 * 3600 - 1));
+	CHECK(CashOutRules::HasDailyBonus(last, last + 22 * 3600));
+}

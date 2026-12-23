@@ -61,6 +61,8 @@ and leaves that player's level unset. The screen's script then counts up to a nu
 - **How many:** one for each planet since the ship, four at most.
 - **Level:** ten for each world plus the planet's number, six more on a world's last planet, otherwise one more for
   each further planet of the chain. The client works out the same number for its button ("LVL 11" after 1-1).
+- **Daily bonus:** the first reward of a day has better odds, by the same script. The account keeps the time of the last
+  one (`cashout_bonus_time`, which the client reads too), and it is back after 22 hours: the countdown of the game's web page has the 79200 seconds.
 - **Rarity:** the game's own `lua/LootRules.lua` turns medals into percentages. A gold medal is worth 6, silver 3
   and bronze 1. Each reward is a unique item, a roll from 1 to 100 makes it rare or epic, and the screen shows it.
 - **The item:** a part from `lootrigblock` that is allowed at the level, a suffix that suits it, one prefix if it is

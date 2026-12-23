@@ -26,7 +26,12 @@ namespace Game {
 			}
 		}
 
-		// A flag each for the daily bonus (0x84), and then four items of 0x24 bytes each.
+		stream.SetWriteOffset(start + RakNet::bytes_to_bits(0x84));
+		for (const auto& player : players) {
+			RakNet::Write<uint8_t>(stream, player.hasDailyBonus ? 1 : 0);
+		}
+
+		// Four items of 0x24 bytes each for every player.
 		for (uint32_t player = 0; player < players.size(); ++player) {
 			const auto& items = players[player].items;
 			for (uint32_t slot = 0; slot < std::min<size_t>(items.size(), CashOutRules::mostItems); ++slot) {
