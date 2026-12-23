@@ -105,7 +105,7 @@ namespace {
 		Game::ServerEvent serverEvent;
 		serverEvent.mServerEventDef = value.get_or<uint32_t>("asset", 0);
 		serverEvent.mObjectId = LuaReadEventObject(value, "objectId", "objectID");
-		serverEvent.mSimpleSwarmEffectId = value.get_or<uint32_t>("simpleSwarmEffectId", 0);
+		serverEvent.mSimpleSwarmEffectId = value.get_or<uint32_t>("simpleSwarmEffectID", 0);
 
 		LuaReadPoint(value["position"], serverEvent.mPosition);
 		LuaReadPoint(value["facing"], serverEvent.mFacing);
@@ -2313,9 +2313,10 @@ namespace Game {
 
 		gameMetatable["Notify"] = [this](sol::this_state L, sol::table serverEventTable) {
 			auto serverEvent = LuaGetServerEvent(mGame.GetObjectManager(), serverEventTable);
-			Trace(std::format("EFFECT asset={:#010x} object={} secondary={} at={:.1f},{:.1f},{:.1f}",
+			Trace(std::format("EFFECT asset={:#010x} object={} secondary={} at={:.1f},{:.1f},{:.1f}{}",
 				serverEvent.mServerEventDef, serverEvent.mObjectId, serverEvent.mSecondaryObjectId,
-				serverEvent.mPosition.x, serverEvent.mPosition.y, serverEvent.mPosition.z));
+				serverEvent.mPosition.x, serverEvent.mPosition.y, serverEvent.mPosition.z,
+				serverEvent.mSimpleSwarmEffectId != 0 ? std::format(" swarm={:#010x}", serverEvent.mSimpleSwarmEffectId) : ""));
 			mGame.SendServerEvent(serverEvent);
 		};
 
