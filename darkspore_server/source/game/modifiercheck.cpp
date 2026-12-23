@@ -502,6 +502,7 @@ namespace {
 				CheckDamageReachesHandlers();
 				CheckShields();
 				CheckWeaknesses();
+				CheckDamageSource();
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
 				CheckCastKeepsItsTargetPoint();
@@ -936,6 +937,16 @@ namespace {
 				Report("weaknesses-raise-damage", moreDamage > 101.f && front == 100.f && std::abs(back - 125.f) < 0.1f && debuff == 0, std::format(
 					"weakened={:.1f} front={:.1f} back={:.1f} debuff={}", moreDamage, front, back, debuff
 				));
+			}
+
+			// The client looks up the class of whoever hurts its hero, and crashes on something without one.
+			void CheckDamageSource() {
+				const auto enemy = Spawn();
+				const auto root = mGame.GetObjectManager().Create(utils::hash_id("DEST_prefab_nocturna_root_b.Noun"));
+				const auto fromEnemy = Game::CombatSourceFor(enemy.get());
+				const auto fromRoot = root ? Game::CombatSourceFor(root.get()) : 1u;
+				Report("damage-source-has-a-class", fromEnemy == enemy->GetId() && fromRoot == 0 && Game::CombatSourceFor(nullptr) == 0,
+					std::format("enemy={} root={}", fromEnemy, fromRoot));
 			}
 
 			// An event reaches the agent's running cast first, then its modifiers (0x9deca0). A handler

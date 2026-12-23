@@ -119,7 +119,9 @@ One CombatEvent for each hit or heal (`CombatEvent`, the client reads it in 0x4e
   so it counts only what the bar gained.
 - **Flags:** 1 damage, 2 heal, 4 the killing blow, 8 critical. A revival is a second event
   with 0x100 and no change.
-- **The source** picks the sound of a hit on the player's own hero, by the attacker's kind.
+- **The source** picks the sound of a hit on the player's own hero, by the attacker's kind. The client looks up
+  the attacker's class without checking that it has one (0x4e3549), so a root, a trap or another prop must not be named:
+  it crashes the game. `CombatSourceFor` gives 0 for those.
 
 ## Hero stats
 

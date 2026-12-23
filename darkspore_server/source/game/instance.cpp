@@ -1193,7 +1193,7 @@ namespace Game {
 
 		CombatEvent combatEvent;
 		combatEvent.mTargetId = target->GetId();
-		combatEvent.mSourceId = attacker->GetId();
+		combatEvent.mSourceId = CombatSourceFor(attacker.get());
 		combatEvent.mAbilityId = abilityId;
 
 		const auto offset = target->GetPosition() - attacker->GetPosition();

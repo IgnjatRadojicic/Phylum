@@ -1086,7 +1086,7 @@ namespace LuaFunction {
 
 				Game::CombatEvent combatEvent;
 				combatEvent.mTargetId = object->GetId();
-				combatEvent.mSourceId = attacker ? attacker->GetId() : 0;
+				combatEvent.mSourceId = Game::CombatSourceFor(attacker.get());
 				combatEvent.mDirection = direction.value_or(glm::zero<glm::vec3>());
 
 				const auto range = Game::ScaleForAttacker(

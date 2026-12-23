@@ -41,6 +41,8 @@ namespace Game {
 		HitOutcome outcome = HitOutcome::Hit;
 	};
 
+	// Who a CombatEvent may name as its source: a hero or an enemy. The client crashes on a prop, so that gives 0.
+	uint32_t CombatSourceFor(const Object* attacker);
 	// The client's combat flags for a hit: Damage, KillingBlow, Critical, Dodge, Resist or Immune, and NoReaction.
 	CombatEventFlags CombatFlagsFor(const DamageResult& result, Descriptors descriptors);
 

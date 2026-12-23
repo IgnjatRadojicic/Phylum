@@ -2041,6 +2041,11 @@ namespace Game {
 		return { scaled(std::get<0>(range)), scaled(std::get<1>(range)) };
 	}
 
+	uint32_t CombatSourceFor(const Object* attacker) {
+		const auto noun = attacker ? attacker->GetNoun() : nullptr;
+		return noun && (noun->GetPlayerClassData() || noun->GetNonPlayerClassData()) ? attacker->GetId() : 0;
+	}
+
 	CombatEventFlags CombatFlagsFor(const DamageResult& result, Descriptors descriptors) {
 		switch (result.outcome) {
 			case HitOutcome::Dodged: return CombatEventFlags::Dodge;
