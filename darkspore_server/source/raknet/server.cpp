@@ -161,12 +161,15 @@ namespace RakNet {
 			mSelf->AttachPlugin(&mLogger);
 #endif
 
+			// Before Startup: the client may ask to join as soon as the port opens, and gives up for good
+			// when RakNet answers that it takes no connections yet.
+			mSelf->SetMaximumIncomingConnections(4);
+
 			auto socketDescriptor = SocketDescriptor(port, nullptr);
 			if (!mSelf->Startup(4, 10, &socketDescriptor, 1)) {
 				return;
 			}
 
-			mSelf->SetMaximumIncomingConnections(4);
 			mSelf->SetOccasionalPing(true);
 			// mSelf->SetUnreliableTimeout(1000);
 			mSelf->SetUnreliableTimeout(0);
