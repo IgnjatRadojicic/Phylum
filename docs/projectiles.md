@@ -54,7 +54,8 @@ Hits are ordered by distance along the path, then the intended target, then lowe
 ## Approximate or missing
 
 - Shots ignore walls, because the server cannot test level geometry.
-- The homing delay (only Zelem's ranged attack sets one) and the weave (client 0xa2e770) are not done.
+- The server does not fly the homing delay (only Zelem's ranged attack sets one) or the weave (client 0xa2e770).
+  The client does: the weave is SRS-42's rockets, and the server sends how far and which way (`PackWeave`).
 - Bounces are approximate on the server: each keeps its ground speed and is shorter by the restitution. Only `Trapper_Grenade` bounces.
 - A lob never hits a creature in flight, and bounces do not stop on creatures on the server, whatever the script asks.
 - The fourth result of a lob is not sent. In the toss template it only reaches `ProjectileLanded`, which is empty there.

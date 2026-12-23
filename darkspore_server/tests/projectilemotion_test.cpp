@@ -42,3 +42,10 @@ TEST_CASE("a shot already flying at its target is left alone") {
 	const glm::vec3 velocity(10, 0.5f, 0);
 	CHECK(ProjectileMotion::TurnToward(velocity, { 1, 0, 0 }, 1) == velocity);
 }
+
+TEST_CASE("a weave keeps how far and which way apart") {
+	CHECK(ProjectileMotion::PackWeave(0.3f, 0) == 77);
+	CHECK(ProjectileMotion::PackWeave(0.3f, 0xA5) == (0xA5 << 8 | 77));
+	CHECK(ProjectileMotion::PackWeave(5.f, 1) == (1 << 8 | 255));
+	CHECK(ProjectileMotion::PackWeave(-1.f, 0) == 0);
+}

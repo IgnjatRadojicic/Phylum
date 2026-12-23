@@ -5,6 +5,8 @@
 // Include
 #include <glm/glm.hpp>
 
+#include <cstdint>
+
 // Game
 namespace Game {
 	// ProjectileMotion
@@ -21,6 +23,10 @@ namespace Game {
 			// Turns level by at most this angle and keeps the speed. Its climb is the direction's at
 			// once (0xa2e8b0). Within about 8 degrees the client leaves a shot as it is.
 			static glm::vec3 TurnToward(const glm::vec3& velocity, const glm::vec3& direction, float maxRadians);
+
+			// How a homing shot weaves (0xa2ec2f): how far in the first byte, which way each turn goes
+			// in the second. The client reads them one by one (0xa2e770).
+			static uint32_t PackWeave(float eccentricity, uint8_t turns);
 	};
 }
 

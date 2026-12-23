@@ -5,6 +5,7 @@
 #include "instance.h"
 #include "squadoverdrive.h"
 #include "objectmanager.h"
+#include "projectilemotion.h"
 #include "castpayment.h"
 #include "damageevents.h"
 #include "actionevents.h"
@@ -2106,7 +2107,7 @@ namespace Game {
 
 				auto& parameters = projectileLocomotion->GetProjectileParameters();
 				if (parameters.mEccentricity > 0) {
-					parameters.mJinkInfo = utils::random::get<uint8_t>(0, 0xFF) | std::clamp<uint8_t>(static_cast<uint8_t>(parameters.mEccentricity * 255.f), 0, 0xFF);
+					parameters.mJinkInfo = Game::ProjectileMotion::PackWeave(parameters.mEccentricity, utils::random::get<uint8_t>(0, 0xFF));
 				}
 
 				projectileLocomotion->SetInitialDirection(parameters.mDirection);

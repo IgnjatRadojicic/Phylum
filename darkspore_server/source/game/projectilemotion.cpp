@@ -42,4 +42,9 @@ namespace Game {
 		const glm::vec3 turned(from.x * c - from.y * s, from.x * s + from.y * c, direction.z);
 		return glm::normalize(turned) * glm::length(velocity);
 	}
+
+	uint32_t ProjectileMotion::PackWeave(float eccentricity, uint8_t turns) {
+		const auto amount = static_cast<uint32_t>(std::clamp(std::lround(eccentricity * 255.f), 0l, 255l));
+		return static_cast<uint32_t>(turns) << 8 | amount;
+	}
 }
