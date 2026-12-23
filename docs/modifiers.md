@@ -101,3 +101,14 @@ Bound means the modifier blocks actions, not only movement.
 - Attribute numbers from 74 upwards have not been confirmed on the wire.
 - Slows reach the client as attribute changes. Whether it moves heroes slower has not been checked in the game.
 - `script-modifier.txt` lists the scripts that fail. Most need engine functions outside modifiers, such as `AttachTriggerVolume`, or properties the check does not pass.
+
+## Who controls the agent
+
+A stun, a fear or a knockback takes a creature over. Read from the client (0x9dee90, 0x9e16c0, 0x9ffa90).
+
+- **The controller** is one of the modifiers with `requiresAgent`: the highest `modifierPriority`, and on a tie the latest. `ModifierManager::GetController`.
+- **Taking control** ends every modifier marked `deactivateOnInterrupt` that has no higher priority (mostly knockbacks). One marked so is refused while a stronger one controls the agent.
+- **Only the controller's tick can move the agent.** For any other modifier's tick the walks, jumps and `Stop` return false and do nothing, and `WaitForNearGoal` gives up. `WaitForControlOfAgent` then waits for its turn, so a fear goes on after a knockback. Abilities, Activate and Deactivate are not held back.
+- **A controlled creature has no will of its own.** Its AI puts this right after death and before all else (0xa20e70): it leaves its idle, and a cast whose ability has `requiresAgent` ends.
+
+Not done: a hero's own cast does not end this way.

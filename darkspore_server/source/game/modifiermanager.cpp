@@ -48,6 +48,41 @@ namespace Game {
 	}
 
 	// ModifierManager
+	uint32_t ModifierManager::GetController(uint32_t agent) const {
+		const ModifierInstance* controller = nullptr;
+		for (const auto& [_, instance] : mInstances) {
+			if (instance.agent != agent || !instance.spec.requiresAgent || instance.markedForDelete) {
+				continue;
+			}
+			const auto priority = instance.spec.priority;
+			if (!controller || priority > controller->spec.priority
+				|| (priority == controller->spec.priority && instance.startMs > controller->startMs)) {
+				controller = &instance;
+			}
+		}
+		return controller ? controller->id : 0;
+	}
+
+	bool ModifierManager::IsOutranked(const ModifierSpec& spec, uint32_t agent) const {
+		const auto controller = Get(GetController(agent));
+		return controller && spec.endsOnInterrupt && spec.priority < controller->spec.priority;
+	}
+
+	std::vector<uint32_t> ModifierManager::GetInterrupted(const ModifierSpec& spec, uint32_t agent) const {
+		std::vector<uint32_t> interrupted;
+		if (!spec.requiresAgent) {
+			return interrupted;
+		}
+
+		for (const auto& [id, instance] : mInstances) {
+			const bool staysOnly = instance.spec.guid == spec.guid && spec.activation == ActivationType::UniqueIrreplaceable;
+			if (instance.agent == agent && instance.spec.endsOnInterrupt && instance.spec.priority <= spec.priority && !staysOnly) {
+				interrupted.push_back(id);
+			}
+		}
+		return interrupted;
+	}
+
 	ModifierDecision ModifierManager::Request(const ModifierSpec& spec, uint32_t agent, uint32_t initiator, uint64_t now) {
 		using Action = ModifierDecision::Action;
 

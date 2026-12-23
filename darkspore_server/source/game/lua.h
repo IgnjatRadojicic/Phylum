@@ -278,6 +278,8 @@ namespace Game {
 			bool HasUnpaidCast(uint32_t agent, uint32_t abilityId) const;
 			// One whose script says finishOnDeath, as the abilities enemies have for their death do.
 			bool HasCastOutlivingAgent(uint32_t agent) const;
+			// One whose script says requiresAgent, which ends when a modifier takes the agent over.
+			bool HasCastNeedingAgent(uint32_t agent) const;
 
 			// A pooled thread can be reused or deleted, so anything holding on to one keeps a ticket.
 			uint64_t TrackThread(LuaThread* thread);
@@ -292,6 +294,8 @@ namespace Game {
 			bool IsThreadExecuting(uint64_t ticket) const;
 
 		private:
+			bool HasCastWith(uint32_t agent, const char* flag) const;
+
 			// luafunctions.cpp
 			void PreloadLibraries();
 			void PreloadConditions();

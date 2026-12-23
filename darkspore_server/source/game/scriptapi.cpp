@@ -1083,6 +1083,17 @@ namespace {
 
 		ModifierApi = {}
 
+		-- The coroutines a modifier's tick runs in, each with that modifier's context: coroutines are
+		-- used again, and a later cast in one has another context.
+		local tickContexts = setmetatable({}, { __mode = "k" })
+
+		-- Whether the running script may move the object. Only a modifier's tick can be refused, while
+		-- another modifier controls the object (0x9ffa90).
+		function ModifierApi.MayMove(object)
+			local context = tickContexts[coroutine.running()]
+			return context == nil or context ~= CastContext.Get() or ModifierEngine.Controls(context.modifierId, object)
+		end
+
 		function ModifierApi.Start(context)
 			CastContext.Set(context)
 			context.startTime = nGameSimulator.GetGameTime()
@@ -1097,6 +1108,7 @@ namespace {
 				-- scheduler first resumes on the next update (0x8f10c0): a trap made by CreateObject
 				-- has its team and owner by then (modifier_pipeBomb_Passive reads its team in Tick).
 				nThread.Sleep(0)
+				tickContexts[coroutine.running()] = context
 				tick(modifier)
 				-- A tick that returns ends a modifier with no duration (why ticks end in WaitForever);
 				-- the pet burrow's Deactivate deletes the pet.
@@ -1280,6 +1292,9 @@ namespace {
 				activation = modifier.activationType or 0,
 				deactivation = modifier.deactivationType or 0,
 				bound = hasAnyFlag(debuffs, boundDebuffs),
+				priority = tonumber(modifier.modifierPriority) or 0,
+				requiresAgent = modifier.requiresAgent == true,
+				endsOnInterrupt = modifier.deactivateOnInterrupt == true,
 				isBuff = hasFlag(descriptors, nDescriptors.IsBuff),
 				isDebuff = hasFlag(descriptors, nDescriptors.IsDebuff),
 				isDoT = hasFlag(descriptors, nDescriptors.IsDoT),
@@ -1645,13 +1660,21 @@ namespace {
 			return x, y, z
 		end
 
-		-- WaitForControlOfAgent(agent, timeout): whether this script now controls the agent (fear runs the
-		-- agent to random spots while it does). Control is not shared out on the server yet, so a living
-		-- agent is always controlled. One update passes first, so a loop on it never stalls the game.
+		-- WaitForControlOfAgent(agent, timeout): until the modifier may move its agent (true), or the
+		-- agent is gone or the time runs out (false) (client 0x9ffed0, wake test 0x9ffbc0).
 		function nThread.WaitForControlOfAgent(agentId, timeout)
-			nThread.Sleep(0)
-			local agent = tonumber(agentId) and nObjectManager.GetObject(agentId) or nil
-			return agent ~= nil and agent:GetHealth() > 0
+			timeout = tonumber(timeout) or 0
+			while true do
+				nThread.WaitForXSeconds(0.05)
+				timeout = timeout - 0.05
+				local agent = tonumber(agentId) and nObjectManager.GetObject(agentId) or nil
+				if not agent or timeout <= 0 then
+					return false
+				end
+				if ModifierApi.MayMove(agent) then
+					return true
+				end
+			end
 		end
 	)lua" R"lua(
 		-- WaitForNotAlive(object): sleeps until the object is gone or at 0 health, checked each update
@@ -1739,6 +1762,21 @@ namespace {
 		end
 		nGameObject.SetTargetPosition = nLocomotion.SetTargetPosition
 
+		-- These answer whether the script may move the object, and do nothing when it may not.
+		for _, name in ipairs({
+			"FollowAsPet", "Stop", "ClearExternalVelocity", "SlideToPoint", "JumpInDirection", "MoveToPointExact",
+			"MoveToCircleEdge", "MoveToPointWithinRange", "ApplyExternalVelocity", "MoveToObject"
+		}) do
+			local move = nLocomotion[name]
+			nLocomotion[name] = function(id, ...)
+				local object = get(id)
+				if not object or not ModifierApi.MayMove(object) then
+					return false
+				end
+				return move(id, ...) ~= false
+			end
+		end
+
 		-- TeleportAndFace(id, x, y, z, dx, dy, dz): the client reads six numbers and turns the last three,
 		-- a direction, into the facing (0xa099c0).
 		local teleportAndFace = Locomotion.TeleportAndFace
@@ -1760,14 +1798,15 @@ namespace {
 
 		-- WaitForNearGoal(id, [distance, fraction, timeout, giveUpIfNotCloser]): until the object's walk
 		-- comes within distance of its goal (true), or the object is gone or the timeout runs out
-		-- (false). The server follows the walk the client makes.
+		-- (false), or another modifier took control (false). The server follows the walk the client makes.
 		-- The fraction and the give-up flag are left out: a counted walk always gets closer.
 		function nThread.WaitForNearGoal(id, distance, fraction, timeout, giveUpIfNotCloser)
 			distance = math.max(tonumber(distance) or 0, 0)
 			timeout = tonumber(timeout) or -1
 			while true do
+				nThread.WaitForXSeconds(0.05) -- First, so that one already there never stalls a loop
 				local object = get(id)
-				if not object then
+				if not object or not ModifierApi.MayMove(object) then
 					return false
 				end
 				if object:GetWalkDistanceLeft() <= distance then
@@ -1779,7 +1818,6 @@ namespace {
 						return false
 					end
 				end
-				nThread.WaitForXSeconds(0.05)
 			end
 		end
 
@@ -2076,6 +2114,9 @@ namespace Game {
 			spec.activation = static_cast<ActivationType>(settings.get<uint8_t>("activation"));
 			spec.deactivation = static_cast<DeactivationType>(settings.get<uint8_t>("deactivation"));
 			spec.bound = settings["bound"];
+			spec.priority = static_cast<int32_t>(settings.get<double>("priority"));
+			spec.requiresAgent = settings["requiresAgent"];
+			spec.endsOnInterrupt = settings["endsOnInterrupt"];
 
 			const auto& objects = GetGame().GetObjectManager();
 			const auto target = objects.Get(agent);
@@ -2123,6 +2164,9 @@ namespace Game {
 		};
 		modifierEngine["MarkForDelete"] = [this](uint32_t id) {
 			GetGame().GetModifiers().MarkForDelete(id);
+		};
+		modifierEngine["Controls"] = [this](uint32_t id, const Object& agent) {
+			return !agent.HasAgentBlackboardData() || GetGame().GetModifiers().GetManager().GetController(agent.GetId()) == id;
 		};
 		modifierEngine["GetFirst"] = [this](uint32_t agent, uint32_t guid) -> uint32_t {
 			const auto instance = GetGame().GetModifiers().GetManager().FindFirst(agent, guid);

@@ -16,6 +16,7 @@
 #include "castpayment.h"
 #include "difficultytuning.h"
 #include "magicnumbers.h"
+#include "modifiersystem.h"
 #include "statshares.h"
 
 #include "sporenet/part.h"
@@ -377,12 +378,24 @@ namespace Game {
 		}
 		mDied = false;
 
+		if (mObject.GetGame().GetModifiers().GetManager().GetController(mObject.GetId()) != 0) {
+			return;
+		}
+
 		if (RunsGambits(mObject)) {
 			Think();
 		} else {
 			// A summon whose hero is gone leaves its behavior with its gambits.
 			mBehavior.Exit();
 			TickWithoutGambits();
+		}
+	}
+
+	void AI::LoseControl() {
+		mBehavior.Exit();
+		auto& lua = mObject.GetGame().GetLua();
+		if (lua.HasCastNeedingAgent(mObject.GetId())) {
+			lua.EndCast(mObject.GetLuaThread());
 		}
 	}
 

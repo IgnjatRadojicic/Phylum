@@ -718,14 +718,23 @@ namespace Game {
 	}
 
 	bool Lua::HasCastOutlivingAgent(uint32_t agent) const {
-		return std::ranges::any_of(mRunningCasts.Of(agent), [this](const RunningCasts::Entry& entry) {
+		return HasCastWith(agent, "finishOnDeath");
+	}
+
+	bool Lua::HasCastNeedingAgent(uint32_t agent) const {
+		return HasCastWith(agent, "requiresAgent");
+	}
+
+	bool Lua::HasCastWith(uint32_t agent, const char* flag) const {
+		return std::ranges::any_of(mRunningCasts.Of(agent), [this, flag](const RunningCasts::Entry& entry) {
 			if (!mRunningCasts.IsRunning(entry) || !entry.thread->mCastContext.valid()) {
 				return false;
 			}
 			const sol::optional<sol::table> ability = entry.thread->mCastContext["ability"];
-			return ability && ability->get_or("finishOnDeath", false);
+			return ability && ability->get_or(flag, false);
 		});
 	}
+
 
 	sol::table Lua::GetCastContext(LuaThread* thread) const {
 		return thread ? sol::table(thread->mCastContext) : sol::table();

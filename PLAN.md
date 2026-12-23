@@ -65,7 +65,7 @@ Make one level, 1-1, play properly.
 - [x] Spawn the level's enemies from its marker sets, removing the temporary one per group limit (`docs/director.md`; hordes come with the triggers)
 - [x] Build level triggers (spawn, teleporter; the game has no checkpoints) on `TriggerArea` and `TriggerOccupancy`, with the hero-only modes, once-only and dwell time the client keeps (see `docs/abilities.md`), then remove the old `TriggerVolume` object class
 - [x] Read how `aidefinition` and `phase` data drive enemies
-- [ ] Turn the enemy AI on by default once threat works and the ground is settled
+- [x] Turn the enemy AI on by default once threat works and the ground is settled
 - [x] Use `directortuning` and `difficultytuning` for pacing and scaling
 - [x] Hero death, squad swapping and level failure
 - [x] Health obelisks and orb drops (`docs/director.md`)

@@ -191,3 +191,53 @@ TEST_CASE("an agent holds a GUID until its last modifier of it is removed, marke
 	CHECK_FALSE(manager.HasAny(agent, 0xABCD));
 	CHECK_FALSE(manager.HasAny(agent));
 }
+
+namespace {
+	ModifierSpec Controlling(uint32_t guid, int32_t priority, bool endsOnInterrupt = false) {
+		auto spec = Spec(ActivationType::Unique);
+		spec.guid = guid;
+		spec.priority = priority;
+		spec.requiresAgent = true;
+		spec.endsOnInterrupt = endsOnInterrupt;
+		return spec;
+	}
+}
+
+TEST_CASE("the modifier with the highest priority controls the agent, then the latest") {
+	ModifierManager manager;
+	CHECK(manager.GetController(agent) == 0);
+
+	const auto fear = manager.Request(Controlling(1, 750), agent, casterA, start).id;
+	const auto stun = manager.Request(Controlling(2, 850), agent, casterA, start + 1).id;
+	manager.Request(Controlling(3, 500), agent, casterA, start + 2);
+	CHECK(manager.GetController(agent) == stun);
+
+	const auto shock = manager.Request(Controlling(4, 850), agent, casterA, start + 3).id;
+	CHECK(manager.GetController(agent) == shock);
+
+	manager.MarkForDelete(shock);
+	manager.Remove(stun);
+	CHECK(manager.GetController(agent) == fear);
+}
+
+TEST_CASE("one that does not want the agent never controls it") {
+	ModifierManager manager;
+	auto slow = Controlling(1, 950);
+	slow.requiresAgent = false;
+	manager.Request(slow, agent, casterA, start);
+	CHECK(manager.GetController(agent) == 0);
+	CHECK(manager.GetInterrupted(slow, agent).empty());
+}
+
+TEST_CASE("taking control ends the weaker ones that make way, and a stronger one keeps them off") {
+	ModifierManager manager;
+	const auto knockback = manager.Request(Controlling(1, 850, true), agent, casterA, start).id;
+	manager.Request(Controlling(2, 750), agent, casterA, start);
+
+	CHECK(manager.GetInterrupted(Controlling(3, 800), agent).empty());
+	CHECK(manager.GetInterrupted(Controlling(3, 850), agent) == std::vector<uint32_t> { knockback });
+
+	CHECK(manager.IsOutranked(Controlling(4, 800, true), agent));
+	CHECK_FALSE(manager.IsOutranked(Controlling(4, 800), agent));
+	CHECK_FALSE(manager.IsOutranked(Controlling(4, 850, true), agent));
+}

@@ -57,6 +57,14 @@ namespace Game {
 		auto resolved = spec;
 		resolved.durationMs = *duration;
 
+		if (mManager.IsOutranked(resolved, agent)) {
+			Trace("outranked", spec.guid, 0, agent, initiator);
+			return 0;
+		}
+		for (const auto id : mManager.GetInterrupted(resolved, agent)) {
+			End(id);
+		}
+
 		const auto decision = mManager.Request(resolved, agent, initiator, mGame.GetTime());
 		switch (decision.action) {
 			case Action::Refused:
@@ -79,6 +87,9 @@ namespace Game {
 
 			case Action::Created:
 				Trace("started", spec.guid, decision.id, agent, initiator);
+				if (const auto ai = object->GetAI(); ai && spec.requiresAgent) {
+					ai->LoseControl();
+				}
 				Start(decision.id, std::move(context));
 				return decision.id;
 		}

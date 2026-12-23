@@ -3,6 +3,7 @@
 
 #include "damageevents.h"
 #include "instance.h"
+#include "modifiersystem.h"
 #include "object.h"
 #include "objectmanager.h"
 
@@ -34,6 +35,7 @@ namespace {
 				CheckSwappedHero(4000);
 				CheckDelegate(5000);
 				CheckForgetsTheDead(6000);
+				CheckStunned(7000);
 			}
 
 		private:
@@ -126,6 +128,26 @@ namespace {
 				hero->SetHealth(0);
 				Wait(oneThought);
 				Expect("forgets-the-dead", mob, nullptr);
+			}
+
+			// It opens on whoever hurt it, but not while a stun controls it.
+			void CheckStunned(float x) {
+				const auto hero = Spawn(heroTeam, x);
+				const auto mob = Spawn(mobTeam, x + 30);
+				const auto expectCast = [&](const char* name, bool expected) {
+					const bool casts = !mGame.GetLua().GetRunningCasts().Of(mob->GetId()).empty();
+					mReport << "THREAT " << name << (casts == expected ? " good" : " wrong") << " casts=" << casts << std::endl;
+				};
+
+				const bool isStunned = mGame.GetModifiers().RequestByGuid(utils::hash_id("StunModifier"), mob->GetId(), {}) != 0;
+				mReport << "THREAT stun-starts" << (isStunned ? " good" : " wrong") << std::endl;
+				Hit(mob, hero, 10);
+				Wait(oneThought);
+				expectCast("stunned-does-nothing", false);
+
+				mGame.GetModifiers().EndAll(mob->GetId());
+				Wait(oneThought);
+				expectCast("goes-on-after-the-stun", true);
 			}
 
 		private:

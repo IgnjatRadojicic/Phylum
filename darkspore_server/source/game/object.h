@@ -240,6 +240,10 @@ namespace Game {
 			// Before the object goes: its behavior's exit step still finds it.
 			void OnRemoved();
 
+			// A modifier takes the agent over (a stun, a fear): it leaves its behavior and its cast. It has
+			// no will of its own until no modifier controls it (0xa20e70, right after death in its list).
+			void LoseControl();
+
 			// nAgent's aggro list: everyone on its threat list that it can fight now, most hated first.
 			// For a hero's summon, the live hostile creatures within its aggro range, nearest first
 			// (OrderHostiles). The best target is the first of them.

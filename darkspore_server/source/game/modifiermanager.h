@@ -39,6 +39,9 @@ namespace Game {
 		ActivationType activation = ActivationType::Default;
 		DeactivationType deactivation = DeactivationType::Default;
 		bool bound = false; // Blocks actions in the client, not only movement
+		int32_t priority = 0;
+		bool requiresAgent = false; // Wants to control the agent
+		bool endsOnInterrupt = false; // Makes way for one that takes control
 	};
 
 	// ModifierInstance
@@ -88,6 +91,14 @@ namespace Game {
 	// each one ends. It knows nothing about scripts or packets.
 	class ModifierManager {
 		public:
+			// Which modifier controls the agent, so that only its script may move it: of those that want
+			// to, the one with the highest priority, and then the latest (0x9dee90). Zero for none.
+			uint32_t GetController(uint32_t agent) const;
+			// Whether the agent's controller keeps such a modifier off (0x9e16c0).
+			bool IsOutranked(const ModifierSpec& spec, uint32_t agent) const;
+			// The modifiers such a one ends when it takes control (0x9e16c0).
+			std::vector<uint32_t> GetInterrupted(const ModifierSpec& spec, uint32_t agent) const;
+
 			ModifierDecision Request(const ModifierSpec& spec, uint32_t agent, uint32_t initiator, uint64_t now);
 
 			void Remove(uint32_t id);
