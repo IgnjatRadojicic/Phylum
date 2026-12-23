@@ -31,16 +31,14 @@ The first milestone is the campaign played alone from start to finish. Multiplay
 
 | Area | State |
 | --- | --- |
-| Login, registration, entering levels | Working |
-| Levels in worlds 1 to 6 | Should load, only 1-1 has been tested |
-| Levels 7-1 and above | Do not load, the server's level table stops at world 6 |
-| Scripts | The game's original bytecode runs on Lua 5.1, with 452 ability scripts registered |
-| Abilities | 238 of 278 pass the self-check, and basic attacks work in play |
-| Effects | Modifiers are built, and 381 of 483 modifier scripts start in the check. The rest need other engine functions |
-| Damage | Armour, resistances and damage types apply. Some details are approximate, see [docs/damage.md](./docs/damage.md) |
-| Hero stats | Built as the client does, from class base, primary stat shares and the weapon's damage range |
-| Cooldowns and mana | Come from the scripts |
-| Enemies | Only one spawns per spawn group, and enemy AI is not built yet |
+| A new player | Registration, the film on the ship, the tutorial, and the first levels opening abilities one by one |
+| Levels | The 24 planets of the first round (1-1 to 6-4) were each entered and finished in tests, most with development commands. Of the later rounds, two levels were tested |
+| Enemies | Full population, elites, hordes and captains, with the game's own AI definitions |
+| Bosses and results | Objectives, medals, rewards, and going on to the next planet for a better one |
+| Heroes | All 100 run their abilities without a script error in the check |
+| Damage, effects | The game's own scripts and formulas. What is approximate is marked in [docs](./docs) |
+| Items and the ship | Loot, crystals, wearing items, the shop, upgrades, buying back |
+| Not there | Shots stop at no wall. Planet effects are off. No multiplayer |
 
 ## What this project changes
 
@@ -80,9 +78,9 @@ The first milestone is the campaign played alone from start to finish. Multiplay
 
 ## Known issues
 
-- The game can crash on the vote screen after a level.
-- The game can crash while loading a level, on about half of recent loads. The cause is unknown, and retrying usually works.
-- Abilities that need functions the server does not have yet stop partway.
+- Shots and beams go through walls.
+- The game needs a login, even alone.
+- Some numbers existed only on EA's servers and are estimates, such as experience for each enemy.
 
 ## Roadmap
 
@@ -90,12 +88,12 @@ The game's scripts hold the real combat logic, so the work is mostly finishing t
 
 | Stage | Done when | Progress |
 | --- | --- | --- |
-| 1. Combat foundation | Every hero's abilities run in play, effects apply and expire, and loading is reliable | In progress, 13 of 18 items done |
-| 2. A level that fights back | 1-1 has its full enemy population, enemies fight back, and you can win or lose | Not started |
-| 3. Bosses and finishing a level | A level can be completed through its boss, with objectives and medals tracked | Not started |
-| 4. Campaign flow | A full run through all six worlds is possible in one session | Not started |
-| 5. Rewards and progression | Playing earns gear and progress that persist between sessions | Not started |
-| 6. Polish | Someone else can follow this README and finish the campaign | Not started |
+| 1. Combat foundation | Every hero's abilities run in play, effects apply and expire, and loading is reliable | Done |
+| 2. A level that fights back | 1-1 has its full enemy population, enemies fight back, and you can win or lose | Done |
+| 3. Bosses and finishing a level | A level can be completed through its boss, with objectives and medals tracked | Built |
+| 4. Campaign flow | A full run through all six worlds is possible in one session | Built |
+| 5. Rewards and progression | Playing earns gear and progress that persist between sessions | Built |
+| 6. Polish | Someone else can follow this README and finish the campaign | In progress |
 
 ## Contributing
 
