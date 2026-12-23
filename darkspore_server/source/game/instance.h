@@ -213,7 +213,9 @@ namespace Game {
 			// Events
 			void OnObjectCreate(const ObjectPtr& object);
 			void OnObjectDestroy(const ObjectPtr& object);
-			void OnObjectDeath(const ObjectPtr& object, bool critical, bool knockback);
+			void OnObjectDeath(const ObjectPtr& object);
+			// Its death animation, by the hit that killed it.
+			void ShowDeath(const ObjectPtr& object);
 
 			void OnPlayerStart(const PlayerPtr& player);
 

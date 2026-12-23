@@ -892,7 +892,15 @@ namespace LuaFunction {
 		}
 
 		auto SetAnimationStateToDeath(sol::this_state L, sol::object objectValue) {
-			// TODO: 
+			auto& game = LuaGetGame(L);
+			if (const auto object = LuaGetObject(game.GetObjectManager(), objectValue)) {
+				game.ShowDeath(object);
+			}
+		}
+
+		std::tuple<float, float, float> GetHitDirection(const Game::Object& object) {
+			const auto& direction = object.GetLastHit().direction;
+			return { direction.x, direction.y, direction.z };
 		}
 
 		auto SetAnimationStateToAggro(sol::this_state L, sol::object objectValue, sol::optional<bool> subsequent) {
@@ -1944,29 +1952,34 @@ namespace Game {
 			YieldThread(thread);
 		});
 
-		thread["WaitForHitpointsAbove"] = sol::yielding([this](sol::this_state L, sol::object objectValue, float value, float deathTimer) {
+		// Also ends once its corpse goes, or after the seconds given, if any (0x9ffb20).
+		thread["WaitForHitpointsAbove"] = sol::yielding([this](sol::this_state L, sol::object objectValue, float value, sol::optional<float> seconds) {
 			auto thread = GetThread(L);
 			if (!thread) {
 				return;
 			}
 
 			auto& objectManager = mGame.GetObjectManager();
-			auto object = LuaGetObject(objectManager, objectValue);
-			if (object) {
-				thread->set_resume_condition([&objectManager, objectId = object->GetId(), value](lua_State* L, sol::variadic_results& results) {
-					auto object = objectManager.Get(objectId);
-					if (!object) {
-						return true;
-					}
-
-					// Check death timer thingy
-					//
-
-					return object->GetHealth() > value;
+			if (const auto object = LuaGetObject(objectManager, objectValue)) {
+				const auto wait = seconds.value_or(0.f);
+				const auto end = wait > 0 ? utils::get_milliseconds() + static_cast<uint64_t>(wait * 1000.f) : 0;
+				thread->set_resume_condition([&objectManager, objectId = object->GetId(), value, end](lua_State* L, sol::variadic_results& results) {
+					const auto object = objectManager.Get(objectId);
+					return !object || object->IsCorpseFadingAway() || object->GetHealth() > value
+						|| (end > 0 && utils::get_milliseconds() >= end);
 				});
 			}
 
 			YieldThread(thread);
+		});
+
+		// The client draws the fade; the server only waits for it (0x9ffe10).
+		thread["WaitForFadeOutInXSeconds"] = sol::yielding([this](sol::this_state L, sol::object, float seconds) {
+			if (const auto thread = GetThread(L)) {
+				const auto end = utils::get_milliseconds() + static_cast<uint64_t>(std::max(seconds, 0.f) * 1000.f);
+				thread->set_resume_condition([end](lua_State* L, sol::variadic_results& results) { return utils::get_milliseconds() >= end; });
+				YieldThread(thread);
+			}
 		});
 
 		thread["WaitForXSeconds"] = sol::yielding([this](sol::this_state L, double seconds, sol::optional<sol::object> attributesSnapshotValue, sol::optional<bool> channeling) {
@@ -2551,6 +2564,10 @@ namespace Game {
 		object["GetMaxHealth"] = &Object::GetMaxHealth;
 		object["SetHealth"] = &Object::SetHealth;
 		object["Kill"] = &Object::Kill;
+		object["GetHitDescriptors"] = [](const Object& self) { return self.GetLastHit().flags; };
+		object["GetHitDirection"] = &LuaFunction::Object::GetHitDirection;
+		object["IsCorpseFadingAway"] = &Object::IsCorpseFadingAway;
+		object["SetCorpseFadingAway"] = &Object::SetCorpseFadingAway;
 
 		object["GetMana"] = &Object::GetMana;
 		object["GetMaxMana"] = &Object::GetMaxMana;

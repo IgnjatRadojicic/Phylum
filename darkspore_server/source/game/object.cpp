@@ -371,6 +371,7 @@ namespace Game {
 				mDied = true;
 				Die();
 			}
+			LieDead();
 			return;
 		}
 		mDied = false;
@@ -387,12 +388,22 @@ namespace Game {
 	void AI::Die() {
 		mBehavior.Exit();
 		auto& lua = mObject.GetGame().GetLua();
-		// Approximate: the abilities the scripts mark finishOnDeath should run on.
-		lua.EndCast(mObject.GetLuaThread());
+		if (!lua.HasCastOutlivingAgent(mObject.GetId())) {
+			lua.EndCast(mObject.GetLuaThread());
+		}
 
 		const auto* definition = Definition();
 		if (definition && definition->GetDeathAbility() != 0) {
 			Cast(definition->GetDeathAbility(), nullptr, mObject.GetPosition());
+		}
+	}
+
+	// As the client does (0xa21160): once the last cast that outlives it is over, a dead creature runs
+	// the game's own behavior, which shows its death, and takes the corpse away after a while.
+	void AI::LieDead() {
+		const auto& noun = mObject.GetNoun();
+		if (noun && noun->IsCreature() && !mObject.IsMarkedForDeletion() && !mObject.GetGame().GetLua().HasCastOutlivingAgent(mObject.GetId())) {
+			mBehavior.Run("nBehavior_Death");
 		}
 	}
 
@@ -1603,8 +1614,9 @@ namespace Game {
 			return;
 		}
 
+		mCombatantData->mLastHit = {};
 		SetHealth(0);
-		GetGame().OnObjectDeath(shared_from_this(), false, false);
+		GetGame().OnObjectDeath(shared_from_this());
 	}
 
 	float Object::GetMana() const {
@@ -1832,12 +1844,15 @@ namespace Game {
 
 		result.landed = true;
 		result.damage = damage;
+		if (HasCombatantData()) {
+			mCombatantData->mLastHit = HitDescription::Of(result.critical, damageSource, damageType, descriptors, direction);
+		}
 		if (damage > 0) {
 			// Only the hit that kills runs the death, not later ones on the corpse (a damage over time).
 			const bool wasAlive = GetHealth() > 0;
 			SetHealth(GetHealth() - damage);
 			if (wasAlive && GetHealth() <= 0) {
-				GetGame().OnObjectDeath(shared_from_this(), result.critical, false);
+				GetGame().OnObjectDeath(shared_from_this());
 			}
 		}
 		return result;
@@ -2110,14 +2125,26 @@ if (health <= 0) {
 		SetMana(GetMana() + manaChange);
 	}
 
-	void Object::OnDeath() {
-		//
+	const HitDescription& Object::GetLastHit() const {
+		static const HitDescription none;
+		return HasCombatantData() ? mCombatantData->mLastHit : none;
+	}
+
+	bool Object::IsCorpseFadingAway() const {
+		return HasCombatantData() && mCombatantData->mIsFadingAway;
+	}
+
+	void Object::SetCorpseFadingAway() {
+		if (HasCombatantData()) {
+			mCombatantData->mIsFadingAway = true;
+		}
 	}
 
 	void Object::OnResurrect() {
 		// Set corpse state to "Not dead"
 		if (HasCombatantData()) {
 			mCombatantData->mCorpseState = CorpseState::Alive;
+			mCombatantData->mIsFadingAway = false;
 		}
 
 		// Passives usually end on death, so it starts again.

@@ -816,6 +816,11 @@ namespace {
 		nGameObject.SetManaPoints = forward("SetMana")
 		nGameObject.GetIsStealthed = forward("IsStealthed", false)
 		nGameObject.KillObject = forward("Kill")
+		nGameObject.GetHitDescriptors = forward("GetHitDescriptors", 0)
+		nGameObject.GetHitDirection = forward("GetHitDirection", 0)
+		nGameObject.IsCorpseFadingAway = forward("IsCorpseFadingAway", false)
+		nGameObject.SetCorpseFadingAway = forward("SetCorpseFadingAway")
+		nGameObject.SetTargetID = forward("SetTargetId")
 
 		-- The client keeps one flag for it and reads the value as Lua truth.
 		function nGameObject.SetIsVisible(id, visible)
@@ -858,6 +863,11 @@ namespace {
 			if object then
 				object:MarkForDeletion()
 			end
+		end
+
+		function nGameObject.IsMarkedForDelete(id)
+			local object = get(id)
+			return not object or object:IsMarkedForDeletion()
 		end
 
 		function nGameObject.SetOwnerID(id, ownerId)

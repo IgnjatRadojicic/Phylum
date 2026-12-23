@@ -60,6 +60,11 @@ namespace Game {
 				function object:GetRightDirection() return 1, 0, 0 end
 				function object:GetTeam() return team end
 				function object:GetHealth() return 100 end
+				function object:GetHitDescriptors() return 0 end
+				function object:GetHitDirection() return 0, 0, 0 end
+				function object:IsCorpseFadingAway() return false end
+				function object:SetCorpseFadingAway() end
+				function object:SetTargetId() end
 				function object:GetMaxHealth() return 100 end
 				function object:Heal() return 5, false end
 				function object:GetOwnerObject() return nil end

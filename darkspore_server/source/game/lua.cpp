@@ -717,6 +717,16 @@ namespace Game {
 		return false;
 	}
 
+	bool Lua::HasCastOutlivingAgent(uint32_t agent) const {
+		return std::ranges::any_of(mRunningCasts.Of(agent), [this](const RunningCasts::Entry& entry) {
+			if (!mRunningCasts.IsRunning(entry) || !entry.thread->mCastContext.valid()) {
+				return false;
+			}
+			const sol::optional<sol::table> ability = entry.thread->mCastContext["ability"];
+			return ability && ability->get_or("finishOnDeath", false);
+		});
+	}
+
 	sol::table Lua::GetCastContext(LuaThread* thread) const {
 		return thread ? sol::table(thread->mCastContext) : sol::table();
 	}

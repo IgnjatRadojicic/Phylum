@@ -19,6 +19,7 @@
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <set>
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -1213,27 +1214,30 @@ namespace {
 					return;
 				}
 
-				const auto others = [this, &agent] {
+				// Only what the cast adds: corpses of earlier checks go in the meantime.
+				std::set<uint32_t> before;
+				const auto added = [this, &agent, &before] {
 					size_t count = 0;
 					for (const auto& object : mGame.GetObjectManager().GetObjectsInRadius(Game::BoundingSphere(agent->GetPosition(), 30.f), {})) {
-						count += object != agent && !object->IsMarkedForDeletion();
+						count += object != agent && !object->IsMarkedForDeletion() && !before.contains(object->GetId());
 					}
 					return count;
 				};
 
-				const auto before = others();
+				for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
+					before.insert(object->GetId());
+				}
 				RakNet::CombatData cast {};
 				cast.abilityId = utils::hash_id("SpacetimeRandom2");
 				cast.abilityRank = 1;
 				cast.cursorPosition = agent->GetPosition();
 				mGame.UseAbility(agent, cast);
 				Wait(1500);
-				const auto during = others();
+				const auto during = added();
 				Wait(12500);
-				const auto after = others();
+				const auto after = added();
 
-				Report("time-bubble-ends", during > before && after == before,
-					"before=" + std::to_string(before) + " during=" + std::to_string(during) + " after=" + std::to_string(after));
+				Report("time-bubble-ends", during > 0 && after == 0, "during=" + std::to_string(during) + " after=" + std::to_string(after));
 			}
 
 			// Blitz's Electron Sphere is a squad ability shot through the projectile template, which

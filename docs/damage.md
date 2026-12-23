@@ -114,3 +114,14 @@ Not done yet:
   stats also scale with level and difficulty, which is Stage 2.
 - Darkspin uses (Strength − 10) × 5 for health. The client code reads Strength × 5, which is what
   the server uses.
+
+## Death
+
+- **The last hit** is kept as the flags scripts ask for (`GetHitDescriptors`: critical, source, type, area, over time). `HitDescription` makes them.
+- **The animation** follows from it (0xa018d0): the ordinary death, or after a critical hit the one for physical damage or for the damage type. What a creature lacks falls back to its plain `Death`.
+- **A dead creature** runs the game's own `nBehavior_Death`, once any cast marked `finishOnDeath` is over (0xa21160). The body lies for 10 s, dissolves for 5 and is deleted. After a critical hit it is gone after 3, and until then nothing can repair or revive it. Bosses always lie the full time.
+- A Reparatron brings back robots that died without a critical hit.
+
+Approximate:
+- Heroes and things that are not creatures do not run that behavior; their animation comes at once and they stay.
+- No hit counts as knockback, so those variants never show. What decided it was only on EA's servers.

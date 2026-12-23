@@ -139,6 +139,7 @@ add_executable(recap_tests
     tests/actionevents_test.cpp
     tests/difficultytuning_test.cpp
     tests/hordewaves_test.cpp
+    tests/hitdescription_test.cpp
     tests/levelevents_test.cpp
     tests/leveltrigger_test.cpp
     tests/abilitycost_test.cpp
@@ -221,6 +222,7 @@ add_executable(recap_tests
     source/game/spawnpoints.cpp
     source/game/directortuning.cpp
     source/game/hordewaves.cpp
+    source/game/hitdescription.cpp
     source/game/levelevents.cpp
     source/game/leveltrigger.cpp
     source/game/markercomponents.cpp)

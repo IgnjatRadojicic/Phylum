@@ -10,6 +10,7 @@
 #include "aiopening.h"
 #include "threatlist.h"
 #include "behaviorrunner.h"
+#include "hitdescription.h"
 #include "cooldowntable.h"
 #include "hitroll.h"
 #include "locomotion.h"
@@ -72,6 +73,8 @@ namespace Game {
 
 		private:
 			CorpseState mCorpseState = CorpseState::Alive;
+			bool mIsFadingAway = false; // Not sent
+			HitDescription mLastHit;    // Not sent
 
 			float mHitPoints = 0;
 			float mManaPoints = 0;
@@ -268,6 +271,7 @@ namespace Game {
 			// otherwise go again on the next update.
 			// Leaves its behavior and cast, and runs its death ability.
 			void Die();
+			void LieDead();
 			void Think();
 
 			// A mob with nobody to fight idles, and opens on the first one it notices. Returns whether
@@ -628,7 +632,13 @@ namespace Game {
 			void OnChangeHealth(float healthChange);
 			void OnChangeMana(float manaChange);
 
-			void OnDeath();
+			// The last hit that landed, and nothing for one a script kills outright.
+			const HitDescription& GetLastHit() const;
+
+			// Its corpse is going, so it can no longer be brought back (scripts set it).
+			bool IsCorpseFadingAway() const;
+			void SetCorpseFadingAway();
+
 			void OnResurrect();
 
 			// Interactable data

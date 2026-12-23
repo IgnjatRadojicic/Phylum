@@ -365,7 +365,7 @@ namespace Game {
 		//
 	}
 
-	void Instance::OnObjectDeath(const ObjectPtr& object, bool critical, bool knockback) {
+	void Instance::OnObjectDeath(const ObjectPtr& object) {
 		if (!object) {
 			return;
 		}
@@ -397,35 +397,25 @@ namespace Game {
 				object->SetHasCollision(false);
 			}
 
-			const auto& animation = noun->GetCharacterAnimation();
-			if (animation) {
-				uint32_t deathState = 0;
-				if (critical) {
-					// replace 0 with damage type
-					uint8_t type = 0 * static_cast<uint8_t>(critical);
-					type += static_cast<uint8_t>(knockback);
-
-					std::tie(deathState, std::ignore) = animation->GetAnimationData(
-						utils::enum_helper<CharacterAnimationType>::next(CharacterAnimationType::MeleeCriticalDeath, type)
-					);
-				} else {
-					std::tie(deathState, std::ignore) = animation->GetAnimationData(CharacterAnimationType::MeleeDeath);
-				}
-
-				if (deathState == 0) {
-					std::tie(deathState, std::ignore) = animation->GetAnimationData(CharacterAnimationType::Death);
-				}
-
-				if (deathState != 0) {
-					SendAnimationState(object, deathState);
-				}
+			// The behavior of a dead creature shows its death itself (AI::LieDead).
+			if (!object->GetAI() || !noun->IsCreature()) {
+				ShowDeath(object);
 			}
+		}
+	}
 
-			// One with a death ability (it explodes, or leaves its wreck) stays for that.
-			const auto& definition = noun->GetAIDefinition();
-			if (critical && noun->IsCreature() && !(definition && definition->GetDeathAbility() != 0)) {
-				object->MarkForDeletion();
-			}
+	void Instance::ShowDeath(const ObjectPtr& object) {
+		const auto& animation = object->GetNoun() ? object->GetNoun()->GetCharacterAnimation() : nullptr;
+		if (!animation) {
+			return;
+		}
+
+		auto [state, _] = animation->GetAnimationData(DeathAnimationFor(object->GetLastHit()));
+		if (state == 0) {
+			std::tie(state, std::ignore) = animation->GetAnimationData(CharacterAnimationType::Death);
+		}
+		if (state != 0) {
+			SendAnimationState(object, state);
 		}
 	}
 
