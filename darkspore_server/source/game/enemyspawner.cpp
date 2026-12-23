@@ -3,6 +3,7 @@
 #include "directortuning.h"
 #include "instance.h"
 #include "level.h"
+#include "modifiersystem.h"
 #include "noun.h"
 #include "object.h"
 #include "player.h"
@@ -44,6 +45,15 @@ namespace {
 		return type < typeConfigs.size() ? PoolAt(LevelConfig::Load(std::string(typeConfigs[type]) + ".LevelConfig"), difficulty) : EnemyRoster::Pool {};
 	}
 
+	// The levels are played in fours, and the last of each has the planet's boss. That is Darkspin's
+	// reading; the pools of captains (the level's) and bosses (the planet's) are the game's.
+	EnemySpawner::Leader LeaderOf(const Level& level, uint32_t difficulty) {
+		constexpr uint32_t levelsPerWorld = 4;
+		const bool isCaptain = difficulty % levelsPerWorld != 0;
+		const auto kinds = KindsAt(isCaptain ? level.GetConfig().GetCaptains() : level.GetPlanetConfig().GetBosses(), difficulty);
+		return { kinds.empty() ? 0 : kinds.front().noun, isCaptain };
+	}
+
 	float ChallengeOf(uint32_t nounId) {
 		const auto noun = NounDatabase::Instance().Get(nounId);
 		const auto data = noun ? noun->GetNonPlayerClassData() : nullptr;
@@ -57,6 +67,7 @@ namespace Game {
 	void EnemySpawner::Load(const Level& level, uint32_t difficulty, bool isFirstTime, uint32_t seed) {
 		mRandom.seed(seed);
 		mDifficulty = difficulty;
+		mLeader = LeaderOf(level, difficulty);
 
 		const auto firstTime = PoolAt(level.GetFirstTimeConfig(), difficulty);
 		if (isFirstTime && !firstTime.minions.empty()) {
@@ -132,6 +143,22 @@ namespace Game {
 
 	const EnemyRoster& EnemySpawner::GetRoster() const {
 		return mRoster;
+	}
+
+	const EnemySpawner::Leader& EnemySpawner::GetLeader() const {
+		return mLeader;
+	}
+
+	uint32_t EnemySpawner::SpawnLeader(const glm::vec3& position) {
+		const auto leader = mLeader.noun ? mGame.SpawnCreature(mLeader.noun, position, glm::quat(1, 0, 0, 0)) : nullptr;
+		if (!leader) {
+			return 0;
+		}
+		if (mLeader.isCaptain) {
+			mGame.GetModifiers().RequestByGuid(utils::hash_id("CaptainCreateModifier"), leader->GetId(), {});
+		}
+		SendAfterSquad(leader->GetId());
+		return leader->GetId();
 	}
 
 	void EnemySpawner::SendAfterSquad(uint32_t enemy) const {

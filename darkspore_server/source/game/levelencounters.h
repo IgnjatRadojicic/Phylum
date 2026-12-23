@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,12 @@ namespace Game {
 				std::function<void(uint32_t hero)> onEnter;
 			};
 
+			struct BossFight {
+				uint32_t boss = 0;
+				bool isCaptain = false;
+				std::string deathEvent;
+			};
+
 			struct Horde {
 				HordeWaves waves;
 				float budget = 0.f;
@@ -47,11 +54,14 @@ namespace Game {
 				std::vector<uint32_t> enemies {}; // Of the wave now
 			};
 
-			void AddHordeTrigger(const Marker& marker);
+			void AddSpawnTrigger(const Marker& marker);
 			void AddListener(const Marker& marker, const EventListenerData& listener);
 
 			void StartHorde(const SpawnTriggerData& data);
 			void UpdateHorde(Horde& horde, uint64_t now);
+
+			void StartBossFight(const glm::vec3& position, const SpawnTriggerData& data);
+			void UpdateBossFight();
 
 			void MoveDoor(uint32_t markerId, bool isOpen);
 			void OpenGate(const Marker& marker);
@@ -66,6 +76,7 @@ namespace Game {
 			std::map<uint32_t, PlacedTrigger> mTriggers; // By marker
 			std::map<uint32_t, uint32_t> mDoors;         // The object of each marker
 			std::vector<Horde> mHordes;                  // Those going on
+			std::optional<BossFight> mBossFight;         // While the boss lives
 	};
 }
 

@@ -272,6 +272,10 @@ namespace Game {
 		return *mModifiers;
 	}
 
+	const ModifierSystem& Instance::GetModifiers() const {
+		return *mModifiers;
+	}
+
 	SquadOverdrive& Instance::GetSquadOverdrive() {
 		return *mSquadOverdrive;
 	}
@@ -712,6 +716,12 @@ namespace Game {
 		}
 		object->SetPosition(position);
 		SendTeleport(object);
+	}
+
+	void Instance::SendDirectorState(const RakNet::cAIDirector& director) {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendDirectorState(client, director);
+		}
 	}
 
 	void Instance::SendTeleport(const ObjectPtr& object) {

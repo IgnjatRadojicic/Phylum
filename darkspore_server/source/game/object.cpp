@@ -341,6 +341,9 @@ namespace Game {
 	AI::AI(Object& object) : mObject(object), mBehavior(object) {}
 
 	namespace {
+		// What marks an elite, and gives it its health and damage.
+		const uint32_t eliteModifier = utils::hash_id("EliteModifier");
+
 		// How often an AI with gambits picks one: its conditions are scripts. A judgement call;
 		// the client's AI does not run there, and Darkspin re-picks on each attack.
 		constexpr uint64_t thinkMilliseconds = 250;
@@ -2258,10 +2261,32 @@ if (health <= 0) {
 		}
 	}
 
-	// The client adds one for an elite (0x9e4b50); no elites are spawned yet.
+	// The client's MakeElite (0xa03fd0) is empty, so what it did is read from its callers: the captain's
+	// own bonuses are what is left after EliteModifier's, and a captain's class lists its affixes.
+	void Object::MakeElite() {
+		auto& modifiers = GetGame().GetModifiers();
+		modifiers.RequestByGuid(eliteModifier, GetId(), {});
+
+		const auto difficulty = static_cast<int32_t>(GetGame().GetChainData().GetLevelIndex());
+		if (const auto data = mNoun ? mNoun->GetNonPlayerClassData() : nullptr) {
+			for (const auto& elite : data->GetEliteAffixes()) {
+				if (elite.GetAffix() && elite.IsFor(difficulty)) {
+					modifiers.RequestByGuid(utils::hash_id(elite.GetAffix()->GetModifier()), GetId(), {});
+				}
+			}
+		}
+	}
+
+	bool Object::IsElite() const {
+		return GetGame().GetModifiers().GetManager().HasAny(GetId(), eliteModifier);
+	}
+
+	// One more for an elite, and at most 3 (0x9e4b50).
 	int32_t Object::GetNPCRank() const {
+		constexpr int32_t highestRank = 3;
 		const auto* data = mNoun ? mNoun->GetNonPlayerClassData().get() : nullptr;
-		return data ? data->GetRank() : 1;
+		const auto rank = data ? data->GetRank() : 1;
+		return IsElite() ? std::min(rank + 1, highestRank) : rank;
 	}
 
 	bool Object::IsTargetable() const {

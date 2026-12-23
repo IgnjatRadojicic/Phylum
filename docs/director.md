@@ -43,6 +43,15 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 
 The teleporters between the islands are not part of this. They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20.
 
+## The end of a level
+
+`EnemySpawner::SpawnLeader`, `LevelEncounters::StartBossFight`, `Object::MakeElite`.
+
+- **Who.** A level names a captain for each range of difficulty (`levelConfig`, `captain`): 1-1 has Illust the Accelerator. A planet names its boss, such as Polaris for Zelem's Nexus, for the last level of each world.
+- **When.** The boss's spawn point is a trigger itself ("boss triggered"). The horde points around it listen to the same event, and a captain brings one wave from them.
+- **What makes a captain.** `CaptainCreateModifier` calls `nGameObject.MakeElite` and adds `CaptainModifier`. With `EliteModifier` that is +400% health; both raise damage, and the captain's class names its affixes (Illust: Swift and its aura).
+- **The client** hears of it through DirectorState: the boss's id, a captain or not, and when it is dead.
+
 ## Orbs
 
 The players' texts call them capsules: green for health, blue for power. `OrbDrops`, `OrbRules` and `DropRing`.
@@ -65,4 +74,6 @@ The players' texts call them capsules: green for health, blue for power. `OrbDro
 - The next wave of a horde comes half a second after the last one is dead (Darkspin's). EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about it.
 - A horde's enemies go for the heroes at once.
 - Touching an orb was handled on EA's servers only. That it helps the whole squad and allies nearby is in the game's own tips; how near (20) is Darkspin's. Orbs lie until the level ends.
+- That the planet's boss comes in every fourth level is Darkspin's reading. That a captain brings a single wave is our choice.
+- `MakeElite` does nothing in the client. What it gives here is read from the scripts that call it.
 - DNA, catalysts and loot from enemies are not dropped yet.

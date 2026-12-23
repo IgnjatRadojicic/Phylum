@@ -191,6 +191,8 @@ namespace Game {
 
 			const std::shared_ptr<NpcAffix>& GetChild() const;
 			const std::shared_ptr<NpcAffix>& GetParent() const;
+			// The name of the modifier it puts on an enemy.
+			const std::string& GetModifier() const { return mModifier; }
 
 		private:
 			std::shared_ptr<NpcAffix> mChild;
@@ -210,6 +212,9 @@ namespace Game {
 	class EliteAffix {
 		public:
 			void Read(pugi::xml_node node);
+
+			const std::shared_ptr<NpcAffix>& GetAffix() const { return mNpcAffix; }
+			bool IsFor(int32_t difficulty) const { return mMinDifficulty <= difficulty && difficulty <= mMaxDifficulty; }
 
 		private:
 			std::shared_ptr<NpcAffix> mNpcAffix;
@@ -295,6 +300,7 @@ namespace Game {
 			
 			// What the spawn director pays for one.
 			int32_t GetChallengeValue() const;
+			const std::vector<EliteAffix>& GetEliteAffixes() const { return mEliteAffixes; }
 			// The rank of its abilities, 1 to 3.
 			int32_t GetRank() const;
 			// Anything, for one whose data names nothing.

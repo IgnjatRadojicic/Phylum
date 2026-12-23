@@ -13,6 +13,7 @@
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <format>
 
 // Game
 namespace Game {
@@ -25,7 +26,7 @@ namespace Game {
 			}
 		}
 		for (const auto& marker : level.GetMarkers()) {
-			AddHordeTrigger(*marker);
+			AddSpawnTrigger(*marker);
 			for (const auto& listener : marker->GetEventListeners()) {
 				AddListener(*marker, listener);
 			}
@@ -51,20 +52,27 @@ namespace Game {
 		for (size_t i = 0; i < mHordes.size(); ++i) {
 			UpdateHorde(mHordes[i], now);
 		}
+		UpdateBossFight();
 	}
 
 	bool LevelEncounters::IsHordeActive() const {
 		return !mHordes.empty();
 	}
 
-	void LevelEncounters::AddHordeTrigger(const Marker& marker) {
+	void LevelEncounters::AddSpawnTrigger(const Marker& marker) {
 		const auto& data = marker.GetSpawnTriggerData();
-		if (!data || !data->IsHorde()) {
+		if (!data || (!data->IsHorde() && !data->IsBoss())) {
 			return;
 		}
 		mTriggers.insert_or_assign(marker.GetId(), PlacedTrigger {
 			LevelTrigger(data->trigger, marker.GetPosition(), marker.GetRotation().z),
-			[this, horde = *data](uint32_t) { StartHorde(horde); }
+			[this, position = marker.GetPosition(), spawn = *data](uint32_t) {
+				if (spawn.IsBoss()) {
+					StartBossFight(position, spawn);
+				} else {
+					StartHorde(spawn);
+				}
+			}
 		});
 	}
 
@@ -120,6 +128,48 @@ namespace Game {
 			case HordeWaves::Step::Wait:
 				break;
 		}
+	}
+
+	// The client's side of it is empty (0x9facf0), so this follows the level: horde points around the boss
+	// listen to the same event, and a captain brings one wave from them.
+	void LevelEncounters::StartBossFight(const glm::vec3& position, const SpawnTriggerData& data) {
+		const auto& leader = mSpawner.GetLeader();
+		const auto boss = mSpawner.SpawnLeader(position);
+		if (boss == 0) {
+			mGame.GetLua().Trace("BOSS none for this level");
+			return;
+		}
+
+		if (leader.isCaptain) {
+			mHordes.push_back({ .waves = HordeWaves(1), .budget = DirectorTuning::HordeWaveChallenge, .deathEvent = {} });
+		}
+		mEvents.Announce(data.trigger.onEnterEvent);
+
+		mBossFight = BossFight { boss, leader.isCaptain, data.deathEvent };
+		mGame.GetLua().Trace(std::format("BOSS object={} captain={}", boss, leader.isCaptain));
+
+		RakNet::cAIDirector state;
+		state.mBossId = boss;
+		state.mbBossSpawned = true;
+		state.mbCaptainSpawned = leader.isCaptain;
+		mGame.SendDirectorState(state);
+	}
+
+	void LevelEncounters::UpdateBossFight() {
+		if (!mBossFight || IsAlive(mBossFight->boss)) {
+			return;
+		}
+		const auto fight = *mBossFight;
+		mBossFight.reset();
+		mGame.GetLua().Trace(std::format("BOSS complete object={}", fight.boss));
+
+		RakNet::cAIDirector state;
+		state.mBossId = fight.boss;
+		state.mbBossSpawned = true;
+		state.mbCaptainSpawned = fight.isCaptain;
+		state.mbBossComplete = true;
+		mGame.SendDirectorState(state);
+		mEvents.Announce(fight.deathEvent);
 	}
 
 	void LevelEncounters::MoveDoor(uint32_t markerId, bool isOpen) {

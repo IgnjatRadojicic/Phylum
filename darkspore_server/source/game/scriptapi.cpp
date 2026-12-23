@@ -722,6 +722,21 @@ namespace {
 			end
 		end
 
+		-- Fills its health (0xa02800), as the elites' scripts do once they have raised its maximum.
+		function nGameObject.FullHealObject(id)
+			local object = get(id)
+			if object then
+				object:SetHealth(object:GetMaxHealth())
+			end
+		end
+
+		function nGameObject.MakeElite(id)
+			local object = get(id)
+			if object then
+				object:MakeElite()
+			end
+		end
+
 		-- 1 without an object (0xa02340).
 		function nGameObject.GetNPCRank(id)
 			local object = get(id)

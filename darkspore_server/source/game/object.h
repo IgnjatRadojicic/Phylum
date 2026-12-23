@@ -667,6 +667,9 @@ namespace Game {
 			bool IsInCombat() const;
 			void SetInCombat(bool inCombat);
 
+			// Gives it the elites' strength and those its class names (nGameObject.MakeElite).
+			void MakeElite();
+			bool IsElite() const;
 			// The rank an NPC casts its abilities at.
 			int32_t GetNPCRank() const;
 			bool IsTargetable() const;

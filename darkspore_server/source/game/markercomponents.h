@@ -71,6 +71,7 @@ namespace Game {
 		uint32_t waveOverride = 0;
 
 		bool IsHorde() const { return trigger.onEnter == "HordeTrigger_OnEnterPlayer"; }
+		bool IsBoss() const { return trigger.onEnterEvent == "boss triggered"; }
 
 		static SpawnTriggerData Read(const pugi::xml_node& node);
 	};

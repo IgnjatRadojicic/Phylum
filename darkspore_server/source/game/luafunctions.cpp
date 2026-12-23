@@ -2723,6 +2723,7 @@ namespace Game {
 		object["IsTargetable"] = &Object::IsTargetable;
 		object["SetTargetable"] = &Object::SetTargetable;
 		object["GetNPCRank"] = &Object::GetNPCRank;
+		object["MakeElite"] = &Object::MakeElite;
 		object["IsSameSpecies"] = [](const Object& self, const Object& other) { return self.GetNounId() == other.GetNounId(); };
 		object["SetTargetable"] = &Object::SetTargetable;
 

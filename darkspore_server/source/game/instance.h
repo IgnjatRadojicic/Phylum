@@ -163,6 +163,7 @@ namespace Game {
 			const ObjectManager& GetObjectManager() const;
 
 			ModifierSystem& GetModifiers();
+			const ModifierSystem& GetModifiers() const;
 			SquadOverdrive& GetSquadOverdrive();
 			// The player's Overdrive command. False when the bar is not full or the hero cannot act.
 			bool UseOverdrive(const PlayerPtr& player);
@@ -251,6 +252,8 @@ namespace Game {
 			// Breaks its roots, stops it and puts it there.
 			void TeleportObject(const ObjectPtr& object, const glm::vec3& position);
 			void SendTeleport(const ObjectPtr& object);
+			// The boss's health bar and the calls on the screen.
+			void SendDirectorState(const RakNet::cAIDirector& director);
 			// While an object's moves are held, MoveObject still updates the server's state for it
 			// but sends the clients nothing. For a move that another replaces in the same tick: a
 			// stop sent before a walk teleported the pet to the server's guess of where it was.

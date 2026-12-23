@@ -28,6 +28,15 @@ namespace Game {
 
 			const EnemyRoster& GetRoster() const;
 
+			// The enemy that ends the level, and whether it is a captain or the planet's boss.
+			struct Leader {
+				uint32_t noun = 0;
+				bool isCaptain = false;
+			};
+			const Leader& GetLeader() const;
+			// 0 when the level has none.
+			uint32_t SpawnLeader(const glm::vec3& position);
+
 		private:
 			// The ids of those that came.
 			std::vector<uint32_t> Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point);
@@ -40,6 +49,7 @@ namespace Game {
 		private:
 			Instance& mGame;
 			EnemyRoster mRoster;
+			Leader mLeader;
 			EnemyDirector mDirector;
 			SpawnPoints mPoints;
 			std::mt19937 mRandom;
