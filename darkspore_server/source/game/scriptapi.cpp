@@ -2,6 +2,7 @@
 // Include
 #include "conditionregistry.h"
 #include "difficultytuning.h"
+#include "gamefile.h"
 #include "magicnumbers.h"
 #include "instance.h"
 #include "lua.h"
@@ -59,10 +60,8 @@ namespace {
 			local path
 			for _, candidate in ipairs({ directory .. "/" .. file, directory .. "/" .. HashedScriptName(file),
 				"lua/" .. file, "lua/" .. HashedScriptName(file) }) do
-				local handle = io.open("data/serverdata/" .. candidate .. ".lua")
-				if handle then
-					handle:close()
-					path = "data/serverdata/" .. candidate .. ".lua"
+				path = FindGameFile("data/serverdata/" .. candidate .. ".lua")
+				if path then
 					break
 				end
 			end
@@ -1902,6 +1901,13 @@ namespace Game {
 
 		mState["ReadGameScript"] = [](const std::string& path) {
 			return ScriptSource::Read(path);
+		};
+		mState["FindGameFile"] = [](const std::string& path) -> sol::optional<std::string> {
+			const auto found = GameFile::Find(path);
+			if (found.empty()) {
+				return sol::nullopt;
+			}
+			return found.string();
 		};
 
 		// In C++ because Lua's own formatting cannot hold a hash this large on Windows.

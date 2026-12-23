@@ -21,6 +21,8 @@ file(GLOB_RECURSE RECAP_SOURCES "${CMAKE_CURRENT_LIST_DIR}/source/*.cpp")
 add_definitions(-D_WIN32_WINNT=0x0601 -D_CRT_SECURE_NO_WARNINGS -DWIN32_LEAN_AND_MEAN -DNOMINMAX)
 add_definitions(-DBOOST_NETWORK_ENABLE_HTTPS -DBOOST_ASIO_DISABLE_CONCEPTS)
 add_definitions(-DRAPIDJSON_HAS_STDSTRING)
+# Vectors start as zero instead of whatever was in memory, which reached the client as positions.
+add_definitions(-DGLM_FORCE_CTOR_INIT)
 add_definitions(-DSOL_STRINGS_ARE_NUMBERS=1 -DSOL_ALL_SAFETIES_ON=1 -DSOL_SAFE_FUNCTION=1 -DSOL_EXCEPTIONS_SAFE_PROPAGATION=1)
 
 add_executable(recap_server ${RECAP_HEADERS} ${RECAP_SOURCES})
@@ -154,6 +156,7 @@ add_executable(recap_tests
     tests/projectilepasslist_test.cpp
     tests/walktimer_test.cpp
     tests/effectlist_test.cpp
+    tests/gamefile_test.cpp
     source/game/scriptsource.cpp
     source/game/scriptgaps.cpp
     source/game/projectilesweep.cpp
@@ -183,7 +186,8 @@ add_executable(recap_tests
     source/game/runningcasts.cpp
     source/game/projectilepasslist.cpp
     source/game/walktimer.cpp
-    source/game/effectlist.cpp)
+    source/game/effectlist.cpp
+    source/game/gamefile.cpp)
 target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR})
 target_link_libraries(recap_tests PRIVATE lua pugixml)
 

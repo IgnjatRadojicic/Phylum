@@ -10,6 +10,7 @@
 #include "serverevent.h"
 #include "scripttriggervolumes.h"
 #include "finitevector.h"
+#include "gamefile.h"
 
 #include "utils/functions.h"
 #include "utils/log.h"
@@ -1532,9 +1533,9 @@ namespace Game {
 
 				if (sourceFilePathComps.size() == 2) {
 					std::string folderName = utils::string_tolower(sourceFilePathComps[1]);
-					std::string sourceFileFullPath = "data/serverdata/" + folderName + "/" + sourceFilePath + ".xml";
-					if (std::filesystem::exists(sourceFileFullPath)) {
-						std::string sourceFile = utils::get_file_text(sourceFileFullPath);
+					const auto sourceFileFullPath = Game::GameFile::Find("data/serverdata/" + folderName + "/" + sourceFilePath + ".xml");
+					if (!sourceFileFullPath.empty()) {
+						std::string sourceFile = utils::get_file_text(sourceFileFullPath.string());
 						mAssets.insert(std::make_pair(asset, sourceFile));
 					}
 					else

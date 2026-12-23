@@ -16,7 +16,7 @@ namespace utils {
 	}
 
 	uint64_t get_milliseconds() {
-		return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now().time_since_epoch()).count();
+		return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 	}
 
 	std::string get_utc_date_string() {
