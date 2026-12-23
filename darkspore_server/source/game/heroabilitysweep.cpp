@@ -2,7 +2,9 @@
 // Include
 #include "heroabilitysweep.h"
 
+#include "facing.h"
 #include "instance.h"
+#include "locomotion.h"
 #include "lua.h"
 #include "modifiersystem.h"
 #include "noun.h"
@@ -30,7 +32,8 @@ namespace Game {
 		// A hurt friend behind the hero, so heals and buffs on allies show.
 		constexpr float allyDistance = 4;
 		constexpr float spotSpacing = 200;
-		constexpr int watchMilliseconds = 3000;
+		// Long enough for slow shots, clouds and pets to reach the enemy.
+		constexpr int watchMilliseconds = 6000;
 		// A level-one weapon's spread, roughly.
 		constexpr float weaponDamageMin = 10;
 		constexpr float weaponDamageMax = 15;
@@ -176,6 +179,11 @@ namespace Game {
 
 					auto hero = Create(utils::hash_id(className + ".Noun"), 1, spot);
 					auto enemy = Create(utils::hash_id(mobNounName), 2, spot + glm::vec3(enemyDistance, 0.f, 0.f));
+					// In game the hero walks until the enemy is in range, so a short attack starts closer here.
+					if (const float range = ability->GetRange(rank); hero && enemy && range > 0) {
+						const float reach = range + hero->GetFootprintRadius() + enemy->GetFootprintRadius();
+						enemy->SetPosition(spot + glm::vec3(std::min(enemyDistance, reach * 0.9f), 0.f, 0.f));
+					}
 					auto ally = Create(utils::hash_id(mobNounName), 1, spot - glm::vec3(allyDistance, 0.f, 0.f));
 					if (!hero || !enemy || !ally) {
 						mReport << " NO-OBJECTS\n";
@@ -206,6 +214,11 @@ namespace Game {
 					cast.targetId = enemy->GetId();
 					cast.cursorPosition = enemy->GetPosition();
 					cast.targetPosition = enemy->GetPosition();
+					// The game turns only a player's hero to its target, and this one has no player.
+					if (const auto& locomotion = hero->GetLocomotionData()) {
+						locomotion->SetFacing(enemy->GetPosition());
+						hero->SetOrientation(OrientationFromDirection(locomotion->GetFacing()).value_or(hero->GetOrientation()));
+					}
 					mGame.UseAbility(hero, cast);
 					// What it did, looked at on every update: a short modifier or a shot that already hit
 					// is gone by the end, and a cast's 3 s run a little longer in game time.

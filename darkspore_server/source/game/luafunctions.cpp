@@ -1232,6 +1232,8 @@ namespace LuaFunction {
 					}
 				}
 
+				game.GetLua().Trace(std::format("EFFECT asset={:#010x} object={} secondary={} lasting", effect,
+					serverEvent.mObjectId, serverEvent.mSecondaryObjectId));
 				game.SendServerEvent(serverEvent);
 				return serverEvent.mEffectIndex;
 			}
