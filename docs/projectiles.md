@@ -66,3 +66,12 @@ Hits are ordered by distance along the path, then the intended target, then lowe
 `BoulderToss` has a `damageCoefficient` of 0, and the toss template only deals damage above 0, so it lands without hurting anything.
 
 Basic attacks use the caster's weapon damage, so a test caster needs one. `Trapper_Grenade` and `VoodooTempestBasic` do nothing without it.
+
+## Where a shot from above lands
+
+The server sends the point (`expectedGeoCollision`), and the client ends the flight there (0xa2fc20, the
+point at locomotion +0x84). The original found it by sweeping the flight through the level (0xa33800).
+
+**Approximate:** this server has no level geometry, so Thunderstorm's bolts and falling rocks land at the
+height of the nearest creature (`FallingShot`). On level ground that is exact; beside a ledge a bolt can
+burst too high or too low. Shots across the level are not stopped by walls.
