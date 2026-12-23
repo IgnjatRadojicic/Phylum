@@ -28,6 +28,10 @@ namespace Game {
 		if (Config::GetBool(ConfigKey::CONFIG_TEST_FREE_MANA)) {
 			mCost.mana = 0;
 		}
+		if (caster.IsPlayerControlled() && caster.GetGame().GetCheats().castsAreFree) {
+			mCost.mana = 0;
+			mCost.cooldownMs = 0;
+		}
 	}
 
 	const CastCost& CastPayment::GetCost() const {

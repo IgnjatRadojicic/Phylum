@@ -700,6 +700,20 @@ namespace Game {
 
 	// The client shows an object at a new place only when told so (0xa20110). An update alone carries a
 	// hero's stop and turn but not its place, so Blitz's strike and other blinks stayed where they were.
+	void Instance::TeleportObject(const ObjectPtr& object, const glm::vec3& position) {
+		// The client breaks the object's roots before it moves (0xa09a90 raises BreakRoot at 0xa09b2c).
+		if (mActionEvents) {
+			mActionEvents->BreakRoot(object->GetId());
+		}
+
+		object->SetInputSyncStamp(object->GetInputSyncStamp() + 1);
+		if (object->HasLocomotionData()) {
+			object->GetLocomotionData()->Stop();
+		}
+		object->SetPosition(position);
+		SendTeleport(object);
+	}
+
 	void Instance::SendTeleport(const ObjectPtr& object) {
 		if (mLua) {
 			const auto& position = object->GetPosition();

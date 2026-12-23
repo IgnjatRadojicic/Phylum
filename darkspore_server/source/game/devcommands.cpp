@@ -1,0 +1,246 @@
+
+// Include
+#include "devcommands.h"
+
+#include "config.h"
+#include "instance.h"
+#include "lua.h"
+#include "objectmanager.h"
+#include "testenemyring.h"
+
+#include "utils/functions.h"
+
+#include <algorithm>
+#include <chrono>
+#include <format>
+#include <future>
+#include <limits>
+
+// Game
+namespace Game {
+	namespace {
+		constexpr uint32_t squadSize = 3;
+		// Listing or spawning more would flood the chat or the level.
+		constexpr size_t mostListed = 8;
+		constexpr float mostSpawned = 12;
+		constexpr std::chrono::seconds answerTimeout { 2 };
+
+		std::string Name(const Object& object) {
+			return object.GetNoun() ? object.GetNoun()->GetName() : "?";
+		}
+
+		std::string Describe(const Object& object) {
+			const auto& at = object.GetPosition();
+			return std::format("{} {} at {:.1f} {:.1f} {:.1f}", object.GetId(), Name(object), at.x, at.y, at.z);
+		}
+
+		std::string OnOrOff(bool isOn) {
+			return isOn ? "on" : "off";
+		}
+
+		bool HasIgnoringCase(std::string_view text, std::string_view part) {
+			return !std::ranges::search(text, part, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }).empty();
+		}
+	}
+
+	struct DevCommands::Command {
+		std::string_view name;
+		std::string_view usage;
+		std::string (DevCommands::*run)(const DevCommandLine&);
+	};
+
+	const std::vector<DevCommands::Command>& DevCommands::GetAll() {
+		static const std::vector<Command> commands {
+			{ "god", "god [on|off]: hits land on heroes, but take no health", &DevCommands::God },
+			{ "free", "free [on|off]: no power cost and no cooldown", &DevCommands::Free },
+			{ "freeze", "freeze [on|off]: enemies stop thinking", &DevCommands::Freeze },
+			{ "heal", "heal: the whole squad to full, the dead too", &DevCommands::Heal },
+			{ "tp", "tp X Y Z, or tp NAME [N]: to a place, or to the Nth object of that name", &DevCommands::Teleport },
+			{ "kill", "kill [RADIUS]: every enemy, or those that near", &DevCommands::Kill },
+			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
+			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
+			{ "find", "find NAME: objects of that name", &DevCommands::Find },
+			{ "help", "help: this list", &DevCommands::Help }
+		};
+		return commands;
+	}
+
+	bool DevCommands::AreEnabled() {
+		return Config::GetBool(CONFIG_DEV_COMMANDS);
+	}
+
+	std::string DevCommands::Run(const std::shared_ptr<Instance>& game, std::string_view text) {
+		if (!AreEnabled()) {
+			return "development commands are off";
+		}
+		if (!game) {
+			return "no game is running";
+		}
+
+		// Shared, because the game may answer after the wait is over.
+		const auto answer = std::make_shared<std::promise<std::string>>();
+		auto result = answer->get_future();
+		game->AddServerTask([answer, line = DevCommandLine(text), weak = std::weak_ptr(game)] {
+			if (const auto running = weak.lock()) {
+				answer->set_value(DevCommands(*running).Execute(line));
+			}
+		});
+		return result.wait_for(answerTimeout) == std::future_status::ready ? result.get() : "the game did not answer in time";
+	}
+
+	DevCommands::DevCommands(Instance& game) : mGame(game) {}
+
+	std::string DevCommands::Execute(const DevCommandLine& line) {
+		const auto command = std::ranges::find(GetAll(), line.GetName(), &Command::name);
+		if (command == GetAll().end()) {
+			return std::format("no command \"{}\", try help", line.GetName());
+		}
+		if (!GetHero()) {
+			return "no hero is in the level yet";
+		}
+		const auto answer = (this->*command->run)(line);
+		mGame.GetLua().Trace(std::format("DEV {}: {}", line.GetName(), answer.substr(0, answer.find('\n'))));
+		return answer;
+	}
+
+	std::string DevCommands::God(const DevCommandLine& line) {
+		auto& isOn = mGame.GetCheats().heroesKeepHealth;
+		isOn = line.GetSwitch(isOn);
+		return "god " + OnOrOff(isOn);
+	}
+
+	std::string DevCommands::Free(const DevCommandLine& line) {
+		auto& isOn = mGame.GetCheats().castsAreFree;
+		isOn = line.GetSwitch(isOn);
+		return "free " + OnOrOff(isOn);
+	}
+
+	std::string DevCommands::Freeze(const DevCommandLine& line) {
+		auto& isOn = mGame.GetCheats().enemiesAreFrozen;
+		isOn = line.GetSwitch(isOn);
+		return "freeze " + OnOrOff(isOn);
+	}
+
+	std::string DevCommands::Heal(const DevCommandLine&) {
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			for (uint32_t index = 0; index < squadSize; ++index) {
+				const auto hero = player->GetCharacterObject(index);
+				if (!hero) {
+					continue;
+				}
+				const bool wasDead = hero->IsDead();
+				hero->SetHealth(hero->GetMaxHealth());
+				hero->SetMana(hero->GetMaxMana());
+				if (wasDead) {
+					hero->OnResurrect();
+				}
+				player->SyncCharacterData(index);
+			}
+		}
+		return "the squad is at full health and power";
+	}
+
+	std::string DevCommands::Teleport(const DevCommandLine& line) {
+		auto place = line.GetPosition();
+		if (!place) {
+			const auto found = FindByName(line.GetArgument(0));
+			const auto number = static_cast<size_t>(std::max(line.GetNumber(1).value_or(1.f), 1.f));
+			if (number > found.size()) {
+				return std::format("{} objects are named like \"{}\"", found.size(), line.GetArgument(0));
+			}
+			place = found[number - 1]->GetPosition();
+		}
+
+		const auto hero = GetHero();
+		mGame.TeleportObject(hero, mGame.GetNavigation().Closest(*place));
+		return Describe(*hero);
+	}
+
+	std::string DevCommands::Kill(const DevCommandLine& line) {
+		const auto enemies = GetEnemies(line.GetNumber(0).value_or(std::numeric_limits<float>::max()));
+		for (const auto& enemy : enemies) {
+			enemy->Kill();
+		}
+		return std::format("killed {}", enemies.size());
+	}
+
+	std::string DevCommands::Spawn(const DevCommandLine& line) {
+		const auto noun = utils::hash_id(std::string(line.GetArgument(0)) + ".Noun");
+		if (!NounDatabase::Instance().Get(noun)) {
+			return std::format("no noun \"{}\"", line.GetArgument(0));
+		}
+
+		const auto hero = GetHero();
+		const auto count = static_cast<uint32_t>(std::clamp(line.GetNumber(1).value_or(1.f), 1.f, mostSpawned));
+		std::string answer = "spawned";
+		for (const auto& position : TestEnemyRing::Positions(hero->GetPosition(), count)) {
+			const auto place = mGame.GetNavigation().ClosestReachable({ hero->GetPosition(), hero->GetFootprintRadius() }, position);
+			if (const auto creature = mGame.SpawnCreature(noun, place, hero->GetOrientation())) {
+				answer += std::format(" {}", creature->GetId());
+			}
+		}
+		return answer;
+	}
+
+	std::string DevCommands::Where(const DevCommandLine&) {
+		const auto hero = GetHero();
+		const auto enemies = GetEnemies(std::numeric_limits<float>::max());
+		std::string answer = std::format("{}, health {:.0f} of {:.0f}, {} enemies", Describe(*hero), hero->GetHealth(), hero->GetMaxHealth(), enemies.size());
+		for (size_t i = 0; i < std::min(enemies.size(), mostListed); ++i) {
+			answer += std::format("\n{}, {:.0f} away, health {:.0f}", Describe(*enemies[i]),
+				glm::distance(enemies[i]->GetPosition(), hero->GetPosition()), enemies[i]->GetHealth());
+		}
+		return answer;
+	}
+
+	std::string DevCommands::Find(const DevCommandLine& line) {
+		const auto found = FindByName(line.GetArgument(0));
+		std::string answer = std::format("{} found", found.size());
+		for (size_t i = 0; i < std::min(found.size(), mostListed); ++i) {
+			answer += "\n" + Describe(*found[i]);
+		}
+		return answer;
+	}
+
+	std::string DevCommands::Help(const DevCommandLine&) {
+		std::string answer = "commands:";
+		for (const auto& command : GetAll()) {
+			answer += std::format("\n{}", command.usage);
+		}
+		return answer;
+	}
+
+	ObjectPtr DevCommands::GetHero() const {
+		const auto& players = mGame.GetPlayers();
+		return players.empty() ? nullptr : players.begin()->second->GetDeployedCharacterObject();
+	}
+
+	std::vector<ObjectPtr> DevCommands::GetEnemies(float radius) const {
+		const auto hero = GetHero();
+		const auto distance = [&hero](const ObjectPtr& object) { return glm::distance(object->GetPosition(), hero->GetPosition()); };
+
+		std::vector<ObjectPtr> enemies;
+		for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
+			if (object->IsCreature() && object->GetTeam() != hero->GetTeam() &&
+				!object->IsDead() && !object->IsMarkedForDeletion() && distance(object) <= radius) {
+				enemies.push_back(object);
+			}
+		}
+		std::ranges::sort(enemies, {}, distance);
+		return enemies;
+	}
+
+	std::vector<ObjectPtr> DevCommands::FindByName(std::string_view name) const {
+		std::vector<ObjectPtr> found;
+		if (name.empty()) {
+			return found;
+		}
+		for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
+			if (!object->IsMarkedForDeletion() && HasIgnoringCase(Name(*object), name)) {
+				found.push_back(object);
+			}
+		}
+		std::ranges::sort(found, {}, &Object::GetId);
+		return found;
+	}
+}

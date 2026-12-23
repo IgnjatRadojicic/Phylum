@@ -25,6 +25,8 @@ namespace Game {
 
 			static InstancePtr GetGame(uint32_t id);
 			static void StartGame(uint32_t id);
+			// The one started last, or null.
+			static InstancePtr GetNewestGame();
 
 			// Matchmaking
 			static Matchmaking& StartMatchmaking();

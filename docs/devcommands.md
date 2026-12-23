@@ -1,0 +1,34 @@
+# Development commands
+
+Commands that make testing quicker. They are off by default; turn them on in the server's `config.xml`:
+
+```xml
+<config key="DEV_COMMANDS" value="true" />
+```
+
+Type them in the game's chat with `!` in front (`!god`), or send them from the same computer:
+
+```
+curl --data "tp BossSecurityTeleporter" http://127.0.0.1/dev/command
+```
+
+Use the port of `SERVER_HTTP_PORT`. Requests from other computers are refused, but anyone in the game can use
+the chat, so leave them off on a server that others play on.
+
+| Command | What it does |
+|---|---|
+| `god [on\|off]` | Hits land on heroes, with their numbers, threat and flinches, but take no health |
+| `free [on\|off]` | Casts cost no power and have no cooldown |
+| `freeze [on\|off]` | Enemies stop thinking; one that is already walking finishes that walk |
+| `heal` | The whole squad to full health and power, the dead too |
+| `tp X Y Z` | The hero to that place, or the nearest one that can be stood on |
+| `tp NAME [N]` | The hero to the Nth object with that in its name |
+| `kill [RADIUS]` | Kills every enemy, or those within the radius, as a hit would (orbs, hordes and doors follow) |
+| `spawn NOUN [COUNT]` | Up to 12 creatures around the hero |
+| `where` | The hero's place and the nearest enemies |
+| `find NAME` | Objects with that in their name |
+| `help` | The list |
+
+`god`, `free` and `freeze` flip without `on` or `off`, and end with the game. Each command leaves a `DEV` line
+in the script log, so a log shows when a run was helped. A new command is a method of `DevCommands` and a line in
+its table. `!lua` and `!packet` are older and work without the setting.

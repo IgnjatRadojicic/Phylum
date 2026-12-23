@@ -412,20 +412,9 @@ namespace LuaFunction {
 					return;
 				}
 
-				// The client breaks the object's roots before it moves (0xa09a90 raises BreakRoot at
-				// 0xa09b2c). TeleportAndFace does not.
-				if (auto events = game.GetActionEvents()) {
-					events->BreakRoot(object->GetId());
-				}
-
-				object->SetInputSyncStamp(object->GetInputSyncStamp() + 1);
-
 				const auto& locomotion = object->GetLocomotionData();
-				locomotion->Stop();
-
 				const auto direction = position - object->GetPosition();
-				object->SetPosition(position);
-				game.SendTeleport(object);
+				game.TeleportObject(object, position); // TeleportAndFace breaks no roots
 
 				if (faceTheWay.value_or(false)) {
 					locomotion->SetFacing(direction + object->GetPosition());

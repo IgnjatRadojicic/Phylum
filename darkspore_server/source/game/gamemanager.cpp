@@ -43,6 +43,10 @@ namespace Game {
 		}
 	}
 
+	InstancePtr GameManager::GetNewestGame() {
+		return sGames.empty() ? nullptr : sGames.rbegin()->second;
+	}
+
 	Matchmaking& GameManager::StartMatchmaking() {
 		return sMatchmaking["test"];
 	}

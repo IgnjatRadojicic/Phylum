@@ -32,6 +32,9 @@ namespace HTTP {
 			const auto& get_request() const { return mRequest; }
 
 			const SporeNet::UserPtr& get_user() const { return mUser; }
+			// Whether the request comes from this computer.
+			bool is_local() const;
+
 			void set_user(const SporeNet::UserPtr& user) { mUser = user; }
 
 			template<class Message>

@@ -225,6 +225,12 @@ namespace HTTP {
 		mStream.socket().shutdown(boost::asio::ip::tcp::socket::shutdown_send, error);
 	}
 
+	bool Session::is_local() const {
+		boost::beast::error_code error;
+		const auto endpoint = mStream.socket().remote_endpoint(error);
+		return !error && endpoint.address().is_loopback();
+	}
+
 	void Session::handle_read(boost::beast::error_code error, std::size_t bytes_transferred) {
 		boost::ignore_unused(bytes_transferred);
 		if (error == boost::beast::http::error::end_of_stream) {

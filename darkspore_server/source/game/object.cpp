@@ -383,6 +383,10 @@ namespace Game {
 			return;
 		}
 
+		if (mObject.GetGame().GetCheats().enemiesAreFrozen && !IsHeroSummon(mObject)) {
+			return;
+		}
+
 		if (RunsGambits(mObject)) {
 			Think();
 		} else {
@@ -1868,7 +1872,8 @@ namespace Game {
 		if (HasCombatantData()) {
 			mCombatantData->mLastHit = HitDescription::Of(result.critical, damageSource, damageType, descriptors, direction);
 		}
-		if (damage > 0) {
+		const bool keepsHealth = IsPlayerControlled() && GetGame().GetCheats().heroesKeepHealth;
+		if (damage > 0 && !keepsHealth) {
 			// Only the hit that kills runs the death, not later ones on the corpse (a damage over time).
 			const bool wasAlive = GetHealth() > 0;
 			SetHealth(GetHealth() - damage);

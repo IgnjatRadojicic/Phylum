@@ -7,6 +7,7 @@
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 
+#include "game/devcommands.h"
 #include "game/gamemanager.h"
 #include "game/lua.h"
 
@@ -200,6 +201,8 @@ namespace Blaze {
 						}
 					} else if (messageTextView.starts_with("debug")) {
 						game->AddClientTask(0, RakNet::PacketID::PhysicsChanged);
+					} else if (Game::DevCommands::AreEnabled()) {
+						messageText = Game::DevCommands::Run(game, messageTextView);
 					}
 				}
 

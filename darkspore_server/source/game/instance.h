@@ -24,6 +24,7 @@
 #include <functional>
 
 #include "castpursuit.h"
+#include "devcommands.h"
 #include "enemyspawner.h"
 #include "levelencounters.h"
 #include "orbdrops.h"
@@ -191,6 +192,9 @@ namespace Game {
 			Lua& GetLua();
 			const Lua& GetLua() const;
 
+			DevCheats& GetCheats() { return mCheats; }
+			const DevCheats& GetCheats() const { return mCheats; }
+
 			auto& GetServer() { return *mServer; }
 			const auto& GetServer() const { return *mServer; }
 
@@ -244,6 +248,8 @@ namespace Game {
 			const Navigation& GetNavigation() const;
 			// Puts an object in the way of walks while its collision is on, if it is one that blocks them.
 			void UpdateObstacle(const Object& object);
+			// Breaks its roots, stops it and puts it there.
+			void TeleportObject(const ObjectPtr& object, const glm::vec3& position);
 			void SendTeleport(const ObjectPtr& object);
 			// While an object's moves are held, MoveObject still updates the server's state for it
 			// but sends the clients nothing. For a move that another replaces in the same tick: a
@@ -345,6 +351,7 @@ namespace Game {
 			std::unique_ptr<OrbDrops> mOrbDrops;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
+			DevCheats mCheats;
 
 			std::unordered_map<uint32_t, MarkerPtr> mMarkers;
 			std::map<int64_t, PlayerPtr> mPlayers;

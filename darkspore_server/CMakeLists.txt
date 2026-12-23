@@ -155,6 +155,7 @@ add_executable(recap_tests
     tests/jumparc_test.cpp
     tests/recentdamage_test.cpp
     tests/testenemyring_test.cpp
+    tests/devcommandline_test.cpp
     tests/castpursuit_test.cpp
     tests/attributemirror_test.cpp
     tests/facing_test.cpp
@@ -200,6 +201,7 @@ add_executable(recap_tests
     source/game/jumparc.cpp
     source/game/recentdamage.cpp
     source/game/testenemyring.cpp
+    source/game/devcommandline.cpp
     source/game/castpursuit.cpp
     source/game/attributemirror.cpp
     source/game/facing.cpp

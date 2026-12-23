@@ -2,6 +2,8 @@
 // Include
 #include "api.h"
 #include "config.h"
+#include "gamemanager.h"
+#include "devcommands.h"
 
 #include "http/session.h"
 #include "http/router.h"
@@ -326,6 +328,18 @@ namespace Game {
 			response.result() = boost::beast::http::status::ok;
 			std::cout << "Got telemetry event." << std::endl;
 		});
+
+		// The command is the body, the answer comes back as text.
+		if (DevCommands::AreEnabled()) {
+			router->add("/dev/command", boost::beast::http::verb::post, [](HTTP::Session& session, HTTP::Response& response) {
+				if (!session.is_local()) {
+					response.result() = boost::beast::http::status::forbidden;
+					return;
+				}
+				response.result() = boost::beast::http::status::ok;
+				response.body() = DevCommands::Run(GameManager::GetNewestGame(), session.get_request().data.body());
+			});
+		}
 
 		// ReCap
 		router->add("/recap/api", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {

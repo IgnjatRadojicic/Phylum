@@ -42,6 +42,8 @@ namespace Game {
 		// true lets mobs run their AI gambits too. Off, only hero summons (pets, turrets) do, and mobs
 		// keep the first-aggro cast they had before.
 		CONFIG_AI_MOBS,
+		// true takes development commands (docs/devcommands.md)
+		CONFIG_DEV_COMMANDS,
 		CONFIG_END
 	};
 
