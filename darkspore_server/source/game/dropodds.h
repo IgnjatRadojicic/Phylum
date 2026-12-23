@@ -22,8 +22,8 @@ namespace Game {
 			// An elite gives as much as something worth this much more.
 			static constexpr int32_t eliteBonus = 30;
 
-			// Crystals start on 1-4.
-			static constexpr uint32_t crystalFirstDifficulty = 4;
+			// Crystals start on 1-3, as films of the original show.
+			static constexpr uint32_t crystalFirstDifficulty = 3;
 
 			explicit DropOdds(Roll roll);
 
