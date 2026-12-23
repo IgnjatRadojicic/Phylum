@@ -71,11 +71,7 @@ The first milestone is the campaign played alone from start to finish. Multiplay
 ### Two things to set up
 
 - **Web port:** `SERVER_HTTP_PORT` in `Server\config.xml` must match `port` in `RecapHooks.toml`. This server defaults to 8081, and the ReCap release expects 80. Change either one so that they match.
-- **Starting level:** new accounts start at 7-1, which does not load. Close the server, then edit your account in `Server\storage\user\` and set:
-  ```xml
-  <tutorial_completed>Y</tutorial_completed>
-  <chain_progression>0</chain_progression>
-  ```
+- **A new account** begins with the film on the ship and the tutorial, as in the original. To have every hero, item slot and level open at once instead, set `TEST_EVERYTHING_UNLOCKED` to `true` in `Server\config.xml` before you register.
 
 ## Known issues
 
