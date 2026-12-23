@@ -136,6 +136,7 @@ add_executable(recap_tests
     tests/attributestack_test.cpp
     tests/markercomponents_test.cpp
     tests/modifiermanager_test.cpp
+    tests/combatevent_test.cpp
     tests/damageevents_test.cpp
     tests/actionevents_test.cpp
     tests/difficultytuning_test.cpp
@@ -212,6 +213,7 @@ add_executable(recap_tests
     source/game/attributestack.cpp
     source/game/modifiermanager.cpp
     source/game/abilityevent.cpp
+    source/game/combatevent.cpp
     source/game/damageevents.cpp
     source/game/actionevents.cpp
     source/game/difficultytuning.cpp

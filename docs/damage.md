@@ -92,6 +92,18 @@ The attacker's side follows the tooltip, as above, which may differ from what th
 - A critical hit from a creature uses whole percents.
 - `Deflect` is never sent.
 
+## What the client is told
+
+One CombatEvent for each hit or heal (`CombatEvent`, the client reads it in 0x4e2ca0):
+
+- **The sign of the change** says what it was. Above zero is damage: a red number, and a red edge of the screen for the
+  player's own hero. Below zero is a heal: a green number. A heal of zero is not sent (0x9e5d10).
+- **The whole number** is the one drawn. For a heal it is the old health minus the new one, both cut to whole points,
+  so it counts only what the bar gained.
+- **Flags:** 1 damage, 2 heal, 4 the killing blow, 8 critical. A revival is a second event
+  with 0x100 and no change.
+- **The source** picks the sound of a hit on the player's own hero, by the attacker's kind.
+
 ## Hero stats
 
 The client works out a hero's stats as class base + primary stat × the MagicNumbers per-point value

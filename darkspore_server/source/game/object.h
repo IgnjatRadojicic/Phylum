@@ -36,10 +36,11 @@ namespace Game {
 		bool landed = false;
 		float damage = 0;
 		bool critical = false;
+		bool isKill = false;
 		HitOutcome outcome = HitOutcome::Hit;
 	};
 
-	// The client's combat flags for a hit: Critical, Dodge, Resist or Immune, and NoReaction.
+	// The client's combat flags for a hit: Damage, KillingBlow, Critical, Dodge, Resist or Immune, and NoReaction.
 	CombatEventFlags CombatFlagsFor(const DamageResult& result, Descriptors descriptors);
 
 	class Object;

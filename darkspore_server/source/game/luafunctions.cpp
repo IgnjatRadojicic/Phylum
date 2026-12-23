@@ -1085,6 +1085,7 @@ namespace LuaFunction {
 
 				Game::CombatEvent combatEvent;
 				combatEvent.mTargetId = object->GetId();
+				combatEvent.mSourceId = attacker ? attacker->GetId() : 0;
 				combatEvent.mDirection = direction.value_or(glm::zero<glm::vec3>());
 
 				const auto range = Game::ScaleForAttacker(
@@ -1147,10 +1148,8 @@ namespace LuaFunction {
 					attributes = attributeSnapshotValue.as<Game::AttributesPtr>();
 				}
 
-				Game::CombatEvent combatEvent;
-				combatEvent.mTargetId = object->GetId();
-
-				const auto& result = object->Heal(
+				const float healthBefore = object->GetHealth();
+				const auto result = object->Heal(
 					attributes,
 					std::make_tuple(healRange.raw_get_or(1, 0.f), healRange.raw_get_or(2, 0.f)),
 					healCoefficient,
@@ -1159,15 +1158,15 @@ namespace LuaFunction {
 					false
 				);
 
-				combatEvent.mDeltaHealth = std::get<0>(result);
-				combatEvent.mIntegerHpChange = static_cast<int32_t>(combatEvent.mDeltaHealth);
-
-				if (std::get<1>(result)) {
-					combatEvent.mFlags = Game::CombatEventFlags::Critical;
+				const auto [amount, isCritical] = result;
+				const auto attackerId = attacker ? attacker->GetId() : 0;
+				if (amount > 0) {
+					game.SendCombatEvent(Game::CombatEvent::Healed(object->GetId(), attackerId, amount, isCritical, healthBefore, object->GetHealth()));
+					if (healthBefore <= 0) {
+						game.SendCombatEvent(Game::CombatEvent::Revived(object->GetId(), attackerId));
+					}
 				}
-
-				game.SendCombatEvent(combatEvent);
-				game.ReportHeal(object->GetId(), attacker ? attacker->GetId() : 0, combatEvent.mDeltaHealth);
+				game.ReportHeal(object->GetId(), attackerId, amount);
 				return result;
 			}
 

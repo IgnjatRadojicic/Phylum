@@ -1939,6 +1939,7 @@ namespace Game {
 			const bool wasAlive = GetHealth() > 0;
 			SetHealth(GetHealth() - damage);
 			if (wasAlive && GetHealth() <= 0) {
+				result.isKill = true;
 				GetGame().OnObjectDeath(shared_from_this());
 			}
 		}
@@ -2012,11 +2013,17 @@ namespace Game {
 			default: break;
 		}
 
-		auto flags = static_cast<uint32_t>(result.critical ? CombatEventFlags::Critical : CombatEventFlags::None);
-		if (static_cast<uint32_t>(descriptors) & static_cast<uint32_t>(Descriptors::HitReactNone)) {
-			flags |= static_cast<uint32_t>(CombatEventFlags::NoReaction);
+		auto flags = result.damage > 0 ? CombatEventFlags::Damage : CombatEventFlags::None;
+		if (result.isKill) {
+			flags = flags | CombatEventFlags::KillingBlow;
 		}
-		return static_cast<CombatEventFlags>(flags);
+		if (result.critical) {
+			flags = flags | CombatEventFlags::Critical;
+		}
+		if (static_cast<uint32_t>(descriptors) & static_cast<uint32_t>(Descriptors::HitReactNone)) {
+			flags = flags | CombatEventFlags::NoReaction;
+		}
+		return flags;
 	}
 
 	float Object::GetDifficultyDamageMultiplier() const {
@@ -2080,14 +2087,8 @@ namespace Game {
 		float health = GetHealth();
 
 		SetHealth(health + value);
-		if (value > 0) {
-
-
-// Check if we should resurrect.
-if (health <= 0) {
-	// SendResurrectEvent();
-	OnResurrect();
-}
+		if (value > 0 && health <= 0) {
+			OnResurrect();
 		}
 
 		if (const float link = GetAttributeValue(AttributeType::DistributeDamageAmongSquad); link > 0) {
