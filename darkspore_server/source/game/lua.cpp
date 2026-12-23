@@ -6,6 +6,7 @@
 #include "instance.h"
 #include "scriptsource.h"
 #include "objectmanager.h"
+#include "simstep.h"
 #include "serverevent.h"
 
 #include "utils/functions.h"
@@ -130,6 +131,7 @@ namespace Game {
 			std::cout << std::to_underlying(mCoroutine.status()) << std::endl;
 		}
 
+		wait_for_next_step();
 		const bool done = !is_waiting();
 		if (failed && onFailure) {
 			onFailure();
@@ -165,13 +167,24 @@ namespace Game {
 		mThread = sol::thread::create(mLua.GetState());
 	}
 
+	// A script's own coroutine.yield means "go on at the next simulation step" (see simstep.h). The
+	// wait functions have set a condition of their own by now.
+	void LuaThread::wait_for_next_step() {
+		if (!is_waiting() || mResumeCondition) {
+			return;
+		}
+		mResumeCondition = [step = SimStep::At(utils::get_milliseconds())](lua_State*, sol::variadic_results&) {
+			return SimStep::At(utils::get_milliseconds()) > step;
+		};
+	}
+
 	void LuaThread::post_call() {
 		if (!is_waiting()) {
 			mOnNextResumeFailure = nullptr;
 			mLua.ReturnThreadToPool(this);
 		} else {
-			// A script's own coroutine.yield means "go on next frame" (the time bubble's loop). The
-			// wait functions queue their thread themselves; queueing it again changes nothing.
+			wait_for_next_step();
+			// The wait functions queue their thread themselves; queueing it again changes nothing.
 			mLua.YieldThread(this);
 			if (mEndRequested) {
 				mLua.CancelThread(this);

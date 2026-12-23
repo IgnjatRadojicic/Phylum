@@ -97,6 +97,7 @@ namespace Game {
 			void create(const sol::function& func);
 			void renew();
 			void post_call();
+			void wait_for_next_step();
 			void report(const char* where, const std::string& error);
 		
 		private:

@@ -9,6 +9,7 @@
 #include "modifiersystem.h"
 #include "object.h"
 #include "objectmanager.h"
+#include "simstep.h"
 #include "scriptgaps.h"
 #include "scriptsource.h"
 
@@ -28,10 +29,9 @@ namespace {
 
 		nProjectileFlags = { kHoming = 1 }
 
-		-- Approximate: objects move every 50 milliseconds, give or take a little
 		nTimeManager = {}
 		function nTimeManager.GetSimTimeDt()
-			return 0.05
+			return kSimStepSeconds
 		end
 
 		-- Scripts ask for a modifier by id. They add its functions after registering it, so these
@@ -2019,6 +2019,7 @@ namespace Game {
 			GetGame().GetModifiers().RemoveAttributeChange(object, handle, id);
 		};
 
+		mState["kSimStepSeconds"] = SimStep::Seconds;
 		LoadBuffer(setupApi);
 		LoadBuffer(castApi);
 		LoadBuffer(objectApi);

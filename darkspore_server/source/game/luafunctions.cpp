@@ -1933,11 +1933,9 @@ namespace Game {
 				return;
 			}
 
-			if (milliseconds > 0) {
-				uint64_t time = utils::get_milliseconds() + milliseconds;
-				thread->set_resume_condition([time](lua_State* L, sol::variadic_results& results) { return utils::get_milliseconds() >= time; });
-			}
-
+			// Sleep(0) goes on at the next update, sooner than a bare yield (see simstep.h).
+			uint64_t time = utils::get_milliseconds() + std::max(milliseconds, 0);
+			thread->set_resume_condition([time](lua_State* L, sol::variadic_results& results) { return utils::get_milliseconds() >= time; });
 			YieldThread(thread);
 		});
 
