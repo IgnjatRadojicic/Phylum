@@ -922,7 +922,29 @@ namespace {
 				Wait(100);
 				const bool isDown = !mGame.GetModifiers().GetManager().HasAny(shielder->GetId(), shield);
 
-				Report("protections-end", isUp && isDown, std::format("shieldUp={} shieldDown={}", isUp, isDown));
+				// Two hide, and one of them hits something. At rank 3 they hide after three seconds, for three seconds.
+				constexpr int trapperRank = 3;
+				const auto stealth = utils::hash_id("TrapperStealthModifier");
+				const auto isHidden = [](const Game::ObjectPtr& trapper) { return trapper->GetStealthType() != Game::StealthType::None; };
+				auto fighter = Spawn();
+				auto idler = Spawn();
+				Request(fighter, fighter, stealth, trapperRank);
+				Request(idler, idler, stealth, trapperRank);
+				for (int waited = 0; waited < 5000 && !(isHidden(fighter) && isHidden(idler)); waited += 100) {
+					Wait(100);
+				}
+				const bool areHidden = isHidden(fighter) && isHidden(idler);
+
+				Game::DamageReport hit;
+				hit.victim = shielder->GetId();
+				hit.attacker = fighter->GetId();
+				hit.amount = 25.f;
+				mGame.ReportDamage(hit);
+				Wait(200);
+				const bool isShown = !isHidden(fighter) && isHidden(idler);
+
+				Report("protections-end", isUp && isDown && areHidden && isShown, std::format(
+					"shieldUp={} shieldDown={} hidden={} attackerShown={}", isUp, isDown, areHidden, isShown));
 			}
 
 			// The game's own weaknesses: a debuff that makes hits hurt more, Skar's passive, which does so from behind,
