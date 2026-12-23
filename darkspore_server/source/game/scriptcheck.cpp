@@ -67,6 +67,11 @@ namespace Game {
 				function object:SetTargetId() end
 				function object:GetMaxHealth() return 100 end
 				function object:Heal() return 5, false end
+				function object:HasInteractableUsesLeft() return true end
+				function object:IncrementNumTimesUsed() end
+				function object:SetGraphicsState() end
+				function object:DropLoot() end
+				function object:IsMarkedForDeletion() return false end
 				function object:GetOwnerObject() return nil end
 				function object:GetAggroDelegate() return 0 end
 				function object:SetAggroDelegate() end

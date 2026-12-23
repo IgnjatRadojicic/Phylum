@@ -111,7 +111,9 @@ namespace Game {
 			ObjectPtr GetDeployedCharacterObject() const;
 
 			bool SwapCharacter(uint32_t index);
+			// What the client is told of a hero's health and mana: the one on the field, or any of the squad.
 			bool SyncCharacterData();
+			bool SyncCharacterData(uint32_t characterIndex);
 
 			SporeNet::SquadPtr GetSquad() const;
 			void SetSquad(const SporeNet::SquadPtr& squad);

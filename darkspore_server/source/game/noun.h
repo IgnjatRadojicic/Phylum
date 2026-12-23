@@ -295,6 +295,8 @@ namespace Game {
 			
 			// What the spawn director pays for one.
 			int32_t GetChallengeValue() const;
+			// Anything, for one whose data names nothing.
+			bool CanDrop(DropType type) const;
 			const std::shared_ptr<ClassAttributes>& GetAttributes() const;
 
 			const std::string& GetName() const;
@@ -319,7 +321,6 @@ namespace Game {
 			std::map<uint32_t, std::string> mLongDescriptions;
 
 			std::vector<EliteAffix> mEliteAffixes;
-			std::vector<DropType> mDropTypes;
 
 			std::string mName;
 			std::string mDescription;
@@ -331,6 +332,7 @@ namespace Game {
 			uint32_t mCreatureType = 0;
 			uint32_t mId = 0;
 
+			uint32_t mDrops = 0; // Of DropType
 			int32_t mChallengeValue = 0;
 			int32_t mNpcRank = 0;
 

@@ -57,7 +57,6 @@ namespace Game {
 			void OpenGate(const Marker& marker);
 			void ThrowBack(uint32_t hero, uint32_t destinationMarkerId);
 
-			std::vector<LevelTrigger::Visitor> GetVisitors() const;
 			bool IsAlive(uint32_t enemy) const;
 
 		private:

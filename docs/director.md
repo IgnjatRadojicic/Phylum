@@ -42,6 +42,17 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 
 The teleporters between the islands are not part of this. They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20.
 
+## Orbs
+
+The players' texts call them capsules: green for health, blue for power. `OrbDrops`, `OrbRules` and `DropRing`.
+
+- **Who drops them.** Enemies, and health obelisks when used. An enemy's data can name what it drops (`dropType`, bits 2 orb, 4 catalyst, 8 loot, 16 DNA); one that names nothing may drop anything.
+- **How many** (0x9ce140). The challenge value times `OrbDifficultyScale` (5 at every difficulty). Each full 100 is an orb and the rest a chance of one more: a minion worth 6 drops one 30% of the time, an obelisk worth 100 drops five.
+- **Which** (0x9fb360). Health weighs `5 × the share the squad lacks + 2`, power the same, averaged over the squad.
+- **Resurrect orb** (0x9faf90). Instead of a health orb, 30 s and 20 kills after a hero died, once for a death and three times in a level. A click takes it.
+- **Where** (0x9cbde0). In a ring around the source, in no order, on ground one can stand on. The next ring is 2.5 further out.
+- **What they give.** `HealthOrbPercentage` and `ManaOrbPercentage`, 10% each, for every living hero of the squad; `ResurrectOrbPercentage`, 50%, for one dead hero. Orb Effectiveness adds to it. One nobody needs says so and stays.
+
 ## Approximate
 
 - That a point counts at `directorSpawnRadius`, and that "doing well" means health: from the names only.
@@ -52,3 +63,5 @@ The teleporters between the islands are not part of this. They work by their own
 - Points inside a horde's trigger give nothing, as in Darkspin. Both would come at once otherwise.
 - The next wave of a horde comes half a second after the last one is dead (Darkspin's). EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about it.
 - A horde's enemies go for the heroes at once.
+- Touching an orb was handled on EA's servers only. That it helps the whole squad and allies nearby is in the game's own tips; how near (20) is Darkspin's. Orbs lie until the level ends.
+- DNA, catalysts and loot from enemies are not dropped yet.

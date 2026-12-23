@@ -257,12 +257,15 @@ namespace Game {
 	}
 
 	bool Player::SyncCharacterData() {
-		const auto& characterObject = GetDeployedCharacterObject();
+		return SyncCharacterData(GetCurrentDeckIndex());
+	}
+
+	bool Player::SyncCharacterData(uint32_t characterIndex) {
+		const auto characterObject = GetCharacterObject(characterIndex);
 		if (!characterObject) {
 			return false;
 		}
 
-		auto characterIndex = GetCurrentDeckIndex();
 		auto& characterData = mCharacterData[characterIndex];
 		characterData.SetHealth(characterObject->GetHealth());
 		characterData.SetMaxHealth(characterObject->GetMaxHealth());

@@ -865,6 +865,33 @@ namespace {
 			end
 		end
 
+		function nGameObject.HasInteractableUsesLeft(id)
+			local object = get(id)
+			return object ~= nil and object:HasInteractableUsesLeft()
+		end
+
+		function nGameObject.IncrementNumTimesUsed(id)
+			local object = get(id)
+			if object then
+				object:IncrementNumTimesUsed()
+			end
+		end
+
+		function nGameObject.SetGraphicsState(id, state)
+			local object = get(id)
+			if object then
+				object:SetGraphicsState(tonumber(state) or 0)
+			end
+		end
+
+		-- What an obelisk gives: types are nDropTypes put together (client 0xa035c0).
+		function nGameObject.DropStuffForObject(id, targetId, types)
+			local object, target = get(id), get(targetId)
+			if object and target then
+				object:DropLoot(target, types)
+			end
+		end
+
 		function nGameObject.IsMarkedForDelete(id)
 			local object = get(id)
 			return not object or object:IsMarkedForDeletion()
@@ -996,6 +1023,23 @@ namespace {
 		end
 
 		nPlayer = nPlayer or {}
+		-- What scripts tell the level's objectives. Nobody listens yet (Stage 3), so sending only leaves a trace.
+		nObjective = nObjective or {}
+		function nObjective.CreateObjectiveEvent(type)
+			return { type = type, guids = {} }
+		end
+		function nObjective.SetObjectiveEventGUIDData(event, index, id)
+			event.guids[index] = id
+		end
+		function nObjective.SendObjectiveEvent(event)
+			ScriptTrace("OBJECTIVE event=" .. tostring(event.type) .. " object=" .. tostring(event.guids[0]))
+		end
+		function nObjective.DestroyObjectiveEvent() end
+
+		function nPlayer.PickUpResurrectOrb(orbId)
+			Game.PickUpResurrectOrb(orbId)
+		end
+
 		function nPlayer.IsPlayerControlledObject(id)
 			local object = get(id)
 			return object ~= nil and object:IsPlayerControlled()

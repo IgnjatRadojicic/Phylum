@@ -34,7 +34,7 @@ namespace Game {
 
 	void LevelEncounters::Update() {
 		const auto now = utils::get_milliseconds();
-		const auto visitors = GetVisitors();
+		const auto visitors = mGame.GetHeroVisitors();
 
 		// First who came in where, and only then what it does, since that may add and remove triggers.
 		std::vector<std::function<void()>> entries;
@@ -150,16 +150,6 @@ namespace Game {
 			const auto& position = destination->GetPosition();
 			mGame.GetModifiers().RequestByGuid(utils::hash_id("HordeGateTeleporter"), hero, { position.x, position.y, position.z });
 		}
-	}
-
-	std::vector<LevelTrigger::Visitor> LevelEncounters::GetVisitors() const {
-		std::vector<LevelTrigger::Visitor> visitors;
-		for (const auto& [_, player] : mGame.GetPlayers()) {
-			if (const auto hero = player->GetDeployedCharacterObject(); hero && !hero->IsDead()) {
-				visitors.push_back({ player->GetId(), hero->GetId(), hero->GetPosition(), hero->GetBodyRadius() });
-			}
-		}
-		return visitors;
 	}
 
 	bool LevelEncounters::IsAlive(uint32_t enemy) const {

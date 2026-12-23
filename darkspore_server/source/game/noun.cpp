@@ -339,7 +339,9 @@ namespace Game {
 		mTargetable = utils::xml_get_text_node<bool>(node, "targetable");
 		mIsPet = utils::xml_get_text_node<bool>(node, "playerPet");
 
-		ReadListNode(node, "dropType", mDropTypes);
+		for (const auto& drop : node.child("dropType").children("entry")) {
+			mDrops |= drop.child("entry").text().as_uint();
+		}
 		ReadListNode(node, "eliteAffix", mEliteAffixes);
 
 		if (const auto& [ok, str, id] = ReadAssetString(node, "description"); ok) {
@@ -360,6 +362,10 @@ namespace Game {
 		if (!classAttributesName.empty()) {
 			mAttributes = database.GetClassAttributes(utils::hash_id(classAttributesName));
 		}
+	}
+
+	bool NonPlayerClass::CanDrop(DropType type) const {
+		return mDrops == 0 || (mDrops & static_cast<uint32_t>(type)) != 0;
 	}
 
 	int32_t NonPlayerClass::GetChallengeValue() const {

@@ -73,7 +73,8 @@ namespace Game {
 
 	Instance::Instance(uint32_t id) : 
 		mEnemySpawner(std::make_unique<EnemySpawner>(*this)),
-		mEncounters(std::make_unique<LevelEncounters>(*this, *mEnemySpawner)) {
+		mEncounters(std::make_unique<LevelEncounters>(*this, *mEnemySpawner)),
+		mOrbDrops(std::make_unique<OrbDrops>(*this)) {
 		mData.id = id;
 
 		constexpr std::array<std::string_view, 5> objectiveTypes {
@@ -385,11 +386,13 @@ namespace Game {
 		mModifiers->OnAgentDeath(object->GetId());
 		if (object->IsPlayerControlled()) {
 			mSquadOverdrive->HeroGone(object->GetPlayer());
+			mOrbDrops->HeroDied();
 			if (!IsAnyHeroAlive()) {
 				FailMission();
 			}
 		} else {
 			mSquadOverdrive->EnemyDied(*object);
+			mOrbDrops->EnemyDied(*object);
 		}
 
 		SendObjectGfxState(object, utils::hash_id("dead"));
@@ -405,6 +408,20 @@ namespace Game {
 				ShowDeath(object);
 			}
 		}
+	}
+
+	std::vector<LevelTrigger::Visitor> Instance::GetHeroVisitors() const {
+		std::vector<LevelTrigger::Visitor> visitors;
+		for (const auto& [_, player] : mPlayers) {
+			if (const auto hero = player->GetDeployedCharacterObject(); hero && !hero->IsDead()) {
+				visitors.push_back({ player->GetId(), hero->GetId(), hero->GetPosition(), hero->GetBodyRadius() });
+			}
+		}
+		return visitors;
+	}
+
+	OrbDrops& Instance::GetOrbDrops() {
+		return *mOrbDrops;
 	}
 
 	bool Instance::IsAnyHeroAlive() const {
@@ -562,6 +579,7 @@ namespace Game {
 			if (mGameStarted) {
 				mEncounters->Update();
 				mEnemySpawner->Update();
+				mOrbDrops->Update();
 				SendPendingCreates();
 			}
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
@@ -1133,33 +1151,30 @@ namespace Game {
 			return;
 		}
 
-		// Check for interactable ability
-
-		const auto& interactableData = object->GetInteractableData();
-		if (interactableData) {
-			interactableData->SetTimesUsed(interactableData->GetTimesUsed() + 1);
+		switch (const auto& noun = object->GetNoun(); noun ? noun->GetType() : NounType::None) {
+			case NounType::Loot:
+				PickupLoot(player, object);
+				return;
+			case NounType::Crystal:
+				PickupCatalyst(player, object);
+				return;
+			default:
+				break;
 		}
 
-		const auto& noun = object->GetNoun();
-		if (noun) {
-			switch (noun->GetType()) {
-				case NounType::Loot:
-					PickupLoot(player, object);
-					break;
-
-				case NounType::Crystal:
-					PickupCatalyst(player, object);
-					break;
-
-				default:
-					const auto& characterObject = player->GetDeployedCharacterObject();
-					DropLoot(characterObject, characterObject, utils::enum_helper<DropType>::bor(DropType::Catalysts, DropType::Orbs));
-					break;
-			}
-		} else {
-			const auto& characterObject = player->GetDeployedCharacterObject();
-			DropLoot(characterObject, characterObject, utils::enum_helper<DropType>::bor(DropType::Catalysts, DropType::Orbs));
+		// The object's own ability, cast by the hero; its script counts the use.
+		const auto hero = player->GetDeployedCharacterObject();
+		const auto& interactable = object->GetInteractableData();
+		if (!hero || hero->IsDead() || !interactable || !object->HasInteractableUsesLeft()) {
+			return;
 		}
+		RakNet::CombatData cast {};
+		cast.abilityId = interactable->GetAbility();
+		cast.abilityRank = 1;
+		cast.targetId = objectId;
+		cast.cursorPosition = object->GetPosition();
+		cast.targetPosition = object->GetPosition();
+		UseAbility(hero, cast);
 	}
 
 	void Instance::CancelAction(const PlayerPtr& player, const ObjectPtr& object) {
@@ -1265,53 +1280,11 @@ namespace Game {
 			return;
 		}
 
-		const auto& interactableData = object->GetInteractableData();
-		if (interactableData) {
-
-		}
-
-		const auto& position = object->GetPosition(); // client uses "GetClosestPosition" but no way in hell im implementing that.
-		const auto& footprintRadius = object->GetFootprintRadius();
 		if (utils::enum_helper<DropType>::test(dropType, DropType::Orbs)) {
-			float orbDifficultyScale;
-			if (mChainData.GetLevelIndex() < 72) {
-				orbDifficultyScale = 5.f;
-			} else {
-				orbDifficultyScale = 1.f;
-			}
-
-			uint32_t orbType = 1;
-			uint32_t orbServerEvent = 0;
-			switch (orbType) {
-				case 1:
-					orbType = utils::hash_id("HealthOrb.Noun");
-					orbServerEvent = utils::hash_id("health_orb_drop.ServerEventDef");
-					break;
-
-				case 2:
-					orbType = utils::hash_id("ManaOrb.Noun");
-					orbServerEvent = utils::hash_id("mana_orb_drop.ServerEventDef");
-					break;
-
-				case 3:
-					orbType = utils::hash_id("ResurrectOrb.Noun");
-					orbServerEvent = utils::hash_id("resurrect_orb_drop.ServerEventDef");
-					break;
-			}
-
-			if (orbType) {
-				ServerEvent serverEvent;
-				serverEvent.mServerEventDef = orbServerEvent;
-				serverEvent.mTargetPoint = position;
-
-				const auto& object = mObjectManager->Create(orbType);
-				object->SetPosition(position);
-
-				SendObjectCreate(object);
-				SendServerEvent(serverEvent);
-			}
+			mOrbDrops->Drop(*object);
 		}
 
+		const auto& position = object->GetPosition();
 		if (utils::enum_helper<DropType>::test(dropType, DropType::Catalysts)) {
 			auto crystalFind = targetObject->GetAttributeValue(AttributeType::CrystalFind);
 			switch (object->GetTeam()) {
@@ -1581,8 +1554,9 @@ namespace Game {
 					// script's stop or turn, which the hero's own client takes only this way (see MoveObject).
 					mServer->SendLocomotionMove(client, object, *locomotion);
 				} else {
-					// The client flies a projectile itself from its parameters.
-					if (!object->IsProjectile() && (locomotion->GetGoalFlags() & 0x20)) {
+					// The client flies a projectile, or anything thrown, itself from its parameters.
+					const bool isFlying = object->IsProjectile() || object->GetMovementType() == MovementType::Lobbed;
+					if (!isFlying && (locomotion->GetGoalFlags() & 0x20)) {
 						mServer->SendObjectTeleport(client, object, object->GetPosition(),
 							OrientationFromDirection(locomotion->GetFacing()).value_or(object->GetOrientation()));
 					} else {

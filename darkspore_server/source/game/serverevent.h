@@ -101,6 +101,8 @@ namespace Game {
 			uint32_t mSecondaryObjectId = 0;
 			uint32_t mAttackerId = 0;
 
+			int32_t mTextValue = 0; // The number its text shows
+
 			uint8_t mEffectIndex = 0;
 
 			bool mRemove = false;

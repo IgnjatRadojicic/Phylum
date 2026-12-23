@@ -47,6 +47,22 @@ namespace Game::DirectorTuning {
 	constexpr size_t HordeMinionSectionLimit = 7; // Our names, as above
 	constexpr size_t HordeMinionNextSectionLimit = 13;
 
+	// Orbs. How much the squad's need counts in choosing between health and mana, against a fixed share.
+	constexpr float OrbNeedWeight = 5.f;
+	constexpr float OrbBaseWeight = 2.f;
+	constexpr uint64_t ResurrectOrbDelayMs = 30000;
+	constexpr uint32_t ResurrectOrbKills = 20;
+	constexpr uint32_t ResurrectOrbLimit = 3;
+	// What one gives, of the most a hero can have.
+	constexpr float HealthOrbPercentage = 0.1f;
+	constexpr float ManaOrbPercentage = 0.1f;
+	constexpr float ResurrectOrbPercentage = 0.5f;
+
+	// How much more a thing is worth in orbs at a difficulty. The game's table has 72 times the same.
+	constexpr float OrbDifficultyScale(uint32_t difficulty) {
+		return difficulty >= 1 && difficulty <= 72 ? 5.f : 1.f;
+	}
+
 	// How many waves a horde has at a difficulty: 4 on 1-1, up to 7.
 	uint32_t HordeWaveCount(uint32_t difficulty);
 }

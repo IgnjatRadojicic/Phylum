@@ -26,6 +26,7 @@
 #include "castpursuit.h"
 #include "enemyspawner.h"
 #include "levelencounters.h"
+#include "orbdrops.h"
 #include "recentdamage.h"
 #include "serverevent.h"
 
@@ -214,6 +215,10 @@ namespace Game {
 			void OnObjectCreate(const ObjectPtr& object);
 			void OnObjectDestroy(const ObjectPtr& object);
 			void OnObjectDeath(const ObjectPtr& object);
+
+			// The living heroes on the field, as triggers ask for them.
+			std::vector<LevelTrigger::Visitor> GetHeroVisitors() const;
+			OrbDrops& GetOrbDrops();
 			// Its death animation, by the hit that killed it.
 			void ShowDeath(const ObjectPtr& object);
 			bool IsAnyHeroAlive() const;
@@ -336,6 +341,7 @@ namespace Game {
 			std::unique_ptr<SquadOverdrive> mSquadOverdrive;
 			std::unique_ptr<EnemySpawner> mEnemySpawner;
 			std::unique_ptr<LevelEncounters> mEncounters;
+			std::unique_ptr<OrbDrops> mOrbDrops;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
 

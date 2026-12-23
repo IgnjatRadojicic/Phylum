@@ -140,6 +140,7 @@ add_executable(recap_tests
     tests/difficultytuning_test.cpp
     tests/hordewaves_test.cpp
     tests/approachside_test.cpp
+    tests/orbrules_test.cpp
     tests/hitdescription_test.cpp
     tests/levelevents_test.cpp
     tests/leveltrigger_test.cpp
@@ -224,6 +225,8 @@ add_executable(recap_tests
     source/game/directortuning.cpp
     source/game/hordewaves.cpp
     source/game/approachside.cpp
+    source/game/orbrules.cpp
+    source/game/dropring.cpp
     source/game/hitdescription.cpp
     source/game/levelevents.cpp
     source/game/leveltrigger.cpp

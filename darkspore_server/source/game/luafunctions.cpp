@@ -2303,6 +2303,12 @@ namespace Game {
 		};
 
 		// The damage an object took in the last seconds, at most cap.
+		gameMetatable["PickUpResurrectOrb"] = [this](uint32_t orbId) {
+			if (const auto orb = mGame.GetObjectManager().Get(orbId)) {
+				mGame.GetOrbDrops().Resurrect(*orb);
+			}
+		};
+
 		gameMetatable["GetRecentDamage"] = [this](uint32_t victim, float cap, float seconds) {
 			return mGame.GetRecentDamage(victim, cap, seconds);
 		};

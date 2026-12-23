@@ -68,7 +68,7 @@ Make one level, 1-1, play properly.
 - [ ] Turn the enemy AI on by default once threat works and the ground is settled
 - [x] Use `directortuning` and `difficultytuning` for pacing and scaling
 - [x] Hero death, squad swapping and level failure
-- [ ] Health obelisks and orb drops
+- [x] Health obelisks and orb drops (`docs/director.md`)
 - [ ] Replace placeholder enemy hit reactions
 
 Done when: 1-1 has its full enemy population, enemies fight back, and you can win or lose.
