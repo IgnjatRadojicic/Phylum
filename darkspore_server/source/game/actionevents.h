@@ -24,6 +24,10 @@ namespace Game {
 	//   NearbyDeath: to everyone near a death, GUID 1 the one that died, Float 2 how far the
 	//     witness was (modifier_arborealmight compares it with its own distance). The one that died
 	//     hears it too: modifier_gravityorb_passive hides its orb when GUID 1 is its own agent.
+	//   NearbyDamage: to everyone near a hit, GUID 2 the one that hit (modifier_trapper_stealth ends when that is
+	//     its own agent). GUID 1 is the one that was hit, by analogy: no script reads it.
+	//   ModifierInstanceAdded: to an agent that got a modifier. No slots. The Citadel shielder's shield goes when its
+	//     agent is now stunned, silenced or banished.
 	//   StartedNewAction: to an agent that starts a cast or is given somewhere to go. No slots.
 	//     Sleeping Cloud's channel ends on it.
 	//   BreakRoot: to an object that is teleported, before it moves (0xa09b2c). No slots. No root
@@ -39,6 +43,8 @@ namespace Game {
 
 			void UsedAbility(uint32_t agent, uint32_t descriptors);
 			void NearbyDeath(uint32_t dead, const std::vector<DeathWitness>& witnesses);
+			void NearbyDamage(uint32_t victim, uint32_t attacker, const std::vector<uint32_t>& witnesses);
+			void ModifierInstanceAdded(uint32_t agent);
 			void StartedNewAction(uint32_t agent);
 			void BreakRoot(uint32_t object);
 			void LostModifierOfType(uint32_t agent, uint32_t guid);

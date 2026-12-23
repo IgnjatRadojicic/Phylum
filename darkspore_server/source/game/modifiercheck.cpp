@@ -501,6 +501,7 @@ namespace {
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
 				CheckShields();
+				CheckProtectionsEnd();
 				CheckWeaknesses();
 				CheckDamageSource();
 				CheckRejectedModifiers();
@@ -907,6 +908,21 @@ namespace {
 					"capped={:.1f} soaked={:.1f}+{:.1f} covered={:.1f} front={:.1f} back={:.1f}",
 					capped.damage, soaked.damage, soaked.absorbed, covered.damage, front.damage, back.damage
 				));
+			}
+
+			// What ends the game's own protections: the Citadel shielder's shield goes when it is stunned, and a hidden
+			// trapper shows itself with its first hit.
+			void CheckProtectionsEnd() {
+				const auto shield = utils::hash_id("NomadShielderShield");
+				auto shielder = Spawn();
+				Request(shielder, shielder, shield);
+				Wait(100);
+				const bool isUp = mGame.GetModifiers().GetManager().HasAny(shielder->GetId(), shield);
+				Request(shielder, shielder, utils::hash_id("StunModifier"));
+				Wait(100);
+				const bool isDown = !mGame.GetModifiers().GetManager().HasAny(shielder->GetId(), shield);
+
+				Report("protections-end", isUp && isDown, std::format("shieldUp={} shieldDown={}", isUp, isDown));
 			}
 
 			// The game's own weaknesses: a debuff that makes hits hurt more, Skar's passive, which does so from behind,

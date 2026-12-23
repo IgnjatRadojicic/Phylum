@@ -240,9 +240,12 @@ namespace Game {
 		// whole duration. It ends at the next update, so deactivate can undo what activate did.
 		// Only the start is covered: a script that fails later, after waiting, keeps its duration.
 		// Looked up again, because the script may already have ended it.
-		if (const auto running = mManager.Get(id); running && !started) {
+		const auto running = mManager.Get(id);
+		if (running && !started) {
 			Trace("failed", running->spec.guid, id, running->agent, running->initiator);
 			mManager.MarkForDelete(id);
+		} else if (const auto events = mGame.GetActionEvents(); running && events) {
+			events->ModifierInstanceAdded(running->agent);
 		}
 	}
 
@@ -352,8 +355,11 @@ namespace Game {
 		}
 	}
 
-	bool ModifierSystem::HasModifiers(uint32_t agent) const {
-		return mManager.HasAny(agent);
+	bool ModifierSystem::HasListener(uint32_t agent, uint32_t eventType) const {
+		return std::ranges::any_of(mManager.GetAll(agent), [&](uint32_t id) {
+			const auto run = mRuns.find(id);
+			return run != mRuns.end() && Listens(sol::table(run->second.context), eventType);
+		});
 	}
 
 	bool ModifierSystem::IsImmuneToDamage(uint32_t agent, uint32_t damageType, uint32_t descriptors, const glm::vec3& towardsAttacker) {

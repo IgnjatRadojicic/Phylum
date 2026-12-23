@@ -97,3 +97,25 @@ TEST_CASE("events with no object reach no one") {
 	events.PlayerSwap(0);
 	CHECK(sink.sent.empty());
 }
+
+TEST_CASE("a hit tells everyone near it who was hit and who did it") {
+	RecordingSink sink;
+	ActionEvents events(sink);
+	events.NearbyDamage(5, 9, { 5, 9 });
+
+	REQUIRE(sink.sent.size() == 2);
+	CHECK(sink.sent[1].agent == 9);
+	CHECK(sink.sent[1].event.GetType() == AbilityEventType::NearbyDamage);
+	CHECK(sink.sent[1].event.GetGUID(1) == 5);
+	CHECK(sink.sent[1].event.GetGUID(2) == 9);
+}
+
+TEST_CASE("a new modifier tells the one that got it") {
+	RecordingSink sink;
+	ActionEvents events(sink);
+	events.ModifierInstanceAdded(5);
+
+	REQUIRE(sink.sent.size() == 1);
+	CHECK(sink.sent[0].agent == 5);
+	CHECK(sink.sent[0].event.GetType() == AbilityEventType::ModifierInstanceAdded);
+}

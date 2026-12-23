@@ -41,6 +41,11 @@
 		RakNet -> SporeNet
 */
 
+namespace {
+	// Who is near enough to notice a death or a hit. Approximate: 20 m is the distance modifier_arborealmight checks.
+	constexpr float nearbyEventRadius = 20.f;
+}
+
 // Game
 namespace Game {
 	// Instance
@@ -320,6 +325,20 @@ namespace Game {
 		if (mDamageEvents) {
 			mDamageEvents->Report(hit);
 		}
+		ReportNearbyDamage(hit);
+	}
+
+	void Instance::ReportNearbyDamage(const DamageReport& hit) {
+		const auto victim = mObjectManager->Get(hit.victim);
+		if (!mActionEvents || !victim || hit.attacker == 0 || hit.amount <= 0.f) {
+			return;
+		}
+
+		std::vector<uint32_t> witnesses;
+		for (const auto& nearby : mObjectManager->GetObjectsInRadius(BoundingSphere(victim->GetPosition(), nearbyEventRadius), {})) {
+			witnesses.push_back(nearby->GetId());
+		}
+		mActionEvents->NearbyDamage(hit.victim, hit.attacker, witnesses);
 	}
 
 	void Instance::ReportHeal(uint32_t target, uint32_t healer, float amount) {
@@ -424,11 +443,9 @@ namespace Game {
 		}
 
 		// Before the dead one's modifiers end, since they hear it too (modifier_gravityorb_passive).
-		// Approximate: the radius is not known; 20 m is the distance modifier_arborealmight checks.
-		constexpr float nearbyDeathRadius = 20.f;
 		if (mActionEvents) {
 			std::vector<DeathWitness> witnesses;
-			for (const auto& nearby : mObjectManager->GetObjectsInRadius(BoundingSphere(object->GetPosition(), nearbyDeathRadius), {})) {
+			for (const auto& nearby : mObjectManager->GetObjectsInRadius(BoundingSphere(object->GetPosition(), nearbyEventRadius), {})) {
 				witnesses.push_back({ nearby->GetId(), glm::distance(nearby->GetPosition(), object->GetPosition()) });
 			}
 			mActionEvents->NearbyDeath(object->GetId(), witnesses);

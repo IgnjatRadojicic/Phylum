@@ -170,6 +170,7 @@ namespace Game {
 
 			// A hit that landed, for the scripts that react to damage.
 			void ReportDamage(const DamageReport& hit);
+			void ReportNearbyDamage(const DamageReport& hit);
 			void ReportHeal(uint32_t target, uint32_t healer, float amount);
 			float GetRecentDamage(uint32_t victim, float cap, float seconds) const;
 			void ReportDodge(uint32_t victim, uint32_t attacker);

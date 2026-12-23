@@ -32,7 +32,7 @@ namespace Game {
 			// Hands an event (made by AbilityEventDelivery) to each modifier running on the agent. One
 			// whose handler answers false ends.
 			void DeliverEvent(uint32_t agent, const sol::table& data);
-			bool HasModifiers(uint32_t agent) const;
+			bool HasListener(uint32_t agent, uint32_t eventType) const;
 
 			// The context is the table a modifier's script functions run with. Returns the instance
 			// id, or zero if the request was refused.

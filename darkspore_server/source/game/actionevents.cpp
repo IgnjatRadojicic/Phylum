@@ -28,6 +28,18 @@ namespace Game {
 		}
 	}
 
+	void ActionEvents::NearbyDamage(uint32_t victim, uint32_t attacker, const std::vector<uint32_t>& witnesses) {
+		AbilityEvent event(AbilityEventType::NearbyDamage);
+		event.SetGUID(1, victim).SetGUID(2, attacker);
+		for (const auto witness : witnesses) {
+			mSink.SendEvent(witness, event);
+		}
+	}
+
+	void ActionEvents::ModifierInstanceAdded(uint32_t agent) {
+		SendPlain(agent, AbilityEventType::ModifierInstanceAdded);
+	}
+
 	void ActionEvents::StartedNewAction(uint32_t agent) {
 		SendPlain(agent, AbilityEventType::StartedNewAction);
 	}

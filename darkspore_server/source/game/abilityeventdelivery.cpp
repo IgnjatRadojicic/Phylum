@@ -10,8 +10,8 @@ namespace Game {
 	AbilityEventDelivery::AbilityEventDelivery(Lua& lua, ModifierSystem& modifiers) : mLua(lua), mModifiers(modifiers) {}
 
 	void AbilityEventDelivery::SendEvent(uint32_t agent, const AbilityEvent& event) {
-		// Most objects run nothing that could hear it (a pet's every move order raises one).
-		if (!mLua.GetRunningCasts().Any(agent) && !mModifiers.HasModifiers(agent)) {
+		// Most objects run nothing that could hear it (every hit tells everyone near it).
+		if (!mLua.GetRunningCasts().Any(agent) && !mModifiers.HasListener(agent, static_cast<uint32_t>(event.GetType()))) {
 			return;
 		}
 

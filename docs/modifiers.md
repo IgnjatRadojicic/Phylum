@@ -94,8 +94,9 @@ Bound means the modifier blocks actions, not only movement.
   - `UsedAbility` goes to the caster when a player or an enemy starts an ability, with Int 2 the ability's descriptors. Stealth ends on it, the loot boosts and the Fire Ravager passive count it. Abilities a script starts (a charge's hit, a pet's attack) do not raise it.
   - `NearbyDeath` goes to every object within 20 m of a death, the dead one too, before its modifiers end: GUID 1 the one that died, Float 2 how far each was. The radius is a guess: 20 m is the distance `modifier_arborealmight` checks.
   - `Dodged` goes to the one who dodged: GUID 1 itself, GUID 2 the attacker (the ghost sentinel's Ghostform drains the attacker). A dodged hit raises no damage events.
-- `CrystalBonus` (GUID 1 the catalyst modifier, Float 2 its bonus) waits for catalyst effects, which the server does not start yet. The other events (`NearbyDamage`, `StartedNewAction`, `ModifierInstanceAdded` and so on) do not reach scripts yet.
-- Passive modifiers are not started for heroes and mobs.
+- `NearbyDamage` goes to every object within 20 m of a hit: GUID 2 the attacker, which is all its one script reads (Seraph-XS's stealth ends with its own hit). The radius is the guess of `NearbyDeath`.
+- `ModifierInstanceAdded` goes to an agent that got a modifier, once that has started. The Citadel shielder's shield goes when its agent is now stunned, silenced or banished.
+- `CrystalBonus` (GUID 1 the catalyst modifier, Float 2 its bonus) comes from the catalysts in the grid (`CrystalEffects`). `StartedNewAction` is in `docs/events.md`.
 - `Default` deactivation keeps a modifier through death until its time is up or its object is destroyed.
 - Overdrive and the NPC affix asset are always 0.
 - Attribute numbers from 74 upwards have not been confirmed on the wire.
