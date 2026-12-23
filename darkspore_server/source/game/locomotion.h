@@ -165,6 +165,8 @@ namespace Game {
 			const glm::vec3& GetOffset() const;
 
 			void SetInitialDirection(const glm::vec3& direction);
+			// A shot in flight goes another way from here, and the client is told that it was turned (0xa0b120).
+			void Deflect(const glm::vec3& direction);
 			void SetTargetPosition(const glm::vec3& position);
 			void SetExpectedGeoCollision(const glm::vec3& position);
 

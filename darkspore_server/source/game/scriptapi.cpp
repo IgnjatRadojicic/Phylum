@@ -1079,6 +1079,23 @@ namespace {
 			return object ~= nil and object:GetHealth() > 0
 		end
 
+		-- A shot that something shot down (0xa03700).
+		function nGameObject.TriggerFalseCollision(id)
+			local object = get(id)
+			if object then
+				Locomotion.EndFlight(object)
+			end
+		end
+
+		-- The server never marks a corpse as vaporized (corpse state 2, 0xa02ac0).
+		function nGameObject.IsVaporized()
+			return false
+		end
+
+		function nGameObject.HasAbilityWithDescriptor(id, descriptors)
+			return nAgent.HasAbilityWithDescriptor(id, descriptors)
+		end
+
 		-- Whether something it reacts to happened to it lately. See Stimuli.
 		function nGameObject.IsStimulusActive(id, flag)
 			return nAgent.IsStimulusActive(id, flag)
@@ -1800,15 +1817,19 @@ namespace {
 			return result.x, result.y, result.z
 		end
 
-		-- How far a point is from the stretch between two others (0x7b2010).
-		function nMathUtil.DistanceToLine(x, y, z, fromX, fromY, fromZ, toX, toY, toZ)
+		-- The point nearest to another on the stretch between two (0x7b0ed0).
+		function nMathUtil.ClosestPointOnLine(x, y, z, fromX, fromY, fromZ, toX, toY, toZ)
 			local alongX, alongY, alongZ = toX - fromX, toY - fromY, toZ - fromZ
-			local awayX, awayY, awayZ = x - fromX, y - fromY, z - fromZ
 			local length = alongX * alongX + alongY * alongY + alongZ * alongZ
-			local part = alongX * awayX + alongY * awayY + alongZ * awayZ
+			local part = alongX * (x - fromX) + alongY * (y - fromY) + alongZ * (z - fromZ)
 			part = length > 0 and math.min(math.max(part / length, 0), 1) or 0
-			awayX, awayY, awayZ = awayX - alongX * part, awayY - alongY * part, awayZ - alongZ * part
-			return math.sqrt(awayX * awayX + awayY * awayY + awayZ * awayZ)
+			return fromX + alongX * part, fromY + alongY * part, fromZ + alongZ * part
+		end
+
+		-- How far a point is from that stretch (0x7b2010).
+		function nMathUtil.DistanceToLine(x, y, z, ...)
+			local nearX, nearY, nearZ = nMathUtil.ClosestPointOnLine(x, y, z, ...)
+			return math.sqrt((x - nearX) ^ 2 + (y - nearY) ^ 2 + (z - nearZ) ^ 2)
 		end
 
 		local circleIntersectsArc = nMathUtil.CircleIntersectsArc
@@ -1958,6 +1979,21 @@ namespace {
 		end
 		nGameObject.SetTargetPosition = nLocomotion.SetTargetPosition
 
+		-- A shot is sent another way: how fast, and from where on (0xa0b1c0, 0xa0b120).
+		function nGameObject.SetLinearVelocity(id, x, y, z)
+			local object = get(id)
+			if object then
+				object:SetLinearVelocity(vector(x, y, z))
+			end
+		end
+
+		function nGameObject.SetInitialDirection(id, x, y, z)
+			local object = get(id)
+			if object then
+				Locomotion.Deflect(object, vector(x, y, z))
+			end
+		end
+
 		-- These answer whether the script may move the object, and do nothing when it may not.
 		for _, name in ipairs({
 			"FollowAsPet", "Stop", "ClearExternalVelocity", "SlideToPoint", "JumpInDirection", "MoveToPointExact",
@@ -2078,6 +2114,24 @@ namespace {
 		function nPhysics.IsDynamic(id)
 			return false
 		end
+		-- Approximate: how far a beam gets before it meets the ground below its start, as the server has no
+		-- walls. The client asks its level (0xa09830).
+		function nPhysics.DistanceToTerrain(x, y, z, directionX, directionY, directionZ, reach)
+			local drop = z - nLocomotion.GetTerrainHeight(x, y, z)
+			if directionZ >= 0 or drop <= 0 then
+				return reach
+			end
+			return math.min(drop / -directionZ, reach)
+		end
+
+		-- Sends an object as it is now, a shot that was turned round (0xa00360).
+		function nPhysics.ForceClientUpdate(id)
+			local object = get(id)
+			if object then
+				object:SetPosition(object:GetPosition())
+			end
+		end
+
 		-- Approximate: nothing blocks the sight, since the server has no walls.
 		function nPhysics.IsInLineOfSight(id, target)
 			return get(id) ~= nil
@@ -2254,6 +2308,11 @@ namespace Game {
 		};
 		agent["GetTargetsOnAggroList"] = [aggroList](uint32_t agentId) {
 			return sol::as_table(aggroList(agentId));
+		};
+		agent["HasAbilityWithDescriptor"] = [this](uint32_t agentId, uint32_t descriptors) {
+			const auto object = GetGame().GetObjectManager().Get(agentId);
+			const auto* ai = object ? object->GetAI() : nullptr;
+			return ai && ai->HasAbilityWith(static_cast<Descriptors>(descriptors));
 		};
 		agent["IsStimulusActive"] = [this](uint32_t agentId, uint32_t flags) {
 			const auto object = GetGame().GetObjectManager().Get(agentId);

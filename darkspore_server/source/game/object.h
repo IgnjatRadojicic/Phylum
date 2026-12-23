@@ -266,6 +266,8 @@ namespace Game {
 			void Alert(const Object& target);
 			// Whether something of these flags happened to it lately, and it has not acted since.
 			bool HasStimulus(uint32_t flags) const;
+			// Whether an ability its gambits use has any of these descriptors (0xa03930).
+			bool HasAbilityWith(Descriptors descriptors) const;
 			void OverrideOpening(uint32_t ability);
 			void SkipOpening();
 

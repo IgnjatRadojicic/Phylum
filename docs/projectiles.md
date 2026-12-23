@@ -51,6 +51,13 @@ Hits are ordered by distance along the path, then the intended target, then lowe
 
 `LobArc` holds the curve: steady speed along the ground, with height as `start + linear * distance + quadratic * distance * distance`. The lob data block is 84 bytes and carries the start, destination, height and duration as well as the curve.
 
+## Turned round and shot down
+
+Andromeda's `RepulsionWave` turns enemy shots back and gives them to its own side: `SetLinearVelocity`,
+`SetInitialDirection` (0xa0b120, which also counts up the "reflected" number that tells the client to look again),
+`SetTeam`, and `ForceClientUpdate`. The shot's hits follow from its new team. SRS-42's `MissileTempestSupport` shoots
+them down with `TriggerFalseCollision` (0xa03700): the shot ends where it is, as if it had met the ground.
+
 ## Approximate or missing
 
 - Shots ignore walls, because the server cannot test level geometry.

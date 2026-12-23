@@ -2432,6 +2432,17 @@ namespace Game {
 		locomotion["MoveToPointWhileFacingTarget"] = &LuaFunction::Locomotion::MoveToPointWhileFacingTarget;
 
 		locomotion["Stop"] = &LuaFunction::Locomotion::Stop;
+		locomotion["Deflect"] = [](const Object& shot, const glm::vec3& direction) {
+			if (shot.HasLocomotionData()) {
+				shot.GetLocomotionData()->Deflect(direction);
+			}
+		};
+		// A shot that something shot down ends where it is, as if it had met the ground (0xa03700).
+		locomotion["EndFlight"] = [](const Object& shot) {
+			if (shot.HasLocomotionData()) {
+				shot.GetLocomotionData()->SetHasCollided(true);
+			}
+		};
 
 		// position functions (vec3 as arg0)
 
@@ -2703,6 +2714,7 @@ namespace Game {
 
 		object["GetTeam"] = &Object::GetTeam;
 		object["SetTeam"] = &Object::SetTeam;
+		object["SetLinearVelocity"] = &Object::SetLinearVelocity;
 
 		object["IsPlayerControlled"] = &Object::IsPlayerControlled;
 		object["GetPlayerIndex"] = &Object::GetPlayerIndex;

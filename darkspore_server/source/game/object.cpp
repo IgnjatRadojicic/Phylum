@@ -588,6 +588,15 @@ namespace Game {
 		}
 	}
 
+	bool AI::HasAbilityWith(Descriptors descriptors) const {
+		const auto* definition = Definition();
+		const auto* phase = definition ? CurrentPhase(*definition) : nullptr;
+		return phase && std::ranges::any_of(phase->GetGambit(), [&](const GambitDefinition& gambit) {
+			const auto ability = mObject.GetGame().GetLua().GetAbility(gambit.GetAbility());
+			return ability && (static_cast<uint32_t>(ability->GetDescriptors()) & static_cast<uint32_t>(descriptors)) != 0;
+		});
+	}
+
 	bool AI::HasStimulus(uint32_t flags) const {
 		return mStimuli.IsActive(flags, mObject.GetGame().GetTime());
 	}

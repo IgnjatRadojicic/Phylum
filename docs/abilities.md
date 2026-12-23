@@ -109,6 +109,12 @@ Lightning Tempest's and the laser zone.
   check tests it on a quarter turn.
 - `nGameObject.GetCurrentSpeed(id)` is the length of the object's velocity, raised by its movement
   speed buff when it moves on its own, as in the client (0xa0b2c0).
+- `nMathUtil.ClosestPointOnLine` (0xa0c570) and `DistanceToLine` (0xa0c490) take a point and the two ends of a stretch.
+  The shadow boss's minions use them to stand between their master and its target.
+- `nPhysics.DistanceToTerrain(x, y, z, dx, dy, dz, reach)` (0xa09830) is how far a beam gets, for the turrets of the
+  Citadel boss. Approximate: the server knows only the ground's height below the start, no walls.
+- `nGameObject.HasAbilityWithDescriptor(id, bits)` (0xa03930) looks through the abilities of an NPC's gambits.
+  `IsVaporized` is always false, as the server never marks a corpse so.
 - `GetWarmupAnimation` is not in the client either, so its one script fails there too.
   `nAbilityFns.GetWarmupData` is the slot number 5 from GlobalDefinitions.lua; the contract lists it
   as missing by mistake.

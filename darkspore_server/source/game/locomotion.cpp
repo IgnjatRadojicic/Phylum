@@ -484,6 +484,12 @@ LAB_009ef634:
 		mDataBits.set(LocomotionDataBits::InitialDirection);
 	}
 
+	void Locomotion::Deflect(const glm::vec3& direction) {
+		SetInitialDirection(direction);
+		SetReflectedLastUpdate(mReflectedLastUpdate + 1);
+		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLocomotion);
+	}
+
 	void Locomotion::SetTargetPosition(const glm::vec3& position) {
 		mTargetPosition = position;
 		mDataBits.set(LocomotionDataBits::TargetPosition);

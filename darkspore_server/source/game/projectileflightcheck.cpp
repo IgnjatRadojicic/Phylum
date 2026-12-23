@@ -49,6 +49,18 @@ namespace {
 				hits.done = true
 			end)
 		end
+
+		-- As Andromeda's repulsion wave does to an enemy's shot, and SRS-42's rockets.
+		function FlightCheckTurn(projectile, team, speed)
+			nGameObject.SetLinearVelocity(projectile, -speed, 0, 0)
+			nGameObject.SetInitialDirection(projectile, -1, 0, 0)
+			nGameObject.SetTeam(projectile, team)
+			nPhysics.ForceClientUpdate(projectile)
+		end
+
+		function FlightCheckShootDown(projectile)
+			nGameObject.TriggerFalseCollision(projectile)
+		end
 	)lua";
 
 	constexpr float tickSeconds = 0.05f;
@@ -65,6 +77,9 @@ namespace {
 		float intangible = 0;
 	};
 
+	// What happens to a shot in flight, a quarter of a second after it starts.
+	enum class Fate { Flies, IsTurned, IsShotDown };
+
 	struct Shot {
 		std::string name;
 		bool piercing = false;
@@ -73,6 +88,7 @@ namespace {
 		std::vector<Mob> mobs;
 		// Indexes into mobs, in the order they should be hit.
 		std::vector<size_t> expected;
+		Fate fate = Fate::Flies;
 	};
 
 	std::vector<Shot> GetShots() {
@@ -87,7 +103,9 @@ namespace {
 			{ "mob-past-range-is-missed", false, 20, 8, { { { 25, 0 } } }, {} },
 			{ "ally-is-not-hit", false, 20, 30, { { stack, shooterTeam } }, {} },
 			{ "intangible-mob-is-passed", false, 20, 30, { { { 7, 0 }, enemyTeam, 0, 1 }, { { 14, 0 } } }, { 1 } },
-			{ "incorporeal-mob-is-passed", false, 20, 30, { { { 7, 0 }, enemyTeam, 1, 0 }, { { 14, 0 } } }, { 1 } }
+			{ "incorporeal-mob-is-passed", false, 20, 30, { { { 7, 0 }, enemyTeam, 1, 0 }, { { 14, 0 } } }, { 1 } },
+			{ "turned-shot-hits-its-own-side", false, 20, 30, { { { 14, 0 } }, { { 2, 0 }, shooterTeam } }, { 1 }, Fate::IsTurned },
+			{ "downed-shot-hits-nobody", false, 20, 30, { { { 14, 0 } } }, {}, Fate::IsShotDown }
 		};
 	}
 
@@ -297,8 +315,20 @@ namespace Game {
 				continue;
 			}
 
+			const auto strike = [&](const sol::protected_function_result& result) {
+				if (!result.valid()) {
+					const sol::error error = result;
+					report << "FLIGHT " << shot.name << " wrong " << error.what() << "\n";
+				}
+			};
+
 			int ticks = 0;
 			for (; ticks < maximumTicks && !hits.get_or("done", false); ++ticks) {
+				if (ticks == 5 && shot.fate == Fate::IsTurned) {
+					strike(sol::protected_function(state["FlightCheckTurn"])(projectile->GetId(), enemyTeam, shot.speed));
+				} else if (ticks == 5 && shot.fate == Fate::IsShotDown) {
+					strike(sol::protected_function(state["FlightCheckShootDown"])(projectile->GetId()));
+				}
 				objects.Update(tickSeconds);
 				lua.Update();
 			}
