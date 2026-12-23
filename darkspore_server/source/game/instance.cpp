@@ -11,6 +11,7 @@
 #include "actionevents.h"
 #include "abilityeventdelivery.h"
 #include "passivemodifiers.h"
+#include "squadoverdrive.h"
 #include "herodeploy.h"
 #include "scripttriggervolumes.h"
 #include "serverevent.h"
@@ -108,6 +109,7 @@ namespace Game {
 		mObjectManager = std::make_unique<ObjectManager>(*this);
 		mLua = std::make_unique<Lua>(*this);
 		mModifiers = std::make_unique<ModifierSystem>(*this);
+		mSquadOverdrive = std::make_unique<SquadOverdrive>(*this);
 		mTriggerVolumes = std::make_unique<ScriptTriggerVolumes>([this](const sol::main_function& callback, uint32_t volume, uint32_t objectId) {
 			mLua->CallCoroutine<void>(nullptr, sol::function(callback), volume, objectId);
 		});
@@ -237,6 +239,9 @@ namespace Game {
 		auto it = mPlayers.try_emplace(user->get_id());
 		if (it.second) {
 			it.first->second = std::make_shared<Player>(*this, user, index);
+			if (Config::GetBool(ConfigKey::CONFIG_TEST_FULL_OVERDRIVE)) {
+				it.first->second->ChangeOverdrive([](Overdrive& overdrive) { overdrive.Fill(); });
+			}
 		}
 
 		return it.first->second;
@@ -244,6 +249,10 @@ namespace Game {
 
 	void Instance::RemovePlayer(int64_t id) {
 		mPlayers.erase(id);
+	}
+
+	const std::map<int64_t, PlayerPtr>& Instance::GetPlayers() const {
+		return mPlayers;
 	}
 
 	uint32_t Instance::GetId() const {
@@ -268,6 +277,10 @@ namespace Game {
 
 	ModifierSystem& Instance::GetModifiers() {
 		return *mModifiers;
+	}
+
+	SquadOverdrive& Instance::GetSquadOverdrive() {
+		return *mSquadOverdrive;
 	}
 
 	ScriptTriggerVolumes* Instance::GetTriggerVolumes() {
@@ -361,6 +374,11 @@ namespace Game {
 		}
 
 		mModifiers->OnAgentDeath(object->GetId());
+		if (object->IsPlayerControlled()) {
+			mSquadOverdrive->HeroGone(object->GetPlayer());
+		} else {
+			mSquadOverdrive->EnemyDied(*object);
+		}
 
 		SendObjectGfxState(object, utils::hash_id("dead"));
 
@@ -592,6 +610,7 @@ namespace Game {
 			SendPendingCreates();
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
 			for (const auto& [_, player] : mPlayers) {
+				mSquadOverdrive->Update(player, delta / 1000.f);
 				SendLabsPlayerUpdate(player);
 			}
 
@@ -963,6 +982,19 @@ namespace Game {
 		return ability->Tick(object, target, combatData.cursorPosition, combatData.abilityRank);
 	}
 
+	bool Instance::UseOverdrive(const PlayerPtr& player) {
+		const auto hero = player ? player->GetDeployedCharacterObject() : nullptr;
+		if (!hero || hero->GetHealth() <= 0 || !player->GetOverdrive().CanStart()) {
+			return false;
+		}
+		const auto& ability = mLua->GetAbility(utils::hash_id("Overdrive"));
+		if (!ability) {
+			return false;
+		}
+		ReportCastStarted(hero->GetId(), *ability);
+		return ability->Tick(hero, nullptr, hero->GetPosition(), 1);
+	}
+
 	void Instance::FaceCast(const ObjectPtr& caster, const ObjectPtr& target, const glm::vec3& cursor) {
 		// The game's basic attacks never turn their caster (no TurnToFace), so the engine did: a hero
 		// shooting while it faced away sent the shot off at an angle. Turned as Darkspin's attack pose
@@ -1061,6 +1093,7 @@ namespace Game {
 			// its passive's fire rocks and the Plasma Wreath's bubble stayed for good. Darkspin's
 			// hero switch also ends the hero's buffs, Plasma Wreath and the enemies' statuses on it.
 			GetModifiers().EndAll(outgoing->GetId());
+			mSquadOverdrive->HeroGone(player);
 
 			// The incoming hero takes the outgoing one's place, and the outgoing one leaves the world,
 			// before the deploy (Darkspin's hero switch: hide, teleport, show, deploy). Left out, every

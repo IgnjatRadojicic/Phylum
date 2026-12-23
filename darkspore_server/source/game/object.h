@@ -538,7 +538,7 @@ namespace Game {
 			void MarkForDeletion();
 
 			// Combatant functions
-			bool IsOverdriveCharged() const;
+			bool IsOverdriveActive() const;
 
 			DamageResult TakeDamage(
 				const AttributesPtr& attackerAttributes,

@@ -18,7 +18,7 @@ namespace Game {
 		stats.attributeValue = caster.GetAbilityAttributeValue(ability);
 		stats.cooldownScale = caster.GetAttributeValue(AttributeType::CooldownScale);
 		stats.attackSpeedScale = caster.GetAttributeValue(AttributeType::AttackSpeedScale);
-		stats.overdrive = caster.IsOverdriveCharged();
+		stats.overdrive = caster.IsOverdriveActive();
 
 		CooldownRoll roll;
 		roll.amount = utils::random::get<float>(0.f, 1.f);

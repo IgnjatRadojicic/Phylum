@@ -112,6 +112,7 @@ namespace Game {
 	struct ModifierInstance;
 	class DamageEvents;
 	class ActionEvents;
+	class SquadOverdrive;
 	class AbilityEvent;
 	class Ability;
 	class AbilityEventDelivery;
@@ -146,6 +147,7 @@ namespace Game {
 			PlayerPtr GetPlayerByIndex(uint8_t index) const;
 			PlayerPtr AddPlayer(const SporeNet::UserPtr& user, uint8_t index);
 			void RemovePlayer(int64_t id);
+			const std::map<int64_t, PlayerPtr>& GetPlayers() const;
 
 			uint32_t GetId() const;
 			uint64_t GetTime() const;
@@ -155,6 +157,9 @@ namespace Game {
 			const ObjectManager& GetObjectManager() const;
 
 			ModifierSystem& GetModifiers();
+			SquadOverdrive& GetSquadOverdrive();
+			// The player's Overdrive command. False when the bar is not full or the hero cannot act.
+			bool UseOverdrive(const PlayerPtr& player);
 			ScriptTriggerVolumes* GetTriggerVolumes();
 
 			// A hit that landed, for the scripts that react to damage.
@@ -310,6 +315,7 @@ namespace Game {
 			std::unique_ptr<AbilityEventDelivery> mEventDelivery;
 			std::unique_ptr<DamageEvents> mDamageEvents;
 			std::unique_ptr<ActionEvents> mActionEvents;
+			std::unique_ptr<SquadOverdrive> mSquadOverdrive;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
 

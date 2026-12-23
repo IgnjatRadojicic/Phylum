@@ -32,6 +32,10 @@ namespace Game {
 			// Ends it on the object, if it is running; its Deactivate runs as on any end.
 			void Stop(const std::shared_ptr<Object>& object);
 
+			// The same for a modifier its class does not name, such as a squad mate's passive.
+			uint32_t Start(const Object& object, uint32_t guid);
+			void Stop(const Object& object, uint32_t guid);
+
 		private:
 			Lua& mLua;
 	};

@@ -7,7 +7,9 @@
 #include "character.h"
 #include "catalyst.h"
 #include "noun.h"
+#include "overdrive.h"
 
+#include <functional>
 #include <tuple>
 
 // Game
@@ -26,7 +28,7 @@ namespace Game {
 			StatusProgress,
 			CurrentCreatureId,
 			EnergyPoints,
-			IsCharged, // overdrive
+			OverdriveActive,
 			DNA,
 			CrystalData,
 			CrystalBonuses,
@@ -94,7 +96,9 @@ namespace Game {
 			uint32_t GetAbilityRank(uint8_t creatureIndex, uint8_t abilityIndex) const;
 			bool IsAbilityLocked(uint8_t abilityIndex) const;
 
-			bool IsOverdriveCharged() const;
+			// Its changes reach the client with the next update, energy in steps it can draw.
+			const Overdrive& GetOverdrive() const;
+			void ChangeOverdrive(const std::function<void(Overdrive&)>& change);
 
 			void Setup();
 
@@ -142,6 +146,7 @@ namespace Game {
 			std::array<Character, 3> mCharacterData;
 			std::array<Catalyst, 9> mCatalysts {};
 			std::array<bool, 8> mCatalystBonuses { false };
+			Overdrive mOverdrive;
 
 			uint64_t mPlayerOnlineId = 0;
 
@@ -158,14 +163,14 @@ namespace Game {
 			int32_t mDNA = 0;
 
 			float mStatusProgress = 0.f;
-			float mEnergyPoints = 0.f;
+			// The energy the client was last told.
+			float mSentEnergy = 0.f;
 			float mAvatarXP = 0.f;
 
 			uint8_t mPlayerIndex = 0;
 			uint8_t mTeam = 0;
 
 			bool mbDataSetup = false; // if true then game thinks your lvl/xp is capped (demo mode?)
-			bool mbIsCharged = false;
 			bool mLockCamera = false;
 			bool mbLockedOverdrive = false;
 			bool mbLockedCrystals = false;

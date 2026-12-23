@@ -3,6 +3,7 @@
 #include "lua.h"
 
 #include "instance.h"
+#include "squadoverdrive.h"
 #include "objectmanager.h"
 #include "castpayment.h"
 #include "damageevents.h"
@@ -2465,10 +2466,20 @@ namespace Game {
 		nPlayer["LockCamera"] = [lockCamera](uint32_t playerId) { lockCamera(playerId, true); };
 		nPlayer["UnlockCamera"] = [lockCamera](uint32_t playerId) { lockCamera(playerId, false); };
 
-		// Overdrive starts by itself once the bar is full, so charged is active.
-		nPlayer["IsOverdriveActive"] = [this](uint32_t playerId) {
-			const auto player = playerId < playerSlots ? mGame.GetPlayerByIndex(static_cast<uint8_t>(playerId)) : nullptr;
-			return player != nullptr && player->IsOverdriveCharged();
+		// Client 0xa04ef0, 0xa04f60 and 0xa04fd0.
+		const auto playerAt = [this](uint32_t playerId) {
+			return playerId < playerSlots ? mGame.GetPlayerByIndex(static_cast<uint8_t>(playerId)) : nullptr;
+		};
+		nPlayer["IsOverdriveActive"] = [playerAt](uint32_t playerId) {
+			const auto player = playerAt(playerId);
+			return player && player->GetOverdrive().IsActive();
+		};
+		nPlayer["CanUseOverdrive"] = [playerAt](uint32_t playerId) {
+			const auto player = playerAt(playerId);
+			return player && player->GetOverdrive().CanStart();
+		};
+		nPlayer["StartOverdrive"] = [this, playerAt](uint32_t playerId) {
+			mGame.GetSquadOverdrive().Start(playerAt(playerId));
 		};
 	}
 

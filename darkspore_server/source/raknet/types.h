@@ -108,7 +108,7 @@ namespace RakNet {
 		Movement = 3,
 		StopMovement = 4,
 		SwitchCharacter = 5,
-		// 6 = unknown
+		Overdrive = 6,
 		UseCharacterAbility = 7,
 		UseSquadAbility = 8,
 		CatalystPickup = 9,

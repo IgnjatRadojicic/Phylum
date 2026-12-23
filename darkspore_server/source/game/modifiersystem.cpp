@@ -356,6 +356,14 @@ namespace Game {
 			return;
 		}
 		Trace("ending-on-event", instance->spec.guid, id, instance->agent, instance->initiator);
+		End(id);
+	}
+
+	void ModifierSystem::End(uint32_t id) {
+		const auto it = mRuns.find(id);
+		if (it == mRuns.end()) {
+			return;
+		}
 
 		// A thread cannot be stopped while it runs, so a modifier that sent the event to its own
 		// agent ends at the next update instead, as the client defers an instance it is inside

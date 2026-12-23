@@ -32,6 +32,8 @@ namespace Game {
 		CONFIG_TEST_MOB_HEALTH,
 		// 1 lets casts cost no mana, until orbs refill it as in the game
 		CONFIG_TEST_FREE_MANA,
+		// 1 starts the player with a full Overdrive bar, for testing
+		CONFIG_TEST_FULL_OVERDRIVE,
 		// How many of the level's enemies to put around the hero's spawn point, for testing. 0 puts none.
 		CONFIG_TEST_ENEMIES_AT_SPAWN,
 		// true lets mobs run their AI gambits too. Off, only hero summons (pets, turrets) do, and mobs

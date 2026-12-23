@@ -76,6 +76,8 @@ namespace Game {
 				mConfig[CONFIG_TEST_MOB_HEALTH] = value;
 			} else if (name == "TEST_FREE_MANA") {
 				mConfig[CONFIG_TEST_FREE_MANA] = value;
+			} else if (name == "TEST_FULL_OVERDRIVE") {
+				mConfig[CONFIG_TEST_FULL_OVERDRIVE] = value;
 			} else if (name == "TEST_ENEMIES_AT_SPAWN") {
 				mConfig[CONFIG_TEST_ENEMIES_AT_SPAWN] = value;
 			} else if (name == "AI_MOBS") {
@@ -107,6 +109,7 @@ namespace Game {
 		mConfig[CONFIG_TEMPLATE_CREATURE_PARTS_PATH] = "data/creature_parts_templates.json";
 		mConfig[CONFIG_TEST_MOB_HEALTH] = "0";
 		mConfig[CONFIG_TEST_FREE_MANA] = "0";
+		mConfig[CONFIG_TEST_FULL_OVERDRIVE] = "0";
 		mConfig[CONFIG_TEST_ENEMIES_AT_SPAWN] = "0";
 		mConfig[CONFIG_AI_MOBS] = "false";
 
@@ -186,6 +189,7 @@ namespace Game {
 				case CONFIG_TEMPLATE_CREATURE_PARTS_PATH: return "TEMPLATE_CREATURE_PARTS_PATH";
 				case CONFIG_TEST_MOB_HEALTH: return "TEST_MOB_HEALTH";
 				case CONFIG_TEST_FREE_MANA: return "TEST_FREE_MANA";
+				case CONFIG_TEST_FULL_OVERDRIVE: return "TEST_FULL_OVERDRIVE";
 				case CONFIG_TEST_ENEMIES_AT_SPAWN: return "TEST_ENEMIES_AT_SPAWN";
 				case CONFIG_AI_MOBS: return "AI_MOBS";
 				default: return "UNKNOWN";

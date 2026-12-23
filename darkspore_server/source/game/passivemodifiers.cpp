@@ -27,7 +27,10 @@ namespace Game {
 			return 0;
 		}
 
-		const uint32_t guid = NamedBy(*object->GetNoun());
+		return Start(*object, NamedBy(*object->GetNoun()));
+	}
+
+	uint32_t PassiveModifiers::Start(const Object& object, uint32_t guid) {
 		if (guid == 0) {
 			return 0;
 		}
@@ -35,7 +38,7 @@ namespace Game {
 		// The Lua side knows which names are modifiers, and requests it the way scripts do.
 		sol::state_view state(mLua.GetState());
 		sol::protected_function start = state["ModifierApi"]["StartPassive"];
-		sol::protected_function_result result = start(object->GetId(), guid);
+		sol::protected_function_result result = start(object.GetId(), guid);
 		if (!result.valid()) {
 			sol::error error = result;
 			mLua.Trace(std::string("ERROR passive guid=") + std::to_string(guid) + " " + error.what());
@@ -49,15 +52,18 @@ namespace Game {
 			return;
 		}
 
-		const uint32_t guid = NamedBy(*object->GetNoun());
+		Stop(*object, NamedBy(*object->GetNoun()));
+	}
+
+	void PassiveModifiers::Stop(const Object& object, uint32_t guid) {
 		if (guid == 0) {
 			return;
 		}
 
 		auto& modifiers = mLua.GetGame().GetModifiers();
-		if (const auto running = modifiers.GetManager().FindFirst(object->GetId(), guid)) {
-			modifiers.MarkForDelete(running->id);
-			mLua.Trace("PASSIVE agent=" + std::to_string(object->GetId()) + " guid=" + std::to_string(guid) + " stopped");
+		if (const auto running = modifiers.GetManager().FindFirst(object.GetId(), guid)) {
+			modifiers.End(running->id);
+			mLua.Trace("PASSIVE agent=" + std::to_string(object.GetId()) + " guid=" + std::to_string(guid) + " stopped");
 		}
 	}
 }

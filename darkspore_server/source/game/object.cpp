@@ -1550,10 +1550,10 @@ namespace Game {
 	}
 
 	// Combatant functions
-	bool Object::IsOverdriveCharged() const {
+	bool Object::IsOverdriveActive() const {
 		if (IsPlayerControlled()) {
 			const auto& player = GetPlayer();
-			return player ? player->IsOverdriveCharged() : false;
+			return player && player->GetOverdrive().IsActive();
 		}
 		return false;
 	}

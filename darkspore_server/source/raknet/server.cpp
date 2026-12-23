@@ -781,6 +781,22 @@ namespace RakNet {
 				break;
 			}
 
+			// Overdrive
+			case ActionCommand::Overdrive: {
+				if (!mGame.UseOverdrive(player)) {
+					SendActionReject(client, command.data.unk[0], command.data.objectId);
+					break;
+				}
+				RejectPendingBasicAttack(client);
+
+				// The client looks the id up as an ability, without a null check (0x4d64d0).
+				AbilityCommandResponse actionResponse {};
+				actionResponse.abilityId = utils::hash_id("Overdrive");
+				actionResponse.cooldown = 400; // its script's timetorelease
+				SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
+				break;
+			}
+
 			// Ability
 			case ActionCommand::UseCharacterAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);

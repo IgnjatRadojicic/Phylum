@@ -162,8 +162,26 @@ namespace Game {
 		return false;
 	}
 
-	bool Player::IsOverdriveCharged() const {
-		return mbIsCharged;
+	const Overdrive& Player::GetOverdrive() const {
+		return mOverdrive;
+	}
+
+	void Player::ChangeOverdrive(const std::function<void(Overdrive&)>& change) {
+		const bool wasActive = mOverdrive.IsActive();
+		const bool couldStart = mOverdrive.CanStart();
+		change(mOverdrive);
+
+		// The bar drains every tick. A hundredth of it is a step the player can see, and full or
+		// started has to be told at once: the client asks for an Overdrive only from a full bar.
+		constexpr float smallestStep = Overdrive::Capacity / 100;
+		const bool changedState = wasActive != mOverdrive.IsActive() || couldStart != mOverdrive.CanStart();
+		if (!changedState && std::abs(mOverdrive.GetEnergy() - mSentEnergy) < smallestStep) {
+			return;
+		}
+		mSentEnergy = mOverdrive.GetEnergy();
+		mDataBits.set(PlayerDataBits::EnergyPoints);
+		mDataBits.set(PlayerDataBits::OverdriveActive);
+		SetUpdateBits(PlayerUpdateBits::PlayerBits);
 	}
 
 	void Player::SetCameraLocked(bool locked) {
@@ -183,7 +201,6 @@ namespace Game {
 		mLockCamera = false;
 		mLockedAbilityMin = 0xFF; // num abilities shown in hud (including squad abilities)
 		mLockedDeckIndexMin = 0xFF; // num creatures shown in squad
-		// mbIsCharged = true;
 
 		const auto& accountData = mUser->get_account();
 		mAvatarLevel = accountData.level;
@@ -430,10 +447,10 @@ namespace Game {
 
 		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x12E0));
 		Write(stream, mCurrentCreatureId);
-		Write(stream, mEnergyPoints);
+		Write(stream, mOverdrive.GetEnergy());
 
 		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x12EC));
-		Write(stream, mbIsCharged);
+		Write(stream, mOverdrive.IsActive());
 
 		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x12F0));
 		Write(stream, mDNA);
@@ -490,8 +507,8 @@ namespace Game {
 			if (mDataBits.test(7)) { reflector.write<7>(mStatus); }
 			if (mDataBits.test(8)) { reflector.write<8>(mStatusProgress); }
 			if (mDataBits.test(9)) { reflector.write<9>(mCurrentCreatureId); }
-			if (mDataBits.test(10)) { reflector.write<10>(mEnergyPoints); }
-			if (mDataBits.test(11)) { reflector.write<11>(mbIsCharged); }
+			if (mDataBits.test(10)) { reflector.write<10>(mOverdrive.GetEnergy()); }
+			if (mDataBits.test(11)) { reflector.write<11>(mOverdrive.IsActive()); }
 			if (mDataBits.test(12)) { reflector.write<12>(mDNA); }
 			if (mDataBits.test(13)) { reflector.write<13>(mCatalysts); }
 			if (mDataBits.test(14)) { reflector.write<14>(mCatalystBonuses); }

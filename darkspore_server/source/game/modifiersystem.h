@@ -46,6 +46,9 @@ namespace Game {
 			void EndAll(uint32_t agent);
 
 			void MarkForDelete(uint32_t id);
+			// Ends it before this returns, so another can take its place. At the next update when called
+			// from inside its own script.
+			void End(uint32_t id);
 			bool IsRunning(uint32_t id) const;
 
 			// A thread the modifier's script started, which is stopped when the modifier ends.
