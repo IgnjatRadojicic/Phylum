@@ -86,7 +86,8 @@ namespace Game {
 	// What an object does when an event is announced, such as a door that closes for a horde.
 	struct EventListenerData {
 		std::string event;
-		std::string callback;
+		std::string callback; // A function of the engine
+		std::string script;   // Or one of a script, such as nLevelObject.OnTreeDeath
 
 		static std::vector<EventListenerData> ReadAll(const pugi::xml_node& node);
 	};

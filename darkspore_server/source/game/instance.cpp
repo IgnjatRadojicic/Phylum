@@ -451,6 +451,7 @@ namespace Game {
 			mExperience->EnemyDied(*object);
 		}
 		ReportObjectiveDeath(*object);
+		mEncounters->ObjectDied(*object);
 
 		SendObjectGfxState(object, utils::hash_id("dead"));
 

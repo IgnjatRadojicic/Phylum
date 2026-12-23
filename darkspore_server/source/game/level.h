@@ -46,6 +46,8 @@ namespace Game {
 			const std::optional<TriggerVolumeData>& GetTriggerVolumeData() const;
 			const std::optional<SpawnTriggerData>& GetSpawnTriggerData() const;
 			const std::vector<EventListenerData>& GetEventListeners() const;
+			// Announced when its object dies. Empty for most.
+			const std::string& GetDeathEvent() const;
 			const std::unique_ptr<MarkerInteractableData>& GetInteractableData() const;
 
 			const glm::vec3& GetPosition() const;
@@ -68,6 +70,7 @@ namespace Game {
 			std::optional<TriggerVolumeData> mTriggerVolumeData;
 			std::optional<SpawnTriggerData> mSpawnTriggerData;
 			std::vector<EventListenerData> mEventListeners;
+			std::string mDeathEvent;
 			std::unique_ptr<MarkerInteractableData> mInteractableData;
 
 			glm::vec3 mPosition;

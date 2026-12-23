@@ -68,7 +68,11 @@ namespace Game {
 	std::vector<EventListenerData> EventListenerData::ReadAll(const pugi::xml_node& node) {
 		std::vector<EventListenerData> listeners;
 		for (const auto& entry : node.child("listener").children("entry")) {
-			listeners.push_back({ entry.child("event").text().as_string(), entry.child("callback").text().as_string() });
+			listeners.push_back({
+				.event = entry.child("event").text().as_string(),
+				.callback = entry.child("callback").text().as_string(),
+				.script = entry.child("luaCallback").text().as_string()
+			});
 		}
 		return listeners;
 	}

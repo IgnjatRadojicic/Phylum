@@ -52,6 +52,13 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 
 The teleporters between the islands are not part of this. They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20.
 
+## Trees and their roots
+
+Nocturna's burning roots hurt who stands by them (their passive, `TreeRootPassive`). A tree's marker has a `deathEvent`,
+and its roots listen for it with the script function `nLevelObject.OnTreeDeath`: they die down and stop hurting. A
+listener's function is either `callback`, one of the engine's, or `luaCallback`, one of a script. 246 listeners use this
+one, and no other script function is used.
+
 ## The end of a level
 
 `EnemySpawner::SpawnLeader`, `LevelEncounters::StartBossFight`, `Object::MakeElite`.

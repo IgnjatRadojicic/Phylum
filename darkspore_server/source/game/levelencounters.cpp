@@ -21,16 +21,26 @@ namespace Game {
 
 	void LevelEncounters::Load(const Level& level) {
 		for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
-			if (const auto& noun = object->GetNoun(); noun && noun->GetType() == NounType::Door) {
-				mDoors[object->GetMarkerId()] = object->GetId();
+			if (object->GetMarkerId() != 0) {
+				mObjects[object->GetMarkerId()] = object->GetId();
 			}
 		}
 		for (const auto& marker : level.GetMarkers()) {
 			AddSpawnTrigger(*marker);
 			AddScriptTrigger(*marker);
+			if (!marker->GetDeathEvent().empty()) {
+				mDeathEvents[marker->GetId()] = marker->GetDeathEvent();
+			}
 			for (const auto& listener : marker->GetEventListeners()) {
 				AddListener(*marker, listener);
 			}
+		}
+	}
+
+	void LevelEncounters::ObjectDied(const Object& object) {
+		if (const auto event = mDeathEvents.find(object.GetMarkerId()); event != mDeathEvents.end()) {
+			mGame.GetLua().Trace("LEVEL event " + event->second);
+			mEvents.Announce(event->second);
 		}
 	}
 
@@ -117,8 +127,15 @@ namespace Game {
 			mEvents.Listen(listener.event, [this, &marker] { OpenGate(marker); });
 		} else if (listener.callback == "DeactivateHordeGateTeleporter") {
 			mEvents.Listen(listener.event, [this, id] { mTriggers.erase(id); });
+		} else if (mGame.GetLua().GetLevelScripts().Has(listener.script)) {
+			mEvents.Listen(listener.event, [this, id, script = listener.script] {
+				// The script uses only the second, the object that listens. What the client gives first is not known.
+				if (const auto object = mObjects.find(id); object != mObjects.end()) {
+					mGame.GetLua().GetLevelScripts().Run(script, id, object->second);
+				}
+			});
 		} else {
-			mGame.GetLua().Trace("LEVEL no function " + listener.callback + " for " + listener.event);
+			mGame.GetLua().Trace("LEVEL no function " + listener.callback + listener.script + " for " + listener.event);
 		}
 	}
 
@@ -236,8 +253,8 @@ namespace Game {
 	}
 
 	void LevelEncounters::MoveDoor(uint32_t markerId, bool isOpen) {
-		const auto door = mDoors.find(markerId);
-		const auto object = door != mDoors.end() ? mGame.GetObjectManager().Get(door->second) : nullptr;
+		const auto door = mObjects.find(markerId);
+		const auto object = door != mObjects.end() ? mGame.GetObjectManager().Get(door->second) : nullptr;
 		if (!object) {
 			return;
 		}

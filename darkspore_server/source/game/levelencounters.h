@@ -20,6 +20,7 @@ namespace Game {
 	class Instance;
 	class Level;
 	class Marker;
+	class Object;
 
 	// LevelEncounters
 	// What happens in a level when a hero gets somewhere: hordes, the doors that close for them, and the
@@ -32,6 +33,7 @@ namespace Game {
 			// Once the level's objects are in the world.
 			void Load(const Level& level);
 			void Update();
+			void ObjectDied(const Object& object);
 
 			bool IsHordeActive() const;
 			// The boss's own script can name another in its place (the Scaldron boss's second form), or nobody
@@ -86,7 +88,8 @@ namespace Game {
 			LevelEvents mEvents;
 			std::map<uint32_t, PlacedTrigger> mTriggers; // By marker
 			std::map<uint32_t, std::function<void()>> mSpawns; // What each spawn trigger brings
-			std::map<uint32_t, uint32_t> mDoors;         // The object of each marker
+			std::map<uint32_t, uint32_t> mObjects;       // The object of each marker
+			std::map<uint32_t, std::string> mDeathEvents; // Of the objects that have one, by marker
 			std::vector<Horde> mHordes;                  // Those going on
 			std::optional<BossFight> mBossFight;         // While the boss lives
 			bool mIsBossDead = false;

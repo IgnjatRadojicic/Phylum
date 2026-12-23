@@ -19,6 +19,11 @@ namespace Game {
 		}
 		size_t loaded = 0;
 		sol::protected_function require = mState["require"];
+		// nLevelObject, which the listeners name. No other script asks for it.
+		if (const sol::protected_function_result result = require("Lua!0xE5FF67D3.lua"); !result.valid()) {
+			const sol::error error = result;
+			std::cout << error.what() << std::endl;
+		}
 		for (const auto& script : ScriptSource::List(path)) {
 			const sol::protected_function_result result = require(folder + "!" + script.filename().string());
 			if (!result.valid()) {
@@ -35,7 +40,7 @@ namespace Game {
 		return Find(name).valid();
 	}
 
-	bool LevelScripts::Run(const std::string& name, uint32_t trigger, uint32_t hero) {
+	bool LevelScripts::Run(const std::string& name, uint32_t marker, uint32_t object) {
 		const auto script = Find(name);
 		if (!script.valid()) {
 			if (!name.empty()) {
@@ -43,7 +48,7 @@ namespace Game {
 			}
 			return false;
 		}
-		const sol::protected_function_result result = script(trigger, hero);
+		const sol::protected_function_result result = script(marker, object);
 		if (!result.valid()) {
 			const sol::error error = result;
 			mReport("ERROR level script " + name + ": " + error.what());

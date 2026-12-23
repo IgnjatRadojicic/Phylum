@@ -112,6 +112,7 @@ namespace Game {
 		if (const auto listeners = components.child("eventListenerDef")) {
 			mEventListeners = EventListenerData::ReadAll(listeners);
 		}
+		mDeathEvent = components.child("combatant").child("deathEvent").text().as_string();
 		if (const auto interactable = components.child("interactable")) {
 			mInteractableData = std::make_unique<MarkerInteractableData>();
 			mInteractableData->Read(interactable);
@@ -132,6 +133,10 @@ namespace Game {
 
 	const std::vector<EventListenerData>& Marker::GetEventListeners() const {
 		return mEventListeners;
+	}
+
+	const std::string& Marker::GetDeathEvent() const {
+		return mDeathEvent;
 	}
 
 	const std::unique_ptr<MarkerInteractableData>& Marker::GetInteractableData() const {
