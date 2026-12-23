@@ -1961,12 +1961,10 @@ namespace Game {
 
 			auto& objectManager = mGame.GetObjectManager();
 			if (const auto object = LuaGetObject(objectManager, objectValue)) {
-				const auto wait = seconds.value_or(0.f);
-				const auto end = wait > 0 ? utils::get_milliseconds() + static_cast<uint64_t>(wait * 1000.f) : 0;
-				thread->set_resume_condition([&objectManager, objectId = object->GetId(), value, end](lua_State* L, sol::variadic_results& results) {
+				object->SetDeathTimer(seconds.value_or(0.f));
+				thread->set_resume_condition([&objectManager, objectId = object->GetId(), value](lua_State* L, sol::variadic_results& results) {
 					const auto object = objectManager.Get(objectId);
-					return !object || object->IsCorpseFadingAway() || object->GetHealth() > value
-						|| (end > 0 && utils::get_milliseconds() >= end);
+					return !object || object->IsCorpseFadingAway() || object->GetHealth() > value || object->IsDeathTimerOver();
 				});
 			}
 
@@ -2574,6 +2572,7 @@ namespace Game {
 		object["GetHitDirection"] = &LuaFunction::Object::GetHitDirection;
 		object["IsCorpseFadingAway"] = &Object::IsCorpseFadingAway;
 		object["SetCorpseFadingAway"] = &Object::SetCorpseFadingAway;
+		object["SetDeathTimer"] = &Object::SetDeathTimer;
 
 		object["GetMana"] = &Object::GetMana;
 		object["GetMaxMana"] = &Object::GetMaxMana;

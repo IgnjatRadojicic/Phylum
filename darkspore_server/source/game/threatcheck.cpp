@@ -36,11 +36,14 @@ namespace {
 				CheckDelegate(5000);
 				CheckForgetsTheDead(6000);
 				CheckStunned(7000);
+				CheckRepaired("minion-repaired-twice", 8000, "ZelemBasicRepair.Noun", 2, true);
+				CheckRepaired("special-repaired-twice", 9000, mobNoun, 2, false);
+				CheckRepaired("special-repaired-past-six", 10000, mobNoun, 7, true);
 			}
 
 		private:
-			Game::ObjectPtr Spawn(uint8_t team, float x) {
-				auto object = mGame.GetObjectManager().Create(utils::hash_id(mobNoun));
+			Game::ObjectPtr Spawn(uint8_t team, float x, const char* noun = mobNoun) {
+				auto object = mGame.GetObjectManager().Create(utils::hash_id(noun));
 				constexpr float health = 100000;
 				object->SetAttributeValue(Game::AttributeType::MaxHealth, health);
 				object->SetHealth(health);
@@ -148,6 +151,20 @@ namespace {
 				mGame.GetModifiers().EndAll(mob->GetId());
 				Wait(oneThought);
 				expectCast("goes-on-after-the-stun", true);
+			}
+
+			// What a repair robot leaves on a fallen one brings it back to life: a minion with the second
+			// repair, another kind only once six are not enough.
+			void CheckRepaired(const char* name, float x, const char* noun, int repairs, bool getsUp) {
+				const auto fallen = Spawn(mobTeam, x, noun);
+				fallen->SetHealth(0);
+				mGame.OnObjectDeath(fallen);
+				Wait(oneThought);
+				for (int i = 0; i < repairs; ++i) {
+					mGame.GetModifiers().RequestByGuid(utils::hash_id("BeingRepairedModifier"), fallen->GetId(), {});
+					Wait(oneThought);
+				}
+				mReport << "THREAT " << name << (fallen->IsDead() == getsUp ? " wrong" : " good") << " health=" << fallen->GetHealth() << std::endl;
 			}
 
 		private:

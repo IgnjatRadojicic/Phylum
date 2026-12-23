@@ -820,6 +820,7 @@ namespace {
 		nGameObject.GetHitDirection = forward("GetHitDirection", 0)
 		nGameObject.IsCorpseFadingAway = forward("IsCorpseFadingAway", false)
 		nGameObject.SetCorpseFadingAway = forward("SetCorpseFadingAway")
+		nGameObject.SetDeathTimer = forward("SetDeathTimer")
 		nGameObject.SetTargetID = forward("SetTargetId")
 
 		-- The client keeps one flag for it and reads the value as Lua truth.
@@ -1352,10 +1353,12 @@ namespace {
 			ModifierEngine.SetStackCount(instanceOf(nil), count)
 		end
 
+		-- Whether there was room for one more (0xa67730).
 		function nModifier.IncrementStackCount()
 			local id = instanceOf(nil)
-			ModifierEngine.SetStackCount(id, ModifierEngine.GetStackCount(id) + 1)
-			return ModifierEngine.GetStackCount(id)
+			local before = ModifierEngine.GetStackCount(id)
+			ModifierEngine.SetStackCount(id, before + 1)
+			return ModifierEngine.GetStackCount(id) > before
 		end
 
 		function nModifier.ResetDuration()

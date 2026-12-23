@@ -77,6 +77,7 @@ namespace Game {
 		private:
 			CorpseState mCorpseState = CorpseState::Alive;
 			bool mIsFadingAway = false; // Not sent
+			uint64_t mDeathTimerEnd { 0 }; // When a corpse goes, 0 for never
 			HitDescription mLastHit;    // Not sent
 
 			float mHitPoints = 0;
@@ -647,6 +648,9 @@ namespace Game {
 			// Its corpse is going, so it can no longer be brought back (scripts set it).
 			bool IsCorpseFadingAway() const;
 			void SetCorpseFadingAway();
+			// How long the corpse still lies there (0x9d9030); a repair starts it again. 0 is for ever.
+			void SetDeathTimer(float seconds);
+			bool IsDeathTimerOver() const;
 
 			void OnResurrect();
 

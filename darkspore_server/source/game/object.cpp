@@ -2184,6 +2184,16 @@ if (health <= 0) {
 		}
 	}
 
+	void Object::SetDeathTimer(float seconds) {
+		if (HasCombatantData()) {
+			mCombatantData->mDeathTimerEnd = seconds > 0 ? utils::get_milliseconds() + static_cast<uint64_t>(seconds * 1000.f) : 0;
+		}
+	}
+
+	bool Object::IsDeathTimerOver() const {
+		return HasCombatantData() && mCombatantData->mDeathTimerEnd > 0 && utils::get_milliseconds() >= mCombatantData->mDeathTimerEnd;
+	}
+
 	void Object::OnResurrect() {
 		// Set corpse state to "Not dead"
 		if (HasCombatantData()) {
