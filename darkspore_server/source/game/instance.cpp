@@ -529,8 +529,12 @@ namespace Game {
 				mServer->SendObjectiveUpdate(client, i, 0);
 			}
 
-			// Create all existing objects
-			for (const auto& object : mObjectManager->GetActiveObjects()) {
+			// Create all existing objects, oldest first. From a copy: creating one starts its passive, which
+			// may spawn more (a drone), and those are sent on their own.
+			const auto& active = mObjectManager->GetActiveObjects();
+			std::vector<ObjectPtr> existing(active.begin(), active.end());
+			std::ranges::sort(existing, {}, &Object::GetId);
+			for (const auto& object : existing) {
 				// Create object in client
 				SendObjectCreate(object);
 				if (mLua) {
