@@ -3,6 +3,7 @@
 #include "types.h"
 #include "utils/functions.h"
 
+#include <cstring>
 #include <numbers>
 
 // Campaign level order
@@ -56,6 +57,8 @@ namespace RakNet {
 			printf("ReallocateStream: not full bytes");
 		}
 		stream.AddBitsAndReallocate(sizeInBits);
+		// Whatever is not written would go out as what lay in memory.
+		std::memset(stream.GetData() + BITS_TO_BYTES(writeOffset), 0, BITS_TO_BYTES(sizeInBits));
 		return writeOffset;
 	}
 
@@ -1046,41 +1049,26 @@ namespace RakNet {
 
 		auto writeOffset = ReallocateStream(stream, size);
 
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x00));
+		Write<uint8_t>(stream, playerIndex);
 
 		Write<uint32_t>(stream, kills);
 		Write<uint32_t>(stream, unk);
 
-		Write<float>(stream, damageDealt);
-		Write<float>(stream, damageTaken);
-		Write<float>(stream, healingDone);
-		Write<float>(stream, healingReceived);
-
-		Write<uint8_t>(stream, playerIndex);
+		// The results page prints them as they come, with every digit.
+		for (const float amount : { damageDealt, damageTaken, healingDone, healingReceived }) {
+			Write<float>(stream, std::round(amount));
+		}
 
 		stream.SetWriteOffset(writeOffset + size);
 	}
 
 	// ChainVoteData
-	ChainVoteData::ChainVoteData() {
-		// 1-1
-		mEnemyNouns[0] = utils::hash_id("VerdanthBasicMelee.Noun");
-		mEnemyNouns[1] = utils::hash_id("ZelemBasicHybrid.Noun");
-		mEnemyNouns[2] = utils::hash_id("ZelemBasicPackMelee.Noun");
-		mEnemyNouns[3] = utils::hash_id("ZelemBasicRangedHoming.Noun");
-		mEnemyNouns[4] = utils::hash_id("ZelemBasicFlyingMelee.Noun");
-		mEnemyNouns[5] = utils::hash_id("NomadSnipe.Noun");
-
-		mLevelNouns[0] = utils::hash_id("ZelemBoss.Noun");
-		mLevelNouns[1] = utils::hash_id("NomadSpacetimeAgent.Noun");
-	}
-
 	float ChainVoteData::GetTimeRemaining() const {
 		return mTimeRemaining;
 	}
 
-	void ChainVoteData::SetTimeRemaining(float milliseconds) {
-		mTimeRemaining = milliseconds;
+	void ChainVoteData::SetTimeRemaining(float seconds) {
+		mTimeRemaining = seconds;
 	}
 
 	std::string ChainVoteData::GetDifficultyName() const {
@@ -1116,11 +1104,13 @@ namespace RakNet {
 		return mLevelIndex;
 	}
 
-	void ChainVoteData::SetLevelByIndex(uint32_t index) {
-		if (index < levelNames.size()) {
-			mLevelIndex = index;
-			mLevel = utils::hash_id(GetName().data() + std::string(".Level"));
+	bool ChainVoteData::SetLevelByIndex(uint32_t index) {
+		if (index >= levelNames.size()) {
+			return false;
 		}
+		mLevelIndex = index;
+		mLevel = utils::hash_id(GetName().data() + std::string(".Level"));
+		return true;
 	}
 
 	void ChainVoteData::SetLevelInstance(uint32_t index) {
@@ -1172,190 +1162,71 @@ namespace RakNet {
 		}
 	}
 
+	void ChainVoteData::SetLeaderNoun(uint32_t noun) {
+		mLeaderNoun = noun;
+	}
+
+	const std::optional<MissionResult>& ChainVoteData::GetResult() const {
+		return mResult;
+	}
+
+	void ChainVoteData::SetResult(const MissionResult& result) {
+		mResult = result;
+	}
+
 	void ChainVoteData::WriteTo(RakNet::BitStream& stream) const {
-		// This data is set directly into the state machine?
-
-		/*
-			0x00 - 0x13 = memcpy'd in client ()
-			0x4D - 0x8E = memcpy'd in client (Maybe DifficultyTuning)
-		*/
-
-		/*
-			Player progress
-				6500 = start mission
-				6800 = on chainvote data sent?
-		*/
-
+		// The client keeps it as it is (Darkspore.exe 0x449090). The places of the results are Darkspin's
+		// reading, checked against what the client does with them (0x43e9a0, 0x448f70).
 		constexpr auto size = bytes_to_bits(0x151);
+		const auto writeOffset = ReallocateStream(stream, size);
+		const auto seek = [&](uint32_t offset) { stream.SetWriteOffset(writeOffset + bytes_to_bits(offset)); };
 
-		uint32_t minorDifficulty;
-		uint32_t majorDifficulty;
-		if (mLevelIndex > 0) {
-			minorDifficulty = GetMinorDifficulty();
-			majorDifficulty = GetMajorDifficulty();
-		} else {
-			minorDifficulty = 0;
-			majorDifficulty = 0;
-		}
-
-		auto writeOffset = ReallocateStream(stream, size);
-
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x00));
-		if (mCompletedLevel) {
-			// this is different somehow.
-			Write<uint32_t>(stream, minorDifficulty);
-			Write<uint32_t>(stream, majorDifficulty);
-			Write<float>(stream, 15 * 60 * 1000.f); // time completed?
-			Write<float>(stream, 30 * 60 * 1000.f); // time remaining?
-		} else {
-			Write<uint32_t>(stream, mLevel);
-			Write<uint32_t>(stream, mLevelIndex);
-			Write<uint32_t>(stream, mStarLevel);
-			Write<float>(stream, 30 * 60 * 1000.f); // time remaining?
-		}
-
-		// progression (max 5?)
+		seek(0x00);
+		Write<uint32_t>(stream, mLevel);
+		Write<uint32_t>(stream, mLevelIndex);
+		Write<uint32_t>(stream, mStarLevel);
+		Write<float>(stream, mTimeRemaining);
 		Write<uint8_t>(stream, mProgression);
 
-		// enemy data
+		// Loaded ahead for the pictures: the six enemies and the leader.
 		for (const auto enemy : mEnemyNouns) {
 			Write<uint32_t>(stream, enemy);
 		}
+		Write<uint32_t>(stream, mLeaderNoun);
 
-		// TODO: understand this. (same function tests these as the enemy nouns)
-		for (const auto data : mLevelNouns) {
-			Write<uint32_t>(stream, data);
-		}
-		
-		if (mCompletedLevel) {
-			Write<uint32_t>(stream, 4); // 1
-			Write<uint32_t>(stream, 3); // 2
-		}
+		if (!mResult) {
+			// The first planet's film and the ship's voice.
+			seek(0x3D);
+			Write<uint32_t>(stream, utils::hash_id("fmv_02_zelems.vp6"));
+			Write<uint32_t>(stream, utils::hash_id("fmv_02_zelems.vp6"));
+			Write<uint32_t>(stream, utils::hash_id("vo_ship_flow_reinfect_zelems"));
 
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x39));
-		Write<uint32_t>(stream, 0); // party value?, used in sub_5313B0
-		Write<uint32_t>(stream, utils::hash_id("fmv_02_zelems.vp6")); // some value
-		Write<uint32_t>(stream, utils::hash_id("fmv_02_zelems.vp6")); // some value
-
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x45));
-		Write<uint32_t>(stream, utils::hash_id("vo_ship_flow_reinfect_zelems")); // voiceover clip
-		Write<uint32_t>(stream, 0); // tests against "mCompletedLevel" for something, but this is not a boolean.
-
-		if (mCompletedLevel) {
-			stream.SetWriteOffset(writeOffset + bytes_to_bits(0x4D));
-			Write<uint32_t>(stream, 0);
-			Write<uint32_t>(stream, mLevelIndex);
-
-			// DNA
-			for (int i = 0; i < 4; ++i) {
-				Write<uint32_t>(stream, 30 + i * 30);
-			}
-
-			// ?
-			for (int i = 0; i < 4; ++i) {
-				Write<uint32_t>(stream, 40 + i * 40);
-			}
-#if 0
-			stream.SetWriteOffset(writeOffset + bytes_to_bits(0x76));
-			for (const auto& data : mChainSummary) {
-				data.WriteTo(stream);
-			}
-#else
-			for (int i = 0; i < 4; ++i) {
-				stream.SetWriteOffset(writeOffset + bytes_to_bits((i * 0x19) + 0x76));
-				Write<uint32_t>(stream, 10 + i * 10); // pve kills
-				Write<uint32_t>(stream, 5); // unknown
-
-				Write<float>(stream, 15); // damage dealt
-				Write<float>(stream, 10); // damage taken
-
-				Write<float>(stream, 25); // healing done
-				Write<float>(stream, 5); // healing received
-
-				Write<uint8_t>(stream, i);
-			}
-#endif
+			seek(0xE9);
+			Write<uint32_t>(stream, mLevel);
+			stream.SetWriteOffset(writeOffset + size);
+			return;
 		}
 
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0xD9));
-		Write<uint32_t>(stream, 0); // overrides party value
-		Write<uint32_t>(stream, utils::hash_id("fmv_03_nocturna.vp6")); // ignored?
-		Write<uint32_t>(stream, utils::hash_id("fmv_03_nocturna.vp6")); // ignored?
+		// How many planets the ship may fly on for. 0 offers the reward alone, as going on to the next
+		// planet is not done yet.
+		seek(0x49);
+		Write<uint32_t>(stream, 0);
 
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0xE9));
-		Write<uint32_t>(stream, mLevel); // some hash, finds text in labsplanet.locale
+		seek(0x51);
+		Write<uint32_t>(stream, mResult->levelIndex);
 
-		/*
-		auto writeDebugData = [](auto& stream, size_t length) {
-			constexpr std::array<uint8_t, 8> bytes { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF };
-			constexpr size_t bytesMask = bytes.size() - 1;
-			for (size_t i = 0; i < length; ++i) {
-				Write<uint8_t>(stream, bytes[i & bytesMask]);
-			}
-		};
-		writeDebugData(stream, 0x68);
-		*/
-
-		// Previous planet stuff
-		if (mCompletedLevel) {
-#if 0
-			stream.SetWriteOffset(writeOffset + bytes_to_bits(0xEE));
-			for (const auto& data : mPlanetData) {
-				data.WriteTo(stream);
-			}
-#else
-			for (int i = 0; i < 4; ++i) {
-				stream.SetWriteOffset(writeOffset + bytes_to_bits((i * 0x19) + 0xEE));
-				Write<uint32_t>(stream, 10 + i * 10); // pve kills
-				Write<uint32_t>(stream, 5); // unknown
-
-				Write<float>(stream, 125); // damage dealt
-				Write<float>(stream, 1231); // damage taken
-
-				Write<float>(stream, 515151); // healing done
-				Write<float>(stream, 23123); // healing received
-
-				Write<uint8_t>(stream, i);
-			}
-#endif
+		// All planets so far, and after the film between planets, this one.
+		seek(0x75);
+		for (const auto& player : mResult->players) {
+			player.WriteTo(stream);
 		}
-
-		Write<uint32_t>(stream, 10);
-		Write<uint32_t>(stream, 20);
-		Write<uint32_t>(stream, 30);
-		Write<uint32_t>(stream, 40);
-		Write<uint32_t>(stream, 50);
-		Write<uint32_t>(stream, 60);
+		seek(0xE5);
+		Write<uint32_t>(stream, mResult->seconds);
+		Write<uint32_t>(stream, mResult->level);
+		for (const auto& player : mResult->players) {
+			player.WriteTo(stream);
+		}
 
 		stream.SetWriteOffset(writeOffset + size);
-	}
-
-	// Objective
-	void Objective::WriteTo(RakNet::BitStream& stream) const {
-		constexpr size_t maxDescriptionLength = 0x30;
-		constexpr size_t objectiveSize = sizeof(uint32_t) + sizeof(uint32_t) + maxDescriptionLength;
-
-		const auto writeOffset = ReallocateStream(stream, objectiveSize);
-
-		stream.SetWriteOffset(writeOffset);
-		Write<uint32_t>(stream, id);
-		Write<uint32_t>(stream, value);
-
-		auto writeDebugData = [](auto& stream, size_t length) {
-			constexpr std::array<uint8_t, 8> bytes { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF };
-			constexpr size_t bytesMask = bytes.size() - 1;
-			for (size_t i = 0; i < length; ++i) {
-				Write<uint8_t>(stream, bytes[i & bytesMask]);
-			}
-		};
-		writeDebugData(stream, 0x40);
-		/*
-		size_t length = std::min<size_t>(maxDescriptionLength, description.length());
-		size_t padding = maxDescriptionLength - length;
-
-		for (size_t i = 0; i < length; ++i) { Write<char>(stream, description[i]); }
-		for (size_t i = 0; i < padding; ++i) { Write<char>(stream, 0x00); }
-		*/
-		stream.SetWriteOffset(writeOffset + objectiveSize);
 	}
 }

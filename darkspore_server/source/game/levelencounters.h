@@ -33,6 +33,7 @@ namespace Game {
 			void Update();
 
 			bool IsHordeActive() const;
+			bool IsBossDead() const { return mIsBossDead; }
 
 		private:
 			struct PlacedTrigger {
@@ -77,6 +78,7 @@ namespace Game {
 			std::map<uint32_t, uint32_t> mDoors;         // The object of each marker
 			std::vector<Horde> mHordes;                  // Those going on
 			std::optional<BossFight> mBossFight;         // While the boss lives
+			bool mIsBossDead = false;
 	};
 }
 

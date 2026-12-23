@@ -12,6 +12,7 @@
 #include <BitStream.h>
 #include <vector>
 #include <array>
+#include <optional>
 #include <tuple>
 #include <bitset>
 
@@ -150,15 +151,6 @@ namespace RakNet {
 	};
 
 	// ObjectiveMedal
-	enum class ObjectiveMedal {
-		InProgress = 0,
-		Failed,
-		Bronze,
-		Silver,
-		Gold,
-		Unknown
-	};
-
 	//
 	template<typename T>
 	std::enable_if_t<std::is_integral_v<T>, T> bswap(T t) {
@@ -734,8 +726,8 @@ namespace RakNet {
 
 	// PlanetData
 	struct PlanetData {
-		uint32_t kills;
-		uint32_t unk;
+		uint32_t kills = 0;
+		uint32_t unk = 0;
 
 		float damageDealt { 0.f };
 		float damageTaken { 0.f };
@@ -747,13 +739,20 @@ namespace RakNet {
 		void WriteTo(BitStream& stream) const;
 	};
 
+	// What a finished level leaves for the results screen.
+	struct MissionResult {
+		uint32_t level = 0; // The hash of its file
+		uint32_t levelIndex = 0;
+		uint32_t seconds = 0;
+		std::array<PlanetData, 4> players {};
+	};
+
 	// ChainVoteData
+	// The planet on offer, and the one before it once that is finished.
 	class ChainVoteData {
 		public:
-			ChainVoteData();
-
 			float GetTimeRemaining() const;
-			void SetTimeRemaining(float milliseconds);
+			void SetTimeRemaining(float seconds);
 
 			std::string GetDifficultyName() const;
 			std::string_view GetName() const;
@@ -765,7 +764,8 @@ namespace RakNet {
 			void SetProgression(uint8_t progression);
 
 			uint32_t GetLevelIndex() const;
-			void SetLevelByIndex(uint32_t index);
+			// False when there is no such level.
+			bool SetLevelByIndex(uint32_t index);
 			void SetLevelInstance(uint32_t index);
 
 			// What both sides choose the level's marker sets with (Game::LevelLayout).
@@ -783,15 +783,18 @@ namespace RakNet {
 
 			uint32_t GetEnemyNoun(uint32_t index) const;
 			void SetEnemyNoun(uint32_t noun, uint32_t index);
+			void SetLeaderNoun(uint32_t noun);
+
+			const std::optional<MissionResult>& GetResult() const;
+			void SetResult(const MissionResult& result);
 
 			void WriteTo(RakNet::BitStream& stream) const;
 
 		private:
-			std::array<PlanetData, 4> mPlanetData;
-			std::array<PlanetData, 4> mChainSummary;
+			std::array<uint32_t, 6> mEnemyNouns {};
+			uint32_t mLeaderNoun = 0;
 
-			std::array<uint32_t, 6> mEnemyNouns;
-			std::array<uint32_t, 2> mLevelNouns;
+			std::optional<MissionResult> mResult;
 
 			float mTimeRemaining = 0.f;
 
@@ -813,18 +816,6 @@ namespace RakNet {
 
 		uint32_t state;
 		Blaze::GameType type;
-	};
-
-	// Objective
-	struct Objective {
-		std::string description;
-
-		uint32_t id = 0;
-		uint32_t value = 0;
-
-		ObjectiveMedal medal = ObjectiveMedal::InProgress;
-
-		void WriteTo(RakNet::BitStream& stream) const;
 	};
 
 	// ActionCommand

@@ -27,6 +27,18 @@ namespace Game {
 		}
 	};
 
+	// The file a level names for its goals (Default.LevelObjectives).
+	std::vector<std::string> ReadObjectives(const std::string& name) {
+		std::vector<std::string> objectives;
+		pugi::xml_document document;
+		if (!name.empty() && document.load_file(GameFile::Find("data/serverdata/levelobjectives/" + name + ".xml").c_str())) {
+			for (const auto& entry : document.child("levelobjectives").child("objective").children("entry")) {
+				objectives.push_back(utils::xml_get_text_node(entry, "name"));
+			}
+		}
+		return objectives;
+	}
+
 	const auto read_vec3 = [](pugi::xml_node node) {
 		glm::vec3 data;
 		data.x = utils::xml_get_text_node<float>(node, "x");
@@ -329,6 +341,8 @@ namespace Game {
 
 			mPrimaryType = utils::xml_get_text_node<uint32_t>(node, "primaryType");
 			mSecondaryType = utils::xml_get_text_node<uint32_t>(node, "secondaryType");
+
+			mObjectives = ReadObjectives(utils::xml_get_text_node(node, "levelObjectives"));
 
 			const auto planetConfigName = utils::xml_get_text_node(node, "planetConfig");
 			if (!planetConfigName.empty()) {

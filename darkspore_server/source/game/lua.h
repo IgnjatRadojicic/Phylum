@@ -5,6 +5,9 @@
 // Include
 #include "abilitycost.h"
 #include "attributes.h"
+#include "cashoutrules.h"
+#include "objectives.h"
+#include "objectivescripts.h"
 #include "runningcasts.h"
 #include "scriptgaps.h"
 
@@ -227,6 +230,10 @@ namespace Game {
 
 			// The AI's conditions, which scripts register through nCondition.
 			ConditionRegistry& GetConditions();
+			const ObjectiveScripts& GetObjectiveScripts() const;
+
+			// What the game's LootRules.lua gives for these medals.
+			CashOutOdds GetCashOutOdds(uint32_t planets, uint32_t world, const MedalCount& medals, bool hasDailyBonus);
 
 			void RegisterGameScriptApi();
 			void SetGapLogPath(const std::string& path);
@@ -300,6 +307,7 @@ namespace Game {
 			void PreloadLibraries();
 			void PreloadConditions();
 			void PreloadBehaviors();
+			void PreloadObjectives();
 			void PreloadModifiers();
 
 			void RegisterEnums();
@@ -314,7 +322,6 @@ namespace Game {
 			void RegisterAttributes();
 			void RegisterObject();
 			void RegisterAbility();
-			void RegisterObjective();
 
 		private:
 			Instance& mGame;
@@ -330,6 +337,7 @@ namespace Game {
 			std::unordered_map<uint32_t, AbilityPtr> mAbilities;
 			std::unordered_map<uint32_t, sol::table> mPrivateTables;
 			std::unique_ptr<ConditionRegistry> mConditions;
+			ObjectiveScripts mObjectiveScripts;
 
 			std::unordered_set<LuaThread*> mYieldedThreads;
 			std::unordered_map<uint64_t, LuaThread*> mTrackedThreads;
@@ -430,32 +438,6 @@ namespace Game {
 			sol::function mActivateFn;
 			sol::function mDeactivateFn;
 			sol::function mTickFn;
-	};
-
-	// Objective
-	class Objective : public Coroutine {
-		public:
-			Objective(Lua& lua, sol::table&& self);
-
-			template<typename... Args>
-			auto Init(Args&&... args) const {
-				return Call<void>(mInitFn, std::forward<Args>(args)...);
-			}
-
-			template<typename... Args>
-			auto HandleEvent(Args&&... args) const {
-				return Call<void>(mHandleEventFn, std::forward<Args>(args)...);
-			}
-
-			template<typename... Args>
-			auto Status(Args&&... args) const {
-				return Call<uint32_t>(mStatusFn, std::forward<Args>(args)...);
-			}
-
-		private:
-			sol::function mInitFn;
-			sol::function mHandleEventFn;
-			sol::function mStatusFn;
 	};
 }
 

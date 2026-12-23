@@ -424,7 +424,10 @@ namespace {
 				tables[name] = tables[name] or {}
 				return tables[name]
 			end
-			owner.privateTable = owner.privateTable or {}
+			-- An objective asks whether it has one yet, and starts counting when it has not.
+			if not owner.objectiveId then
+				owner.privateTable = owner.privateTable or {}
+			end
 			return owner.privateTable
 		end
 
@@ -972,6 +975,22 @@ namespace {
 			return 0, 0, 0
 		end
 
+		function nGameObject.GetMarkerID(id)
+			local object = get(id)
+			return object and object:GetMarkerId() or 0
+		end
+
+		function nGameObject.DropObject(noun, sourceId)
+			Game.DropObject(noun, sourceId)
+		end
+
+		function nGameObject.UndeployPlayerObject(id)
+			local object = get(id)
+			if object then
+				object:SetVisible(false)
+			end
+		end
+
 		function nGameObject.GetNPCType(id)
 			local object = get(id)
 			return object and object:GetNpcType() or 0
@@ -1057,19 +1076,6 @@ namespace {
 		end
 
 		nPlayer = nPlayer or {}
-		-- What scripts tell the level's objectives. Nobody listens yet (Stage 3), so sending only leaves a trace.
-		nObjective = nObjective or {}
-		function nObjective.CreateObjectiveEvent(type)
-			return { type = type, guids = {} }
-		end
-		function nObjective.SetObjectiveEventGUIDData(event, index, id)
-			event.guids[index] = id
-		end
-		function nObjective.SendObjectiveEvent(event)
-			ScriptTrace("OBJECTIVE event=" .. tostring(event.type) .. " object=" .. tostring(event.guids[0]))
-		end
-		function nObjective.DestroyObjectiveEvent() end
-
 		function nPlayer.PickUpResurrectOrb(orbId)
 			Game.PickUpResurrectOrb(orbId)
 		end
@@ -1081,6 +1087,43 @@ namespace {
 
 		function nObjectManager.IsValidObject(id)
 			return get(id) ~= nil
+		end
+	)lua";
+
+	// What the level's objectives count (Objectives), and what other scripts tell them.
+	constexpr const char* objectiveApi = R"lua(
+		local contexts = {}
+
+		-- Runs a function as the objective, so it finds that one's private data.
+		function nObjective.CallFunctionInContext(objectiveId, callback, ...)
+			local previous = CastContext.Get()
+			contexts[objectiveId] = contexts[objectiveId] or { objectiveId = objectiveId }
+			CastContext.Set(contexts[objectiveId])
+			local ok, result = pcall(callback, ...)
+			CastContext.Set(previous)
+			if not ok then
+				error(result, 0)
+			end
+			return result
+		end
+
+		function nObjective.SetObjectiveIntData(player, index, value, sendUpdate, showNotification)
+			nObjective.SetObjectiveIntDataFromSPID(CastContext.Get().objectiveId, player, index, value, sendUpdate, showNotification)
+		end
+
+		function nObjective.CreateObjectiveEvent(type)
+			return { type = type, data = {} }
+		end
+
+		function nObjective.DestroyObjectiveEvent() end
+
+		for _, kind in ipairs({ "Int", "Float", "GUID" }) do
+			nObjective["SetObjectiveEvent" .. kind .. "Data"] = function(event, slot, value)
+				event.data[slot] = value
+			end
+			nObjective["GetObjectiveEvent" .. kind .. "Data"] = function(event, slot)
+				return event.data[slot] or 0
+			end
 		end
 	)lua";
 
@@ -2096,7 +2139,32 @@ namespace Game {
 			return agent.get_type() == sol::type::number ? agent.as<uint32_t>() : 0;
 		};
 
-		mState.create_named_table("nGameDirector")["IsHordeActive"] = [this] { return GetGame().IsHordeActive(); };
+		sol::table director = mState.create_named_table("nGameDirector");
+		director["IsHordeActive"] = [this] { return GetGame().IsHordeActive(); };
+		director["GetKillPercent"] = [this] { return GetGame().GetEnemySpawner().GetKillShare(); };
+
+
+		sol::table objective = mState.create_named_table("nObjective");
+		objective["RegisterObjective"] = [this](const std::string& name, sol::table definition) {
+			mObjectiveScripts.Register(name, std::move(definition));
+		};
+		mState["nObjectManager"]["GetNumInteractableObjects"] = [this](sol::optional<uint32_t> ability) {
+			return GetGame().GetObjectManager().CountInteractables(ability ? std::optional(*ability) : std::nullopt);
+		};
+		objective["GetRegisteredDestructibles"] = [this] { return GetGame().GetObjectManager().CountOfType(NpcType::Destructible); };
+		objective["SetObjectiveIntDataFromSPID"] = [this](uint32_t id, uint8_t player, uint32_t index, double value,
+			sol::optional<bool> sendUpdate, sol::optional<bool> showNotification) {
+			// Single precision, like the game's Lua: 0.95 * 100 is 95 there, and 94.99 in double.
+			GetGame().GetObjectives().SetNumber(id, player, index, static_cast<uint32_t>(static_cast<float>(value)), sendUpdate.value_or(false), showNotification.value_or(false));
+		};
+		objective["SendObjectiveEvent"] = [this](sol::table event) {
+			ObjectiveEvent sent { static_cast<ObjectiveEventType>(event.get<uint32_t>("type")) };
+			const sol::table data = event["data"];
+			for (size_t slot = 0; slot < sent.data.size(); ++slot) {
+				sent.data[slot] = data.get_or(slot, 0.0);
+			}
+			GetGame().GetObjectives().Send(sent);
+		};
 
 		sol::table simulator = mState.create_named_table("nGameSimulator");
 		simulator["GetGameTime"] = [this]() {
@@ -2254,6 +2322,7 @@ namespace Game {
 		LoadBuffer(castApi);
 		LoadBuffer(objectApi);
 		LoadBuffer(modifierApi);
+		LoadBuffer(objectiveApi);
 		LoadBuffer(vectorApi);
 		LoadBuffer(watchApi);
 	}

@@ -42,31 +42,6 @@
 
 // Game
 namespace Game {
-	// CashOutData
-	void CashOutData::WriteTo(RakNet::BitStream& stream) const {
-		using RakNet::bytes_to_bits;
-		using RakNet::ReallocateStream;
-
-		constexpr auto size = bytes_to_bits(0x2C8);
-
-		auto writeOffset = ReallocateStream(stream, size);
-
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x00));
-		Write(stream, mPlanetsCompleted);
-		Write(stream, mDna);
-
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x34));
-		for (const auto medalCount : mGoldMedals) { Write(stream, medalCount); }
-		for (const auto medalCount : mSilverMedals) { Write(stream, medalCount); }
-		for (const auto medalCount : mBronzeMedals) { Write(stream, medalCount); }
-
-		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x64));
-		for (const auto chance : mUniqueChances) { Write(stream, chance); }
-		for (const auto chance : mRareChances) { Write(stream, chance); }
-
-		stream.SetWriteOffset(writeOffset + size);
-	}
-
 	// Instance
 	InstancePtr Instance::Create(uint32_t id) {
 		return InstancePtr(new Instance(id));
@@ -75,24 +50,10 @@ namespace Game {
 	Instance::Instance(uint32_t id) : 
 		mEnemySpawner(std::make_unique<EnemySpawner>(*this)),
 		mEncounters(std::make_unique<LevelEncounters>(*this, *mEnemySpawner)),
-		mOrbDrops(std::make_unique<OrbDrops>(*this)) {
+		mOrbDrops(std::make_unique<OrbDrops>(*this)),
+		mObjectives([this](const ObjectiveUpdate& update) { SendObjectiveUpdate(update); }),
+		mMissionEnd(std::make_unique<MissionEnd>(*this)) {
 		mData.id = id;
-
-		constexpr std::array<std::string_view, 5> objectiveTypes {
-			"FinishLevelQuickly",
-			"DoDamageOften",
-			"TouchAllObelisks",
-			"DefeatAllMonsters",
-			"HugeDamage"
-		};
-
-		for (const auto& objectiveName : objectiveTypes) {
-			decltype(auto) objective = mObjectives.emplace_back();
-			objective.id = utils::hash_id(objectiveName);
-			objective.value = 1;
-			objective.medal = RakNet::ObjectiveMedal::Gold;
-			objective.description = "Do some stuff bruh";
-		}
 	}
 
 	Instance::~Instance() {
@@ -170,12 +131,7 @@ namespace Game {
 			mNavigation.Load(levelName);
 
 			mEnemySpawner->Load(mLevel, mChainData.GetLevelIndex(), !mChainData.IsCompleted(), mChainData.GetLayoutSeed());
-			const auto& roster = mEnemySpawner->GetRoster();
-			const auto nounAt = [](const std::vector<EnemyKind>& kinds, size_t index) { return index < kinds.size() ? kinds[index].noun : 0; };
-			for (uint32_t i = 0; i < 3; ++i) {
-				mChainData.SetEnemyNoun(nounAt(roster.GetMinions(EnemyRoster::Section::Any), i), i);
-				mChainData.SetEnemyNoun(nounAt(roster.GetSpecials(EnemyRoster::Section::Any), i), i + 3);
-			}
+			mEnemySpawner->Describe(mChainData);
 
 			Markerset markerset;
 			if (mLevel.GetMarkerset(levelName + "_design.Markerset", markerset)) {
@@ -292,8 +248,29 @@ namespace Game {
 		mRecentDamage.Record(hit.victim, hit.amount, mGameTime);
 		AngerVictim(hit.victim, hit.attacker, hit.amount);
 		ShowHitReaction(hit);
+		if (const auto victim = mObjectManager->Get(hit.victim)) {
+			mMissionStats.Damaged(mObjectManager->Get(hit.attacker).get(), *victim, hit.amount);
+		}
+		mObjectives.Send({ ObjectiveEventType::Damage, { 0, double(hit.victim), double(hit.attacker), hit.amount, double(hit.descriptors) } });
 		if (mDamageEvents) {
 			mDamageEvents->Report(hit);
+		}
+	}
+
+	void Instance::ReportHeal(uint32_t target, uint32_t healer, float amount) {
+		if (const auto healed = mObjectManager->Get(target)) {
+			mMissionStats.Healed(mObjectManager->Get(healer).get(), *healed, amount);
+		}
+	}
+
+	void Instance::ReportObjectiveDeath(const Object& victim) {
+		const auto killer = mObjectManager->Get(victim.GetLastHit().attacker);
+		mMissionStats.Killed(killer.get(), victim);
+		mObjectives.Send({ ObjectiveEventType::Death,
+			{ 0, double(victim.GetId()), killer ? double(killer->GetId()) : 0, double(MissionStats::PlayerOf(killer.get())) } });
+		if (!mIsLevelCleared && mEnemySpawner->GetKillShare() >= 1.f) {
+			mIsLevelCleared = true;
+			mObjectives.Send({ ObjectiveEventType::FullClear });
 		}
 	}
 
@@ -400,6 +377,7 @@ namespace Game {
 			mSquadOverdrive->EnemyDied(*object);
 			mOrbDrops->EnemyDied(*object);
 		}
+		ReportObjectiveDeath(*object);
 
 		SendObjectGfxState(object, utils::hash_id("dead"));
 
@@ -426,6 +404,14 @@ namespace Game {
 		return visitors;
 	}
 
+	LevelEncounters& Instance::GetEncounters() {
+		return *mEncounters;
+	}
+
+	const EnemySpawner& Instance::GetEnemySpawner() const {
+		return *mEnemySpawner;
+	}
+
 	OrbDrops& Instance::GetOrbDrops() {
 		return *mOrbDrops;
 	}
@@ -444,6 +430,9 @@ namespace Game {
 
 	// The client shows its game over screen, whose button goes back to the ship.
 	void Instance::FailMission() {
+		if (mMissionEnd->HasBegun()) {
+			return;
+		}
 		mLua->Trace("MISSION failed");
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendChainGame(client, 1);
@@ -508,12 +497,13 @@ namespace Game {
 			CreateLevelObjects();
 			mEncounters->Load(mLevel);
 
+			StartObjectives();
+
 			SpawnTestEnemies(player);
 		}
 
 		// mLua->LoadFile("data/serverdata/lua/player_start.lua");
 
-		// Set objectives
 		const auto& client = mServer->GetClient(player->GetId());
 		if (client) {
 			mServer->SendObjectivesInitForLevel(client);
@@ -524,9 +514,6 @@ namespace Game {
 				if (const auto& hero = player->GetCharacterObject(i)) {
 					hero->SetInSquadReserve(i != player->GetCurrentDeckIndex());
 				}
-			}
-			for (uint8_t i = 0, l = static_cast<uint8_t>(mObjectives.size()); i < l; ++i) {
-				mServer->SendObjectiveUpdate(client, i, 0);
 			}
 
 			// Create all existing objects, oldest first. From a copy: creating one starts its passive, which
@@ -575,6 +562,35 @@ namespace Game {
 		}
 	}
 
+	void Instance::StartObjectives() {
+		auto names = mLevel.GetObjectives();
+		std::erase_if(names, [this](const std::string& name) { return !HasWhatItNeeds(name); });
+		names = Objectives::Choose(std::move(names), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
+		mObjectives.Start(mLua->GetObjectiveScripts().Get(names), mPlayers.size());
+		for (const auto& name : names) {
+			mLua->Trace("OBJECTIVE " + name);
+		}
+	}
+
+	// Darkspin's rule: no goal about obelisks where there are none. Nor about things to break.
+	bool Instance::HasWhatItNeeds(const std::string& objective) const {
+		if (objective == "TouchAllObelisks") {
+			return mObjectManager->CountInteractables(utils::hash_id("InteractWithObelisk")) > 0;
+		}
+		if (objective == "DontUseHealthObelisks") {
+			return mObjectManager->CountInteractables(utils::hash_id("InteractHealthObelisk")) > 0;
+		}
+		return objective != "DestroyAllDestructables" || mObjectManager->CountOfType(NpcType::Destructible) > 0;
+	}
+
+	void Instance::SendObjectiveUpdate(const ObjectiveUpdate& update) const {
+		mLua->Trace(std::format("OBJECTIVE id={:#010x} player={} medal={} numbers={},{},{}", update.id, update.player,
+			static_cast<int>(update.medal), update.numbers[0], update.numbers[1], update.numbers[2]));
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendObjectiveUpdate(client, update);
+		}
+	}
+
 	uint32_t Instance::AddTask(uint32_t delay, std::function<void(uint32_t)> task) {
 		auto id = GetApp().GetScheduler().AddTask(delay, task);
 		mEvents.insert(id);
@@ -604,7 +620,7 @@ namespace Game {
 			mGameTime = newGameTime;
 			mModifiers->Update();
 			SendPendingCreates();
-			if (mGameStarted) {
+			if (mGameStarted && !mMissionEnd->HasBegun()) {
 				mEncounters->Update();
 				mEnemySpawner->Update();
 				mOrbDrops->Update();
@@ -616,14 +632,7 @@ namespace Game {
 				SendLabsPlayerUpdate(player);
 			}
 
-			const auto& client = mServer->GetClient(static_cast<uint8_t>(0));
-			if (client) {
-				auto& objective = mObjectives.front();
-				if (objective.id == utils::hash_id("FinishLevelQuickly")) {
-					objective.value = static_cast<uint32_t>(GetTimeElapsed() / 1000);
-					mServer->SendObjectiveUpdate(client, 0, utils::hash_id("vo_ship_obelisk_accessed"));
-				}
-			}
+			mMissionEnd->Update();
 
 			return true;
 		}
@@ -718,6 +727,13 @@ namespace Game {
 		}
 		object->SetPosition(position);
 		SendTeleport(object);
+	}
+
+	void Instance::SendMissionResults() {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendObjectivesComplete(client);
+			mServer->ShowMissionResults(client);
+		}
 	}
 
 	void Instance::SendDirectorState(const RakNet::cAIDirector& director) {
@@ -1206,8 +1222,12 @@ namespace Game {
 
 		switch (const auto& noun = object->GetNoun(); noun ? noun->GetType() : NounType::None) {
 			case NounType::Loot:
-				PickupLoot(player, object);
-				return;
+				// A quest crystal is loot too, but no item: its own ability counts it for the objective.
+				if (object->HasLootData()) {
+					PickupLoot(player, object);
+					return;
+				}
+				break;
 			case NounType::Crystal:
 				PickupCatalyst(player, object);
 				return;
@@ -1457,30 +1477,12 @@ namespace Game {
 		}
 	}
 
-	void Instance::BeamOut(const PlayerPtr& player) {
-		const auto& client = mServer->GetClient(player->GetId());
-		if (client) {
-			mChainData.SetCompleted(true);
-			mChainData.SetProgression(1);
+	void Instance::LeaveMission(const PlayerPtr& player) {
+		mMissionEnd->Leave(player);
+	}
 
-			mCashOutData.mDna = 50;
-			mCashOutData.mPlanetsCompleted = 2;
-			mCashOutData.mGoldMedals.fill(3);
-			mCashOutData.mSilverMedals.fill(1);
-			mCashOutData.mBronzeMedals.fill(4);
-			mCashOutData.mUniqueChances.fill(50);
-			mCashOutData.mRareChances.fill(30);
-
-			mServer->SendReconnectPlayer(client, GameState::ChainVoting);
-			mServer->SendDebugPing(client);
-		}
-
-		/*
-		ClientEvent cashOutEvent;
-		cashOutEvent.SetEventId(ClientEventID::PlayerCashOut);
-
-		SendServerEvent(player, cashOutEvent);
-		*/
+	void Instance::CollectRewards(const PlayerPtr& player) {
+		mMissionEnd->Collect(player);
 	}
 
 	/*
@@ -1742,14 +1744,11 @@ namespace Game {
 	}
 
 	void Instance::PickupLoot(const PlayerPtr& player, const ObjectPtr& object) {
-		if (!player || !object || object->IsMarkedForDeletion()) {
+		if (!player || !object || object->IsMarkedForDeletion() || !object->HasLootData()) {
 			return;
 		}
 
 		object->MarkForDeletion();
-		if (!object->HasLootData()) {
-			return;
-		}
 
 		ClientEvent lootEvent;
 		lootEvent.SetLootPickup(player->GetId(), *object->GetLootData());

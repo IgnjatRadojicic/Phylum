@@ -9,6 +9,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <map>
 #include <unordered_map>
 #include <utility>
@@ -654,6 +655,14 @@ namespace Game {
 	// Noun
 	class Noun {
 		public:
+			// What clicking such an object does (SharedComponentData, interactable).
+			struct Interaction {
+				uint32_t ability = 0;
+				int32_t usesAllowed = 0;
+			};
+			const std::optional<Interaction>& GetInteraction() const { return mInteraction; }
+
+		public:
 			void Read(pugi::xml_node node);
 
 			static std::tuple<glm::vec3, float> GetExtents(PresetExtents preset);
@@ -701,6 +710,7 @@ namespace Game {
 			std::shared_ptr<NonPlayerClass> mNpcClassData;
 			std::shared_ptr<PlayerClass> mPlayerClassData;
 			std::shared_ptr<AIDefinition> mAIDefinition;
+			std::optional<Interaction> mInteraction;
 			std::shared_ptr<CharacterAnimation> mCharacterAnimation;
 
 			std::vector<uint64_t> mEliteAssetIds;

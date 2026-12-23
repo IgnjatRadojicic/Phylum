@@ -99,6 +99,17 @@ namespace Game {
 		return mOctTree->GetObjectsInRegion(region, types);
 	}
 
+	size_t ObjectManager::CountInteractables(std::optional<uint32_t> ability) const {
+		return std::ranges::count_if(mObjects, [ability](const auto& entry) {
+			const auto& object = entry.second;
+			return object && object->HasInteractableData() && (!ability || object->GetInteractableData()->GetAbility() == *ability);
+		});
+	}
+
+	size_t ObjectManager::CountOfType(NpcType type) const {
+		return std::ranges::count_if(mObjects, [type](const auto& entry) { return entry.second && entry.second->GetNpcType() == type; });
+	}
+
 	std::vector<ObjectPtr> ObjectManager::GetObjectsOfOwner(uint32_t ownerId) const {
 		std::vector<ObjectPtr> owned;
 		for (const auto& [id, object] : mObjects) {

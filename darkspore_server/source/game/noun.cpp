@@ -841,6 +841,13 @@ namespace Game {
 			mTeam = utils::xml_get_text_node<uint8_t>(node, "spawnTeamId");
 			ReadListNode(node, "eliteAssetIds", mEliteAssetIds);
 
+			if (const auto interactable = node.child("SharedComponentData").child("interactable")) {
+				mInteraction = Interaction {
+					.ability = utils::hash_id(utils::xml_get_text_node(interactable, "interactableAbility")),
+					.usesAllowed = utils::xml_get_text_node<int32_t>(interactable, "numUsesAllowed")
+				};
+			}
+
 			if (auto doorNode = node.child("doorDef")) {
 				mDoorData = std::make_unique<DoorData>();
 				mDoorData->Read(doorNode);

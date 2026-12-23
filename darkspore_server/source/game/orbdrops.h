@@ -8,6 +8,8 @@
 #include <glm/glm.hpp>
 
 #include <cstdint>
+#include <memory>
+#include <optional>
 #include <vector>
 
 // Game
@@ -29,6 +31,9 @@ namespace Game {
 			void EnemyDied(const Object& enemy);
 			void HeroDied();
 
+			// One object of a noun beside the source, to be clicked (0x9cc1f0).
+			void DropObject(uint32_t noun, const Object& source);
+
 			// Drops what is due, and lets heroes pick up what lies there.
 			void Update();
 
@@ -49,6 +54,8 @@ namespace Game {
 
 			OrbKind ChooseKind();
 			void Throw(OrbKind kind, const glm::vec3& from, const glm::vec3& to);
+			void Toss(const std::shared_ptr<Object>& object, const glm::vec3& from, const glm::vec3& to);
+			std::optional<glm::vec3> GroundAt(const glm::vec3& point) const;
 
 			// To every living hero of everyone near. False when nobody lacks any.
 			bool Give(OrbKind kind, const glm::vec3& position);

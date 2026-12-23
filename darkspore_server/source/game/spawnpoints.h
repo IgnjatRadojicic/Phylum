@@ -40,6 +40,9 @@ namespace Game {
 			// one fight: the nearest uses up the others.
 			std::vector<Point> Take(const glm::vec3& hero, float radius);
 
+			// Those not used up.
+			size_t Count() const { return mPoints.size(); }
+
 			static std::optional<EnemyRoster::Section> SectionOf(std::string_view markerSet);
 
 		private:

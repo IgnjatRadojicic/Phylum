@@ -29,6 +29,10 @@ namespace Game {
 
 			const std::unordered_set<ObjectPtr>& GetActiveObjects() const;
 
+			// Those a click starts this ability on; all of them when none is given.
+			size_t CountInteractables(std::optional<uint32_t> ability) const;
+			size_t CountOfType(NpcType type) const;
+
 			ObjectPtr Get(uint32_t id) const;
 			ObjectPtr Create(uint32_t noun);
 			ObjectPtr Create(const MarkerPtr& marker);

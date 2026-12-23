@@ -11,6 +11,15 @@
 namespace Game {
 	class Instance;
 	class Level;
+}
+
+// RakNet
+namespace RakNet {
+	class ChainVoteData;
+}
+
+// Game
+namespace Game {
 
 	// EnemySpawner
 	// Fills a level with enemies as the heroes come to them: finds the spawn points in reach, asks the
@@ -34,6 +43,13 @@ namespace Game {
 				bool isCaptain = false;
 			};
 			const Leader& GetLeader() const;
+			// The kinds and the leader, for the planet's picture on the ship.
+			void Describe(RakNet::ChainVoteData& planet) const;
+
+			// The share of the level's enemies that are dead, from 0 to 1. A place nobody came to yet counts
+			// as one that lives (0x9fb070).
+			float GetKillShare() const;
+
 			// 0 when the level has none.
 			uint32_t SpawnLeader(const glm::vec3& position);
 
@@ -52,6 +68,7 @@ namespace Game {
 			Leader mLeader;
 			EnemyDirector mDirector;
 			SpawnPoints mPoints;
+			std::vector<uint32_t> mSpawned; // All there ever were
 			std::mt19937 mRandom;
 			uint32_t mDifficulty = 0;
 			uint64_t mNextUpdate = 0;

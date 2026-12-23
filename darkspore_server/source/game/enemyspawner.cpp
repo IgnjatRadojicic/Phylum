@@ -6,6 +6,7 @@
 #include "modifiersystem.h"
 #include "noun.h"
 #include "object.h"
+#include "objectmanager.h"
 #include "player.h"
 
 #include "utils/functions.h"
@@ -81,6 +82,7 @@ namespace Game {
 		mDirector = EnemyDirector(mRoster, ChallengeOf, static_cast<uint32_t>(mRandom()));
 
 		mPoints = {};
+		mSpawned.clear();
 		level.ForEachMarker([this](const std::string& markerSet, const MarkerPtr& marker) {
 			switch (marker->GetNoun()) {
 				case utils::hash_id("SpawnPoint_DirectorWanderer.Noun"):
@@ -145,6 +147,29 @@ namespace Game {
 		return mRoster;
 	}
 
+	void EnemySpawner::Describe(RakNet::ChainVoteData& planet) const {
+		constexpr uint32_t shownOfEach = 3;
+		const auto nounAt = [](const std::vector<EnemyKind>& kinds, size_t index) { return index < kinds.size() ? kinds[index].noun : 0; };
+		for (uint32_t i = 0; i < shownOfEach; ++i) {
+			planet.SetEnemyNoun(nounAt(mRoster.GetMinions(EnemyRoster::Section::Any), i), i);
+			planet.SetEnemyNoun(nounAt(mRoster.GetSpecials(EnemyRoster::Section::Any), i), i + shownOfEach);
+		}
+		planet.SetLeaderNoun(mLeader.noun);
+	}
+
+	float EnemySpawner::GetKillShare() const {
+		const auto unvisited = mPoints.Count();
+		const auto total = mSpawned.size() + unvisited;
+		if (total == 0) {
+			return 0.f;
+		}
+		const auto living = std::ranges::count_if(mSpawned, [this](uint32_t id) {
+			const auto enemy = mGame.GetObjectManager().Get(id);
+			return enemy && !enemy->IsDead();
+		});
+		return 1.f - static_cast<float>(static_cast<size_t>(living) + unvisited) / static_cast<float>(total);
+	}
+
 	const EnemySpawner::Leader& EnemySpawner::GetLeader() const {
 		return mLeader;
 	}
@@ -157,6 +182,7 @@ namespace Game {
 		if (mLeader.isCaptain) {
 			mGame.GetModifiers().RequestByGuid(utils::hash_id("CaptainCreateModifier"), leader->GetId(), {});
 		}
+		mSpawned.push_back(leader->GetId());
 		SendAfterSquad(leader->GetId());
 		return leader->GetId();
 	}
@@ -183,6 +209,7 @@ namespace Game {
 			enemy->SetPosition(spot);
 			taken.emplace_back(spot, radius);
 			enemies.push_back(enemy->GetId());
+			mSpawned.push_back(enemy->GetId());
 		}
 		return enemies;
 	}

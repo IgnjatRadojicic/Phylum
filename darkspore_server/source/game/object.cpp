@@ -1874,6 +1874,9 @@ namespace Game {
 		result.damage = damage;
 		if (HasCombatantData()) {
 			mCombatantData->mLastHit = HitDescription::Of(result.critical, damageSource, damageType, descriptors, direction);
+			if (const auto attacker = attackerAttributes ? attackerAttributes->GetOwnerObject() : nullptr) {
+				mCombatantData->mLastHit.attacker = attacker->GetId();
+			}
 		}
 		const bool keepsHealth = IsPlayerControlled() && GetGame().GetCheats().heroesKeepHealth;
 		if (damage > 0 && !keepsHealth) {

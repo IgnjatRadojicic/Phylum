@@ -161,6 +161,7 @@ namespace Game {
 		}
 		const auto fight = *mBossFight;
 		mBossFight.reset();
+		mIsBossDead = true;
 		mGame.GetLua().Trace(std::format("BOSS complete object={}", fight.boss));
 
 		RakNet::cAIDirector state;

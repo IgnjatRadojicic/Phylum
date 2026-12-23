@@ -29,6 +29,7 @@ namespace Game {
 	struct HitDescription {
 		uint32_t flags = 0;
 		glm::vec3 direction {};
+		uint32_t attacker = 0;
 
 		bool Has(HitFlag flag) const;
 

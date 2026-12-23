@@ -174,6 +174,8 @@ namespace Game {
 			bool GetMarkerset(const std::string& name, Markerset& markerset) const;
 
 			const LevelConfig& GetConfig() const;
+			// The names of the objectives it can have.
+			const std::vector<std::string>& GetObjectives() const { return mObjectives; }
 			const LevelConfig& GetFirstTimeConfig() const;
 			const LevelConfig& GetPlanetConfig() const;
 
@@ -193,6 +195,7 @@ namespace Game {
 
 			uint32_t mPrimaryType = 0;
 			uint32_t mSecondaryType = 0;
+			std::vector<std::string> mObjectives;
 	};
 }
 

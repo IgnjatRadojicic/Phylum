@@ -684,7 +684,7 @@ namespace RakNet {
 			}
 
 			case 0x20: {
-				mGame.BeamOut(player);
+				mGame.LeaveMission(player);
 				break;
 			}
 		}
@@ -1021,31 +1021,20 @@ namespace RakNet {
 	}
 
 	void Server::OnChainPlayerMsgs(const ClientPtr& client) {
-		auto bytesToRead = mInStream.GetNumberOfUnreadBits() / 8;
+		// What the player chose on the ship's planet screen, before a mission or after one.
+		enum Choice : uint8_t { AskForPlanet = 0, Deploy = 1, CashOut = 2, AskForRewards = 4 };
 
-		uint8_t value;
-		Read<uint8_t>(mInStream, value);
+		uint8_t choice;
+		Read<uint8_t>(mInStream, choice);
+		std::cout << "OnChainPlayerMsgs: " << static_cast<int>(choice) << std::endl;
 
-		std::cout << "OnChainPlayerMsgs(" << bytesToRead << "): " << (int)value << std::endl;
-
-		switch (bytesToRead) {
-			case 1: {
-				if (value == 0) {
-					SendChainVoteMessages(client, value);
-					SendChainVoteMessages(client, 1);
-				} else if (value == 2) {
-					// Cashout
-					SendChainVoteMessages(client, value);
-				}
+		switch (choice) {
+			case AskForPlanet:
+				SendChainVoteMessages(client, 0);
+				SendChainVoteMessages(client, 1);
 				break;
-			}
 
-			case 2: {
-				// unknown so far
-				break;
-			}
-
-			case 6: {
+			case Deploy: {
 				uint8_t unknown;
 				Read<uint8_t>(mInStream, unknown);
 
@@ -1055,6 +1044,15 @@ namespace RakNet {
 				PrepareGameStart(client, unknown, squadId);
 				break;
 			}
+
+			case CashOut:
+				SendChainVoteMessages(client, 2);
+				break;
+
+			case AskForRewards:
+				mGame.CollectRewards(client->GetPlayer());
+				SendChainCashOutMessages(client);
+				break;
 		}
 	}
 
@@ -1208,7 +1206,7 @@ namespace RakNet {
 			}
 
 			case GameState::ChainCashOut: {
-				SendChainCashOutMessages(client, 1);
+				SendChainCashOutMessages(client);
 				break;
 			}
 
@@ -2219,25 +2217,21 @@ namespace RakNet {
 			2 = 0x01 bytes of data (StayInParty + go to CashOut)
 		*/
 
+		// In seconds. The one for the results is Darkspin's.
+		constexpr float untilDeployment = 30.f;
+		constexpr float untilCashOut = 150.f;
+		const float countdown = mGame.GetChainData().GetResult() ? untilCashOut : untilDeployment;
+
 		Write<uint8_t>(outStream, value);
 		switch (value) {
 			case 0: {
-				// No fucking clue what data this is...
-				auto& data = mGame.GetChainData();
-				// data.mPlayerAsset = 0x0000000A;
-
-				// data.mEnemyNouns[1] = utils::hash_id("nct_lieu_su_stealther.noun");
-				// data.mEnemyNouns[2] = utils::hash_id("nct_lieu_su_stealther_Captain.noun");
-
-				data.WriteTo(outStream);
+				mGame.GetChainData().SetTimeRemaining(countdown);
+				mGame.GetChainData().WriteTo(outStream);
 				break;
 			}
 
 			case 1: {
-				float secondsUntilDeployment = 30.0f;
-				// add some timer to force start game
-
-				Write<float>(outStream, secondsUntilDeployment);
+				Write<float>(outStream, countdown);
 				break;
 			}
 
@@ -2252,51 +2246,63 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendChainCashOutMessages(const ClientPtr& client, uint8_t value) {
-		// Packet size: 0x04
-		BitStream outStream(8);
-		outStream.Write(PacketID::ChainVoteMsgs);
+	void Server::ShowMissionResults(const ClientPtr& client) {
+		// As Darkspin does it: the client fades out, and then asks for the planet itself.
+		client->SetGameState(GameState::ChainVoting);
+		auto& state = client->GetGameStateData();
+		state.state = static_cast<uint32_t>(GameState::ChainVoting);
+		state.type = Blaze::GameType::Chain;
+		SendGameState(client, state);
+		SendChainGame(client, 0);
+	}
 
-		Write<uint8_t>(outStream, value);
-		if (value != 0) {
-			mGame.GetCashOutData().WriteTo(outStream);
-			// WriteDebugData(outStream, 0x2C8);
-		}
+	void Server::SendChainCashOutMessages(const ClientPtr& client) {
+		BitStream outStream(8);
+		outStream.Write(PacketID::ChainCashOutMsgs);
+
+		Write<uint8_t>(outStream, 0);
+		mGame.GetCashOutData().WriteTo(outStream);
 
 		Send(outStream, client);
+	}
+
+	void Server::WriteObjectives(BitStream& stream, bool isLevelOver) const {
+		const auto records = mGame.GetObjectives().GetRecords(isLevelOver);
+		Write<uint8_t>(stream, static_cast<uint8_t>(records.size()));
+		for (const auto& record : records) {
+			Write<uint32_t>(stream, record.id);
+			for (const auto medal : record.medals) {
+				Write<uint8_t>(stream, static_cast<uint8_t>(medal));
+			}
+			for (const auto& numbers : record.numbers) {
+				for (const auto number : numbers) {
+					Write<uint32_t>(stream, number);
+				}
+			}
+		}
 	}
 
 	void Server::SendObjectivesInitForLevel(const ClientPtr& client) {
-		// 100%
 		BitStream outStream(8);
 		outStream.Write(PacketID::ObjectivesInitForLevel);
 
-		const auto& objectives = mGame.GetObjectives();
-		uint8_t count = static_cast<uint8_t>(objectives.size());
-
-		Write<uint8_t>(outStream, count);
-		for (uint8_t i = 0; i < count; ++i) {
-			objectives[i].WriteTo(outStream);
-		}
+		WriteObjectives(outStream, false);
 
 		Send(outStream, client);
 	}
 
-	void Server::SendObjectiveUpdate(const ClientPtr& client, uint8_t id, uint32_t voiceover) {
+	void Server::SendObjectiveUpdate(const ClientPtr& client, const Game::ObjectiveUpdate& update) {
 		BitStream outStream(8);
 		outStream.Write(PacketID::ObjectiveUpdated);
 
-		const auto& objectives = mGame.GetObjectives();
-		const auto& objective = objectives[id];
-
-		Write<uint32_t>(outStream, objective.id);
-		Write<uint8_t>(outStream, client->GetId()); // player/client id (they are the same)
-		Write<uint8_t>(outStream, static_cast<uint8_t>(objective.medal));
-		Write<uint32_t>(outStream, voiceover);
-		Write<bool>(outStream, false); // show notification
-		Write<uint32_t>(outStream, objective.value);
-		Write<uint32_t>(outStream, 2); // unknown
-		Write<uint32_t>(outStream, 3); // unknown
+		Write<uint32_t>(outStream, update.id);
+		Write<uint8_t>(outStream, update.player);
+		Write<uint8_t>(outStream, static_cast<uint8_t>(update.medal));
+		Write<uint32_t>(outStream, update.voiceover);
+		Write<bool>(outStream, update.isShown);
+		for (const auto number : update.numbers) {
+			Write<uint32_t>(outStream, number);
+		}
 
 		Send(outStream, client);
 	}
@@ -2305,29 +2311,13 @@ namespace RakNet {
 		BitStream outStream(8);
 		outStream.Write(PacketID::ObjectivesComplete);
 
-		const auto& objectives = mGame.GetObjectives();
-
-		uint8_t count = static_cast<uint8_t>(objectives.size());
-		uint32_t medals = 0;
-
-		Write<uint8_t>(outStream, count);
-		for (uint8_t i = 0; i < count; ++i) {
-			const auto& objective = objectives[i];
-			objective.WriteTo(outStream);
-
-			medals |= (static_cast<uint32_t>(objective.medal) << (8 * i));
+		WriteObjectives(outStream, true);
+		for (const auto& medals : mGame.GetObjectives().CountMedals()) {
+			Write<uint8_t>(outStream, 0);
+			Write<uint8_t>(outStream, medals.gold);
+			Write<uint8_t>(outStream, medals.silver);
+			Write<uint8_t>(outStream, medals.bronze);
 		}
-
-		Write<uint32_t>(outStream, medals);
-
-		Send(outStream, client);
-	}
-
-	void Server::SendObjectiveAdd(const ClientPtr& client, const Objective& objective) {
-		BitStream outStream(8);
-		outStream.Write(PacketID::ObjectiveAdd);
-		
-		objective.WriteTo(outStream);
 
 		Send(outStream, client);
 	}

@@ -62,6 +62,12 @@ namespace {
 
 // Game
 namespace Game {
+	namespace {
+		// How a dropped thing flies, as the client does it.
+		constexpr float tossHeight = 2.5f;
+		constexpr float tossSeconds = 0.5f;
+	}
+
 	OrbDrops::OrbDrops(Instance& game) : mGame(game) {}
 
 	void OrbDrops::Drop(const Object& source) {
@@ -73,13 +79,8 @@ namespace Game {
 		}
 
 		DropRing ring(source.GetPosition(), source.GetFootprintRadius(), [] { return utils::random::get(0.f, 1.f); });
-		const auto groundAt = [this](const glm::vec3& point) -> std::optional<glm::vec3> {
-			constexpr float nearEnough = 1.f;
-			const auto ground = mGame.GetNavigation().Closest(point);
-			return glm::distance(glm::vec2(ground), glm::vec2(point)) < nearEnough ? std::optional(ground) : std::nullopt;
-		};
 		for (uint32_t i = 0; i < count; ++i) {
-			Throw(ChooseKind(), source.GetPosition(), ring.Next(groundAt));
+			Throw(ChooseKind(), source.GetPosition(), ring.Next([this](const glm::vec3& point) { return GroundAt(point); }));
 		}
 	}
 
@@ -95,6 +96,22 @@ namespace Game {
 		if (data->CanDrop(DropType::Orbs)) {
 			mPending.push_back({ enemy.GetId(), mGame.GetTime() + static_cast<uint64_t>(data->GetDropDelay() * 1000.f) });
 		}
+	}
+
+	void OrbDrops::DropObject(uint32_t noun, const Object& source) {
+		const auto object = mGame.GetObjectManager().Create(noun);
+		if (!object || !object->GetNoun()) {
+			return;
+		}
+		if (const auto& interaction = object->GetNoun()->GetInteraction()) {
+			const auto& interactable = object->CreateInteractableData();
+			interactable->SetAbility(interaction->ability);
+			interactable->SetUsesAllowed(interaction->usesAllowed);
+		}
+		DropRing ring(source.GetPosition(), source.GetFootprintRadius(), [] { return utils::random::get(0.f, 1.f); });
+		const auto to = ring.Next([this](const glm::vec3& point) { return GroundAt(point); });
+		Toss(object, source.GetPosition(), to);
+		mGame.GetLua().Trace(std::format("DROP object={} noun={} at={:.1f},{:.1f},{:.1f}", object->GetId(), object->GetNoun()->GetName(), to.x, to.y, to.z));
 	}
 
 	void OrbDrops::HeroDied() {
@@ -155,11 +172,25 @@ namespace Game {
 		return mResurrectOrbs.Take(mGame.GetTime()) ? OrbKind::Resurrect : OrbKind::Health;
 	}
 
-	void OrbDrops::Throw(OrbKind kind, const glm::vec3& from, const glm::vec3& to) {
-		// As the client does it.
-		constexpr float height = 2.5f;
-		constexpr float seconds = 0.5f;
+	std::optional<glm::vec3> OrbDrops::GroundAt(const glm::vec3& point) const {
+		constexpr float nearEnough = 1.f;
+		const auto ground = mGame.GetNavigation().Closest(point);
+		return glm::distance(glm::vec2(ground), glm::vec2(point)) < nearEnough ? std::optional(ground) : std::nullopt;
+	}
 
+	void OrbDrops::Toss(const ObjectPtr& object, const glm::vec3& from, const glm::vec3& to) {
+		object->SetPosition(from);
+		object->SetHasCollision(true);
+		if (const auto arc = LobArc::Build(from, to, tossHeight, tossSeconds, 0.f); arc && object->HasLocomotionData()) {
+			object->SetMovementType(MovementType::Lobbed);
+			object->GetLocomotionData()->StartLob(*arc, mGame.GetTime(), true, false);
+		} else {
+			object->SetPosition(to);
+		}
+		mGame.SendObjectCreate(object);
+	}
+
+	void OrbDrops::Throw(OrbKind kind, const glm::vec3& from, const glm::vec3& to) {
 		const auto orb = mGame.GetObjectManager().Create(utils::hash_id(NounName(kind)));
 		if (!orb || !orb->GetNoun()) {
 			return;
@@ -171,17 +202,10 @@ namespace Game {
 			interactable->SetAbility(utils::hash_id("PickUpResurrectOrb"));
 			interactable->SetUsesAllowed(1);
 		} else {
-			mOrbs.push_back({ orb->GetId(), kind, mGame.GetTime() + static_cast<uint64_t>(seconds * 1000.f), LevelTrigger(PickupArea(*orb), to, 0.f) });
+			mOrbs.push_back({ orb->GetId(), kind, mGame.GetTime() + static_cast<uint64_t>(tossSeconds * 1000.f), LevelTrigger(PickupArea(*orb), to, 0.f) });
 		}
 
-		orb->SetHasCollision(true);
-		if (const auto arc = LobArc::Build(from, to, height, seconds, 0.f); arc && orb->HasLocomotionData()) {
-			orb->SetMovementType(MovementType::Lobbed);
-			orb->GetLocomotionData()->StartLob(*arc, mGame.GetTime(), true, false);
-		} else {
-			orb->SetPosition(to);
-		}
-		mGame.SendObjectCreate(orb);
+		Toss(orb, from, to);
 		mGame.GetLua().Trace(std::format("ORB object={} noun={} at={:.1f},{:.1f},{:.1f}", orb->GetId(), NounName(kind), to.x, to.y, to.z));
 
 		ServerEvent event;

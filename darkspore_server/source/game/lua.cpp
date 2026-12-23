@@ -384,7 +384,8 @@ namespace Game {
 
 	// Lua
 	Lua::Lua(Instance& game) : LuaBase(), mGame(game),
-		mConditions(std::make_unique<ConditionRegistry>([this](const std::string& line) { Trace(line); })) {}
+		mConditions(std::make_unique<ConditionRegistry>([this](const std::string& line) { Trace(line); })),
+		mObjectiveScripts([this](const std::string& error) { Trace("ERROR objective " + error); }) {}
 	Lua::~Lua() {
 		while (!mThreads.empty()) {
 			auto it = mThreads.begin();
@@ -475,6 +476,45 @@ namespace Game {
 		return *mConditions;
 	}
 
+	void Lua::PreloadObjectives() {
+		sol::protected_function require = mState["require"];
+		for (const auto& path : ScriptSource::List("data/serverdata/lua")) {
+			const auto name = path.filename().string();
+			if (!utils::string_iequals(std::string_view(name).substr(0, 10), "objective_")) {
+				continue;
+			}
+			sol::protected_function_result result = require("Lua!" + name);
+			if (!result.valid()) {
+				sol::error err = result;
+				std::cout << err.what() << std::endl;
+			}
+		}
+		std::cout << "Game objective scripts: " << mObjectiveScripts.Size() << " registered." << std::endl;
+	}
+
+	CashOutOdds Lua::GetCashOutOdds(uint32_t planets, uint32_t world, const MedalCount& medals, bool hasDailyBonus) {
+		sol::protected_function require = mState["require"];
+		if (const sol::protected_function_result loaded = require("Lua!LootRules.lua"); !loaded.valid()) {
+			const sol::error error = loaded;
+			Trace(std::format("ERROR loot rules: {}", error.what()));
+			return {};
+		}
+		// nLootRules[1]: items, percent of rare or better, percent of epic. Medals not won count for
+		// nothing, and the last number adds to the medals' share; nothing says what gave it.
+		const sol::protected_function rules = mState["nLootRules"][1];
+		const sol::protected_function_result result = rules(planets, world, medals.gold, medals.silver, medals.bronze, 0, hasDailyBonus, 0);
+		if (!result.valid()) {
+			const sol::error error = result;
+			Trace(std::format("ERROR loot rules: {}", error.what()));
+			return {};
+		}
+		return { .rare = static_cast<uint32_t>(result.get<double>(1)), .epic = static_cast<uint32_t>(result.get<double>(2)) };
+	}
+
+	const ObjectiveScripts& Lua::GetObjectiveScripts() const {
+		return mObjectiveScripts;
+	}
+
 	void Lua::PreloadBehaviors() {
 		// The AI's behaviors (nBehavior_FollowOwner), one global table per file (BehaviorRunner).
 		const std::filesystem::path folder = "data/serverdata/behaviors";
@@ -502,6 +542,7 @@ namespace Game {
 		PreloadLibraries();
 		PreloadConditions();
 		PreloadBehaviors();
+		PreloadObjectives();
 
 		// Each script registers itself under its own name when it runs.
 		const auto run = [this](const sol::bytecode& code, bool report) {
@@ -999,25 +1040,5 @@ namespace Game {
 		// garbage, and slid the hero off the map.
 		thread->call<void>(mEnvironment, mTickFn, mSelf, object, target, glm::vec3(cursorPosition), rank);
 		return true;
-	}
-
-	// Objective
-	Objective::Objective(Lua& lua, sol::table&& self) : Coroutine(lua, std::move(self)) {
-		mEnvironment["_OBJECTIVE"] = this;
-
-		if (sol::object value = mSelf["init"]; value.is<sol::function>()) {
-			mEnvironment.set_on(value);
-			mInitFn = value.as<sol::function>();
-		}
-
-		if (sol::object value = mSelf["handle_event"]; value.is<sol::function>()) {
-			mEnvironment.set_on(value);
-			mHandleEventFn = value.as<sol::function>();
-		}
-
-		if (sol::object value = mSelf["status"]; value.is<sol::function>()) {
-			mEnvironment.set_on(value);
-			mStatusFn = value.as<sol::function>();
-		}
 	}
 }

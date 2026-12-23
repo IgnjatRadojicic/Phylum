@@ -1187,6 +1187,7 @@ namespace LuaFunction {
 				}
 
 				game.SendCombatEvent(combatEvent);
+				game.ReportHeal(object->GetId(), attacker ? attacker->GetId() : 0, combatEvent.mDeltaHealth);
 				return result;
 			}
 
@@ -1857,7 +1858,6 @@ namespace Game {
 		RegisterAttributes();
 		RegisterObject();
 		RegisterAbility();
-		RegisterObjective();
 	}
 
 	void Lua::RetargetShot(const sol::protected_function& chooseTarget, const Object& shot) {
@@ -2313,6 +2313,12 @@ namespace Game {
 			}
 		};
 
+		gameMetatable["DropObject"] = [this](uint32_t noun, uint32_t sourceId) {
+			if (const auto source = mGame.GetObjectManager().Get(sourceId)) {
+				mGame.GetOrbDrops().DropObject(noun, *source);
+			}
+		};
+
 		gameMetatable["GetRecentDamage"] = [this](uint32_t victim, float cap, float seconds) {
 			return mGame.GetRecentDamage(victim, cap, seconds);
 		};
@@ -2763,58 +2769,5 @@ namespace Game {
 			}
 			return true;
 		};
-	}
-
-	void Lua::RegisterObjective() {
-		auto objective = mState.create_named_table("Objective");
-		objective["Register"] = [this](sol::this_state L, sol::table objective) {
-			return LogError(L, "Objective.Register", "this function has not been implemented yet");
-		};
-
-		/*
-		local_a8 = "RegisterObjective";
-		local_a4 = &LAB_00a0c340;
-		local_a0 = "SetObjectiveIntData";
-		local_9c = &LAB_00a009a0;
-		local_98 = "SetObjectiveIntDataFromSPID";
-		local_94 = &LAB_00a00a90;
-		local_90 = "GetObjectiveIntData";
-		local_8c = FUN_00a00bc0;
-		local_88 = "SetObjectiveFloatData";
-		local_84 = FUN_00a00c60;
-		local_80 = "SetObjectiveFloatDataFromSPID";
-		local_7c = FUN_00a00d40;
-		local_78 = "GetObjectiveFloatData";
-		local_74 = FUN_00a00e60;
-		local_70 = "SetObjectiveGUIDData";
-		local_6c = FUN_00a00f10;
-		local_68 = "SetObjectiveGUIDDataFromSPID";
-		local_64 = &LAB_00a01020;
-		local_60 = "GetObjectiveGUIDData";
-		local_5c = FUN_00a01170;
-		*/
-
-		/*
-		local_58 = "CreateObjectiveEvent";
-		local_54 = FUN_00a01220;
-		local_50 = "SendObjectiveEvent";
-		local_4c = FUN_00a01280;
-		local_48 = "DestroyObjectiveEvent";
-		local_44 = FUN_00a012f0;
-		local_40 = "SetObjectiveEventIntData";
-		local_3c = FUN_00a01360;
-		local_38 = "GetObjectiveEventIntData";
-		local_34 = FUN_00a01440;
-		local_30 = "SetObjectiveEventFloatData";
-		local_2c = FUN_00a01520;
-		local_28 = "GetObjectiveEventFloatData";
-		local_24 = FUN_00a015e0;
-		local_20 = "SetObjectiveEventGUIDData";
-		local_1c = FUN_00a016b0;
-		local_18 = "GetObjectiveEventGUIDData";
-		local_14 = FUN_00a017b0;
-		local_8 = "GetRegisteredDestructibles";
-		local_4 = &LAB_00a01890;
-		*/
 	}
 }

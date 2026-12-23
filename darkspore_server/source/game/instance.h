@@ -23,10 +23,14 @@
 #include <memory>
 #include <functional>
 
+#include "cashout.h"
 #include "castpursuit.h"
 #include "devcommands.h"
 #include "enemyspawner.h"
 #include "levelencounters.h"
+#include "missionend.h"
+#include "missionstats.h"
+#include "objectives.h"
 #include "orbdrops.h"
 #include "recentdamage.h"
 #include "serverevent.h"
@@ -87,25 +91,6 @@ namespace Game {
 	struct Matchmaking {
 		GameInfoPtr gameInfo;
 		std::string id;
-	};
-
-	// CashOutData
-	class CashOutData {
-		public:
-			void WriteTo(RakNet::BitStream& stream) const;
-
-		private:
-			std::array<uint32_t, 4> mGoldMedals {};
-			std::array<uint32_t, 4> mSilverMedals {};
-			std::array<uint32_t, 4> mBronzeMedals {};
-			std::array<uint32_t, 4> mUniqueChances {};
-			std::array<uint32_t, 4> mRareChances {};
-
-			uint32_t mPlanetsCompleted = 0;
-
-			float mDna = 0;
-
-			friend class Instance;
 	};
 
 	// Predefined
@@ -172,6 +157,7 @@ namespace Game {
 
 			// A hit that landed, for the scripts that react to damage.
 			void ReportDamage(const DamageReport& hit);
+			void ReportHeal(uint32_t target, uint32_t healer, float amount);
 			float GetRecentDamage(uint32_t victim, float cap, float seconds) const;
 			void ReportDodge(uint32_t victim, uint32_t attacker);
 			// Whoever is hurt by someone, or dodges them, hates them or whom they act for.
@@ -210,6 +196,7 @@ namespace Game {
 			auto& GetInfo() { return mData; }
 			const auto& GetInfo() const { return mData; }
 
+			auto& GetObjectives() { return mObjectives; }
 			const auto& GetObjectives() const { return mObjectives; }
 
 			void AddServerTask(std::function<void(void)> task);
@@ -223,6 +210,9 @@ namespace Game {
 			// The living heroes on the field, as triggers ask for them.
 			std::vector<LevelTrigger::Visitor> GetHeroVisitors() const;
 			OrbDrops& GetOrbDrops();
+			LevelEncounters& GetEncounters();
+			const EnemySpawner& GetEnemySpawner() const;
+			const MissionStats& GetMissionStats() const { return mMissionStats; }
 			// Its death animation, by the hit that killed it.
 			void ShowDeath(const ObjectPtr& object);
 			void ShowHitReaction(const DamageReport& hit);
@@ -252,6 +242,7 @@ namespace Game {
 			void TeleportObject(const ObjectPtr& object, const glm::vec3& position);
 			void SendTeleport(const ObjectPtr& object);
 			// The boss's health bar and the calls on the screen.
+			void SendMissionResults();
 			void SendDirectorState(const RakNet::cAIDirector& director);
 			// While an object's moves are held, MoveObject still updates the server's state for it
 			// but sends the clients nothing. For a move that another replaces in the same tick: a
@@ -305,7 +296,9 @@ namespace Game {
 			void DropCatalyst();
 
 			//
-			void BeamOut(const PlayerPtr& player);
+			// The player pressed "Return to ship".
+			void LeaveMission(const PlayerPtr& player);
+			void CollectRewards(const PlayerPtr& player);
 
 			// Server stuff
 			void AddEffect();
@@ -334,6 +327,12 @@ namespace Game {
 			void SendLabsPlayerUpdate(const PlayerPtr& player);
 
 		private:
+			// Objectives
+			void StartObjectives();
+			bool HasWhatItNeeds(const std::string& objective) const;
+			void ReportObjectiveDeath(const Object& victim);
+			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;
+
 			// Loot
 			void PickupLoot(const PlayerPtr& player, const ObjectPtr& object);
 			void PickupCatalyst(const PlayerPtr& player, const ObjectPtr& object);
@@ -351,6 +350,10 @@ namespace Game {
 			std::unique_ptr<EnemySpawner> mEnemySpawner;
 			std::unique_ptr<LevelEncounters> mEncounters;
 			std::unique_ptr<OrbDrops> mOrbDrops;
+			Objectives mObjectives;
+			std::unique_ptr<MissionEnd> mMissionEnd;
+			MissionStats mMissionStats;
+			bool mIsLevelCleared = false;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
 			DevCheats mCheats;
@@ -365,7 +368,6 @@ namespace Game {
 			// Objects whose moves are held (MoveHold); one entry per hold, so holds may nest.
 			std::vector<uint32_t> mHeldMoves;
 
-			std::vector<RakNet::Objective> mObjectives;
 			std::vector<ObjectPtr> mObjects;
 			std::vector<glm::vec3> mPlayerSpawnpoints;
 

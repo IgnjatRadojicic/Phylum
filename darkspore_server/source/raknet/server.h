@@ -11,6 +11,7 @@
 
 #include "game/catalyst.h"
 #include "game/modifiermanager.h"
+#include "game/objectives.h"
 
 #include "blaze/types.h"
 
@@ -229,11 +230,11 @@ namespace RakNet {
 			void SendGameStart(const ClientPtr& client);
 			void SendArenaGameMessages(const ClientPtr& client);
 			void SendChainVoteMessages(const ClientPtr& client, uint8_t value);
-			void SendChainCashOutMessages(const ClientPtr& client, uint8_t value);
+			void ShowMissionResults(const ClientPtr& client);
+			void SendChainCashOutMessages(const ClientPtr& client);
 			void SendObjectivesInitForLevel(const ClientPtr& client);
-			void SendObjectiveUpdate(const ClientPtr& client, uint8_t id, uint32_t voiceover);
+			void SendObjectiveUpdate(const ClientPtr& client, const Game::ObjectiveUpdate& update);
 			void SendObjectivesComplete(const ClientPtr& client);
-			void SendObjectiveAdd(const ClientPtr& client, const Objective& objective);
 			void SendDirectorState(const ClientPtr& client, const cAIDirector& director);
 			void SendPartyMergeComplete(const ClientPtr& client);
 			void SendReloadLevel(const ClientPtr& client);
@@ -251,6 +252,8 @@ namespace RakNet {
 			void SendTestPacket(const ClientPtr& client, MessageID id, const std::vector<uint8_t>& data);
 
 		private:
+			void WriteObjectives(BitStream& stream, bool isLevelOver) const;
+
 			Game::Instance& mGame;
 
 			std::map<SystemAddress, ClientPtr> mClients;

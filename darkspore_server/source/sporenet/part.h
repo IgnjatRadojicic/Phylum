@@ -3,6 +3,7 @@
 #define _SPORENET_PART_HEADER
 
 // Include
+#include "partrarity.h"
 #include <cstdint>
 #include <string_view>
 #include <vector>
@@ -14,17 +15,6 @@ namespace SporeNet {
 	// PartUsage
 	enum class PartUsage : uint8_t {
 
-	};
-
-	// PartRarity
-	enum class PartRarity : uint8_t {
-		Basic = 0,
-		Uncommon,
-		Rare,
-		Epic,
-		Unique,
-		RareUnique,
-		EpicUnique
 	};
 
 	// Part
