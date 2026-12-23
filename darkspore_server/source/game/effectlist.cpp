@@ -16,6 +16,14 @@ namespace Game {
 		return index;
 	}
 
+	uint8_t EffectList::AddOneShot(uint32_t effect) {
+		const uint8_t index = Add(effect);
+		if (index != 0) {
+			mOneShotIndexes.push_back(index);
+		}
+		return index;
+	}
+
 	uint8_t EffectList::Remove(uint32_t effect) {
 		auto mapIt = mIndexesByEffect.find(effect);
 		if (mapIt == mIndexesByEffect.end()) {
@@ -55,10 +63,16 @@ namespace Game {
 			std::swap(*it, mUsedIndexes.back());
 			mUsedIndexes.pop_back();
 			mOpenIndexes.push_back(index);
+			std::erase(mOneShotIndexes, index);
 		}
 	}
 
 	uint8_t EffectList::GetOpenIndex() {
+		if (mOpenIndexes.empty() && mUsedIndexes.size() == 0xFF && !mOneShotIndexes.empty()) {
+			const uint8_t oldest = mOneShotIndexes.front();
+			RemoveByIndex(oldest);
+		}
+
 		uint8_t index;
 		if (mOpenIndexes.empty()) {
 			if (mUsedIndexes.size() < 0xFF) {

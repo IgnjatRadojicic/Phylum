@@ -614,8 +614,13 @@ namespace {
 		function nDebug.LogToConsole() end
 		function nDebug.DrawLine() end
 
+		-- Plays an effect for the players. Nearly every hit, muzzle and area effect goes through here.
 		nEvent = nEvent or {}
-		function nEvent.Notify() end
+		function nEvent.Notify(event)
+			if event then
+				Game.Notify(event)
+			end
+		end
 	)lua";
 
 	constexpr const char* objectApi = R"lua(

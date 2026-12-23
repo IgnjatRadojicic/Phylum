@@ -3,6 +3,7 @@
 
 // Include
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <vector>
 
@@ -11,7 +12,13 @@ namespace Game {
 	// EffectList
 	class EffectList {
 		public:
+			// A lasting effect keeps its index until it is removed.
 			uint8_t Add(uint32_t effect);
+
+			// Nothing tells the server when a one-shot effect has played out, so once every index is taken
+			// the oldest one-shot gives up its own.
+			uint8_t AddOneShot(uint32_t effect);
+
 			uint8_t Remove(uint32_t effect);
 			bool RemoveByIndex(uint8_t index);
 
@@ -24,6 +31,7 @@ namespace Game {
 
 			std::vector<uint8_t> mOpenIndexes;
 			std::vector<uint8_t> mUsedIndexes;
+			std::deque<uint8_t> mOneShotIndexes; // Oldest first
 	};
 }
 

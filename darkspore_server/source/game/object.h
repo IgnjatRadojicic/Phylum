@@ -441,6 +441,7 @@ namespace Game {
 
 			// Effects
 			uint8_t AddEffect(uint32_t effect);
+			uint8_t AddOneShotEffect(uint32_t effect);
 			uint8_t RemoveEffect(uint32_t effect); // the removed copy's index, 0 when there was none
 			bool RemoveEffectByIndex(uint8_t index);
 

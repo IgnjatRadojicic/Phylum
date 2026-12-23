@@ -1196,6 +1196,17 @@ namespace Game {
 		return mEffects->Add(effect);
 	}
 
+	uint8_t Object::AddOneShotEffect(uint32_t effect) {
+		if (effect == 0) {
+			return 0;
+		}
+
+		if (!mEffects) {
+			mEffects = std::make_unique<EffectList>();
+		}
+		return mEffects->AddOneShot(effect);
+	}
+
 	uint8_t Object::RemoveEffect(uint32_t effect) {
 		return mEffects ? mEffects->Remove(effect) : 0;
 	}

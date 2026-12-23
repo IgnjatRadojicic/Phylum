@@ -90,10 +90,20 @@ namespace {
 		}
 	}
 
+	// The scripts write an event's object fields both as "objectId" and as "objectID" (the shared nova,
+	// targeted AOE and instant cast templates do), so both spellings count.
+	uint32_t LuaReadEventObject(const sol::table& event, const char* name, const char* otherSpelling) {
+		if (const sol::optional<uint32_t> id = event[name]) {
+			return *id;
+		}
+		const sol::optional<uint32_t> id = event[otherSpelling];
+		return id.value_or(0);
+	}
+
 	auto LuaGetServerEvent(const Game::ObjectManager& objectManager, const sol::table& value) {
 		Game::ServerEvent serverEvent;
 		serverEvent.mServerEventDef = value.get_or<uint32_t>("asset", 0);
-		serverEvent.mObjectId = value.get_or<uint32_t>("objectId", 0);
+		serverEvent.mObjectId = LuaReadEventObject(value, "objectId", "objectID");
 		serverEvent.mSimpleSwarmEffectId = value.get_or<uint32_t>("simpleSwarmEffectId", 0);
 
 		LuaReadPoint(value["position"], serverEvent.mPosition);
@@ -102,16 +112,14 @@ namespace {
 
 		const auto& object = objectManager.Get(serverEvent.mObjectId);
 		if (object) {
-			serverEvent.mEffectIndex = object->AddEffect(serverEvent.mServerEventDef);
-			if (serverEvent.mEffectIndex != 0xFF) {
-				serverEvent.mSecondaryObjectId = value.get_or<uint32_t>("secondaryObjectId", 0);
-				serverEvent.mAttackerId = value.get_or<uint32_t>("attackerId", 0);
+			serverEvent.mEffectIndex = object->AddOneShotEffect(serverEvent.mServerEventDef);
+			serverEvent.mSecondaryObjectId = LuaReadEventObject(value, "secondaryObjectId", "secondaryObjectID");
+			serverEvent.mAttackerId = value.get_or<uint32_t>("attackerId", 0);
 
-				serverEvent.mRemove = value.get_or<bool>("remove", 0);
-				serverEvent.mHardStop = value.get_or<bool>("hardStop", 0);
-				serverEvent.mForceAttach = value.get_or<bool>("forceAttach", 0);
-				serverEvent.mCritical = value.get_or<bool>("critical", 0);
-			}
+			serverEvent.mRemove = value.get_or<bool>("remove", 0);
+			serverEvent.mHardStop = value.get_or<bool>("hardStop", 0);
+			serverEvent.mForceAttach = value.get_or<bool>("bForceAttach", 0);
+			serverEvent.mCritical = value.get_or<bool>("bCritical", 0);
 		} else {
 			serverEvent.mObjectId = 0;
 		}
@@ -2262,6 +2270,9 @@ namespace Game {
 
 		gameMetatable["Notify"] = [this](sol::this_state L, sol::table serverEventTable) {
 			auto serverEvent = LuaGetServerEvent(mGame.GetObjectManager(), serverEventTable);
+			Trace(std::format("EFFECT asset={:#010x} object={} secondary={} at={:.1f},{:.1f},{:.1f}",
+				serverEvent.mServerEventDef, serverEvent.mObjectId, serverEvent.mSecondaryObjectId,
+				serverEvent.mPosition.x, serverEvent.mPosition.y, serverEvent.mPosition.z));
 			mGame.SendServerEvent(serverEvent);
 		};
 
