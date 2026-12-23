@@ -122,6 +122,16 @@ namespace Game {
 		return owned;
 	}
 
+	std::vector<ObjectPtr> ObjectManager::GetObjectsOfType(const std::vector<NounType>& types) const {
+		std::vector<ObjectPtr> found;
+		for (const auto& [id, object] : mObjects) {
+			if (object && !object->IsMarkedForDeletion() && !object->IsInSquadReserve() && std::ranges::contains(types, object->GetType())) {
+				found.push_back(object);
+			}
+		}
+		return found;
+	}
+
 	std::vector<ObjectPtr> ObjectManager::GetObjectsInRadius(const BoundingSphere& region, const std::vector<NounType>& types) const {
 		auto objects = mOctTree->GetObjectsInRadius(region, types);
 		// A hero waiting in the squad is not in the world: nothing finds, hits or buffs it (Tork's

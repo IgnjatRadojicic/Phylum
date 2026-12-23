@@ -464,6 +464,10 @@ namespace Game {
 		return *mEncounters;
 	}
 
+	EnemySpawner& Instance::GetEnemySpawner() {
+		return *mEnemySpawner;
+	}
+
 	const EnemySpawner& Instance::GetEnemySpawner() const {
 		return *mEnemySpawner;
 	}
@@ -711,6 +715,7 @@ namespace Game {
 				case NounType::DestructibleOrnament:
 				case NounType::Door:
 				case NounType::Interactable:
+				case NounType::BossPortal: // Where 6-4's boss builds its portals: its script asks for these by type
 					mObjectManager->Create(marker);
 					break;
 

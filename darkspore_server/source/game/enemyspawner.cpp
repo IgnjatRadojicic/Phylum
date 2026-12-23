@@ -83,6 +83,7 @@ namespace Game {
 
 		mPoints = {};
 		mSpawned.clear();
+		mListPools.clear();
 		level.ForEachMarker([this](const std::string& markerSet, const MarkerPtr& marker) {
 			switch (marker->GetNoun()) {
 				case utils::hash_id("SpawnPoint_DirectorWanderer.Noun"):
@@ -172,6 +173,27 @@ namespace Game {
 
 	const EnemySpawner::Leader& EnemySpawner::GetLeader() const {
 		return mLeader;
+	}
+
+	uint32_t EnemySpawner::SpawnFromList(uint32_t list, Rank rank, const glm::vec3& position, bool isAngry) {
+		auto found = mListPools.find(list);
+		if (found == mListPools.end()) {
+			found = mListPools.emplace(list, PoolAt(LevelConfig::Load(list), mDifficulty)).first;
+		}
+		const auto& pool = found->second;
+		const auto& kinds = rank == Rank::Minion ? pool.minions : pool.specials;
+		if (kinds.empty()) {
+			return 0;
+		}
+		const auto index = std::uniform_int_distribution<size_t>(0, kinds.size() - 1)(mRandom);
+		const auto spawned = Spawn({ kinds[index].noun }, position);
+		if (spawned.empty()) {
+			return 0;
+		}
+		if (isAngry) {
+			SendAfterSquad(spawned.front());
+		}
+		return spawned.front();
 	}
 
 	uint32_t EnemySpawner::SpawnLeader(const glm::vec3& position) {

@@ -219,6 +219,7 @@ namespace Game {
 			std::vector<LevelTrigger::Visitor> GetHeroVisitors() const;
 			OrbDrops& GetOrbDrops();
 			LevelEncounters& GetEncounters();
+			EnemySpawner& GetEnemySpawner();
 			const EnemySpawner& GetEnemySpawner() const;
 			const MissionStats& GetMissionStats() const { return mMissionStats; }
 			// Its death animation, by the hit that killed it.

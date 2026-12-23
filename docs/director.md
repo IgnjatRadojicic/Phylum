@@ -54,6 +54,8 @@ The teleporters between the islands are not part of this. They work by their own
 
 - **The entrance.** A planet's boss plays its own first ability (`ability_firstaggro_*`): cinema bars, the camera on the boss, its name. `nGameSimulator.StartCinematic` sends CinematicMsgs: 8 bytes of milliseconds, the place, and a radius.
 - **Another boss.** `nGameDirector.SetBossId` changes who has to die, and with nobody named the fight goes on. The Scaldron boss uses it between its two forms.
+- **Portals** (6-4). The last boss builds an `EnemyPortal` at each marker of type `BossPortal`, and with every fifth of its health lost they open. Each asks `nGameDirector.ActivateMinionSpawn` or `ActivateSpecialSpawn` for enemies from a level list, that of the element the boss has just taken (`Nocturna.LevelConfig` and so on), at the level's difficulty.
+- **Between its forms** (6-4). The first form leaves an unseen object (`ScaldronBoss_Stage1DeathJob`) that waits until the players have destroyed the portals, or 120 s, and then makes the second. Portals can be aimed at and hit like creatures. The second form leaves `ScaldronBoss_Stage2DeathJob`, but only when a hit brings it to nothing (its `TookDamage` event). That one is named the boss, kills the helpers and portals one by one, then itself, and so ends the fight.
 
 ## Gravity
 

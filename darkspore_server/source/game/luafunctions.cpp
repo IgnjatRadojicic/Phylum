@@ -2349,6 +2349,17 @@ namespace Game {
 			}
 			return ids;
 		};
+		objectManager["GetObjectsOfType"] = [this](sol::this_state L, sol::table types) {
+			std::vector<NounType> wanted;
+			for (const auto& entry : types) {
+				wanted.push_back(static_cast<NounType>(entry.second.as<uint32_t>()));
+			}
+			auto ids = sol::state_view(L).create_table();
+			for (const auto& object : mGame.GetObjectManager().GetObjectsOfType(wanted)) {
+				ids.add(object->GetId());
+			}
+			return ids;
+		};
 		objectManager["CreateObject"] = &LuaFunction::nObjectManager_CreateObject;
 
 		objectManager["AttachTriggerVolume"] = &LuaFunction::nObjectManager_AttachTriggerVolume;
@@ -2397,6 +2408,9 @@ namespace Game {
 		};
 		locomotion["IsReachableExact"] = [this, walker](const Object& object, float x, float y, float z) {
 			return mGame.GetNavigation().IsReachableExact(walker(object), { x, y, z });
+		};
+		locomotion["DistanceAhead"] = [this, walker](const Object& object, float x, float y, float z) {
+			return glm::distance(object.GetPosition(), mGame.GetNavigation().Slide(walker(object), object.GetPosition() + glm::vec3(x, y, z)));
 		};
 		locomotion["RollTo"] = [this, walker, coordinates](const Object& object, float x, float y, float z) {
 			return coordinates(mGame.GetNavigation().Roll(walker(object), { x, y, z }));
@@ -2717,6 +2731,14 @@ namespace Game {
 
 		// Agent blackboard
 		object["GetTargetId"] = &Object::GetTargetId;
+		object["GetNounName"] = [](const Object& self) { return self.GetNoun() ? self.GetNoun()->GetName() : std::string(); };
+		object["GetGraphicsScale"] = [](const Object& self) { return self.GetNoun() ? self.GetNoun()->GetGraphicsScale() * self.GetScale() : 1.f; };
+		object["SetOverrideMoveAnimation"] = &Object::SetOverrideMoveAnimation;
+		object["GetPreAggroIdle"] = [](const Object& self) -> uint32_t {
+			const auto brain = self.GetNoun() ? self.GetNoun()->GetAIDefinition() : nullptr;
+			return brain && !brain->GetPreAggroIdle().empty() ? utils::hash_id(brain->GetPreAggroIdle()) : 0;
+		};
+		object["IsChanneling"] = [this](const Object& self) { return HasChannelledCast(self.GetId()); };
 		object["SetTargetId"] = &Object::SetTargetId;
 
 		object["IsStealthed"] = &LuaFunction::Object::IsStealthed;

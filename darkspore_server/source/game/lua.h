@@ -287,6 +287,7 @@ namespace Game {
 			bool HasCastOutlivingAgent(uint32_t agent) const;
 			// One whose script says requiresAgent, which ends when a modifier takes the agent over.
 			bool HasCastNeedingAgent(uint32_t agent) const;
+			bool HasChannelledCast(uint32_t agent) const;
 
 			// A pooled thread can be reused or deleted, so anything holding on to one keeps a ticket.
 			uint64_t TrackThread(LuaThread* thread);

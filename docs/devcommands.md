@@ -24,6 +24,7 @@ the chat, so leave them off on a server that others play on.
 | `tp X Y Z` | The hero to that place, or the nearest one that can be stood on |
 | `tp NAME [N]` | The hero to the Nth object with that in its name |
 | `kill [RADIUS]` | Kills every enemy, or those within the radius, as a hit would (orbs, hordes and doors follow) |
+| `hurt PERCENT [RADIUS]` | Takes that share of their full health from every enemy, or those within the radius, but never to death. For bosses that change with their health |
 | `spawn NOUN [COUNT]` | Up to 12 creatures around the hero |
 | `where` | The hero's place and the nearest enemies |
 | `find NAME` | Objects with that in their name |

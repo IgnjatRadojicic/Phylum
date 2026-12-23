@@ -6,6 +6,7 @@
 #include "spawnpoints.h"
 
 #include <glm/glm.hpp>
+#include <map>
 
 // Game
 namespace Game {
@@ -50,6 +51,11 @@ namespace Game {
 			// as one that lives (0x9fb070).
 			float GetKillShare() const;
 
+			// One enemy of a list (a level configuration's id) at a portal, after the squad at once if it
+			// is to be angry. 0 when the list has none for this level.
+			enum class Rank { Minion, Special };
+			uint32_t SpawnFromList(uint32_t list, Rank rank, const glm::vec3& position, bool isAngry);
+
 			// 0 when the level has none.
 			uint32_t SpawnLeader(const glm::vec3& position);
 
@@ -69,6 +75,7 @@ namespace Game {
 			EnemyDirector mDirector;
 			SpawnPoints mPoints;
 			std::vector<uint32_t> mSpawned; // All there ever were
+			std::map<uint32_t, EnemyRoster::Pool> mListPools; // By list, because a boss asks for the same few again and again
 			std::mt19937 mRandom;
 			uint32_t mDifficulty = 0;
 			uint64_t mNextUpdate = 0;

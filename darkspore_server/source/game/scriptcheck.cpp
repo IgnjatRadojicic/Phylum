@@ -66,6 +66,12 @@ namespace Game {
 				function object:IsCorpseFadingAway() return false end
 				function object:SetCorpseFadingAway() end
 				function object:SetTargetId() end
+				function object:GetTargetId() return 0 end
+				function object:GetNounName() return "Stub.Noun" end
+				function object:GetGraphicsScale() return 1 end
+				function object:GetPreAggroIdle() return 1 end
+				function object:SetOverrideMoveAnimation() end
+				function object:IsChanneling() return false end
 				function object:GetMaxHealth() return 100 end
 				function object:Heal() return 5, false end
 				function object:HasInteractableUsesLeft() return true end
@@ -170,6 +176,7 @@ namespace Game {
 				return (id == 1 and agent) or (id == 2 and target) or nil
 			end
 			nObjectManager.GetObjectsInRadius = function() return { 2 } end
+			nObjectManager.GetObjectsOfType = function() return { 2 } end
 			nObjectManager.GetObjectsInRadius_SortedByDistance = function() return { 2 } end
 			nObjectManager.CreateObject = function() return 2 end
 			nObjectManager.CreateCreature = function() return 2 end
@@ -180,6 +187,7 @@ namespace Game {
 			nLocomotion.GetTerrainHeight = function(x, y, z) return z end
 			nLocomotion.FindGoodMeleePosition = function() return true, 1, 0, 0 end
 			nLocomotion.IsPositionReachable = function() return true end
+			nLocomotion.DistanceToObstacle = function() return 10 end
 			nLocomotion.IsPositionReachableExact = function() return true end
 			nLocomotion.FindBallRollPosition = function(_, x, y, z) return true, x, y, z end
 			nLocomotion.FindRandomPositionFromPoint = function(x, y, z) return x, y, z end

@@ -825,6 +825,10 @@ namespace {
 			local angle = math.atan2(to.y - from.y, to.x - from.x) - math.atan2(fy, fx)
 			return angle % (2 * math.pi)
 		end
+		function nGameObject.GetObjectAngleDeg(id, otherId)
+			local angle = nGameObject.GetObjectAngleRad(id, otherId)
+			return angle and math.deg(angle)
+		end
 
 		function nGameObject.GetCenterPoint(id)
 			local object = get(id)
@@ -858,6 +862,43 @@ namespace {
 		nGameObject.SetCorpseFadingAway = forward("SetCorpseFadingAway")
 		nGameObject.SetDeathTimer = forward("SetDeathTimer")
 		nGameObject.SetTargetID = forward("SetTargetId")
+		nGameObject.GetTargetID = forward("GetTargetId", 0)
+		nGameObject.GetGraphicsScale = forward("GetGraphicsScale", 1)
+		nGameObject.IsChanneling = forward("IsChanneling", false)
+		nGameObject.GetAssetNameWithType = forward("GetNounName")
+
+		-- Being pulled looks like that and not like walking (modifier_pull).
+		function nGameObject.SetOverrideMoveAnimationState(id, animation)
+			local object = get(id)
+			if object then
+				object:SetOverrideMoveAnimation(nUtil.GetAsset(animation or ""))
+			end
+		end
+		function nGameObject.ResetOverrideMoveAnimationState(id)
+			local object = get(id)
+			if object then
+				object:SetOverrideMoveAnimation(0)
+			end
+		end
+
+		-- Back to how it waited before it saw anyone (0xa01e00).
+		function nGameObject.SetAnimationStateToPreAggroIdle(id)
+			local object = get(id)
+			local idle = object and object:GetPreAggroIdle() or 0
+			if idle ~= 0 then
+				object:SetAnimationState(idle)
+			end
+		end
+
+		-- Copies and the resurrected give nothing. The server gives no loot or XP for a kill yet.
+		function nGameObject.MarkCantDropLoot(id)
+		end
+		function nGameObject.MarkNotWorthXP(id)
+		end
+
+		function nGameObject.CompareIDs(first, second)
+			return first > second and 1 or first < second and -1 or 0
+		end
 
 		-- The client keeps one flag for it and reads the value as Lua truth.
 		function nGameObject.SetIsVisible(id, visible)
@@ -1050,6 +1091,9 @@ namespace {
 		end
 
 		nAttribute = nAttribute or {}
+		function nAttribute.GetHealthMultiplierForDifficulty()
+			return nGameSimulator.GetHealthMultiplier()
+		end
 		function nAttribute.GetAttributeValue(id, attribute)
 			local object = get(id)
 			return object and object:GetAttributeValue(ModifierEngine.AttributeFromScript(attribute)) or 0
@@ -1567,6 +1611,11 @@ namespace {
 			return ids
 		end
 
+		local ofType = nObjectManager.GetObjectsOfType
+		function nObjectManager.GetObjectsOfType(types)
+			return ofType(type(types) == "table" and types or { types })
+		end
+
 		for _, name in ipairs({ "GetObjectsInRadius", "GetObjectsInRadius_SortedByDistance" }) do
 			local query = nObjectManager[name]
 			-- The client reads the radius with lua_tonumber (0xa10260), so one that is no number is 0
@@ -1722,6 +1771,11 @@ namespace {
 		nThread.EngineWaitForProjectile = nThread.WaitForProjectile
 		function nThread.WaitForProjectile(agent, projectile, parameters, target, validator)
 			local hitId, hitGround, position, remaining = nThread.EngineWaitForProjectile(agent, projectile, parameters, target, validator)
+			-- With no such shot the client only yields (0xa0fbe0): the boss's twin laser asks for its beams
+			-- again after they are gone.
+			if not position then
+				return
+			end
 			if hitId == 0 then
 				hitId = kObjIDNone
 			end
@@ -1817,6 +1871,13 @@ namespace {
 				end
 				return wait(tonumber(seconds) or 0, ...)
 			end
+		end
+
+		-- Which way something lies that faces along a direction. Approximate: on level ground, where the
+		-- client also leans it with the terrain at the position (0xa0c3a0).
+		function nMathUtil.GetQuaternionFromFacingAndPosition(x, y, z, positionX, positionY, positionZ)
+			local half = math.atan2(-(x or 0), y or 1) / 2
+			return 0, 0, math.sin(half), math.cos(half)
 		end
 
 		local transformVector = nMathUtil.TransformVector
@@ -1955,6 +2016,10 @@ namespace {
 		function nPhysics.IsDynamic(id)
 			return false
 		end
+		-- Approximate: nothing blocks the sight, since the server has no walls.
+		function nPhysics.IsInLineOfSight(id, target)
+			return get(id) ~= nil
+		end
 		function nPhysics.AddPhysicsForObject(id)
 		end
 		function nPhysics.RemovePhysicsForObject(id)
@@ -1990,6 +2055,12 @@ namespace {
 
 			local reach = agent:GetBodyRadius() + target:GetBodyRadius()
 			return true, Locomotion.ClosestGroundFor(agent, to.x + dx / length * reach, to.y + dy / length * reach, to.z)
+		end
+
+		-- How far an agent can go in a direction before the ground ends (0xa0a6e0).
+		function nLocomotion.DistanceToObstacle(agentId, x, y, z)
+			local agent, farthest = get(agentId), 1000
+			return agent and Locomotion.DistanceAhead(agent, (tonumber(x) or 0) * farthest, (tonumber(y) or 0) * farthest, (tonumber(z) or 0) * farthest) or 0
 		end
 
 		-- Whether an agent can get to a point (Chrono Blink, Blitz's strike, fleeing).
@@ -2142,6 +2213,15 @@ namespace Game {
 		sol::table director = mState.create_named_table("nGameDirector");
 		director["IsHordeActive"] = [this] { return GetGame().IsHordeActive(); };
 		director["GetKillPercent"] = [this] { return GetGame().GetEnemySpawner().GetKillShare(); };
+		// The portals of Scaldron's boss (0xa059b0, 0xa05a30).
+		const auto spawnAt = [this](EnemySpawner::Rank rank) {
+			return [this, rank](uint32_t portal, uint32_t list, sol::optional<bool> isAngry) -> uint32_t {
+				const auto object = GetGame().GetObjectManager().Get(portal);
+				return object ? GetGame().GetEnemySpawner().SpawnFromList(list, rank, object->GetPosition(), isAngry.value_or(false)) : 0;
+			};
+		};
+		director["ActivateMinionSpawn"] = spawnAt(EnemySpawner::Rank::Minion);
+		director["ActivateLieutenantSpawn"] = spawnAt(EnemySpawner::Rank::Special);
 		director["SetBossId"] = [this](sol::optional<uint32_t> boss) { GetGame().GetEncounters().SetBoss(boss.value_or(0)); };
 
 		sol::table objective = mState.create_named_table("nObjective");
@@ -2167,6 +2247,13 @@ namespace Game {
 		};
 
 		sol::table simulator = mState.create_named_table("nGameSimulator");
+		// World and planet, as in 2-3 (0x9bd520).
+		constexpr uint32_t planetsPerWorld = 4;
+		simulator["GetMajorDifficulty"] = [this] { return (std::max(GetGame().GetChainData().GetLevelIndex(), 1u) - 1) / planetsPerWorld + 1; };
+		simulator["GetMinorDifficulty"] = [this] { return (std::max(GetGame().GetChainData().GetLevelIndex(), 1u) - 1) % planetsPerWorld + 1; };
+		simulator["GetHealthMultiplier"] = [this] {
+			return DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
+		};
 		simulator["GetGameTime"] = [this]() {
 			return GetGame().GetTime() / 1000.0;
 		};

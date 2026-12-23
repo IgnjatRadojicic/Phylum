@@ -140,6 +140,8 @@ namespace Game {
 		public:
 			// A file of its own, such as "Zelem.LevelConfig". Empty when there is none.
 			static LevelConfig Load(const std::string& name);
+			// By the id scripts have for it.
+			static LevelConfig Load(uint32_t id);
 			void Read(pugi::xml_node node);
 
 			const std::vector<DirectorClass>& GetMinions() const;

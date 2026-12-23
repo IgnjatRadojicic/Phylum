@@ -272,6 +272,16 @@ namespace Game {
 		return config;
 	}
 
+	LevelConfig LevelConfig::Load(uint32_t id) {
+		for (const auto& entry : std::filesystem::directory_iterator(levelConfigDataPath)) {
+			if (const auto name = entry.path().stem().string(); GameFile::GetAssetId(name) == id) {
+				return Load(name);
+			}
+		}
+		std::cout << "Level: There is no level configuration " << id << "." << std::endl;
+		return {};
+	}
+
 	const std::vector<DirectorClass>& LevelConfig::GetMinions() const {
 		return mMinions;
 	}

@@ -566,6 +566,9 @@ namespace Game {
 			uint32_t GetInteractableState() const;
 			void SetInteractableState(uint32_t interactableState);
 
+			// Shown instead of its walk and its idle, such as being pulled. 0 for its own.
+			void SetOverrideMoveAnimation(uint32_t state);
+
 			uint32_t GetMarkerId() const;
 			void SetMarkerId(uint32_t markerId);
 

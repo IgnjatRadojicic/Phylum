@@ -689,6 +689,7 @@ namespace Game {
 			NounType GetType() const;
 			PresetExtents GetPresetExtents() const;
 			MovementType GetMovementType() const;
+			float GetGraphicsScale() const;
 
 			bool HasLocomotion() const;
 			// Has health and can be fought: creatures and breakables.
@@ -724,6 +725,7 @@ namespace Game {
 			NounType mType = NounType::None;
 			PresetExtents mPresetExtents = PresetExtents::None;
 			MovementType mMovementType = MovementType::Default;
+			float mGraphicsScale = 1.f;
 
 			bool mHasLocomotion = false;
 			bool mHasCombatant = false;

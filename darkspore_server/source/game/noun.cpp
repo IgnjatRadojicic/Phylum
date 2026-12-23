@@ -809,6 +809,7 @@ namespace Game {
 			mType = utils::xml_get_text_node<NounType>(node, "nounType");
 			mPresetExtents = utils::xml_get_text_node<PresetExtents>(node, "presetExtents");
 			mMovementType = utils::xml_get_text_node<MovementType>(node, "locomotionType");
+			mGraphicsScale = node.child("graphicsScale").text().as_float(1.f);
 
 			if (auto bboxNode = node.child("cSPBoundingBox")) {
 				mBoundingBox = BoundingBox(
@@ -997,6 +998,10 @@ namespace Game {
 
 	MovementType Noun::GetMovementType() const {
 		return mMovementType;
+	}
+
+	float Noun::GetGraphicsScale() const {
+		return mGraphicsScale;
 	}
 
 	bool Noun::HasLocomotion() const {

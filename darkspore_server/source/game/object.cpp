@@ -1724,6 +1724,11 @@ namespace Game {
 		mDataBits.set(ObjectDataBits::MarkerId);
 	}
 
+	void Object::SetOverrideMoveAnimation(uint32_t state) {
+		mOverrideMoveIdleAnimationState = state;
+		mDataBits.set(ObjectDataBits::OverrideMoveIdleAnimationState);
+	}
+
 	float Object::GetScale() const {
 		return mScale;
 	}

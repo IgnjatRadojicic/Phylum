@@ -3,6 +3,7 @@
 #include "devcommands.h"
 
 #include "config.h"
+#include "damageevents.h"
 #include "instance.h"
 #include "lua.h"
 #include "objectmanager.h"
@@ -57,6 +58,7 @@ namespace Game {
 			{ "heal", "heal: the whole squad to full, the dead too", &DevCommands::Heal },
 			{ "tp", "tp X Y Z, or tp NAME [N]: to a place, or to the Nth object of that name", &DevCommands::Teleport },
 			{ "kill", "kill [RADIUS]: every enemy, or those that near", &DevCommands::Kill },
+			{ "hurt", "hurt PERCENT [RADIUS]: takes that much of their health from every enemy, or those that near", &DevCommands::Hurt },
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
 			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
 			{ "find", "find NAME: objects of that name", &DevCommands::Find },
@@ -159,9 +161,24 @@ namespace Game {
 	std::string DevCommands::Kill(const DevCommandLine& line) {
 		const auto enemies = GetEnemies(line.GetNumber(0).value_or(std::numeric_limits<float>::max()));
 		for (const auto& enemy : enemies) {
+			const auto health = enemy->GetHealth();
 			enemy->Kill();
+			// As a hit is told: the last boss's second form changes only when one brings it to nothing.
+			mGame.ReportDamage({ .victim = enemy->GetId(), .attacker = GetHero()->GetId(), .amount = health });
 		}
 		return std::format("killed {}", enemies.size());
+	}
+
+	std::string DevCommands::Hurt(const DevCommandLine& line) {
+		const auto share = std::clamp(line.GetNumber(0).value_or(0.f), 0.f, 100.f) / 100.f;
+		const auto enemies = GetEnemies(line.GetNumber(1).value_or(std::numeric_limits<float>::max()));
+		for (const auto& enemy : enemies) {
+			// Never to death, which is what kill is for.
+			const auto amount = std::min(share * enemy->GetMaxHealth(), enemy->GetHealth() - 1.f);
+			enemy->SetHealth(enemy->GetHealth() - amount);
+			mGame.ReportDamage({ .victim = enemy->GetId(), .attacker = GetHero()->GetId(), .amount = amount });
+		}
+		return std::format("hurt {}", enemies.size());
 	}
 
 	std::string DevCommands::Spawn(const DevCommandLine& line) {
@@ -221,7 +238,9 @@ namespace Game {
 
 		std::vector<ObjectPtr> enemies;
 		for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
-			if (object->IsCreature() && object->GetTeam() != hero->GetTeam() &&
+			// A boss's portals are no creatures, but they fight for its team. Barrels and such have none.
+			const bool canFight = object->IsCreature() || (object->HasCombatantData() && object->GetTeam() != 0);
+			if (canFight && object->GetTeam() != hero->GetTeam() &&
 				!object->IsDead() && !object->IsMarkedForDeletion() && distance(object) <= radius) {
 				enemies.push_back(object);
 			}

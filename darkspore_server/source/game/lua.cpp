@@ -766,6 +766,10 @@ namespace Game {
 		return HasCastWith(agent, "requiresAgent");
 	}
 
+	bool Lua::HasChannelledCast(uint32_t agent) const {
+		return HasCastWith(agent, "channelled");
+	}
+
 	bool Lua::HasCastWith(uint32_t agent, const char* flag) const {
 		return std::ranges::any_of(mRunningCasts.Of(agent), [this, flag](const RunningCasts::Entry& entry) {
 			if (!mRunningCasts.IsRunning(entry) || !entry.thread->mCastContext.valid()) {
