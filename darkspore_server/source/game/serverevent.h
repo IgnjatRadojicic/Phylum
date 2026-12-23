@@ -117,8 +117,8 @@ namespace Game {
 
 			void SetEventId(ClientEventID eventId);
 			void SetLootPickup(uint8_t playerId, const SporeNet::Part& part);
-			void SetLootPickup(uint8_t playerId, const LootData& lootData);
-			void SetCatalystPickup(uint8_t playerId);
+			// Only for that player (Darkspore.exe 0xa04bd0).
+			void SetCatalystsFull(uint8_t playerId);
 			void SetPlayerDropLoot(uint8_t playerId, uint64_t lootInstanceId);
 
 			void WriteReflection(RakNet::BitStream& stream) const override;

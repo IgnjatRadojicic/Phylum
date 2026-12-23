@@ -661,6 +661,8 @@ namespace Game {
 				int32_t usesAllowed = 0;
 			};
 			const std::optional<Interaction>& GetInteraction() const { return mInteraction; }
+			// What a crystal does for a hero (crystalDef), 0 for anything else.
+			uint32_t GetCrystalModifier() const { return mCrystalModifier; }
 
 		public:
 			void Read(pugi::xml_node node);
@@ -712,6 +714,7 @@ namespace Game {
 			std::shared_ptr<PlayerClass> mPlayerClassData;
 			std::shared_ptr<AIDefinition> mAIDefinition;
 			std::optional<Interaction> mInteraction;
+			uint32_t mCrystalModifier = 0;
 			std::shared_ptr<CharacterAnimation> mCharacterAnimation;
 
 			std::vector<uint64_t> mEliteAssetIds;

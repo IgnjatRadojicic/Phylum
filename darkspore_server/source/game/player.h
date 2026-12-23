@@ -126,11 +126,19 @@ namespace Game {
 
 			const Character& GetCharacter(uint32_t index) const;
 
+			static constexpr uint32_t noCatalystSlot = 0xFFFFFFFF;
 			uint32_t GetOpenCatalystSlot() const;
+			// Whether the player has bought this slot of the grid.
+			bool IsCatalystSlotOpen(uint32_t index) const;
+			// Which lines of the grid have three of a colour.
+			const std::array<bool, 8>& GetCatalystLines() const;
 			Catalyst GetCatalyst(uint32_t index) const;
 			void SetCatalyst(const Catalyst& crystal, uint32_t index);
 
 			uint16_t GetUpdateBits() const;
+			// Kept in the account, which is saved with the next thing worth it and at the end of a level.
+			void AddDNA(uint32_t amount);
+
 			void SetUpdateBits(uint16_t bits);
 			void ResetUpdateBits();
 

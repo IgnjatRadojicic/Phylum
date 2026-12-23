@@ -78,6 +78,9 @@ namespace Game {
 		mEnemySpawner = std::make_unique<EnemySpawner>(*this);
 		mEncounters = std::make_unique<LevelEncounters>(*this, *mEnemySpawner);
 		mOrbDrops = std::make_unique<OrbDrops>(*this);
+		mRewardDrops = std::make_unique<RewardDrops>(*this);
+		mCrystalEffects = std::make_unique<CrystalEffects>(*this);
+		mEnemyDrops = std::make_unique<EnemyDrops>(*this);
 		mMissionEnd = std::make_unique<MissionEnd>(*this);
 		mGravityFields = std::make_unique<GravityFields>(*this);
 		mTriggerVolumes = std::make_unique<ScriptTriggerVolumes>([this](const sol::main_function& callback, uint32_t volume, uint32_t objectId) {
@@ -125,6 +128,9 @@ namespace Game {
 		mObjectives.Start({}, 0);
 		mGravityFields.reset();
 		mMissionEnd.reset();
+		mEnemyDrops.reset();
+		mCrystalEffects.reset();
+		mRewardDrops.reset();
 		mOrbDrops.reset();
 		mEncounters.reset();
 		mEnemySpawner.reset();
@@ -432,6 +438,7 @@ namespace Game {
 		} else {
 			mSquadOverdrive->EnemyDied(*object);
 			mOrbDrops->EnemyDied(*object);
+			mEnemyDrops->EnemyDied(*object);
 		}
 		ReportObjectiveDeath(*object);
 
@@ -684,7 +691,9 @@ namespace Game {
 			if (mGameStarted && !mMissionEnd->HasBegun()) {
 				mEncounters->Update();
 				mEnemySpawner->Update();
+				mEnemyDrops->Update();
 				mOrbDrops->Update();
+				mRewardDrops->Update();
 				SendPendingCreates();
 			}
 			mGravityFields->Update();
@@ -1283,21 +1292,6 @@ namespace Game {
 			return;
 		}
 
-		switch (const auto& noun = object->GetNoun(); noun ? noun->GetType() : NounType::None) {
-			case NounType::Loot:
-				// A quest crystal is loot too, but no item: its own ability counts it for the objective.
-				if (object->HasLootData()) {
-					PickupLoot(player, object);
-					return;
-				}
-				break;
-			case NounType::Crystal:
-				PickupCatalyst(player, object);
-				return;
-			default:
-				break;
-		}
-
 		// The object's own ability, cast by the hero; its script counts the use.
 		const auto hero = player->GetDeployedCharacterObject();
 		const auto& interactable = object->GetInteractableData();
@@ -1342,201 +1336,33 @@ namespace Game {
 		*/
 	}
 
-	void Instance::DropLoot(const PlayerPtr& player, uint64_t lootInstanceId) {
-		if (!player) {
+	void Instance::DropLoot(const ObjectPtr& source, const ObjectPtr& finder, uint32_t types) {
+		if (!source) {
 			return;
 		}
-
-		const auto& user = player->GetUser();
-		if (!user) {
-			return;
+		if ((types & std::to_underlying(DropType::Orbs)) != 0) {
+			mOrbDrops->Drop(*source);
 		}
-
-		// get temporary part and drop
+		mRewardDrops->Drop(*source, finder.get(), types);
 	}
 
-	void Instance::DropLoot() {
-		constexpr std::array<std::string_view, 4> dropRarityNouns {
-			"loot_container_white.Noun",
-			"loot_container_green.Noun",
-			"loot_drop.noun",
-			"loot_container_purple.Noun"
-		};
+	RewardDrops& Instance::GetRewardDrops() {
+		return *mRewardDrops;
+	}
 
-		const auto& clients = mServer->GetClients();
-		if (clients.empty()) {
-			return;
-		}
+	CrystalEffects& Instance::GetCrystalEffects() {
+		return *mCrystalEffects;
+	}
 
-		auto firstClient = clients.begin()->second;
-		auto player = firstClient->GetPlayer();
-		auto characterObject = player->GetCharacterObject(1);
-
-		auto position = characterObject->GetPosition();
-
-		static uint64_t lootId = 0;
-		for (uint32_t i = 0; i < 4; ++i) {
-			auto part = SporeNet::Part(i);
-			part.SetRarity(static_cast<SporeNet::PartRarity>(i));
-
-			//
-			auto containerType = static_cast<int32_t>(part.GetRarity());
-			if (containerType >= dropRarityNouns.size()) {
-				containerType = 0;
-			}
-
-			auto object = mObjectManager->Create(utils::hash_id(dropRarityNouns[containerType]));
-			object->SetPosition(position);
-			object->SetInteractableState(0);
-			
-			const auto& lootData = object->CreateLootData();
-			lootData->SetId(++lootId);
-			lootData->SetInstanceId(lootId);
-			lootData->SetPart(part);
-
-			const auto& interactableData = object->CreateInteractableData();
-			interactableData->SetUsesAllowed(1);
-			interactableData->SetTimesUsed(0);
-			interactableData->SetAbility(utils::hash_id("PickUpLoot"));
-
-			if (SendObjectCreate(object)) {
-				for (const auto& [_, client] : clients) {
-					mServer->SendLootDataUpdate(client, object, *lootData);
-					mServer->SendInteractableDataUpdate(client, object, *interactableData);
-				}
-			}
-
-			mObjects.push_back(std::move(object));
-			position.x += 5;
+	void Instance::SendClientEvent(const ClientEvent& event) const {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendServerEvent(client, event);
 		}
 	}
 
-	void Instance::DropLoot(const ObjectPtr& object, const ObjectPtr& targetObject, DropType dropType) {
-		if (!object || !targetObject) {
-			return;
-		}
-
-		if (utils::enum_helper<DropType>::test(dropType, DropType::Orbs)) {
-			mOrbDrops->Drop(*object);
-		}
-
-		const auto& position = object->GetPosition();
-		if (utils::enum_helper<DropType>::test(dropType, DropType::Catalysts)) {
-			auto crystalFind = targetObject->GetAttributeValue(AttributeType::CrystalFind);
-			switch (object->GetTeam()) {
-				case 2:
-					break;
-
-				default:
-					break;
-			}
-
-			static uint64_t test_id = 0;
-
-			Catalyst catalyst(CatalystType::AttackSpeed, CatalystRarity::Common, false);
-
-			const auto& object = mObjectManager->Create(catalyst.GetNounId());
-			object->SetPosition(position);
-
-			const auto& lootData = object->CreateLootData();
-			lootData->SetId(++test_id);
-			lootData->SetCatalyst(catalyst);
-
-			const auto& interactableData = object->CreateInteractableData();
-			interactableData->SetUsesAllowed(1);
-			interactableData->SetTimesUsed(0);
-			interactableData->SetAbility(utils::hash_id("PickUpLoot"));
-
-			SendObjectCreate(object);
-		}
-
-		if (utils::enum_helper<DropType>::test(dropType, DropType::DNA)) {
-			//
-		}
-
-		if (utils::enum_helper<DropType>::test(dropType, DropType::Loot)) {
-			//
-		}
-	}
-
-	void Instance::DropCatalyst(const PlayerPtr& player, uint32_t catalystSlot) {
-		if (!player) {
-			return;
-		}
-
-		auto characterObject = player->GetDeployedCharacterObject();
-		if (!characterObject) {
-			return;
-		}
-
-		auto catalyst = player->GetCatalyst(catalystSlot);
-		if (!catalyst) {
-			return;
-		}
-
-		player->SetCatalyst(Catalyst(), catalystSlot);
-		{
-			static uint64_t lootId = 0;
-
-			auto object = mObjectManager->Create(catalyst.GetNounId());
-			object->SetPosition(characterObject->GetPosition());
-			object->SetInteractableState(0);
-
-			const auto& lootData = object->CreateLootData();
-			lootData->SetId(++lootId);
-			lootData->SetCatalyst(catalyst);
-
-			const auto& interactableData = object->CreateInteractableData();
-			interactableData->SetUsesAllowed(1);
-			interactableData->SetTimesUsed(0);
-			interactableData->SetAbility(utils::hash_id("PickUpLoot"));
-
-			SendObjectCreate(object);
-		}
-	}
-
-	void Instance::DropCatalyst() {
-		const auto& clients = mServer->GetClients();
-		if (clients.empty()) {
-			return;
-		}
-
-		const auto& firstClient = clients.begin()->second;
-		const auto& player = firstClient->GetPlayer();
-
-		auto characterObject = player->GetDeployedCharacterObject();
-		if (!characterObject) {
-			return;
-		}
-
-		auto position = characterObject->GetPosition();
-
-		static uint64_t lootId = 0;
-		for (uint32_t i = 0; i < 4; ++i) {
-			Catalyst catalyst(static_cast<CatalystType>(i), static_cast<CatalystRarity>(i % 3), i & 1);
-
-			auto object = mObjectManager->Create(catalyst.GetNounId());
-			object->SetPosition(position);
-			object->SetInteractableState(0);
-
-			const auto& lootData = object->CreateLootData();
-			lootData->SetId(++lootId);
-			lootData->SetCatalyst(catalyst);
-
-			const auto& interactableData = object->CreateInteractableData();
-			interactableData->SetUsesAllowed(1);
-			interactableData->SetTimesUsed(0);
-			interactableData->SetAbility(utils::hash_id("PickUpLoot"));
-
-			if (SendObjectCreate(object)) {
-				for (const auto& [_, client] : clients) {
-					mServer->SendLootDataUpdate(client, object, *lootData);
-					mServer->SendInteractableDataUpdate(client, object, *interactableData);
-				}
-			}
-
-			mObjects.push_back(std::move(object));
-			position.x += 5;
+	void Instance::SendCatalystPickup(const Player& player, uint32_t slot, const Catalyst& catalyst) const {
+		if (const auto& client = mServer->GetClient(player.GetId())) {
+			mServer->SendCrystalMessage(client, 0, 0, slot, catalyst);
 		}
 	}
 
@@ -1622,6 +1448,9 @@ namespace Game {
 	void Instance::StartPassive(const ObjectPtr& object) {
 		if (mLua && mScriptsReady && !object->IsInSquadReserve()) {
 			PassiveModifiers(*mLua).Start(object);
+			if (const auto player = object->GetPlayer(); player && object == player->GetDeployedCharacterObject()) {
+				mCrystalEffects->Refresh(*player);
+			}
 		}
 	}
 
@@ -1831,51 +1660,5 @@ namespace Game {
 		}
 
 		player->ResetUpdateBits();
-	}
-
-	void Instance::PickupLoot(const PlayerPtr& player, const ObjectPtr& object) {
-		if (!player || !object || object->IsMarkedForDeletion() || !object->HasLootData()) {
-			return;
-		}
-
-		object->MarkForDeletion();
-
-		ClientEvent lootEvent;
-		lootEvent.SetLootPickup(player->GetId(), *object->GetLootData());
-
-		for (const auto& [_, client] : mServer->GetClients()) {
-			mServer->SendServerEvent(client, lootEvent);
-		}
-	}
-
-	void Instance::PickupCatalyst(const PlayerPtr& player, const ObjectPtr& object) {
-		if (!player || !object || object->IsMarkedForDeletion()) {
-			return;
-		}
-
-		uint32_t slot = player->GetOpenCatalystSlot();
-		if (slot != 0xFFFFFFFF) {
-			object->MarkForDeletion();
-			
-			const auto& lootData = object->GetLootData();
-			if (!lootData) {
-				// Actual object contains no catalyst, ignore.
-				return;
-			}
-
-			auto catalyst = Catalyst(*lootData);
-			player->SetCatalyst(catalyst, slot);
-
-			const auto& client = mServer->GetClient(player->GetId());
-			mServer->SendCrystalMessage(client, 0, 0, slot, catalyst);
-		} else {
-			// TODO: add bounce
-			ClientEvent catalystEvent;
-			catalystEvent.SetCatalystPickup(player->GetId());
-
-			for (const auto& [_, client] : mServer->GetClients()) {
-				mServer->SendServerEvent(client, catalystEvent);
-			}
-		}
 	}
 }

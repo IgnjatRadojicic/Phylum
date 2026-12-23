@@ -60,6 +60,7 @@ namespace Game {
 			{ "kill", "kill [RADIUS]: every enemy, or those that near", &DevCommands::Kill },
 			{ "hurt", "hurt PERCENT [RADIUS]: takes that much of their health from every enemy, or those that near", &DevCommands::Hurt },
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
+			{ "drop", "drop item|crystal|dna [COUNT]: as an enemy of this level would", &DevCommands::Drop },
 			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
 			{ "find", "find NAME: objects of that name", &DevCommands::Find },
 			{ "help", "help: this list", &DevCommands::Help }
@@ -197,6 +198,19 @@ namespace Game {
 			}
 		}
 		return answer;
+	}
+
+	std::string DevCommands::Drop(const DevCommandLine& line) {
+		const auto what = line.GetArgument(0);
+		const auto type = what == "item" ? DropType::Loot : what == "crystal" ? DropType::Catalysts : what == "dna" ? DropType::DNA : DropType::None;
+		if (type == DropType::None) {
+			return "drop what: item, crystal or dna";
+		}
+		const auto count = static_cast<uint32_t>(std::clamp(line.GetNumber(1).value_or(1.f), 1.f, mostSpawned));
+		for (uint32_t i = 0; i < count; ++i) {
+			mGame.GetRewardDrops().DropOne(*GetHero(), type);
+		}
+		return std::format("dropped {}", count);
 	}
 
 	std::string DevCommands::Where(const DevCommandLine&) {

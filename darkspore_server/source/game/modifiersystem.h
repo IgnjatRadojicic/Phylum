@@ -36,8 +36,8 @@ namespace Game {
 			// id, or zero if the request was refused.
 			uint32_t Request(const ModifierSpec& spec, const ModifierDurationRules& rules, float seconds, uint32_t agent, uint32_t initiator, sol::table context);
 
-			// The same for one the engine itself puts on an object, as a script would ask for it (rank 1).
-			uint32_t RequestByGuid(uint32_t guid, uint32_t agent, const std::vector<float>& properties);
+			// The same for one the engine itself puts on an object, as a script would ask for it.
+			uint32_t RequestByGuid(uint32_t guid, uint32_t agent, const std::vector<float>& properties, int32_t rank = 1);
 
 			// Ends what has run out. Scripts only mark modifiers, because one may be ending itself.
 			void Update();

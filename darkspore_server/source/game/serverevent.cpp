@@ -114,22 +114,9 @@ namespace Game {
 		mLootCreationTime = part.GetTimestamp();
 	}
 
-	void ClientEvent::SetLootPickup(uint8_t playerId, const LootData& lootData) {
-		SetEventId(ClientEventID::LootPickup);
-		mTextValue = playerId;
-		mLootReferenceId = 0;
-		mLootRigblockId = lootData.GetRigblockAsset();
-		mLootSuffixAssetId = lootData.GetSuffixAsset();
-		mLootPrefixAssetId1 = lootData.GetPrefixAsset();
-		mLootPrefixAssetId2 = lootData.GetPrefixSecondaryAsset();
-		mLootItemLevel = lootData.GetLevel();
-		mLootRarity = lootData.GetRarity();
-		mLootCreationTime = utils::get_milliseconds();
-	}
-
-	void ClientEvent::SetCatalystPickup(uint8_t playerId) {
+	void ClientEvent::SetCatalystsFull(uint8_t playerId) {
 		SetEventId(ClientEventID::CatalystPickup);
-		mTextValue = playerId;
+		mIgnoreFlags = static_cast<uint8_t>(~(1u << playerId));
 	}
 
 	void ClientEvent::SetPlayerDropLoot(uint8_t playerId, uint64_t lootInstanceId) {

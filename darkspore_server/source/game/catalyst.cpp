@@ -1,11 +1,14 @@
 
 // Include
 #include "catalyst.h"
-#include "object.h"
 
 #include "utils/functions.h"
 
 #include "raknet/types.h"
+
+#include <algorithm>
+#include <cctype>
+#include <utility>
 
 // Game
 namespace Game {
@@ -71,25 +74,36 @@ namespace Game {
 	}
 
 	// Catalyst
-	Catalyst::Catalyst(CatalystType type, CatalystRarity rarity, bool prismatic) : mType(type), mRarity(rarity) {
-		std::string noun = "crystal_";
-		if (prismatic) {
-			noun += "wild_";
+	Catalyst::Catalyst(std::string_view noun, uint16_t level) : mNounId(utils::hash_id(std::string(noun))), mRarity(CatalystRarity::Common), mLevel(level) {
+		std::string name(noun.substr(0, noun.find('.')));
+		std::ranges::transform(name, name.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+		const auto takeStart = [&name](std::string_view start) {
+			const bool has = name.starts_with(start);
+			name.erase(0, has ? start.size() : 0);
+			return has;
+		};
+		const auto takeEnd = [&name](std::string_view end) {
+			const bool has = name.ends_with(end);
+			name.erase(name.size() - (has ? end.size() : 0));
+			return has;
+		};
+
+		takeStart("crystal_");
+		if (takeStart("wild_")) {
 			mColor = CatalystColor::Prismatic;
 		}
-
-		noun += to_string(mType);
-		switch (mRarity) {
-			case CatalystRarity::Rare:
-				noun += "_rare";
+		if (takeEnd("_rare")) {
+			mRarity = CatalystRarity::Rare;
+		} else if (takeEnd("_epic")) {
+			mRarity = CatalystRarity::Epic;
+		}
+		for (auto type = std::to_underlying(CatalystType::AoEDamage); type <= std::to_underlying(CatalystType::Thorns); ++type) {
+			if (name == to_string(static_cast<CatalystType>(type))) {
+				mType = static_cast<CatalystType>(type);
 				break;
-
-			case CatalystRarity::Epic:
-				noun += "_epic";
-				break;
+			}
 		}
 
-		mNounId = utils::hash_id(noun + ".noun");
 		if (mColor == CatalystColor::Prismatic) {
 			return;
 		}
@@ -144,12 +158,6 @@ namespace Game {
 		}
 	}
 
-	Catalyst::Catalyst(const LootData& lootData) : Catalyst(
-		static_cast<CatalystType>(lootData.GetCatalystType()),
-		static_cast<CatalystRarity>(lootData.GetCatalystLevel()),
-		lootData.IsCatalystPrismatic()
-	) {}
-
 	uint32_t Catalyst::GetNounId() const {
 		return mNounId;
 	}
@@ -166,6 +174,10 @@ namespace Game {
 		return mRarity;
 	}
 
+	uint16_t Catalyst::GetLevel() const {
+		return mLevel;
+	}
+
 	bool Catalyst::MatchingColor(const Catalyst& other) const {
 		const auto color = GetColor();
 		const auto otherColor = other.GetColor();
@@ -179,7 +191,7 @@ namespace Game {
 
 	void Catalyst::WriteTo(RakNet::BitStream& stream) const {
 		Write<uint32_t>(stream, mNounId);
-		Write<uint16_t>(stream, static_cast<uint16_t>(mRarity));
+		Write<uint16_t>(stream, mLevel);
 
 		// padding?
 		Write<uint32_t>(stream, 0x00);
@@ -191,7 +203,7 @@ namespace Game {
 		RakNet::reflection_serializer<2> reflector(stream);
 		reflector.begin();
 		reflector.write<0>(mNounId);
-		reflector.write<1>(static_cast<uint16_t>(mRarity));
+		reflector.write<1>(mLevel);
 		reflector.end();
 	}
 }

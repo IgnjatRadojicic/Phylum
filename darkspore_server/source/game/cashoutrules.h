@@ -19,15 +19,10 @@ namespace Game {
 	// CashOutRules
 	class CashOutRules {
 		public:
-			static constexpr uint32_t planetsPerWorld = 4;
 			static constexpr uint32_t mostItems = 4;
 
 			// One for each planet since the ship.
 			static uint32_t ItemCount(uint32_t planets);
-			// The client works out the same number for the button ("LVL 11").
-			static uint32_t ItemLevel(uint32_t levelIndex, uint32_t planets);
-			// The world, which the rules' table of epic chances goes by.
-			static uint32_t World(uint32_t levelIndex);
 			// A roll from 1 to 100, which the screen shows next to the item.
 			static SporeNet::PartRarity RarityOf(uint32_t roll, const CashOutOdds& odds);
 	};

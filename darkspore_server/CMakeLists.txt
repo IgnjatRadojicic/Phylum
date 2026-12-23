@@ -143,6 +143,7 @@ add_executable(recap_tests
     tests/objectives_test.cpp
     tests/campaign_test.cpp
     tests/cashout_test.cpp
+    tests/drops_test.cpp
     tests/gravityfield_test.cpp
     tests/approachside_test.cpp
     tests/orbrules_test.cpp
@@ -242,6 +243,10 @@ add_executable(recap_tests
     source/game/chainrun.cpp
     source/game/gravityfield.cpp
     source/game/itemroller.cpp
+    source/game/itemlevel.cpp
+    source/game/dropodds.cpp
+    source/game/crystaltable.cpp
+    source/game/crystalgrid.cpp
     source/game/approachside.cpp
     source/game/hitreaction.cpp
     source/game/orbrules.cpp

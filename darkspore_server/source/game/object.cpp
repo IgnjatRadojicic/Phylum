@@ -144,14 +144,6 @@ namespace Game {
 		return mCatalystLevel;
 	}
 
-	int32_t LootData::GetCatalystType() const {
-		return mCatalystType;
-	}
-
-	bool LootData::IsCatalystPrismatic() const {
-		return mCatalystPrismatic;
-	}
-
 	void LootData::SetId(uint64_t id) {
 		mId = id;
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLootData);
@@ -177,10 +169,8 @@ namespace Game {
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLootData);
 	}
 
-	void LootData::SetCatalyst(const Catalyst& catalyst) {
-		mCatalystType = static_cast<int32_t>(catalyst.GetType());
-		mCatalystLevel = static_cast<int32_t>(catalyst.GetRarity());
-		mCatalystPrismatic = catalyst.GetColor() == CatalystColor::Prismatic;
+	void LootData::SetCatalystLevel(int32_t level) {
+		mCatalystLevel = level;
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLootData);
 	}
 
@@ -2283,6 +2273,14 @@ if (health <= 0) {
 				}
 			}
 		}
+	}
+
+	bool Object::CanDropLoot() const {
+		return mCanDropLoot;
+	}
+
+	void Object::SetCanDropLoot(bool canDropLoot) {
+		mCanDropLoot = canDropLoot;
 	}
 
 	bool Object::IsElite() const {

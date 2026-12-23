@@ -22,6 +22,7 @@ namespace Game {
 		StartedNewAction = 256,
 		LostModifierOfType = 4096,
 		DealtDamage = 8192,
+		CrystalBonus = 16384,
 		PlayerSwap = 32768,
 		Dodged = 65536,
 		Incorporeal = 262144

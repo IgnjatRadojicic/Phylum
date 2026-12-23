@@ -97,7 +97,7 @@ namespace SporeNet {
 		unlockCatalysts = utils::xml_get_text_node<uint32_t>(account, "unlock_catalysts");
 		unlockDiagonalCatalysts = utils::xml_get_text_node<uint32_t>(account, "unlock_diagonal_catalysts");
 		unlockFuelTanks = utils::xml_get_text_node<uint32_t>(account, "unlock_fuel_tanks");
-		unlockInventoryIdentify = utils::xml_get_text_node<uint32_t>(account, "unlock_inventory");
+		unlockInventory = utils::xml_get_text_node<uint32_t>(account, "unlock_inventory");
 		unlockPveDecks = utils::xml_get_text_node<uint32_t>(account, "unlock_pve_decks");
 		unlockPvpDecks = utils::xml_get_text_node<uint32_t>(account, "unlock_pvp_decks");
 		unlockStats = utils::xml_get_text_node<uint32_t>(account, "unlock_stats");
@@ -129,7 +129,7 @@ namespace SporeNet {
 		utils::xml_add_text_node(node, "unlock_catalysts", unlockCatalysts);
 		utils::xml_add_text_node(node, "unlock_diagonal_catalysts", unlockDiagonalCatalysts);
 		utils::xml_add_text_node(node, "unlock_fuel_tanks", unlockFuelTanks);
-		utils::xml_add_text_node(node, "unlock_inventory", unlockInventoryIdentify);
+		utils::xml_add_text_node(node, "unlock_inventory", unlockInventory);
 		utils::xml_add_text_node(node, "unlock_pve_decks", unlockPveDecks);
 		utils::xml_add_text_node(node, "unlock_pvp_decks", unlockPvpDecks);
 		utils::xml_add_text_node(node, "unlock_stats", unlockStats);

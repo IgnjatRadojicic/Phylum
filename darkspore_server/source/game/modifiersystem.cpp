@@ -96,11 +96,11 @@ namespace Game {
 		return 0;
 	}
 
-	uint32_t ModifierSystem::RequestByGuid(uint32_t guid, uint32_t agent, const std::vector<float>& properties) {
+	uint32_t ModifierSystem::RequestByGuid(uint32_t guid, uint32_t agent, const std::vector<float>& properties, int32_t rank) {
 		auto& lua = mGame.GetLua();
 		sol::state_view state(lua.GetState());
 		const sol::protected_function request = state["nModifier"]["RequestModifier"];
-		const sol::protected_function_result result = request(agent, agent, guid, sol::lua_nil, 1, sol::as_args(properties));
+		const sol::protected_function_result result = request(agent, agent, guid, sol::lua_nil, rank, sol::as_args(properties));
 		if (!result.valid()) {
 			const sol::error error = result;
 			lua.Trace("ERROR modifier guid=" + std::to_string(guid) + " " + error.what());

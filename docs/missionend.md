@@ -66,4 +66,5 @@ and leaves that player's level unset. The screen's script then counts up to a nu
 - **The item:** a part from `lootrigblock` that is allowed at the level, a suffix that suits it, one prefix if it is
   rare and two if it is epic.
 
-The odds are the game's. The level rule and the matching of prefixes and suffixes follow Darkspin and the tables.
+The odds, the level rule and the matching of the pieces are the game's (see [loot.md](loot.md)). A rare item is five
+levels higher and an epic one ten.

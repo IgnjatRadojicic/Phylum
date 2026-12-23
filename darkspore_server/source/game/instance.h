@@ -33,7 +33,10 @@
 #include "missionend.h"
 #include "missionstats.h"
 #include "objectives.h"
+#include "crystaleffects.h"
+#include "enemydrops.h"
 #include "orbdrops.h"
+#include "rewarddrops.h"
 #include "recentdamage.h"
 #include "serverevent.h"
 
@@ -297,12 +300,12 @@ namespace Game {
 			void CancelAction(const PlayerPtr& player, const ObjectPtr& object);
 
 			// Loot
-			void DropLoot(const PlayerPtr& player, uint64_t lootInstanceId);
-			void DropLoot(const ObjectPtr& object, const ObjectPtr& targetObject, DropType dropType);
-			void DropLoot();
-
-			void DropCatalyst(const PlayerPtr& player, uint32_t catalystSlot);
-			void DropCatalyst();
+			// types are DropType bits. The finder is the hero whose luck counts, or null.
+			void DropLoot(const ObjectPtr& source, const ObjectPtr& finder, uint32_t types);
+			RewardDrops& GetRewardDrops();
+			CrystalEffects& GetCrystalEffects();
+			void SendClientEvent(const ClientEvent& event) const;
+			void SendCatalystPickup(const Player& player, uint32_t slot, const Catalyst& catalyst) const;
 
 			//
 			// The player pressed "Return to ship".
@@ -348,10 +351,6 @@ namespace Game {
 			void ReportObjectiveDeath(const Object& victim);
 			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;
 
-			// Loot
-			void PickupLoot(const PlayerPtr& player, const ObjectPtr& object);
-			void PickupCatalyst(const PlayerPtr& player, const ObjectPtr& object);
-
 		private:
 			void DestroyWorld();
 
@@ -368,6 +367,9 @@ namespace Game {
 			std::unique_ptr<EnemySpawner> mEnemySpawner;
 			std::unique_ptr<LevelEncounters> mEncounters;
 			std::unique_ptr<OrbDrops> mOrbDrops;
+			std::unique_ptr<RewardDrops> mRewardDrops;
+			std::unique_ptr<CrystalEffects> mCrystalEffects;
+			std::unique_ptr<EnemyDrops> mEnemyDrops;
 			Objectives mObjectives;
 			std::unique_ptr<MissionEnd> mMissionEnd;
 			std::unique_ptr<GravityFields> mGravityFields;

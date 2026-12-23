@@ -2,10 +2,12 @@
 #include <doctest/doctest.h>
 
 #include "game/cashoutrules.h"
+#include "game/itemlevel.h"
 #include "game/itemroller.h"
 
 using Game::CashOutOdds;
 using Game::CashOutRules;
+using Game::ItemLevel;
 using Game::ItemPiece;
 using Game::ItemRoller;
 using Game::ItemTables;
@@ -14,7 +16,7 @@ using SporeNet::PartRarity;
 namespace {
 	ItemPiece Piece(uint16_t id, uint32_t minLevel, bool isUnique, std::string partType) {
 		return { .id = id, .minLevel = minLevel, .maxLevel = 1000, .isUnique = isUnique, .partTypes = { std::move(partType) },
-			.classTypes = { "tempest" }, .scienceTypes = { "bio" } };
+			.scienceTypes = { "bio" } };
 	}
 
 	const ItemTables tables {
@@ -26,11 +28,14 @@ namespace {
 	size_t First(size_t) { return 0; }
 }
 
-TEST_CASE("The first planet's item is of level 11, and every fourth planet gives six levels more") {
-	CHECK(CashOutRules::ItemLevel(1, 1) == 11);
-	CHECK(CashOutRules::ItemLevel(2, 2) == 13);
-	CHECK(CashOutRules::ItemLevel(4, 1) == 20);
-	CHECK(CashOutRules::ItemLevel(5, 1) == 21);
+TEST_CASE("A reward's level grows with the planet, the planets in a row and the rarity") {
+	CHECK(ItemLevel::Of(1, PartRarity::Unique, 1) == 11);
+	CHECK(ItemLevel::Of(2, PartRarity::Unique, 2) == 13);
+	CHECK(ItemLevel::Of(3, PartRarity::Unique, 9) == 16);
+	CHECK(ItemLevel::Of(4, PartRarity::Unique, 4) == 20);
+	CHECK(ItemLevel::Of(5, PartRarity::Unique, 1) == 21);
+	CHECK(ItemLevel::Of(1, PartRarity::RareUnique, 1) == 16);
+	CHECK(ItemLevel::Of(1, PartRarity::EpicUnique, 1) == 21);
 	CHECK(CashOutRules::ItemCount(3) == 3);
 	CHECK(CashOutRules::ItemCount(9) == 4);
 }
@@ -46,19 +51,19 @@ TEST_CASE("The highest rolls give the rarest items") {
 
 TEST_CASE("An item is a part of its level with improvements that fit it") {
 	const ItemRoller roller(tables, First);
-	const auto unique = roller.Roll(11, PartRarity::Unique);
+	const auto unique = roller.Roll(5, 11, PartRarity::Unique);
 	REQUIRE(unique);
 	CHECK(unique->part == 10001);
 	CHECK(unique->suffix == 10003);
 	CHECK(unique->prefix == 0);
 
 	// Two different prefixes, though the first one's name is cut off, and never the weapon's.
-	const auto epic = roller.Roll(11, PartRarity::EpicUnique);
+	const auto epic = roller.Roll(5, 11, PartRarity::EpicUnique);
 	REQUIRE(epic);
 	CHECK(epic->prefix == 5);
 	CHECK(epic->secondPrefix == 7);
 
-	CHECK_FALSE(roller.Roll(2, PartRarity::Unique));
+	CHECK_FALSE(roller.Roll(5, 2, PartRarity::Unique));
 }
 
 TEST_CASE("Prices grow three percent a level, in tens") {

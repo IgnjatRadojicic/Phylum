@@ -9,11 +9,11 @@
 
 #include <cstdint>
 #include <memory>
-#include <optional>
 #include <vector>
 
 // Game
 namespace Game {
+	class DropThrower;
 	class Instance;
 	class Object;
 
@@ -27,14 +27,14 @@ namespace Game {
 			// As many as the object is worth.
 			void Drop(const Object& source);
 
-			// A dead enemy drops its orbs when its data says.
+			// Counts for the orb that brings a hero back.
 			void EnemyDied(const Object& enemy);
 			void HeroDied();
 
 			// One object of a noun beside the source, to be clicked (0x9cc1f0).
 			void DropObject(uint32_t noun, const Object& source);
 
-			// Drops what is due, and lets heroes pick up what lies there.
+			// Lets heroes pick up what lies there.
 			void Update();
 
 			// Brings one dead hero of each player back.
@@ -47,15 +47,8 @@ namespace Game {
 				uint64_t landsAt = 0;
 				LevelTrigger trigger;
 			};
-			struct PendingDrop {
-				uint32_t object = 0;
-				uint64_t at = 0;
-			};
-
 			OrbKind ChooseKind();
-			void Throw(OrbKind kind, const glm::vec3& from, const glm::vec3& to);
-			void Toss(const std::shared_ptr<Object>& object, const glm::vec3& from, const glm::vec3& to);
-			std::optional<glm::vec3> GroundAt(const glm::vec3& point) const;
+			void Throw(OrbKind kind, const glm::vec3& from, DropThrower& thrower);
 
 			// To every living hero of everyone near. False when nobody lacks any.
 			bool Give(OrbKind kind, const glm::vec3& position);
@@ -64,7 +57,6 @@ namespace Game {
 			Instance& mGame;
 			ResurrectOrbs mResurrectOrbs;
 			std::vector<LyingOrb> mOrbs; // Those picked up by touch
-			std::vector<PendingDrop> mPending;
 	};
 }
 

@@ -1290,14 +1290,14 @@ namespace LuaFunction {
 			}
 		}
 
-		auto DropLoot(sol::this_state L, sol::object objectValue, sol::object targetObjectValue, Game::DropType dropType) {
+		auto DropLoot(sol::this_state L, sol::object objectValue, sol::object targetObjectValue, uint32_t types) {
 			auto& game = LuaGetGame(L);
 			const auto& objectManager = game.GetObjectManager();
 
 			auto object = LuaGetObject(objectManager, objectValue);
 			auto targetObject = LuaGetObject(objectManager, targetObjectValue);
 			if (object && targetObject) {
-				game.DropLoot(object, targetObject, dropType);
+				game.DropLoot(object, targetObject, types);
 			}
 		}
 
@@ -2292,6 +2292,22 @@ namespace Game {
 			}
 		};
 
+		// The pick-up abilities. False when there is no such player or object.
+		const auto withPlayerAndObject = [this](uint32_t playerId, uint32_t objectId, const auto& take) {
+			const auto player = mGame.GetPlayerByIndex(static_cast<uint8_t>(playerId));
+			const auto object = mGame.GetObjectManager().Get(objectId);
+			if (player && object) {
+				take(*player, *object);
+			}
+			return player && object;
+		};
+		gameMetatable["TakeItem"] = [this, withPlayerAndObject](uint32_t playerId, uint32_t itemId) {
+			return withPlayerAndObject(playerId, itemId, [this](Player& player, Object& item) { mGame.GetRewardDrops().TakeItem(player, item); });
+		};
+		gameMetatable["TakeCrystal"] = [this, withPlayerAndObject](uint32_t playerId, uint32_t crystalId) {
+			return withPlayerAndObject(playerId, crystalId, [this](Player& player, Object& crystal) { mGame.GetRewardDrops().TakeCrystal(player, crystal); });
+		};
+
 		gameMetatable["DropObject"] = [this](uint32_t noun, uint32_t sourceId) {
 			if (const auto source = mGame.GetObjectManager().Get(sourceId)) {
 				mGame.GetOrbDrops().DropObject(noun, *source);
@@ -2701,6 +2717,7 @@ namespace Game {
 
 		object["UseAbility"] = &LuaFunction::Object::UseAbility;
 		object["DropLoot"] = &LuaFunction::Object::DropLoot;
+		object["SetCanDropLoot"] = &Object::SetCanDropLoot;
 
 		object["GetSharedAbilityOffset"] = &LuaFunction::Object::GetSharedAbilityOffset;
 

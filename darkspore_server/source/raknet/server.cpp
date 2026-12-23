@@ -343,16 +343,6 @@ namespace RakNet {
 					break;
 				}
 
-				case PacketID::ObjectCreate: {
-					auto playerObject = player->GetCharacterObject(0);
-					if (playerObject) {
-						// mGame.DropLoot();
-						mGame.DropCatalyst();
-					}
-
-					break;
-				}
-
 				case PacketID::ObjectUpdate: {
 					auto playerObject = player->GetCharacterObject(0);
 					if (playerObject) {
@@ -616,27 +606,6 @@ namespace RakNet {
 		}
 
 		std::cout << "Hello " << client->GetUser()->get_name() << "! " << std::endl;
-
-		// Crystals
-		for (uint32_t i = 0; i < 7; ++i) {
-			player->SetCatalyst(
-				Game::Catalyst(
-					Game::CatalystType::AoEDamage,
-					utils::random::get(Game::CatalystRarity::Common, Game::CatalystRarity::Epic),
-					utils::random::get<uint8_t>(0, 1)
-				),
-				i
-			);
-		}
-
-		player->SetCatalyst(
-			Game::Catalyst(
-				Game::CatalystType::Health,
-				Game::CatalystRarity::Rare,
-				false
-			),
-			7
-		);
 
 		// Game state data
 		auto& gameStateData = client->GetGameStateData();
@@ -1102,7 +1071,7 @@ namespace RakNet {
 		switch (moveType) {
 			// Move catalyst out of grid into the world (dropping it on the ground)
 			case 0: {
-				mGame.DropCatalyst(player, crystalSlot);
+				mGame.GetRewardDrops().PutDownCrystal(*player, crystalSlot);
 				SendCrystalMessage(client, 2, crystalSlot, 0xFFFFFFFF, Game::Catalyst());
 				break;
 			}
@@ -1114,10 +1083,15 @@ namespace RakNet {
 
 			// Move catalyst inside the grid
 			case 2: {
+				if (!player->IsCatalystSlotOpen(newSlot)) {
+					SendCrystalMessage(client, 3, crystalSlot, 0, Game::Catalyst());
+					break;
+				}
 				if (crystalSlot != newSlot) {
 					const auto& otherCatalyst = player->GetCatalyst(newSlot);
 					player->SetCatalyst(catalyst, newSlot);
 					player->SetCatalyst(otherCatalyst, crystalSlot);
+					mGame.GetCrystalEffects().Refresh(*player);
 				}
 				SendCrystalMessage(client, 2, crystalSlot, newSlot, catalyst);
 				break;

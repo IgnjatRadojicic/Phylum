@@ -796,9 +796,9 @@ namespace Game {
 			account.newPlayerProgress = 9500;
 			account.cashoutBonusTime = 1;
 			account.starLevel = 10;
-			account.unlockCatalysts = 1;
+			account.unlockCatalysts = 9;
 			account.unlockDiagonalCatalysts = 1;
-			account.unlockFuelTanks = 1;
+			account.unlockFuelTanks = 5;
 			account.unlockInventory = 1;
 			account.unlockPveDecks = 2;
 			account.unlockPvpDecks = 1;

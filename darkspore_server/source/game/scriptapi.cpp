@@ -890,8 +890,12 @@ namespace {
 			end
 		end
 
-		-- Copies and the resurrected give nothing. The server gives no loot or XP for a kill yet.
+		-- Copies and the resurrected give nothing. The server gives no XP for a kill yet.
 		function nGameObject.MarkCantDropLoot(id)
+			local object = get(id)
+			if object then
+				object:SetCanDropLoot(false)
+			end
 		end
 		function nGameObject.MarkNotWorthXP(id)
 		end
@@ -1122,6 +1126,15 @@ namespace {
 		nPlayer = nPlayer or {}
 		function nPlayer.PickUpResurrectOrb(orbId)
 			Game.PickUpResurrectOrb(orbId)
+		end
+
+		-- With more players each would roll a number; the server gives it to the one who picked it up.
+		function nPlayer.PlayersRollForLoot(itemId, playerId)
+			Game.TakeItem(playerId, itemId)
+		end
+
+		function nPlayer.PickupCrystal(playerId, crystalId)
+			Game.TakeCrystal(playerId, crystalId)
 		end
 
 		function nPlayer.IsPlayerControlledObject(id)
@@ -2256,6 +2269,8 @@ namespace Game {
 		constexpr uint32_t planetsPerWorld = 4;
 		simulator["GetMajorDifficulty"] = [this] { return (std::max(GetGame().GetChainData().GetLevelIndex(), 1u) - 1) / planetsPerWorld + 1; };
 		simulator["GetMinorDifficulty"] = [this] { return (std::max(GetGame().GetChainData().GetLevelIndex(), 1u) - 1) % planetsPerWorld + 1; };
+		// True when an item was picked up before, and on every level but 1-1: the voice speaks once (0xa05de0).
+		simulator["SetFirstLootPickedUp"] = [this] { return GetGame().GetRewardDrops().SetFirstItemTaken(); };
 		simulator["GetHealthMultiplier"] = [this] {
 			return DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
 		};

@@ -9,6 +9,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Game
@@ -20,8 +21,8 @@ namespace Game {
 		uint32_t minLevel = 0;
 		uint32_t maxLevel = 0;
 		bool isUnique = false;
+		bool isBasic = false; // A suffix that a basic item can have
 		std::vector<std::string> partTypes;    // Empty fits all. Some names are cut off in front ("nse").
-		std::vector<std::string> classTypes;
 		std::vector<std::string> scienceTypes;
 
 		bool FitsLevel(uint32_t level) const;
@@ -58,12 +59,16 @@ namespace Game {
 
 			ItemRoller(const ItemTables& tables, Random random);
 
-			std::optional<RolledItem> Roll(uint32_t level, SporeNet::PartRarity rarity) const;
+			// Nothing when the tables have no piece that fits, as in the client (Darkspore.exe 0x9cd990).
+			// The difficulty decides which types of parts there are; the item's level, which of them.
+			std::optional<RolledItem> Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const;
+
 
 			static uint32_t PriceOf(uint32_t level);
 
 		private:
 			using Pick = std::function<bool(const ItemPiece&)>;
+			std::string_view PickType(uint32_t difficulty) const;
 			const ItemPiece* PickOne(const std::vector<ItemPiece>& pieces, const Pick& fits) const;
 
 		private:

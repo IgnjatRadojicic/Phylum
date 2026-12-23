@@ -5,7 +5,9 @@
 #include "campaign.h"
 #include "enemyspawner.h"
 #include "instance.h"
+#include "itemlevel.h"
 #include "itemroller.h"
+#include "ownedpart.h"
 #include "levelencounters.h"
 #include "levellayout.h"
 #include "lua.h"
@@ -64,24 +66,18 @@ namespace Game {
 			.silver = static_cast<uint8_t>(reward.silverMedals),
 			.gold = static_cast<uint8_t>(reward.goldMedals)
 		};
-		reward.odds = mGame.GetLua().GetCashOutOdds(cashOut.planetsCompleted, CashOutRules::World(completed), medals, false);
+		reward.odds = mGame.GetLua().GetCashOutOdds(cashOut.planetsCompleted, ItemLevel::World(completed), medals, false);
 
 		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
 		const auto& user = player->GetUser();
 		for (uint32_t i = 0; i < CashOutRules::ItemCount(cashOut.planetsCompleted); ++i) {
 			const auto roll = utils::random::get<uint32_t>(1, 100);
-			const auto rolled = roller.Roll(CashOutRules::ItemLevel(completed, cashOut.planetsCompleted), CashOutRules::RarityOf(roll, reward.odds));
+			const auto rarity = CashOutRules::RarityOf(roll, reward.odds);
+			const auto rolled = roller.Roll(completed, ItemLevel::Of(completed, rarity, cashOut.planetsCompleted), rarity);
 			if (!rolled) {
 				continue;
 			}
-			SporeNet::Part item(rolled->part);
-			item.SetPrefix(rolled->prefix);
-			item.SetPrefix(rolled->secondPrefix, true);
-			item.SetSuffix(rolled->suffix);
-			item.SetLevel(static_cast<uint16_t>(rolled->level));
-			item.SetRarity(rolled->rarity);
-			item.SetCost(rolled->price);
-			item.SetCreationDate(utils::get_unix_time());
+			auto item = MakeOwnedPart(*rolled);
 			mGame.GetLua().Trace(std::format("REWARD player={} part={:#010x} level={} rarity={} roll={} rare={} epic={}", player->GetId(),
 				item.GetRigblockAssetHash(), item.GetLevel(), static_cast<int>(item.GetRarity()), roll, reward.odds.rare, reward.odds.epic));
 			user->AddPart(item);
@@ -161,9 +157,9 @@ namespace Game {
 				isNew = true;
 				account.chainProgression = completed;
 				player->SetChainProgression(completed);
-				user->Save();
 				mGame.SendLabsPlayerUpdate(player);
 			}
+			user->Save(); // The DNA found on the way, too
 		}
 		return isNew;
 	}

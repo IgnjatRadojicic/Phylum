@@ -129,16 +129,13 @@ namespace Game {
 			int32_t GetLevel() const;
 			int32_t GetRarity() const;
 			int32_t GetCatalystLevel() const;
-			int32_t GetCatalystType() const;
-
-			bool IsCatalystPrismatic() const;
 
 			void SetId(uint64_t id);
 			void SetInstanceId(uint64_t id);
 
 			void SetPart(const SporeNet::Part& part);
 			void SetDNAAmount(float amount);
-			void SetCatalyst(const Catalyst& catalyst);
+			void SetCatalystLevel(int32_t level);
 
 			void WriteTo(RakNet::BitStream& stream) const;
 			void WriteReflection(RakNet::BitStream& stream) const;
@@ -157,11 +154,8 @@ namespace Game {
 			int32_t mItemLevel = 0;
 			int32_t mRarity = 0;
 			int32_t mCatalystLevel = 0;
-			int32_t mCatalystType = 0;
 
 			float mDNAAmount = 0;
-
-			bool mCatalystPrismatic = false;
 
 			friend class Object;
 	};
@@ -673,6 +667,9 @@ namespace Game {
 			// Gives it the elites' strength and those its class names (nGameObject.MakeElite).
 			void MakeElite();
 			bool IsElite() const;
+			// Copies and the resurrected give nothing (nGameObject.MarkCantDropLoot).
+			bool CanDropLoot() const;
+			void SetCanDropLoot(bool canDropLoot);
 			// The rank an NPC casts its abilities at.
 			int32_t GetNPCRank() const;
 			bool IsTargetable() const;
@@ -759,6 +756,7 @@ namespace Game {
 			bool mbPlayerControlled = false;
 			bool mVisible = true;
 			bool mInSquadReserve = false;
+			bool mCanDropLoot = true;
 			bool mbHasCollision = true;
 			bool mDisableRepulsion = false;
 

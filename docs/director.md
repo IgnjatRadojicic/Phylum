@@ -97,4 +97,3 @@ The players' texts call them capsules: green for health, blue for power. `OrbDro
 - Touching an orb was handled on EA's servers only. That it helps the whole squad and allies nearby is in the game's own tips; how near (20) is Darkspin's. Orbs lie until the level ends.
 - That the planet's boss comes in every fourth level is Darkspin's reading. That a captain brings a single wave is our choice.
 - `MakeElite` does nothing in the client. What it gives here is read from the scripts that call it.
-- DNA, catalysts and loot from enemies are not dropped yet.

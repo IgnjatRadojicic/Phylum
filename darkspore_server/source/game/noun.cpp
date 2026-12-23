@@ -850,6 +850,10 @@ namespace Game {
 				};
 			}
 
+			if (const auto crystal = node.child("crystalDef")) {
+				mCrystalModifier = utils::hash_id(utils::xml_get_text_node(crystal, "modifier"));
+			}
+
 			if (auto doorNode = node.child("doorDef")) {
 				mDoorData = std::make_unique<DoorData>();
 				mDoorData->Read(doorNode);

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <memory>
 
 // Game
@@ -74,8 +75,8 @@ namespace Game {
 	class Catalyst {
 		public:
 			Catalyst() = default;
-			Catalyst(CatalystType type, CatalystRarity rarity, bool prismatic);
-			Catalyst(const LootData& lootData);
+			// Its noun's name says what it is: crystal_[wild_]TYPE[_rare|_epic].
+			Catalyst(std::string_view noun, uint16_t level);
 
 			explicit operator bool() const { return mNounId != 0; }
 
@@ -84,6 +85,8 @@ namespace Game {
 			CatalystType GetType() const;
 			CatalystColor GetColor() const;
 			CatalystRarity GetRarity() const;
+			// Ten for each world and one for each planet, where it was found.
+			uint16_t GetLevel() const;
 
 			bool MatchingColor(const Catalyst& other) const;
 
@@ -98,6 +101,7 @@ namespace Game {
 			CatalystColor mColor = CatalystColor::None;
 
 			CatalystRarity mRarity = CatalystRarity::None;
+			uint16_t mLevel = 0;
 	};
 }
 

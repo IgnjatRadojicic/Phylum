@@ -1,6 +1,7 @@
 
 // Include
 #include "player.h"
+#include "crystalgrid.h"
 
 #include "instance.h"
 #include "objectmanager.h"
@@ -383,11 +384,27 @@ namespace Game {
 
 	uint32_t Player::GetOpenCatalystSlot() const {
 		for (uint32_t i = 0; i < mCatalysts.size(); ++i) {
-			if (mCatalysts[i].GetNounId() == 0) {
+			if (mCatalysts[i].GetNounId() == 0 && IsCatalystSlotOpen(i)) {
 				return i;
 			}
 		}
-		return 0xFFFFFFFF;
+		return noCatalystSlot;
+	}
+
+	bool Player::IsCatalystSlotOpen(uint32_t index) const {
+		return CrystalGrid::IsOpen(index, mUser->get_account().unlockCatalysts);
+	}
+
+	const std::array<bool, 8>& Player::GetCatalystLines() const {
+		return mCatalystBonuses;
+	}
+
+	void Player::AddDNA(uint32_t amount) {
+		auto& account = mUser->get_account();
+		account.dna += amount;
+		mDNA = account.dna;
+		mDataBits.set(PlayerDataBits::DNA);
+		SetUpdateBits(PlayerUpdateBits::PlayerBits);
 	}
 
 	Catalyst Player::GetCatalyst(uint32_t index) const {
@@ -543,24 +560,15 @@ namespace Game {
 	}
 
 	void Player::UpdateCatalystBonuses() {
-		constexpr size_t GRID_SIZE = 3;
-		constexpr size_t MIDDLE_SLOT = 4;
-
-		const Catalyst* catalyst;
-		for (size_t i = 0; i < GRID_SIZE; ++i) {
-			size_t index = i * GRID_SIZE;
-
-			catalyst = &mCatalysts[index];
-			mCatalystBonuses[i] = catalyst->MatchingColor(mCatalysts[index + 1]) && catalyst->MatchingColor(mCatalysts[index + 2]);
-
-			catalyst = &mCatalysts[i];
-			mCatalystBonuses[i + GRID_SIZE] = catalyst->MatchingColor(mCatalysts[i + (GRID_SIZE * 1)]) && catalyst->MatchingColor(mCatalysts[i + (GRID_SIZE * 2)]);
+		const bool hasDiagonals = mUser->get_account().unlockDiagonalCatalysts != 0;
+		for (size_t line = 0; line < CrystalGrid::lineCount; ++line) {
+			const auto& [first, second, third] = CrystalGrid::lines[line];
+			// Each pair, since a crystal of all colours goes with any two.
+			mCatalystBonuses[line] = (line < CrystalGrid::firstDiagonal || hasDiagonals)
+				&& mCatalysts[first].MatchingColor(mCatalysts[second])
+				&& mCatalysts[first].MatchingColor(mCatalysts[third])
+				&& mCatalysts[second].MatchingColor(mCatalysts[third]);
 		}
-
-		// Diagonals
-		catalyst = &mCatalysts[MIDDLE_SLOT];
-		mCatalystBonuses[6] = catalyst->MatchingColor(mCatalysts[0]) && catalyst->MatchingColor(mCatalysts[8]);
-		mCatalystBonuses[7] = catalyst->MatchingColor(mCatalysts[2]) && catalyst->MatchingColor(mCatalysts[6]);
 
 		mDataBits.set(PlayerDataBits::CrystalBonuses);
 		SetUpdateBits(PlayerUpdateBits::PlayerBits);
