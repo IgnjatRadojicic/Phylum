@@ -66,6 +66,12 @@ Still approximate:
 - **Abilities with no script** keep the old fixed reply: 500 ms, and 2000 ms for the squad ability.
 - **Enemies** do not pay yet. That comes with the enemy AI in Stage 2.
 
+## Turning to the target
+
+A cast first turns its caster to the target, or to the cursor without one (0x9e0c26), unless the script sets
+`faceTargetOnCreate` to false. The default is true (0x9df672). Twenty-four abilities turn it off, among them one of the
+Lightning Tempest's and the laser zone.
+
 ## Script functions
 
 - `nAbility.PayCooldownAndMana()` pays for the running cast of a manual ability, once, and sends

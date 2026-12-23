@@ -401,6 +401,8 @@ namespace Game {
 			uint32_t GetId() const;
 
 			bool RequiresAgent() const;
+			// Whether a cast turns its caster to the target first (faceTargetOnCreate, 0x9e0c26).
+			bool FacesTarget() const;
 			bool HasGlobalCooldown() const;
 			bool ShouldPursue() const;
 
@@ -436,6 +438,7 @@ namespace Game {
 			uint32_t mId { 0 };
 
 			bool mRequiresAgent { false };
+			bool mFacesTarget { true };
 			bool mHasGlobalCooldown { false };
 			bool mShouldPursue { false };
 

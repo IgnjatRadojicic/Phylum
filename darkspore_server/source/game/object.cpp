@@ -479,7 +479,7 @@ namespace Game {
 		// The ability takes over the agent's movement, so the idle is left first: its exit step
 		// stops the agent, which would undo the turn and the ability's own moves.
 		mBehavior.Exit();
-		if (definition->FaceTarget() && cast->target && cast->target.get() != &mObject) {
+		if (definition->FaceTarget() && cast->ability->FacesTarget() && cast->target && cast->target.get() != &mObject) {
 			TurnToward(cast->target);
 		}
 		if (cast->target && cast->target.get() != &mObject) {

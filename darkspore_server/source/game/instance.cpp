@@ -1149,7 +1149,9 @@ namespace Game {
 		ReportCastStarted(object->GetId(), *ability);
 
 		const auto target = mObjectManager->Get(combatData.targetId);
-		FaceCast(object, target, combatData.cursorPosition);
+		if (ability->FacesTarget()) {
+			FaceCast(object, target, combatData.cursorPosition);
+		}
 
 		// ability:tick(object, target, cursorPosition, rank)
 		return ability->Tick(object, target, combatData.cursorPosition, combatData.abilityRank);

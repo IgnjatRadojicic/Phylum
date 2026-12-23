@@ -891,6 +891,7 @@ namespace Game {
 		mScalingAttribute = mSelf.get_or("scalingAttribute", utils::enum_wrapper<AttributeType>().bnot().value());
 		mInterface = mSelf.get_or("interfaceType", InterfaceType::Position);
 		mRequiresAgent = mSelf.get_or("requiresAgent", false);
+		mFacesTarget = mSelf.get_or("faceTargetOnCreate", true);
 		mHasGlobalCooldown = mSelf.get_or("noGlobalCooldown", false) == false;
 		mShouldPursue = mSelf.get_or("shouldPursue", false);
 	}
@@ -913,6 +914,10 @@ namespace Game {
 
 	uint32_t Ability::GetId() const {
 		return mId;
+	}
+
+	bool Ability::FacesTarget() const {
+		return mFacesTarget;
 	}
 
 	bool Ability::RequiresAgent() const {
