@@ -43,7 +43,7 @@ namespace Game {
 
 			// Straight along the ground toward a point: there, or where the ground ends on the way.
 			glm::vec3 Probe(const Spot& from, const glm::vec3& to) const;
-			// Whether that gets there.
+			// Whether that gets to this place on the ground, and not to a floor above or below it.
 			bool IsStraight(const Spot& from, const glm::vec3& to) const;
 
 			// The corners of the shortest walk, ending at the goal or, when it lies off the island, at

@@ -114,7 +114,9 @@ namespace Game {
 
 	bool NavLayer::IsStraight(const Spot& from, const glm::vec3& to) const {
 		std::vector<glm::vec3> crossings;
-		return Trace(from, to, crossings);
+		// The line is followed across the map only, so it may end on another floor above or below.
+		constexpr float sameFloor = 2.f;
+		return Trace(from, to, crossings) && std::abs(crossings.back().z - to.z) < sameFloor;
 	}
 
 	std::vector<glm::vec3> NavLayer::FindPath(const glm::vec3& from, const glm::vec3& to) const {
@@ -125,8 +127,7 @@ namespace Game {
 		const auto goal = Nearest(to, anywhere, start->island);
 
 		std::vector<glm::vec3> path;
-		std::vector<glm::vec3> crossings;
-		if (Trace(*start, goal->position, crossings)) {
+		if (IsStraight(*start, goal->position)) {
 			AddLeg(start->position, goal->position, path);
 			return path;
 		}

@@ -3,6 +3,8 @@
 #include "game/navlayer.h"
 #include "game/navmesh.h"
 
+#include <algorithm>
+#include <array>
 #include <map>
 #include <string>
 
@@ -96,6 +98,26 @@ TEST_CASE("a walk over uneven ground follows its height") {
 	const auto path = layer.FindPath({ 5, 5, 0 }, { 25, 5, 0 });
 	CHECK(path.size() > 1);
 	CHECK(Near(path.back(), { 25, 5, 0 }));
+}
+
+TEST_CASE("a place overhead is walked to by the way up, not straight") {
+	// Four squares round a corner, each 5 higher than the last, and a fifth above the first.
+	const auto square = [](float left, float bottom, float z, std::array<uint32_t, 4> neighbours) {
+		return NavLayer::Polygon {
+			{ { left, bottom, z }, neighbours[0] }, { { left + 10, bottom, z }, neighbours[1] },
+			{ { left + 10, bottom + 10, z }, neighbours[2] }, { { left, bottom + 10, z }, neighbours[3] }
+		};
+	};
+	constexpr auto none = NavLayer::none;
+	const NavLayer layer({
+		square(0, 0, 0, { none, 1, none, none }), square(10, 0, 5, { none, none, 2, 0 }), square(10, 10, 10, { 1, none, none, 3 }),
+		square(0, 10, 15, { 4, 2, none, none }), square(0, 0, 20, { none, none, 3, none })
+	}, 1);
+
+	const auto path = layer.FindPath({ 5, 5, 0 }, { 5, 5, 20 });
+	CHECK(Near(path.back(), { 5, 5, 20 }));
+	CHECK(std::ranges::any_of(path, [](const glm::vec3& corner) { return corner.x >= 10; }));
+	CHECK_FALSE(layer.IsStraight(*layer.Nearest({ 5, 5, 0 }), { 5, 5, 20 }));
 }
 
 TEST_CASE("corners may run either way around") {
