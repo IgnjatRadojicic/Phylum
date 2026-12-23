@@ -896,7 +896,7 @@ namespace {
 				object:SetAnimationState(idle)
 			end
 		end
-
+	)lua" R"lua(
 		-- Copies and the resurrected give nothing.
 		function nGameObject.MarkCantDropLoot(id)
 			local object = get(id)
@@ -1394,7 +1394,7 @@ namespace {
 			end
 			return false
 		end
-
+	)lua" R"lua(
 		-- Approximate: which debuffs count as crowd control or block actions in the client
 		local boundDebuffs = { "IsStun", "IsFear", "IsBanish", "IsSleep", "IsShock" }
 		local crowdControlDebuffs = { "IsStun", "IsFear", "IsBanish", "IsSleep", "IsShock", "IsRoot", "IsSlow", "IsSilence", "IsTaunt" }

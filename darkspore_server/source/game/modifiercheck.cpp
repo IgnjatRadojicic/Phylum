@@ -246,7 +246,7 @@ namespace {
 			local entry = ModifierCheckListener.heard[index]
 			return entry and entry[field] or 0
 		end
-
+	)lua" R"lua(
 		-- A cast and a modifier that hear InterruptModifier and answer what ModifierCheckEvents.answer
 		-- holds: nil keeps them running, false ends them. order shows who heard it first.
 		ModifierCheckEvents = { order = "", castEnded = 0, modifierEnded = 0 }
