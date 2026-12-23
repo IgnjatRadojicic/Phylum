@@ -48,7 +48,7 @@ The teleporters between the islands are not part of this. They work by their own
 `EnemySpawner::SpawnLeader`, `LevelEncounters::StartBossFight`, `Object::MakeElite`.
 
 - **Who.** A level names a captain for each range of difficulty (`levelConfig`, `captain`): 1-1 has Illust the Accelerator. A planet names its boss, such as Polaris for Zelem's Nexus, for the last level of each world.
-- **When.** The boss's spawn point is a trigger itself ("boss triggered"). The horde points around it listen to the same event, and a captain brings one wave from them.
+- **When.** The boss's spawn point is a trigger itself (the marker's noun is `SpawnPoint_DirectorBoss`; its event is called differently from level to level, and 1-1, 1-3 and 2-1 name no function). The horde points around it listen to the same event, and a captain brings one wave from them.
 - **What makes a captain.** `CaptainCreateModifier` calls `nGameObject.MakeElite` and adds `CaptainModifier`. With `EliteModifier` that is +400% health; both raise damage, and the captain's class names its affixes (Illust: Swift and its aura).
 - **The client** hears of it through DirectorState: the boss's id, a captain or not, and when it is dead.
 

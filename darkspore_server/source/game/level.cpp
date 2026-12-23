@@ -104,7 +104,7 @@ namespace Game {
 			mTeleporterData = TeleporterData::Read(teleporter);
 		}
 		if (const auto spawnTrigger = components.child("spawnTrigger")) {
-			mSpawnTriggerData = SpawnTriggerData::Read(spawnTrigger);
+			mSpawnTriggerData = SpawnTriggerData::Read(spawnTrigger, mNounName);
 		}
 		if (const auto listeners = components.child("eventListenerDef")) {
 			mEventListeners = EventListenerData::ReadAll(listeners);

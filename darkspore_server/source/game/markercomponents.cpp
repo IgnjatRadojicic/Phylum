@@ -52,12 +52,15 @@ namespace Game {
 		};
 	}
 
-	SpawnTriggerData SpawnTriggerData::Read(const pugi::xml_node& node) {
+	SpawnTriggerData SpawnTriggerData::Read(const pugi::xml_node& node, std::string_view markerNoun) {
+		const auto kind = markerNoun == "SpawnPoint_DirectorBoss.Noun" ? Kind::Boss
+			: markerNoun == "SpawnPoint_HordeTrigger.Noun" ? Kind::Horde : Kind::None;
 		return {
 			.trigger = TriggerVolumeData::Read(node.child("triggerVolume")),
 			.deathEvent = node.child("deathEvent").text().as_string(),
 			.challengeOverride = node.child("challengeOverride").text().as_uint(),
-			.waveOverride = node.child("waveOverride").text().as_uint()
+			.waveOverride = node.child("waveOverride").text().as_uint(),
+			.kind = kind
 		};
 	}
 

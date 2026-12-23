@@ -134,6 +134,7 @@ add_executable(recap_tests
     tests/projectilesweep_test.cpp
     tests/lobarc_test.cpp
     tests/attributestack_test.cpp
+    tests/markercomponents_test.cpp
     tests/modifiermanager_test.cpp
     tests/damageevents_test.cpp
     tests/actionevents_test.cpp

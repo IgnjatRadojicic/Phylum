@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace pugi {
@@ -70,10 +71,15 @@ namespace Game {
 		uint32_t challengeOverride = 0; // 0 for the director's own
 		uint32_t waveOverride = 0;
 
-		bool IsHorde() const { return trigger.onEnter == "HordeTrigger_OnEnterPlayer"; }
-		bool IsBoss() const { return trigger.onEnter == "DirectorTrigger_SpawnBoss"; }
+		// The kind of marker says which it is. Some name no function, and the event is called differently
+		// from level to level.
+		enum class Kind { None, Horde, Boss };
+		Kind kind = Kind::None;
 
-		static SpawnTriggerData Read(const pugi::xml_node& node);
+		bool IsHorde() const { return kind == Kind::Horde; }
+		bool IsBoss() const { return kind == Kind::Boss; }
+
+		static SpawnTriggerData Read(const pugi::xml_node& node, std::string_view markerNoun);
 	};
 
 	// What an object does when an event is announced, such as a door that closes for a horde.
