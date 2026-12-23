@@ -122,7 +122,7 @@ namespace {
 		local cancelled = {}
 		nAbility.RegisterAbility("ModifierCheckCancelled", cancelled)
 		cancelled[nAbilityFns.Activate] = function()
-			nThreadData.GetPrivateTable().boost = nAttribute.AddAttributeModifier(nAbility.GetAgentID(), nAttributeType.Strength, 5)
+			nThreadData.CreatePrivateTable().boost = nAttribute.AddAttributeModifier(nAbility.GetAgentID(), nAttributeType.Strength, 5)
 		end
 		cancelled[nAbilityFns.Tick] = function()
 			nThread.WaitForXSeconds(100)
@@ -507,6 +507,7 @@ namespace {
 				CheckStrafeMoves();
 				CheckDistanceToLine();
 				CheckAllyDeathIsKnown();
+				CheckPrivateTableStartsMissing();
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
 				CheckCastKeepsItsTargetPoint();
@@ -974,6 +975,22 @@ namespace {
 			}
 
 			// Those near it know of a death, and those far away do not.
+			// Scripts start their counters only when they have no table yet (Zrin's rocks did not count).
+			void CheckPrivateTableStartsMissing() {
+				const sol::protected_function_result result = mState.safe_script(R"lua(
+					local states = {}
+					coroutine.wrap(function()
+						states.before = nThreadData.GetPrivateTable() == nil
+						nThreadData.CreatePrivateTable().count = 2
+						states.after = nThreadData.GetPrivateTable().count == 2
+					end)()
+					return states.before, states.after
+				)lua", sol::script_pass_on_error);
+				const bool before = result.valid() && result.get<bool>(0);
+				const bool after = result.valid() && result.get<bool>(1);
+				Report("private-table-starts-missing", before && after, std::format("before={} after={}", before, after));
+			}
+
 			void CheckAllyDeathIsKnown() {
 				const auto dying = Spawn();
 				const auto near = Spawn();

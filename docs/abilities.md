@@ -115,6 +115,8 @@ Lightning Tempest's and the laser zone.
   Citadel boss. Approximate: the server knows only the ground's height below the start, no walls.
 - `nGameObject.HasAbilityWithDescriptor(id, bits)` (0xa03930) looks through the abilities of an NPC's gambits.
   `IsVaporized` is always false, as the server never marks a corpse so.
+- `nThreadData.GetPrivateTable()` gives nothing until the script has called `CreatePrivateTable` (0x9ff350). Scripts ask
+  that way whether to start their counters.
 - `GetWarmupAnimation` is not in the client either, so its one script fails there too.
   `nAbilityFns.GetWarmupData` is the slot number 5 from GlobalDefinitions.lua; the contract lists it
   as missing by mistake.

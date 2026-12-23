@@ -413,32 +413,28 @@ namespace {
 			return owner.privateTable
 		end
 
+		-- Nothing until the script has made one (0x9ff350). Scripts ask that way whether to start counting.
 		function nThreadData.GetPrivateTable(name)
 			local owner = dataOwner()
-			if name ~= nil then
-				local tables = namedTables(owner)
-				if tables[name] == nil and name == "RequestModifierParams" then
-					local params = owner.properties and owner.properties[1]
-					tables[name] = type(params) == "table" and params or nil
-				end
-				tables[name] = tables[name] or {}
-				return tables[name]
+			if name == nil then
+				return owner.privateTable
 			end
-			-- An objective asks whether it has one yet, and starts counting when it has not.
-			if not owner.objectiveId then
-				owner.privateTable = owner.privateTable or {}
+			local tables = namedTables(owner)
+			if tables[name] == nil and name == "RequestModifierParams" then
+				local params = owner.properties and owner.properties[1]
+				tables[name] = type(params) == "table" and params or {}
 			end
-			return owner.privateTable
+			return tables[name]
 		end
 
 		local function setData(key, value)
-			nThreadData.GetPrivateTable()[key] = value
+			(nThreadData.GetPrivateTable() or nThreadData.CreatePrivateTable())[key] = value
 		end
 
 		-- In a modifier, a number nobody set is the value its RequestModifier passed, numbered from 0
 		-- like GetFloatProperty (Shadow Ravager's vulnerability reads the hit's damage as GetFloat(0)).
 		local function getData(key)
-			local value = nThreadData.GetPrivateTable()[key]
+			local value = (nThreadData.GetPrivateTable() or {})[key]
 			if value == nil and type(key) == "number" then
 				local properties = dataOwner().properties
 				local passed = properties and properties[key + 1]
