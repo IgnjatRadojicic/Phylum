@@ -419,7 +419,7 @@ namespace LuaFunction {
 			}
 		}
 
-		auto TeleportObject(sol::this_state L, sol::object objectValue, glm::vec3 position, sol::optional<bool> keepFacing) {
+		auto TeleportObject(sol::this_state L, sol::object objectValue, glm::vec3 position, sol::optional<bool> faceTheWay) {
 			auto& game = LuaGetGame(L);
 			auto object = LuaGetObject(game.GetObjectManager(), objectValue);
 			if (object && object->HasLocomotionData()) {
@@ -438,10 +438,11 @@ namespace LuaFunction {
 				const auto& locomotion = object->GetLocomotionData();
 				locomotion->Stop();
 
-				const auto& direction = position - object->GetPosition();
+				const auto direction = position - object->GetPosition();
 				object->SetPosition(position);
+				game.SendTeleport(object);
 
-				if (keepFacing.value_or(false)) {
+				if (faceTheWay.value_or(false)) {
 					locomotion->SetFacing(direction + object->GetPosition());
 				}
 			}

@@ -654,6 +654,18 @@ namespace Game {
 		}
 	}
 
+	// The client shows an object at a new place only when told so (0xa20110). An update alone carries a
+	// hero's stop and turn but not its place, so Blitz's strike and other blinks stayed where they were.
+	void Instance::SendTeleport(const ObjectPtr& object) {
+		if (mLua) {
+			const auto& position = object->GetPosition();
+			mLua->Trace(std::format("TELEPORT object={} at={:.1f},{:.1f},{:.1f}", object->GetId(), position.x, position.y, position.z));
+		}
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendObjectTeleport(client, object, object->GetPosition(), object->GetOrientation());
+		}
+	}
+
 	void Instance::MoveObject(const ObjectPtr& object, const Locomotion& locomotionData, MoveOrigin origin) {
 		if (!object) {
 			return;

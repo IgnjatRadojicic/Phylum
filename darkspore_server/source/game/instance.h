@@ -216,6 +216,7 @@ namespace Game {
 			// such as a script's charge, which the client must be told to make.
 			enum class MoveOrigin { Server, Player };
 			void MoveObject(const ObjectPtr& object, const Locomotion& locomotionData, MoveOrigin origin = MoveOrigin::Server);
+			void SendTeleport(const ObjectPtr& object);
 			// While an object's moves are held, MoveObject still updates the server's state for it
 			// but sends the clients nothing. For a move that another replaces in the same tick: a
 			// stop sent before a walk teleported the pet to the server's guess of where it was.

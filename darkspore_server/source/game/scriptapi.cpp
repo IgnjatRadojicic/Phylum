@@ -1717,7 +1717,8 @@ namespace {
 		end
 
 		-- FindGoodMeleePosition(agent, target): found, x, y, z. The spot touching the target on the
-		-- agent's side. Approximate: the client picks it on its navigation mesh, away from others.
+		-- agent's side (0xa0caf0). Approximate: when something stands there, the client tries round the
+		-- target until a spot is free and has ground, which needs the level's geometry.
 		function nLocomotion.FindGoodMeleePosition(agentId, targetId)
 			local agent, target = get(agentId), get(targetId)
 			if not agent or not target then
