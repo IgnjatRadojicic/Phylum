@@ -15,7 +15,7 @@ namespace Game {
 	bool IsHeroSummon(const Object& object);
 
 	// Whether the object's AI runs its gambits: a hero summon always, any other NPC only with
-	// AI_MOBS on in the server config.
+	// AI_MOBS on in the server config, which it is by default.
 	bool RunsGambits(const Object& object);
 }
 

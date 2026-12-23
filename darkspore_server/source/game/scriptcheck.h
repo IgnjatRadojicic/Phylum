@@ -13,7 +13,7 @@ namespace Game {
 	class ScriptCheck {
 		public:
 			// part is "flight", "modifiers" or "abilities", which can run side by side in folders of
-			// their own; empty runs those three. "threat" needs AI_MOBS on.
+			// their own; empty runs those three. Only "threat" has enemies that think.
 			static void WriteReport(const std::filesystem::path& reportPath, const std::string& part);
 
 			// Casts every hero's abilities in real time (minutes), see HeroAbilitySweep.

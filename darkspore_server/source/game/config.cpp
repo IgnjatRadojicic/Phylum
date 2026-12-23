@@ -117,7 +117,7 @@ namespace Game {
 		mConfig[CONFIG_TEST_ENEMIES_AT_SPAWN] = "0";
 		mConfig[CONFIG_TEST_LAYOUT_SEED] = "0";
 		mConfig[CONFIG_TEST_START_AT] = "";
-		mConfig[CONFIG_AI_MOBS] = "false";
+		mConfig[CONFIG_AI_MOBS] = "true";
 
 		pugi::xml_document document;
 		if (auto parse_result = document.load_file(path.c_str())) {

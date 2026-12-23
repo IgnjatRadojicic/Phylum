@@ -2,6 +2,7 @@
 // Include
 #include "scriptcheck.h"
 
+#include "config.h"
 #include "gamemanager.h"
 #include "heroabilitysweep.h"
 #include "instance.h"
@@ -292,6 +293,9 @@ namespace Game {
 	// ScriptCheck
 	void ScriptCheck::WriteReport(const std::filesystem::path& reportPath, const std::string& part) {
 		std::ofstream report(reportPath);
+
+		// Enemies that act for themselves would spoil what the other parts measure.
+		Config::Set(CONFIG_AI_MOBS, part == "threat" ? "true" : "false");
 
 		// The check has its own file, so a run never mixes with what a live server logged.
 		constexpr const char* gapLogPath = "script-check-missing.txt";
