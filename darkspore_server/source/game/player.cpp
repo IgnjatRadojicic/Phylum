@@ -307,12 +307,6 @@ namespace Game {
 			for (uint32_t creatureId : mSquad->GetCreatureIds()) {
 				Character character;
 
-				// TODO: save/calculate health and "power"
-				character.SetMaxHealth(200.0f);
-				character.SetHealth(character.GetMaxHealth());
-				character.SetMaxMana(200.0f);
-				character.SetMana(character.GetMaxMana());
-
 				const auto& creature = mUser->GetCreatureById(creatureId);
 				if (creature) {
 					character.SetNoun(creature->GetNoun());
@@ -367,10 +361,11 @@ namespace Game {
 			characterRef.mAbilityPoints = 10;
 			characterRef.mAbilityRanks.fill(1);
 
-			characterObject->SetAttributeValue(AttributeType::MaxHealth, characterRef.GetMaxHealth());
-			characterObject->SetAttributeValue(AttributeType::MaxMana, characterRef.GetMaxMana());
-			characterObject->SetHealth(characterRef.GetHealth());
-			characterObject->SetMana(characterRef.GetMana());
+			// The object worked these out from its class.
+			characterRef.SetMaxHealth(characterObject->GetMaxHealth());
+			characterRef.SetHealth(characterObject->GetHealth());
+			characterRef.SetMaxMana(characterObject->GetMaxMana());
+			characterRef.SetMana(characterObject->GetMana());
 
 			characterObject->SetTeam(mTeam);
 			characterObject->SetHasCollision(true);

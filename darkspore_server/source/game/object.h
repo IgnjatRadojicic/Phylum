@@ -688,6 +688,8 @@ namespace Game {
 			void SetFlags(uint16_t flags);
 
 			void RefreshStatShares(AttributeType primary);
+			// Health and power never stay above a maximum that fell.
+			void KeepWithinMaximum(AttributeType changed);
 
 		protected:
 			ObjectManager& mManager;

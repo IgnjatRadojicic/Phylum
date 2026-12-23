@@ -1497,9 +1497,18 @@ namespace Game {
 
 		mAttributes->SetValue(idx, value);
 		SetFlags(GetFlags() | Flags::UpdateAttributes);
+		KeepWithinMaximum(static_cast<AttributeType>(idx));
 
 		if (!mStatShareBases.empty()) {
 			RefreshStatShares(static_cast<AttributeType>(idx));
+		}
+	}
+
+	void Object::KeepWithinMaximum(AttributeType changed) {
+		if (changed == AttributeType::MaxHealth && GetHealth() > GetMaxHealth()) {
+			SetHealth(GetMaxHealth());
+		} else if (changed == AttributeType::MaxMana && GetMana() > GetMaxMana()) {
+			SetMana(GetMaxMana());
 		}
 	}
 
