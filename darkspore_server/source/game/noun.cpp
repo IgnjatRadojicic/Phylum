@@ -1,6 +1,7 @@
 
 // Include
 #include "noun.h"
+#include "gamefile.h"
 #include "config.h"
 
 #include "utils/functions.h"
@@ -1110,7 +1111,7 @@ namespace Game {
 						noun->Read(rootNode);
 
 						auto name = path.stem().string();
-						noun->mId = utils::hash_id(name);
+						noun->mId = GameFile::GetAssetId(name);
 						noun->mName = name;
 
 						mNouns.try_emplace(noun->mId, noun);
@@ -1152,7 +1153,7 @@ namespace Game {
 						data->Read(rootNode);
 
 						auto name = path.stem().string();
-						data->mId = utils::hash_id(name);
+						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
 
 						mNonPlayerClasses.try_emplace(data->mId, data);
@@ -1194,7 +1195,7 @@ namespace Game {
 						data->Read(rootNode);
 
 						auto name = path.stem().string();
-						data->mId = utils::hash_id(name);
+						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
 
 						// Seven heroes name their passive in mpClassAttributes (PC_EL_Mage: FireTempestPassive),
@@ -1243,7 +1244,7 @@ namespace Game {
 						data->Read(rootNode);
 
 						auto name = path.stem().string();
-						data->mId = utils::hash_id(name);
+						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
 
 						mNpcAffixes.try_emplace(data->mId, data);
@@ -1289,7 +1290,7 @@ namespace Game {
 						data->Read(rootNode);
 
 						auto name = path.stem().string();
-						data->mId = utils::hash_id(name);
+						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
 
 						mClassAttributes.try_emplace(data->mId, data);
@@ -1331,7 +1332,7 @@ namespace Game {
 						data->Read(rootNode);
 
 						auto name = path.stem().string();
-						data->mId = utils::hash_id(name);
+						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
 
 						mAIDefinitions.try_emplace(data->mId, data);
@@ -1373,7 +1374,7 @@ namespace Game {
 						data->Read(rootNode);
 
 						auto name = path.stem().string();
-						data->mId = utils::hash_id(name);
+						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
 
 						mCharacterAnimations.try_emplace(data->mId, data);
@@ -1415,7 +1416,7 @@ namespace Game {
 						data->Read(rootNode);
 
 						auto name = path.stem().string();
-						data->mId = utils::hash_id(name);
+						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
 
 						mPhases.try_emplace(data->mId, data);

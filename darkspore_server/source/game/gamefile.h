@@ -3,7 +3,9 @@
 #define _GAME_GAMEFILE_HEADER
 
 // Include
+#include <cstdint>
 #include <filesystem>
+#include <string>
 
 // Game
 namespace Game {
@@ -15,6 +17,10 @@ namespace Game {
 		public:
 			// The path as it is on disk, or an empty path if there is no such file.
 			static std::filesystem::path Find(const std::filesystem::path& path);
+
+			// The id of an asset by its file's name, such as "ZelemBoss.Noun". A file whose name nobody
+			// knows is called after the name's hash, as in "0xFC016279.Noun", and has the id of the real one.
+			static uint32_t GetAssetId(const std::string& name);
 	};
 }
 

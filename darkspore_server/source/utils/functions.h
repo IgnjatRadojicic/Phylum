@@ -164,8 +164,8 @@ namespace utils {
 	}
 
 	// Hashes
-	constexpr uint32_t hash_id(const char* pStr) {
-		uint32_t rez = 0x811C9DC5u;
+	// From the hash of what comes before, when that is all there is.
+	constexpr uint32_t hash_id(const char* pStr, uint32_t rez = 0x811C9DC5u) {
 		while (*pStr) {
 			// To avoid compiler warnings
 			rez = static_cast<uint32_t>(rez * static_cast<unsigned long long>(0x1000193));

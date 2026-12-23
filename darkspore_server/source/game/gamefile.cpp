@@ -2,6 +2,9 @@
 // Include
 #include "gamefile.h"
 
+#include "utils/functions.h"
+
+#include <charconv>
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -35,5 +38,17 @@ namespace Game {
 			}
 		}
 		return {};
+	}
+
+	uint32_t GameFile::GetAssetId(const std::string& name) {
+		constexpr size_t hashLength = 10; // 0x and eight digits
+		if (name.size() < hashLength || !name.starts_with("0x")) {
+			return utils::hash_id(name);
+		}
+
+		uint32_t hash = 0;
+		const auto* end = name.data() + hashLength;
+		const auto [last, error] = std::from_chars(name.data() + 2, end, hash, 16);
+		return error == std::errc() && last == end ? utils::hash_id(end, hash) : utils::hash_id(name);
 	}
 }
