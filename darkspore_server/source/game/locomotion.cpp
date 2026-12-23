@@ -6,6 +6,7 @@
 #include "instance.h"
 
 #include "actionevents.h"
+#include "facing.h"
 #include "projectilemotion.h"
 
 #include "raknet/types.h"
@@ -29,6 +30,14 @@ namespace {
 	glm::vec3 FacingToward(const glm::vec3& from, const glm::vec3& to, const glm::vec3& current) {
 		const auto direction = to - from;
 		return glm::length(direction) > 0.0001f ? glm::normalize(direction) : current;
+	}
+
+	// The client turns the object by itself. The server's own copy has to turn too: scripts place a
+	// shot's launch point with it (Jinx's first skull after a swap flew off the way Jinx had stood).
+	void TurnObject(Game::Object& object, const glm::vec3& facing) {
+		if (const auto orientation = Game::OrientationFromDirection(facing)) {
+			object.SetOrientation(*orientation);
+		}
 	}
 }
 
@@ -605,6 +614,7 @@ LAB_009ef634:
 		mPartialGoalPosition = mGoalPosition;
 		mTargetPosition = facingPosition;
 		mFacing = FacingToward(mGoalPosition, mTargetPosition, mFacing);
+		TurnObject(*mObject, mFacing);
 
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLocomotion);
 	}
@@ -695,6 +705,7 @@ LAB_009ef634:
 		mGoalPosition = mObject->GetPosition();
 		mTargetId = object->GetId();
 		mFacing = FacingToward(mGoalPosition, object->GetPosition(), mFacing);
+		TurnObject(*mObject, mFacing);
 
 		auto radius = mObject->GetFootprintRadius();
 		mAllowedStopDistance = radius;
