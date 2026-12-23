@@ -22,7 +22,11 @@ and script calls to `nGameObject.TakeDamage` both go through it.
    - `DamageReduction`, always
    - `PhysicalDamageReduction` or `EnergyDamageReduction`, by the hit's source
    - `AoEResistance`, for area hits (`IsAoE`)
-6. Health goes down, and the target dies at 0.
+6. **Soul Link.** A hero with `DistributeDamageAmongSquad` splits the damage evenly with the living heroes
+   in reserve (`SquadSharing`). The other half is healing: what the hero has no room for goes to them in
+   equal parts, times the attribute (0x9e5190). The client has no code for the damage; the ability's own
+   text says it is shared. That a reserve keeps at least 1 health is our choice.
+7. Health goes down, and the target dies at 0.
 
 The Lua binding still returns `landed, damage, critical`. `landed` is false for a hit that was
 dodged, resisted or stopped by immunity.

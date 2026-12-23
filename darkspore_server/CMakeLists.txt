@@ -147,6 +147,7 @@ add_executable(recap_tests
     tests/leveltrigger_test.cpp
     tests/abilitycost_test.cpp
     tests/hitroll_test.cpp
+    tests/squadsharing_test.cpp
     tests/attackerdamage_test.cpp
     tests/statshares_test.cpp
     tests/cooldowntable_test.cpp
@@ -189,6 +190,7 @@ add_executable(recap_tests
     source/game/difficultytuning.cpp
     source/game/abilitycost.cpp
     source/game/hitroll.cpp
+    source/game/squadsharing.cpp
     source/game/attackerdamage.cpp
     source/game/magicnumbers.cpp
     source/game/statshares.cpp

@@ -17,6 +17,7 @@
 #include "difficultytuning.h"
 #include "magicnumbers.h"
 #include "modifiersystem.h"
+#include "squadsharing.h"
 #include "statshares.h"
 
 #include "sporenet/part.h"
@@ -1858,6 +1859,10 @@ namespace Game {
 			reduce(AttributeType::AoEResistance);
 		}
 
+		if (GetAttributeValue(AttributeType::DistributeDamageAmongSquad) > 0) {
+			damage = ShareWithSquad(damage, SquadSharing::Hurt);
+		}
+
 		result.landed = true;
 		result.damage = damage;
 		if (HasCombatantData()) {
@@ -2019,9 +2024,11 @@ if (health <= 0) {
 }
 		}
 
-		float remainder = std::max<float>(0.f, health - maxHealth);
-		if (remainder > 0 && GetPlayerIndex() != 0xFF) {
-			DistributeDamageAmongSquad(remainder);
+		if (const float link = GetAttributeValue(AttributeType::DistributeDamageAmongSquad); link > 0) {
+			ShareWithSquad((health + value - maxHealth) * link, [](auto reserves, float amount) {
+				SquadSharing::Heal(reserves, amount);
+				return 0.f;
+			});
 		}
 
 		return { value, critical };
@@ -2047,13 +2054,28 @@ if (health <= 0) {
 		return utils::random::get<float>(0.f, 1.f) < HitRoll::CriticalChance(attackerAttributes->GetValue(AttributeType::CriticalRating), perPercent);
 	}
 
-	void Object::DistributeDamageAmongSquad(float damage) {
-		float distribute = GetAttributeValue(AttributeType::DistributeDamageAmongSquad);
-		if (distribute <= 0) {
-			return;
+	float Object::ShareWithSquad(float amount, const std::function<float(std::span<SquadSharing::Reserve>, float)>& share) {
+		const auto player = GetPlayer();
+		if (!player || amount <= 0) {
+			return amount;
 		}
 
-		//
+		std::vector<uint32_t> indexes;
+		std::vector<SquadSharing::Reserve> reserves;
+		for (uint32_t index = 0; index < 3; ++index) {
+			const auto hero = player->GetCharacterObject(index);
+			if (hero && hero.get() != this && !hero->IsDead()) {
+				indexes.push_back(index);
+				reserves.push_back({ hero->GetHealth(), hero->GetMaxHealth() });
+			}
+		}
+
+		const float rest = share(reserves, amount);
+		for (size_t i = 0; i < indexes.size(); ++i) {
+			player->GetCharacterObject(indexes[i])->SetHealth(reserves[i].health);
+			player->SyncCharacterData(indexes[i]);
+		}
+		return rest;
 	}
 
 	int32_t Object::CanUseAbility(

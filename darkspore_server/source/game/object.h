@@ -16,8 +16,11 @@
 #include "locomotion.h"
 #include "lua.h"
 #include "serverevent.h"
+#include "squadsharing.h"
 
+#include <functional>
 #include <map>
+#include <span>
 #include <tuple>
 
 // Predefined
@@ -621,7 +624,8 @@ namespace Game {
 			float GetRatingPerPercent() const;
 			// What this level does to the damage and healing it deals: 1 for heroes.
 			float GetDifficultyDamageMultiplier() const;
-			void DistributeDamageAmongSquad(float damage);
+			// For Soul Link: shares with the living heroes in reserve and returns what is left for this one.
+			float ShareWithSquad(float amount, const std::function<float(std::span<SquadSharing::Reserve>, float)>& share);
 
 			int32_t CanUseAbility(
 				const AbilityPtr& ability,
