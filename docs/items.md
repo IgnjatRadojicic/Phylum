@@ -76,6 +76,7 @@ bag's value is the number of places, and the client takes it from `unlock_invent
 `api.deck.updateDecks` comes when the player leaves the hero room, with all nine places of the three squads in one list
 and 0 for an empty one. In the answers an empty place needs a node too, as the client fills them in order.
 
-## Not done
+## Pictures and accounts
 
-- Pictures are kept by the hero's id only, and two accounts can have the same ids: fine for playing alone.
+A picture's name has the hero's id and version but no account, and two accounts can have the same ids. So a new version is
+the next one nobody has used for that id (`HeroPictures::NextVersion`).

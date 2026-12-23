@@ -42,3 +42,12 @@ TEST_CASE("The number of a look leads to the hero's picture") {
 	CHECK(pictures.Find(std::to_string(look) + "_2_thumb.png") == file);
 	CHECK(pictures.Find("4_2_thumb.png") == file);
 }
+
+TEST_CASE("Heroes of two accounts with one id do not share a picture") {
+	const Folder folder;
+	const HeroPictures pictures(folder.path);
+	CHECK(pictures.NextVersion(4, HeroPictures::originalVersion) == 2);
+	CHECK(pictures.Save(4, 2, picture, picture));
+	CHECK(pictures.NextVersion(4, HeroPictures::originalVersion) == 3);
+	CHECK(pictures.NextVersion(5, HeroPictures::originalVersion) == 2);
+}

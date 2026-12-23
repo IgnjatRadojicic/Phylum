@@ -23,6 +23,10 @@ namespace SporeNet {
 			bool Save(uint32_t heroId, uint32_t version, std::string_view large, std::string_view thumb) const;
 			bool Has(uint32_t heroId, uint32_t version) const;
 
+			// The version for a new picture. The name the client asks for does not say whose hero it is, and heroes of two
+			// accounts can have the same id: a version is used once for an id, whoever owns the hero.
+			uint32_t NextVersion(uint32_t heroId, uint32_t version) const;
+
 			// The file for a name the client asks for: in a level it uses the look's number instead of the hero's.
 			std::filesystem::path Find(std::string_view name) const;
 

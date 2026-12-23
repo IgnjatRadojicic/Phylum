@@ -35,6 +35,13 @@ namespace SporeNet {
 		return IsPicture(mFolder / NameOf(heroId, version, "large")) && IsPicture(mFolder / NameOf(heroId, version, "thumb"));
 	}
 
+	uint32_t HeroPictures::NextVersion(uint32_t heroId, uint32_t version) const {
+		do {
+			++version;
+		} while (std::filesystem::exists(mFolder / NameOf(heroId, version, "large")));
+		return version;
+	}
+
 	std::filesystem::path HeroPictures::Find(std::string_view name) const {
 		uint64_t number = 0;
 		const auto end = name.data() + name.size();
