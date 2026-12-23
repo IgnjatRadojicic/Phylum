@@ -106,8 +106,11 @@ namespace Game {
 
 				void RunAll() {
 					size_t worked = 0, total = 0;
-					for (const auto& className : HeroClassNames()) {
-						if (!mClassFilter.empty() && className.find(mClassFilter) == std::string::npos) {
+					const auto classNames = HeroClassNames();
+					// A full name means that class alone: PC_SN_Mage is not PC_SN_Mage2 as well.
+					const bool exact = std::find(classNames.begin(), classNames.end(), mClassFilter) != classNames.end();
+					for (const auto& className : classNames) {
+						if (exact ? className != mClassFilter : className.find(mClassFilter) == std::string::npos) {
 							continue;
 						}
 						const auto noun = NounDatabase::Instance().Get(utils::hash_id(className + ".Noun"));
