@@ -807,6 +807,11 @@ namespace RakNet {
 					<< " ID: 0x" << std::hex << combatData.abilityId << std::dec
 					<< " target: " << combatData.targetId << std::endl;
 
+				const auto index = static_cast<uint8_t>(command.ability.index);
+				if (player->IsAbilityLocked(index) || player->IsSquadAbilityGone(index)) {
+					SendActionReject(client, command.data.unk[0], command.data.objectId);
+					break;
+				}
 				if (combatData.abilityId != 0) {
 					const auto answer = mGame.PayForCast(object, combatData.abilityId, combatData.abilityRank, 2000);
 					if (!answer.allowed) {
@@ -902,7 +907,8 @@ namespace RakNet {
 			<< " hero: " << static_cast<uint32_t>(creatureIndex)
 			<< " target: " << command.ability.targetId
 			<< " seq: " << static_cast<uint32_t>(command.data.unk[0]) << std::endl;
-		if (combatData.abilityId == 0 || player->IsAbilityLocked(static_cast<uint8_t>(command.ability.index))) {
+		const auto index = static_cast<uint8_t>(command.ability.index);
+		if (combatData.abilityId == 0 || player->IsAbilityLocked(index) || player->IsSquadAbilityGone(index)) {
 			SendActionReject(client, command.data.unk[0], command.data.objectId);
 			return;
 		}

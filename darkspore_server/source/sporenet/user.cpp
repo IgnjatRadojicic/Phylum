@@ -2,6 +2,7 @@
 // Include
 #include "user.h"
 #include "instance.h"
+#include "vendor.h"
 
 #include "game/config.h"
 #include "blaze/component/associationcomponent.h"
@@ -267,6 +268,13 @@ namespace SporeNet {
 
 	void User::AddPart(Part part) {
 		mParts.AddPart(part);
+	}
+
+	void User::TakePart(Part part) {
+		Buyer owner { .dna = mAccount.dna, .inventorySize = mAccount.unlockInventory };
+		Vendor::SellIfNoRoom(part, mParts, owner);
+		mAccount.dna = owner.dna;
+		mParts.AddPart(std::move(part));
 	}
 
 	// Rooms

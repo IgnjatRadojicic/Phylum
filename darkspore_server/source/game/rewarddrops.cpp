@@ -198,7 +198,7 @@ namespace Game {
 		mItems.erase(entry);
 
 		if (const auto& user = player.GetUser()) {
-			user->AddPart(part);
+			user->TakePart(part);
 			user->Save();
 		}
 		ClientEvent event;

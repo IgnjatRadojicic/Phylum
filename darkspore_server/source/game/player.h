@@ -95,6 +95,8 @@ namespace Game {
 			// What the hero on the field wears.
 			const HeroGear& GetDeployedGear() const;
 			bool IsAbilityLocked(uint8_t abilityIndex) const;
+			// Its hero has fallen. The client refuses it by itself (0x4e3c8d).
+			bool IsSquadAbilityGone(uint8_t abilityIndex) const;
 			// From the levels' scripts, for a new player.
 			void UnlockNextAbility();
 			void UnlockCrystals();

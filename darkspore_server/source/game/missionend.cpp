@@ -80,7 +80,7 @@ namespace Game {
 			auto item = MakeOwnedPart(*rolled);
 			mGame.GetLua().Trace(std::format("REWARD player={} part={:#010x} level={} rarity={} roll={} rare={} epic={}", player->GetId(),
 				item.GetRigblockAssetHash(), item.GetLevel(), static_cast<int>(item.GetRarity()), roll, reward.odds.rare, reward.odds.epic));
-			user->AddPart(item);
+			user->TakePart(item);
 			reward.items.push_back({ std::move(item), roll });
 		}
 		user->Save();

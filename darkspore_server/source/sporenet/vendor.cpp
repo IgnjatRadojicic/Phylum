@@ -106,6 +106,12 @@ namespace SporeNet {
 		return true;
 	}
 
+	void Vendor::SellIfNoRoom(Part& part, const Parts& parts, Buyer& buyer) {
+		if (!HasRoom(parts, buyer)) {
+			Sell(part, buyer);
+		}
+	}
+
 	bool Vendor::MakeFlair(Part& part) {
 		if (part.IsFlair() || part.GetMarketStatus() != MarketStatus::Owned) {
 			return false;

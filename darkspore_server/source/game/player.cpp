@@ -115,6 +115,14 @@ namespace Game {
 		return !mLocks.IsAbilityOpen(abilityIndex, mCurrentDeckIndex);
 	}
 
+	bool Player::IsSquadAbilityGone(uint8_t abilityIndex) const {
+		if (abilityIndex < 6 || abilityIndex >= 6 + mCharacterObjects.size()) {
+			return false;
+		}
+		const auto& owner = mCharacterObjects[abilityIndex - 6];
+		return owner && owner->IsDead();
+	}
+
 	void Player::UnlockNextAbility() {
 		mLocks.UnlockNextAbility();
 		TellLocks();

@@ -98,6 +98,22 @@ TEST_CASE("Selling gives half the price, and the item can be bought back for it"
 	CHECK(parts.Find(1)->GetMarketStatus() == MarketStatus::Owned);
 }
 
+TEST_CASE("An item found with a full bag is sold at once") {
+	Parts parts;
+	parts.AddPart(Part(1));
+	Part found(2);
+	found.SetLevel(1);
+
+	Buyer owner { .dna = 0, .inventorySize = 2 };
+	Vendor::SellIfNoRoom(found, parts, owner);
+	CHECK(found.GetMarketStatus() == MarketStatus::Owned);
+
+	owner.inventorySize = 1;
+	Vendor::SellIfNoRoom(found, parts, owner);
+	CHECK(found.GetMarketStatus() == MarketStatus::Sold);
+	CHECK(owner.dna == 10);
+}
+
 TEST_CASE("What a hero wears cannot be sold") {
 	auto parts = MakeParts(1);
 	parts.Equip(7, std::array { 1u });

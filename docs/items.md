@@ -61,6 +61,8 @@ One request holds everything, such as `p12;s7` (0x435820). `Vendor::Trade` does 
 The client can also buy a part with market status 1 with `b`, but nothing in 5.3.0.103 shows one: it has no tab for
 such offers and never asks for them (`api.inventory.getPartOfferList` is not in it). Darkspin adds a tab to the client.
 
+An item found while the bag is full is sold at once and waits under `b` (the game's text 0x0b874922).
+
 ## Upgrades
 
 `ShipUpgrades` has all 48 of `UnlocksTuning` (0x50 bytes each: number, the upgrade before it, price, level, rank, kind,

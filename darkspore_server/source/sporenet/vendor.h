@@ -44,6 +44,10 @@ namespace SporeNet {
 			// allowed, nothing. Returns the items bought.
 			std::optional<std::vector<Part>> Trade(std::string_view request, Parts& parts, Buyer& buyer) const;
 
+			// An item that comes in while the bag is full is sold at once, and can be bought back
+			// (the game's text 0x0b874922).
+			static void SellIfNoRoom(Part& part, const Parts& parts, Buyer& buyer);
+
 		private:
 			bool Buy(uint32_t offerId, Parts& parts, Buyer& buyer) const;
 			static bool BuyBack(Part& part, const Parts& parts, Buyer& buyer);

@@ -121,6 +121,8 @@ namespace SporeNet {
 
 			// Parts
 			void AddPart(Part part);
+			// An item found in a level.
+			void TakePart(Part part);
 
 			// Auth
 			void Logout();
