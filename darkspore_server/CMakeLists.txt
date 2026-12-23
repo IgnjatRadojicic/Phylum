@@ -158,6 +158,7 @@ add_executable(recap_tests
     tests/effectlist_test.cpp
     tests/gamefile_test.cpp
     tests/fallingshot_test.cpp
+    tests/wirequaternion_test.cpp
     source/game/scriptsource.cpp
     source/game/scriptgaps.cpp
     source/game/projectilesweep.cpp

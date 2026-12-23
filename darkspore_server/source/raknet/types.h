@@ -3,6 +3,7 @@
 #define _RAKNET_TYPES_HEADER
 
 // Include
+#include "wirequaternion.h"
 #include "blaze/types.h"
 
 #include <glm/glm.hpp>
@@ -832,7 +833,7 @@ namespace RakNet {
 		uint32_t objectId;
 
 		glm::vec3 position;
-		glm::quat orientation;
+		WireQuaternion orientation;
 	};
 
 	struct ActionCommandMovementData {
