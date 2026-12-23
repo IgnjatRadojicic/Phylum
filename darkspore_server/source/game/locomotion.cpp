@@ -6,6 +6,7 @@
 #include "instance.h"
 
 #include "actionevents.h"
+#include "projectilemotion.h"
 
 #include "raknet/types.h"
 #include "utils/functions.h"
@@ -197,7 +198,7 @@ namespace Game {
 			}
 
 			case MovementType::HomingProjectile: {
-				SteerToTarget();
+				SteerToTarget(deltaTime);
 				Projectile(deltaTime);
 				break;
 			}
@@ -1035,16 +1036,23 @@ LAB_009ef634:
 		}
 	}
 
-	// Approximate: turns straight at the target, ignoring turn rate and homing delay.
-	void Locomotion::SteerToTarget() {
+	// The client's homing update (0xa30450). A dead target is no longer followed. Not done: the homing
+	// delay (only Zelem's ranged attack has one) and the random weave, which only the client knows.
+	void Locomotion::SteerToTarget(float deltaTime) {
 		const auto& target = mObject->GetGame().GetObjectManager().Get(mTargetId);
-		if (!target) {
+		if (!target || target->GetHealth() <= 0) {
 			return;
 		}
 
+		auto& turnRate = mProjectileParameters.mTurnRate;
+		if (turnRate <= 0) {
+			turnRate = ProjectileMotion::DefaultTurnRate;
+		}
+		turnRate += mProjectileParameters.mTurnAcceleration * deltaTime;
+
 		const auto toTarget = target->GetCenterPoint() - mObject->GetCenterPoint();
 		if (toTarget != glm::zero<glm::vec3>()) {
-			mObject->SetLinearVelocity(glm::normalize(toTarget) * mProjectileParameters.mSpeed);
+			mObject->SetLinearVelocity(ProjectileMotion::TurnToward(mObject->GetLinearVelocity(), glm::normalize(toTarget), turnRate * deltaTime));
 		}
 	}
 
@@ -1059,14 +1067,14 @@ LAB_009ef634:
 			SetExpectedGeoCollision(glm::zero<glm::vec3>());
 		}
 
-		// reverse
-		float acceleration = 1.f * value;
+		mObject->SetLinearVelocity(ProjectileMotion::Accelerate(mObject->GetLinearVelocity(), mProjectileParameters.mAcceleration, value));
 
 		glm::vec3 movementSpeed;
 		if (mObject->IsImmobilized()) {
 			movementSpeed = glm::zero<glm::vec3>();
 		} else {
-			movementSpeed = mObject->GetLinearVelocity() * acceleration;
+			const float speedBuff = std::max(1 + mObject->GetAttributeValue(AttributeType::MovementSpeedBuff), 0.f);
+			movementSpeed = mObject->GetLinearVelocity() * value * speedBuff;
 		}
 
 		// A shot goes no further than its range, and a contact right at the end of it is a miss.

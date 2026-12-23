@@ -159,6 +159,7 @@ add_executable(recap_tests
     tests/gamefile_test.cpp
     tests/fallingshot_test.cpp
     tests/wirequaternion_test.cpp
+    tests/projectilemotion_test.cpp
     source/game/scriptsource.cpp
     source/game/scriptgaps.cpp
     source/game/projectilesweep.cpp
@@ -190,7 +191,8 @@ add_executable(recap_tests
     source/game/walktimer.cpp
     source/game/effectlist.cpp
     source/game/gamefile.cpp
-    source/game/fallingshot.cpp)
+    source/game/fallingshot.cpp
+    source/game/projectilemotion.cpp)
 target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR})
 target_link_libraries(recap_tests PRIVATE lua pugixml)
 

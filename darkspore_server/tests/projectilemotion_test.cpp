@@ -1,0 +1,44 @@
+
+// Include
+#include "game/projectilemotion.h"
+
+#include <doctest/doctest.h>
+
+using Game::ProjectileMotion;
+
+TEST_CASE("a shot with no acceleration keeps its velocity") {
+	const glm::vec3 velocity(3, 4, 0);
+	CHECK(ProjectileMotion::Accelerate(velocity, 0, 0.1f) == velocity);
+}
+
+TEST_CASE("Shooting Star speeds up from almost nothing") {
+	glm::vec3 velocity(0.1f, 0, 0);
+	float travelled = 0;
+	for (int tick = 0; tick < 100; ++tick) {
+		velocity = ProjectileMotion::Accelerate(velocity, 40, 0.01f);
+		travelled += velocity.x * 0.01f;
+	}
+	CHECK(velocity.x == doctest::Approx(40.1f).epsilon(0.001));
+	CHECK(travelled == doctest::Approx(20.3f).epsilon(0.01));
+}
+
+TEST_CASE("a homing shot turns no faster than its turn rate and keeps its speed") {
+	const auto turned = ProjectileMotion::TurnToward({ 10, 0, 0 }, { 0, 1, 0 }, 0.5f);
+	CHECK(turned.x == doctest::Approx(10 * std::cos(0.5f)));
+	CHECK(turned.y == doctest::Approx(10 * std::sin(0.5f)));
+	CHECK(glm::length(turned) == doctest::Approx(10));
+}
+
+TEST_CASE("a homing shot turns the short way and stops on its target") {
+	const auto right = ProjectileMotion::TurnToward({ 10, 0, 0 }, { 0, -1, 0 }, 0.5f);
+	CHECK(right.y == doctest::Approx(-10 * std::sin(0.5f)));
+
+	const auto reached = ProjectileMotion::TurnToward({ 10, 0, 0 }, { 0, 1, 0 }, 3);
+	CHECK(reached.x == doctest::Approx(0));
+	CHECK(reached.y == doctest::Approx(10));
+}
+
+TEST_CASE("a shot already flying at its target is left alone") {
+	const glm::vec3 velocity(10, 0.5f, 0);
+	CHECK(ProjectileMotion::TurnToward(velocity, { 1, 0, 0 }, 1) == velocity);
+}

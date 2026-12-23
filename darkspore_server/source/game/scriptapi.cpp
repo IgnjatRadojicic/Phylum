@@ -1524,7 +1524,7 @@ namespace {
 		-- Scripts give the agent first and read the position as three numbers
 		nThread.EngineWaitForProjectile = nThread.WaitForProjectile
 		function nThread.WaitForProjectile(agent, projectile, parameters, target, validator)
-			local hitId, hitGround, position, remaining = nThread.EngineWaitForProjectile(projectile, parameters, target, validator)
+			local hitId, hitGround, position, remaining = nThread.EngineWaitForProjectile(agent, projectile, parameters, target, validator)
 			if hitId == 0 then
 				hitId = kObjIDNone
 			end

@@ -249,7 +249,7 @@ namespace Game {
 			// Goal and partial goal at the object's position, so a stop stays where it is.
 			void HoldPosition();
 			std::vector<SweepHit> SweepCreatures(const glm::vec3& from, const glm::vec3& to);
-			void SteerToTarget();
+			void SteerToTarget(float deltaTime);
 			void FlyLob(float deltaTime);
 
 			void Projectile(float value);

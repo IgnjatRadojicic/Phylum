@@ -2037,6 +2037,7 @@ namespace Game {
 		});
 
 		thread["WaitForProjectile"] = sol::yielding([this](sol::this_state L,
+			sol::object casterValue,
 			sol::object projectileObjectValue,
 			sol::table projectileParametersTable,
 			sol::optional<sol::object> targetValue,
@@ -2139,6 +2140,14 @@ namespace Game {
 
 				auto& parameters = locomotion->GetProjectileParameters();
 				parameters = LuaGetProjectileParameters(projectileParametersTable);
+
+				// The caster's bonuses go into the shot as it starts (0xa0fbe0).
+				if (const auto caster = LuaGetObject(objectManager, casterValue)) {
+					parameters.mRange *= 1 + caster->GetAttributeValue(Game::AttributeType::RangeIncrease);
+					if (const float faster = caster->GetAttributeValue(Game::AttributeType::ProjectileSpeedIncrease); faster > 0) {
+						projectile->SetAttributeValue(Game::AttributeType::MovementSpeedBuff, faster);
+					}
+				}
 				locomotion->BeginFlight(projectile->GetPosition());
 
 				projectile->SetLinearVelocity(parameters.mDirection * parameters.mSpeed);
