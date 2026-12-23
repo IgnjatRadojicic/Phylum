@@ -77,9 +77,6 @@ namespace SporeNet {
 		chainProgression = utils::xml_get_text_node<uint32_t>(account, "chain_progression");
 		creatureRewards = utils::xml_get_text_node<uint32_t>(account, "creature_rewards");
 
-		currentGameId = utils::xml_get_text_node<uint32_t>(account, "current_game_id");
-		currentPlaygroupId = utils::xml_get_text_node<uint32_t>(account, "current_playgroup_id");
-
 		defaultDeckPveId = utils::xml_get_text_node<uint32_t>(account, "default_deck_pve_id");
 		defaultDeckPvpId = utils::xml_get_text_node<uint32_t>(account, "default_deck_pvp_id");
 

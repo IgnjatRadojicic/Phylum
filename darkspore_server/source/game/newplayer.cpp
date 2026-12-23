@@ -26,8 +26,6 @@ namespace Game {
 		auto& account = user.get_account();
 		account.tutorialCompleted = false;
 		account.chainProgression = 0;
-		account.currentGameId = 1;
-		account.currentPlaygroupId = 1;
 		account.defaultDeckPveId = 1;
 		account.defaultDeckPvpId = 1;
 		account.newPlayerInventory = 1;

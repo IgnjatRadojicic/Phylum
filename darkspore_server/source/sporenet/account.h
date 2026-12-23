@@ -19,8 +19,10 @@ namespace SporeNet {
 		uint32_t chainProgression = 0;
 		uint32_t creatureRewards = 0;
 
-		uint32_t currentGameId = 1;
-		uint32_t currentPlaygroupId = 1;
+		// The client joins these right after the login. A game does not outlive its players' login, so they are never
+		// read from the file.
+		uint32_t currentGameId = 0;
+		uint32_t currentPlaygroupId = 0;
 
 		uint32_t defaultDeckPveId = 1;
 		uint32_t defaultDeckPvpId = 1;

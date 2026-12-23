@@ -1024,6 +1024,8 @@ namespace Blaze {
 
 		const auto& game = Game::GameManager::GetGame(gameId);
 		if (!game) {
+			// Without an answer the client waits, and then tells the player that the network connection was lost.
+			request.reply(ErrorCode::GAMEMANAGER_ERR_INVALID_GAME_ID);
 			return;
 		}
 
