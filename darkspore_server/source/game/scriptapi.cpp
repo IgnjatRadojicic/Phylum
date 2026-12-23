@@ -715,6 +715,24 @@ namespace {
 			return object:GetRightDirection()
 		end
 
+		function nGameObject.SetIsTargetable(id, isTargetable)
+			local object = get(id)
+			if object then
+				object:SetTargetable(isTargetable == true)
+			end
+		end
+
+		-- 1 without an object (0xa02340).
+		function nGameObject.GetNPCRank(id)
+			local object = get(id)
+			return object and object:GetNPCRank() or 1
+		end
+
+		function nGameObject.IsSameSpecies(id, otherId)
+			local object, other = get(id), get(otherId)
+			return object ~= nil and other ~= nil and object:IsSameSpecies(other)
+		end
+
 		-- GetIsTargetable(id): the client asks the object (0xa03320), false when there is none.
 		function nGameObject.GetIsTargetable(id)
 			local object = get(id)
@@ -1822,6 +1840,37 @@ namespace {
 					end
 				end
 			end
+		end
+
+		-- A move and the wait for it in one (0xa08fd0): true on arrival, false when the object or its
+		-- target is gone, control is lost or the time is up. The facing test and the last flags are left out.
+		function nThread.MoveTowardObject(id, targetId, distance, _, _, timeout, isCharge)
+			distance, timeout = tonumber(distance) or 0, tonumber(timeout) or 0
+			local waited = 0
+			while true do
+				local object, target = get(id), get(targetId)
+				if not object or not target or target:GetHealth() <= 0 then
+					return false
+				end
+				if nLocomotion.MoveToObject(id, targetId, distance, isCharge) == false then
+					return false
+				end
+				if nThread.WaitForNearGoal(id, 0, 0, 0.25) then
+					return true
+				end
+				waited = waited + 0.25
+				if timeout > 0 and waited >= timeout then
+					return false
+				end
+			end
+		end
+
+		-- The same for a place (0xa08ea0).
+		function nThread.MoveTowardPoint(id, x, y, z, distance)
+			if nLocomotion.MoveToPointWithinRange(id, x, y, z, tonumber(distance) or 0) == false then
+				return false
+			end
+			return nThread.WaitForNearGoal(id, 0)
 		end
 
 		function nGameObject.GetModifiedMoveSpeed(id)

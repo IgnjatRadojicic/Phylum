@@ -472,7 +472,7 @@ namespace Game {
 				return;
 			}
 		}
-		if (!cast || !game.PayForCast(mObject.shared_from_this(), cast->ability->GetId(), 1, 0).allowed) {
+		if (!cast || !game.PayForCast(mObject.shared_from_this(), cast->ability->GetId(), mObject.GetNPCRank(), 0).allowed) {
 			RunIdle(*definition);
 			return;
 		}
@@ -818,7 +818,7 @@ namespace Game {
 	bool AI::Cast(const AbilityPtr& ability, const ObjectPtr& target, const glm::vec3& position) {
 		// Before the script runs, as for players (Instance::UseAbility).
 		mObject.GetGame().ReportCastStarted(mObject.GetId(), *ability);
-		return ability->Tick(mObject.shared_from_this(), target, position, 1);
+		return ability->Tick(mObject.shared_from_this(), target, position, mObject.GetNPCRank());
 	}
 
 	// Object
@@ -2251,6 +2251,12 @@ if (health <= 0) {
 		if (HasAgentBlackboardData()) {
 			mAgentBlackboardData->SetInCombat(inCombat);
 		}
+	}
+
+	// The client adds one for an elite (0x9e4b50); no elites are spawned yet.
+	int32_t Object::GetNPCRank() const {
+		const auto* data = mNoun ? mNoun->GetNonPlayerClassData().get() : nullptr;
+		return data ? data->GetRank() : 1;
 	}
 
 	bool Object::IsTargetable() const {

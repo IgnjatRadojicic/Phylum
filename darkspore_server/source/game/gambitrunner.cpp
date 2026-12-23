@@ -10,11 +10,6 @@
 
 // Game
 namespace Game {
-	namespace {
-		// The AI casts at the first rank; a pet's script reads its owner for anything stronger.
-		constexpr int32_t aiRank = 1;
-	}
-
 	GambitRunner::GambitRunner(Object& object, Lua& lua, BestTargetFn bestTarget) :
 		mObject(object), mLua(lua), mBestTarget(std::move(bestTarget)) {}
 
@@ -91,7 +86,7 @@ namespace Game {
 			cast.position = cast.target ? cast.target->GetPosition() : mObject.GetPosition();
 		}
 
-		if (!CastPayment(mObject, *ability, ability->GetId(), aiRank).CanPay()) {
+		if (!CastPayment(mObject, *ability, ability->GetId(), mObject.GetNPCRank()).CanPay()) {
 			return std::nullopt;
 		}
 		// Out of range it still goes if the agent can walk up to the target first (AI::Pursue); a
@@ -106,7 +101,7 @@ namespace Game {
 	}
 
 	float GambitRunner::Range(const GambitCast& cast) const {
-		return cast.ability ? cast.ability->GetRange(aiRank) : 0.f;
+		return cast.ability ? cast.ability->GetRange(mObject.GetNPCRank()) : 0.f;
 	}
 
 	float GambitRunner::ReachDistance(const GambitCast& cast) const {
@@ -122,7 +117,7 @@ namespace Game {
 			return true;
 		}
 
-		const float range = ability.GetRange(aiRank);
+		const float range = ability.GetRange(mObject.GetNPCRank());
 		if (range <= 0) {
 			return true;
 		}

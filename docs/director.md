@@ -7,7 +7,7 @@ Fills a level with enemies as the heroes come to them. `EnemySpawner` runs it, `
 - **The client still has much of it**: the roster (0x9fc150, 0x9fc430), filling a group (0x9fd660, 0x9fba70), placing one enemy (0x9fb180), the horde group (0x9fdd50).
 - **When** a point gives enemies was only on EA's servers. Their settings do ship, in the tuning file 0x3B01D7F6 of `ServerData.package`.
 - **The settings' names** are not in the game, but a property's id is the hash of its name (FNV, lower case). The names in `directortuning.h` were found by hashing likely words until they matched, and each fits its value and its neighbours. `wandererFirstSpawnChance`, 0.18, is 0xE05BBC10, for example.
-- What an enemy costs is `challengeValue` in its NonPlayerClass. The installer's parser leaves it out; `scripts/challenge_values.py` writes it.
+- What an enemy costs is `challengeValue` in its NonPlayerClass. The installer's parser leaves it out; `scripts/challenge_values.py` writes it, and the rank (1 to 3) an enemy casts its abilities at, where the parser put the NPC type.
 - 35 enemies with elite ids, the ranged one of 1-1 among them, are cut off by that parser and come out as no creatures. `scripts/elite_nouns.py` mends them.
 
 ## Kinds

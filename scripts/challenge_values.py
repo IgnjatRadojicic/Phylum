@@ -1,7 +1,8 @@
-"""Write each enemy's challengeValue into the server's NonPlayerClass XML.
+"""Write each enemy's challengeValue and npcRank into the server's NonPlayerClass XML.
 
-It is what the spawn director pays for the enemy, and recap_parser leaves it out. The binary
-.NonPlayerClass assets hold it at +36.
+The first is what the spawn director pays for the enemy, and recap_parser leaves it out. The rank (1 to
+3) is that of its abilities, and the parser writes the NPC type in its place. The binary
+.NonPlayerClass assets hold them at +36 and +72 (the client reads the rank there, 0x9e4b50).
 
 Run again after the installer has rebuilt serverdata:
   python scripts/challenge_values.py --game "<Darkspore folder>" [--serverdata DIR]
@@ -15,9 +16,10 @@ from phase_gambits import DEFAULT_GAME, fnv, payloads_of
 
 NON_PLAYER_CLASS_TYPE = 0xD117AFCA
 CHALLENGE_VALUE_OFFSET = 36
+RANK_OFFSET = 72
 SUFFIX = ".NonPlayerClass.xml"
 OLD = re.compile(r"\s*<challengeValue>[^<]*</challengeValue>")
-RANK = re.compile(r"(\s*)<npcRank>")
+RANK = re.compile(r"(\s*)<npcRank>[^<]*</npcRank>")
 
 
 def main():
@@ -42,11 +44,12 @@ def main():
             print(f"no challenge value for {file}")
             continue
         value = struct.unpack_from("<i", payload, CHALLENGE_VALUE_OFFSET)[0]
-        text = RANK.sub(rf"\1<challengeValue>{value}</challengeValue>\1<npcRank>", text, count=1)
+        rank = struct.unpack_from("<i", payload, RANK_OFFSET)[0]
+        text = RANK.sub(rf"\1<challengeValue>{value}</challengeValue>\1<npcRank>{rank}</npcRank>", text, count=1)
         with open(path, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)
         written += 1
-    print(f"{written} challenge values written")
+    print(f"{written} challenge values and ranks written")
 
 
 if __name__ == "__main__":

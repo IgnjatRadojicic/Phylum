@@ -368,6 +368,10 @@ namespace Game {
 		return mDrops == 0 || (mDrops & static_cast<uint32_t>(type)) != 0;
 	}
 
+	int32_t NonPlayerClass::GetRank() const {
+		return std::max(mNpcRank, 1);
+	}
+
 	int32_t NonPlayerClass::GetChallengeValue() const {
 		return mChallengeValue;
 	}

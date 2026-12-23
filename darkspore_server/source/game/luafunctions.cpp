@@ -933,6 +933,23 @@ namespace LuaFunction {
 			return duration;
 		}
 
+		// Only when the creature has one; answers how long it lasts (0xa01cd0).
+		float SetAnimationStateToEnterPassiveIdle(sol::this_state L, sol::object objectValue) {
+			auto& game = LuaGetGame(L);
+			const auto object = LuaGetObject(game.GetObjectManager(), objectValue);
+			const auto& noun = object ? object->GetNoun() : nullptr;
+			const auto animations = noun ? noun->GetCharacterAnimation() : nullptr;
+			if (!animations) {
+				return 0.f;
+			}
+			const auto [state, duration] = animations->GetAnimationData(Game::CharacterAnimationType::EnterPassiveIdle);
+			if (state == 0) {
+				return 0.f;
+			}
+			game.SendAnimationState(object, state);
+			return duration;
+		}
+
 		auto SetGraphicsState(sol::this_state L, sol::object objectValue, uint32_t graphicsState) {
 			if (graphicsState == 0) {
 				return;
@@ -2620,6 +2637,7 @@ namespace Game {
 		object["ResetAnimationState"] = &LuaFunction::Object::ResetAnimationState;
 		object["SetAnimationStateToDeath"] = &LuaFunction::Object::SetAnimationStateToDeath;
 		object["SetAnimationStateToAggro"] = &LuaFunction::Object::SetAnimationStateToAggro;
+		object["SetAnimationStateToEnterPassiveIdle"] = &LuaFunction::Object::SetAnimationStateToEnterPassiveIdle;
 		object["SetGraphicsState"] = &LuaFunction::Object::SetGraphicsState;
 
 		object["GetAttributeSnapshot"] = &LuaFunction::Object::GetAttributeSnapshot;
@@ -2714,6 +2732,9 @@ namespace Game {
 		object["SetInCombat"] = &Object::SetInCombat;
 
 		object["IsTargetable"] = &Object::IsTargetable;
+		object["SetTargetable"] = &Object::SetTargetable;
+		object["GetNPCRank"] = &Object::GetNPCRank;
+		object["IsSameSpecies"] = [](const Object& self, const Object& other) { return self.GetNounId() == other.GetNounId(); };
 		object["SetTargetable"] = &Object::SetTargetable;
 
 		// Markers

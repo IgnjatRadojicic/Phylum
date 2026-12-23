@@ -295,6 +295,8 @@ namespace Game {
 			
 			// What the spawn director pays for one.
 			int32_t GetChallengeValue() const;
+			// The rank of its abilities, 1 to 3.
+			int32_t GetRank() const;
 			// Anything, for one whose data names nothing.
 			bool CanDrop(DropType type) const;
 			const std::shared_ptr<ClassAttributes>& GetAttributes() const;
@@ -334,7 +336,7 @@ namespace Game {
 
 			uint32_t mDrops = 0; // Of DropType
 			int32_t mChallengeValue = 0;
-			int32_t mNpcRank = 0;
+			int32_t mNpcRank = 1;
 
 			float mAggroRange = 0;
 			float mAlertRange = 0;

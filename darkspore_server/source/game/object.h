@@ -667,6 +667,8 @@ namespace Game {
 			bool IsInCombat() const;
 			void SetInCombat(bool inCombat);
 
+			// The rank an NPC casts its abilities at.
+			int32_t GetNPCRank() const;
 			bool IsTargetable() const;
 			void SetTargetable(bool targetable);
 
