@@ -60,6 +60,8 @@ One request holds everything, such as `p12;s7` (0x435820). `Vendor::Trade` does 
 
 The client can also buy a part with market status 1 with `b`, but nothing in 5.3.0.103 shows one: it has no tab for
 such offers and never asks for them (`api.inventory.getPartOfferList` is not in it). Darkspin adds a tab to the client.
+The "Store" of the ship's web pages only opened EA's website. So the 381 weapons, selling and buying back are the whole
+shop, and there are no changing offers to bring back.
 
 An item found while the bag is full is sold at once and waits under `b` (the game's text 0x0b874922).
 

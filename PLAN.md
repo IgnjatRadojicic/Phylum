@@ -110,8 +110,26 @@ Done when: playing earns gear and progress that persist between sessions.
 
 ## Stage 6: Polish
 
-- [ ] Balance against gameplay videos and player memory
-- [ ] Test each hero through the campaign
+Every detail that is left in the single player game, not only the balance.
+
+**Rules**
+- [ ] The daily bonus on the first reward of a day
+- [ ] Script events that are still missing (hits nearby, new modifiers)
+- [ ] The shop: decide about changing offers (none, since the game cannot show any)
+- [ ] Balance against gameplay videos and player memory: enemy health and damage, DNA, experience, drops
+- [ ] Shots and walls: the server lets shots through walls
+- [ ] Hero pictures by account, not only by hero
+
+**Looked at in the game**
+- [ ] Each hero through the campaign
+- [ ] Weaknesses, life steal, damage from behind, refused modifiers
+- [ ] Items with special powers
+- [ ] Selling, buying back, the full bag, crystals, the resurrection capsule
+- [ ] The first launch and tutorial from nothing
+
+**Around the game**
+- [ ] "Network connection was lost" in the chat after login
+- [ ] Single player without the login screen (with the launcher)
 - [ ] Decide whether the full 5.3.0.127 game is needed
 - [ ] Remove the remaining upstream game data from this repository
 - [ ] Update the setup guide for a first-time player
