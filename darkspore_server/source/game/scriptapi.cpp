@@ -1316,6 +1316,12 @@ namespace {
 			end
 		end
 
+		-- A function of the modifier's script that the engine calls for an answer, such as AbsorbDamage.
+		function ModifierApi.Answer(context, question)
+			CastContext.Set(context)
+			context.answer = context.ability[question.name](unpack(question, 1, 5))
+		end
+
 		-- A modifier the engine puts on an agent itself, outside any cast. Returns its id or 0.
 		local function RequestByEngine(agent, guid, rank)
 			-- A request keeps its cast context per coroutine, so it needs one. A plain one,

@@ -356,6 +356,50 @@ namespace Game {
 		return mManager.HasAny(agent);
 	}
 
+	bool ModifierSystem::IsImmuneToDamage(uint32_t agent, uint32_t damageType, uint32_t descriptors, const glm::vec3& towardsAttacker) {
+		const std::array<double, 5> hit { double(damageType), double(descriptors), towardsAttacker.x, towardsAttacker.y, towardsAttacker.z };
+		return std::ranges::any_of(mManager.GetAll(agent), [&](uint32_t id) {
+			// Some answer 1 instead of true.
+			const auto answer = Ask(id, "ImmuneToDamage", hit);
+			return answer.valid() && !(answer.is<bool>() && !answer.as<bool>());
+		});
+	}
+
+	float ModifierSystem::AbsorbDamage(uint32_t agent, float damage, const glm::vec3& towardsAttacker) {
+		for (const uint32_t id : mManager.GetAll(agent)) {
+			if (damage <= 0) {
+				break;
+			}
+			const auto answer = Ask(id, "AbsorbDamage", { damage, towardsAttacker.x, towardsAttacker.y, towardsAttacker.z, 0 });
+			if (answer.is<float>()) {
+				damage = std::clamp(answer.as<float>(), 0.f, damage);
+			}
+		}
+		return damage;
+	}
+
+	sol::object ModifierSystem::Ask(uint32_t id, const char* function, const std::array<double, 5>& arguments) {
+		const auto it = mRuns.find(id);
+		if (it == mRuns.end()) {
+			return sol::lua_nil;
+		}
+		sol::table context(it->second.context);
+		const sol::optional<sol::table> script = context["ability"];
+		if (!script || !(*script)[function].is<sol::function>()) {
+			return sol::lua_nil;
+		}
+
+		sol::state_view state(mGame.GetLua().GetState());
+		sol::table question = state.create_table();
+		question["name"] = function;
+		for (size_t i = 0; i < arguments.size(); ++i) {
+			question[i + 1] = arguments[i];
+		}
+		context["answer"] = sol::lua_nil;
+		CallScript("Answer", context, question);
+		return context["answer"];
+	}
+
 	bool ModifierSystem::Listens(const sol::table& context, uint32_t type) {
 		const sol::optional<sol::table> script = context["ability"];
 		if (!script || type == 0) {

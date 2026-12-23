@@ -35,6 +35,7 @@ namespace Game {
 	struct DamageResult {
 		bool landed = false;
 		float damage = 0;
+		float absorbed = 0; // What shields took
 		bool critical = false;
 		bool isKill = false;
 		HitOutcome outcome = HitOutcome::Hit;

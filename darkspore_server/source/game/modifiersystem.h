@@ -7,8 +7,10 @@
 #include "attributestack.h"
 #include "modifiermanager.h"
 
+#include <glm/glm.hpp>
 #include <sol/sol.hpp>
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <unordered_map>
@@ -41,6 +43,12 @@ namespace Game {
 
 			// Ends what has run out. Scripts only mark modifiers, because one may be ending itself.
 			void Update();
+
+			// What the agent's shields do with a hit: each modifier whose script has ImmuneToDamage or AbsorbDamage
+			// is asked. `towardsAttacker` is where the hit came from, and zero when nobody knows.
+			bool IsImmuneToDamage(uint32_t agent, uint32_t damageType, uint32_t descriptors, const glm::vec3& towardsAttacker);
+			// Returns the damage that is left.
+			float AbsorbDamage(uint32_t agent, float damage, const glm::vec3& towardsAttacker);
 
 			void OnAgentDeath(uint32_t agent);
 			void OnAgentDestroyed(uint32_t agent);
@@ -88,6 +96,8 @@ namespace Game {
 			void EndByEvent(uint32_t id);
 			static bool Listens(const sol::table& context, uint32_t type);
 
+			// The script's answer, or nil when it has no such function.
+			sol::object Ask(uint32_t id, const char* function, const std::array<double, 5>& arguments);
 			bool CallScript(const char* function, sol::table context, sol::object argument = sol::lua_nil);
 			void SendUpdated(uint32_t id, bool restarted);
 			void Trace(const char* what, uint32_t guid, uint32_t id, uint32_t agent, uint32_t initiator);

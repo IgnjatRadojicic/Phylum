@@ -19,6 +19,7 @@ namespace Game {
 		uint32_t damageSource = 0;
 		uint32_t sourceModifier = 0;
 		uint32_t ability = 0;
+		float absorbed = 0; // What shields took, besides the amount
 	};
 
 	// DamageEvents

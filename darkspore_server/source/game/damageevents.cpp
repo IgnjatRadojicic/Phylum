@@ -22,7 +22,7 @@ namespace Game {
 	DamageEvents::DamageEvents(AbilityEventSink& sink) : mSink(sink) {}
 
 	void DamageEvents::Report(const DamageReport& hit) {
-		if (mSending || hit.victim == 0 || hit.amount <= 0.f) {
+		if (mSending || hit.victim == 0 || (hit.amount <= 0.f && hit.absorbed <= 0.f)) {
 			return;
 		}
 

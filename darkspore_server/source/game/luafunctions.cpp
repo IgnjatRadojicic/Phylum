@@ -1103,6 +1103,7 @@ namespace LuaFunction {
 				);
 
 				combatEvent.mDeltaHealth = result.damage;
+				combatEvent.mAbsorbedAmount = result.absorbed;
 				combatEvent.mIntegerHpChange = static_cast<int32_t>(combatEvent.mDeltaHealth);
 				combatEvent.mFlags = Game::CombatFlagsFor(result, descriptors);
 
@@ -1113,6 +1114,7 @@ namespace LuaFunction {
 				hit.victim = object->GetId();
 				hit.attacker = attacker ? attacker->GetId() : 0;
 				hit.amount = result.damage;
+				hit.absorbed = result.absorbed;
 				hit.descriptors = static_cast<uint32_t>(descriptors);
 				hit.damageType = static_cast<uint32_t>(damageType);
 				hit.damageSource = static_cast<uint32_t>(damageSource);

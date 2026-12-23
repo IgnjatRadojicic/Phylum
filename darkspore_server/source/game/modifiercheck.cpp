@@ -18,6 +18,7 @@
 
 #include "utils/functions.h"
 
+#include <format>
 #include <algorithm>
 #include <set>
 #include <chrono>
@@ -499,6 +500,7 @@ namespace {
 				CheckReusedThreadHasPlainGlobals();
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
+				CheckShields();
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
 				CheckCastKeepsItsTargetPoint();
@@ -868,6 +870,36 @@ namespace {
 				Report("damage-reaches-handlers", good,
 					"took=" + std::to_string(firstType) + "/" + std::to_string(firstOther) + "/" + std::to_string(firstAmount) +
 					" dealt=" + std::to_string(secondType) + "/" + std::to_string(secondOther));
+			}
+
+			// The game's own shields: a trait that caps each hit, one that soaks up a few points, one that lets nothing
+			// through, and one that only covers the front.
+			void CheckShields() {
+				const auto hit = [this](const char* shield, const glm::vec3& direction) {
+					auto agent = Spawn();
+					Request(agent, agent, utils::hash_id(shield));
+					Wait(100);
+					// Damage over time cannot be dodged.
+					return agent->TakeDamage(
+						nullptr, { 100.f, 100.f }, Game::DamageType::Life, Game::DamageSource::Physical, 0.f, Game::Descriptors::IsDoT, 1.f, direction
+					);
+				};
+				const glm::vec3 facing(0.f, 1.f, 0.f); // As they spawn
+
+				const auto capped = hit("Carapace_NPCAffixModifier", {});
+				const auto soaked = hit("Shielded_NPCAffixModifier", {});
+				const auto covered = hit("OmniShieldModifier", {});
+				const auto front = hit("NomadShielderShield", -facing);
+				const auto back = hit("NomadShielderShield", facing);
+
+				const bool isAbsorbed = capped.damage >= 6.f && capped.damage < 20.f && soaked.absorbed >= 10.f && soaked.damage > 0.f &&
+					std::abs(soaked.damage + soaked.absorbed - 100.f) < 0.01f;
+				const bool isBlocked = covered.outcome == Game::HitOutcome::Immune && covered.damage == 0.f &&
+					front.outcome == Game::HitOutcome::Immune && back.damage == 100.f;
+				Report("shields-take-damage", isAbsorbed && isBlocked, std::format(
+					"capped={:.1f} soaked={:.1f}+{:.1f} covered={:.1f} front={:.1f} back={:.1f}",
+					capped.damage, soaked.damage, soaked.absorbed, covered.damage, front.damage, back.damage
+				));
 			}
 
 			// An event reaches the agent's running cast first, then its modifiers (0x9deca0). A handler

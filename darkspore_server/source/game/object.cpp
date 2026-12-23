@@ -1892,7 +1892,11 @@ namespace Game {
 		HitDefense defense;
 		defense.physicalDefense = GetAttributeValue(AttributeType::PhysicalDefense);
 		defense.energyDefense = GetAttributeValue(AttributeType::EnergyDefense);
-		defense.immune = GetAttributeValue(AttributeType::Immune) > 0;
+		auto& modifiers = GetGame().GetModifiers();
+		const auto towardsAttacker = -direction;
+		defense.immune = GetAttributeValue(AttributeType::Immune) > 0 || modifiers.IsImmuneToDamage(
+			GetId(), static_cast<uint32_t>(damageType), static_cast<uint32_t>(descriptors), towardsAttacker
+		);
 		result.outcome = HitRoll::Roll(
 			damageSource == DamageSource::Physical, descriptorFlags.test(Descriptors::IsDoT), defense,
 			GetRatingPerPercent(), numbers.dodgePercentCap, numbers.resistPercentCap, utils::random::get<float>(0.f, 1.f)
@@ -1920,6 +1924,10 @@ namespace Game {
 		if (descriptorFlags.test(Descriptors::IsAoE)) {
 			reduce(AttributeType::AoEResistance);
 		}
+
+		const float beforeShields = damage;
+		damage = modifiers.AbsorbDamage(GetId(), damage, towardsAttacker);
+		result.absorbed = beforeShields - damage;
 
 		if (GetAttributeValue(AttributeType::DistributeDamageAmongSquad) > 0) {
 			damage = ShareWithSquad(damage, SquadSharing::Hurt);

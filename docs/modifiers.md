@@ -114,3 +114,18 @@ A stun, a fear or a knockback takes a creature over. Read from the client (0x9de
 - **A controlled hero does not walk.** The client still sends the player's orders, but its hero stands, so the server leaves them out too. It had walked up to 9 away from where the player saw the hero.
 
 Not done: a hero's own cast does not end this way.
+
+## Shields
+
+A modifier's script can answer for a hit on its agent. The client has the names (0x9da000) but not the calls, so the
+contract is read from the scripts that have them:
+
+| Function | Asked | Answer | Used by |
+|---|---|---|---|
+| `ImmuneToDamage(type, descriptors, x, y, z)` | before the roll | true: the hit does nothing, "Immune" | a nomad with its drone, the omni shield, the Shielder's front |
+| `AbsorbDamage(damage, x, y, z)` | after all reductions | the damage that is left | the elite traits Shielded and Carapace, the citadel's shield, the shielded sentinel, the mana shield item |
+
+- x, y, z points **towards the attacker**: the Shielder blocks it when it goes with its own facing, but not when it comes
+  steeply from above.
+- Approximate: which numbers the first two arguments of `ImmuneToDamage` are, since no script reads them.
+- What a shield took goes to the client as the event's absorbed amount. Scripts hear `TookDamage` even if nothing is left.

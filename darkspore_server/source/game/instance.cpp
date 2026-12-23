@@ -1205,6 +1205,7 @@ namespace Game {
 		const float damage = result.damage;
 
 		combatEvent.mDeltaHealth = damage;
+		combatEvent.mAbsorbedAmount = result.absorbed;
 		combatEvent.mIntegerHpChange = static_cast<int32_t>(damage);
 		combatEvent.mFlags = CombatFlagsFor(result, Descriptors::IsBasic);
 		SendCombatEvent(combatEvent);
@@ -1213,6 +1214,7 @@ namespace Game {
 		hit.victim = target->GetId();
 		hit.attacker = attacker->GetId();
 		hit.amount = damage;
+		hit.absorbed = result.absorbed;
 		hit.descriptors = static_cast<uint32_t>(Descriptors::IsBasic);
 		hit.damageType = static_cast<uint32_t>(DamageType::Life);
 		hit.damageSource = static_cast<uint32_t>(DamageSource::Physical);
