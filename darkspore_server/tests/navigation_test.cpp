@@ -2,6 +2,9 @@
 
 #include "game/navigation.h"
 
+#include <algorithm>
+#include <cmath>
+
 using namespace Game;
 
 // Two islands on one line: 0 to 20 at height 0, and 30 to 40 at height 10.
@@ -49,4 +52,75 @@ TEST_CASE("without a map every point is good ground") {
 	CHECK(navigation.IsReachable(walker, point));
 	CHECK(navigation.Slide(walker, point) == point);
 	CHECK(navigation.Route(walker, point) == std::vector { point });
+}
+
+// One open field, 0 to 40 both ways, with a crate of 4 by 4 in the middle at 20, 20.
+static Navigation Field() {
+	std::vector<NavLayer> layers;
+	layers.emplace_back(std::vector<NavLayer::Polygon> { {
+		{ { 0, 0, 0 }, NavLayer::none }, { { 40, 0, 0 }, NavLayer::none }, { { 40, 40, 0 }, NavLayer::none }, { { 0, 40, 0 }, NavLayer::none }
+	} }, 1.f);
+	Navigation navigation(NavMesh(std::move(layers)));
+	navigation.SetObstacle(7, { { 20, 20, 0 }, { -2, -2, 0 }, { 2, 2, 5 }, 0 });
+	return navigation;
+}
+
+static const Navigation::Walker west { { 5, 20, 0 }, 1 };
+
+TEST_CASE("a walk goes round an obstacle, its own radius away") {
+	auto navigation = Field();
+	const auto route = navigation.Route(west, { 35, 20, 0 });
+	REQUIRE(route.size() == 3);
+	CHECK(std::abs(route[0].y - 20) == doctest::Approx(3.05f));
+	CHECK(route[0].x == doctest::Approx(16.95f));
+	CHECK(route[1].x == doctest::Approx(23.05f));
+	CHECK(route[2] == glm::vec3(35, 20, 0));
+
+	// Broken, it is no longer in the way.
+	navigation.RemoveObstacle(7);
+	CHECK(navigation.Route(west, { 35, 20, 0 }).size() == 1);
+}
+
+TEST_CASE("a second obstacle beside the first is gone round too") {
+	auto navigation = Field();
+	navigation.SetObstacle(8, { { 20, 25, 0 }, { -2, -3, 0 }, { 2, 3, 5 }, 0 });
+	navigation.SetObstacle(9, { { 20, 10, 0 }, { -2, -8, 0 }, { 2, 8, 5 }, 0 });
+	const auto route = navigation.Route(west, { 35, 20, 0 });
+	CHECK(route.back() == glm::vec3(35, 20, 0));
+	float highest = 0;
+	for (const auto& corner : route) { highest = std::max(highest, corner.y); }
+	CHECK(highest == doctest::Approx(29.05f));
+}
+
+TEST_CASE("a closed door across the whole way stops the walk in front of it") {
+	auto navigation = Field();
+	// Turned a quarter, so its long side lies across.
+	navigation.SetObstacle(8, { { 30, 20, 0 }, { -25, -1, 0 }, { 25, 1, 5 }, glm::radians(90.f) });
+	const auto route = navigation.Route({ { 25, 5, 0 }, 1 }, { 35, 5, 0 });
+	CHECK(route.back().x == doctest::Approx(28.f).epsilon(0.01));
+	CHECK_FALSE(navigation.IsReachable(west, { 35, 5, 0 }));
+	CHECK(navigation.IsReachable(west, { 25, 5, 0 }));
+	navigation.RemoveObstacle(8);
+	CHECK(navigation.IsReachable(west, { 35, 5, 0 }));
+}
+
+TEST_CASE("a knockback stops at an obstacle, and nothing stands inside one") {
+	const auto navigation = Field();
+	CHECK(navigation.Slide(west, { 35, 20, 0 }).x == doctest::Approx(17.f).epsilon(0.01));
+	CHECK_FALSE(navigation.IsReachable(west, { 20, 20, 0 }));
+	CHECK(glm::distance(navigation.ClosestReachable(west, { 21, 20, 0 }), glm::vec3(23.05f, 20, 0)) < 0.01f);
+}
+
+TEST_CASE("one that already stands close to an obstacle can walk away or along it") {
+	const auto navigation = Field();
+	const Navigation::Walker close { { 17.5f, 20, 0 }, 1 };
+	CHECK(navigation.Route(close, { 5, 20, 0 }).size() == 1);
+	CHECK(navigation.Route(close, { 17.5f, 30, 0 }).size() == 1);
+	CHECK(navigation.Route(close, { 35, 20, 0 }).back() == glm::vec3(35, 20, 0));
+}
+
+TEST_CASE("an obstacle on a bridge overhead is not in the way below") {
+	auto navigation = Field();
+	navigation.SetObstacle(7, { { 20, 20, 15 }, { -2, -2, 0 }, { 2, 2, 5 }, 0 });
+	CHECK(navigation.Route(west, { 35, 20, 0 }).size() == 1);
 }

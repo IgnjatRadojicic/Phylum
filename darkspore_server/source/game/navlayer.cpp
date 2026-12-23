@@ -112,6 +112,11 @@ namespace Game {
 		return crossings.back();
 	}
 
+	bool NavLayer::IsStraight(const Spot& from, const glm::vec3& to) const {
+		std::vector<glm::vec3> crossings;
+		return Trace(from, to, crossings);
+	}
+
 	std::vector<glm::vec3> NavLayer::FindPath(const glm::vec3& from, const glm::vec3& to) const {
 		const auto start = Nearest(from);
 		if (!start) {

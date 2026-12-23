@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <limits>
 
 // Game
 namespace Game {
@@ -11,6 +12,7 @@ namespace Game {
 
 	bool Navigation::Load(const std::string& levelName) {
 		mMesh.reset();
+		mObstacles = {};
 		if (const auto path = GameFile::Find("data/serverdata/navigation/" + levelName + ".bfx"); !path.empty()) {
 			mMesh = NavMesh::Load(path);
 		}
@@ -20,11 +22,20 @@ namespace Game {
 		return mMesh.has_value();
 	}
 
+	void Navigation::SetObstacle(uint32_t id, const Obstacles::Box& box) {
+		mObstacles.Set(id, box);
+	}
+
+	void Navigation::RemoveObstacle(uint32_t id) {
+		mObstacles.Remove(id);
+	}
+
 	glm::vec3 Navigation::Closest(const glm::vec3& point, std::optional<float> radius) const {
 		if (!mMesh) {
 			return point;
 		}
-		const auto spot = (radius ? mMesh->LayerFor(*radius) : mMesh->CommonLayer()).Nearest(point);
+		const auto& layer = radius ? mMesh->LayerFor(*radius) : mMesh->CommonLayer();
+		const auto spot = layer.Nearest(mObstacles.PushOut(point, layer.GetRadius()));
 		return spot ? spot->position : point;
 	}
 
@@ -34,7 +45,7 @@ namespace Game {
 		}
 		const auto& layer = mMesh->LayerFor(walker.radius);
 		const auto start = layer.Nearest(walker.position);
-		return start ? layer.Nearest(point, NavLayer::anywhere, start->island)->position : walker.position;
+		return start ? layer.Nearest(mObstacles.PushOut(point, walker.radius), NavLayer::anywhere, start->island)->position : walker.position;
 	}
 
 	bool Navigation::IsReachable(const Walker& walker, const glm::vec3& point) const {
@@ -59,7 +70,11 @@ namespace Game {
 			return false;
 		}
 		const auto off = point - spot->position;
-		return off.z >= -below && off.z <= above && glm::length(glm::vec2(off)) < reach;
+		if (off.z < -below || off.z > above || glm::length(glm::vec2(off)) >= reach) {
+			return false;
+		}
+		// An obstacle on the spot or a closed door on the way there.
+		return mObstacles.IsEmpty() || glm::distance(glm::vec2(Route(walker, spot->position).back()), glm::vec2(spot->position)) < reach;
 	}
 
 	glm::vec3 Navigation::Slide(const Walker& walker, const glm::vec3& to) const {
@@ -68,7 +83,12 @@ namespace Game {
 		}
 		const auto& layer = mMesh->LayerFor(walker.radius);
 		const auto start = layer.Nearest(walker.position);
-		return start ? layer.Probe(*start, to) : walker.position;
+		if (!start) {
+			return walker.position;
+		}
+		const auto end = layer.Probe(*start, to);
+		const auto contact = mObstacles.FirstContact(start->position, end, walker.radius);
+		return contact ? layer.Probe(*start, glm::mix(start->position, end, contact->fraction)) : end;
 	}
 
 	glm::vec3 Navigation::Roll(const Walker& walker, const glm::vec3& to) const {
@@ -97,7 +117,105 @@ namespace Game {
 		if (!mMesh) {
 			return { to };
 		}
-		auto route = mMesh->LayerFor(walker.radius).FindPath(walker.position, to);
-		return route.empty() ? std::vector { walker.position } : route;
+		const auto& layer = mMesh->LayerFor(walker.radius);
+		const auto route = layer.FindPath(walker.position, mObstacles.PushOut(to, walker.radius));
+		if (route.empty()) {
+			return { walker.position };
+		}
+		return mObstacles.IsEmpty() ? route : Detour(layer, walker, route);
+	}
+
+	std::vector<glm::vec3> Navigation::Detour(const NavLayer& layer, const Walker& walker, const std::vector<glm::vec3>& route) const {
+		// More obstacles than this on one way round are taken as a dead end.
+		constexpr size_t mostObstacles = 12;
+
+		struct Node {
+			glm::vec3 position {};
+			float cost = std::numeric_limits<float>::max();
+			size_t previous = 0;
+			bool visited = false;
+		};
+
+		// The obstacles known to be in the way. Their corners, those of the route and its two ends are
+		// the places to walk by; a way between two of them that meets another obstacle adds that one.
+		std::vector<uint32_t> inTheWay;
+		std::optional<std::pair<size_t, float>> firstBlock;
+		const auto meet = [&inTheWay](uint32_t id) {
+			const bool isNew = std::ranges::find(inTheWay, id) == inTheWay.end();
+			if (isNew) {
+				inTheWay.push_back(id);
+			}
+			return isNew;
+		};
+
+		auto at = walker.position;
+		for (size_t i = 0; i < route.size(); ++i) {
+			if (const auto contact = mObstacles.FirstContact(at, route[i], walker.radius)) {
+				meet(contact->id);
+				if (!firstBlock) {
+					firstBlock = { i, contact->fraction };
+				}
+			}
+			at = route[i];
+		}
+		if (!firstBlock) {
+			return route;
+		}
+
+		for (bool searchAgain = true; searchAgain && inTheWay.size() <= mostObstacles;) {
+			searchAgain = false;
+			std::vector<Node> nodes { { walker.position, 0.f }, { route.back() } };
+			for (size_t i = 0; i + 1 < route.size(); ++i) {
+				nodes.push_back({ route[i] });
+			}
+			for (const auto id : inTheWay) {
+				for (const auto& corner : mObstacles.CornersAround(id, walker.radius)) {
+					if (const auto spot = layer.Nearest(corner, 2.f); spot && glm::distance(glm::vec2(spot->position), glm::vec2(corner)) < 0.05f) {
+						nodes.push_back({ spot->position });
+					}
+				}
+			}
+
+			while (true) {
+				size_t best = nodes.size();
+				for (size_t i = 0; i < nodes.size(); ++i) {
+					if (!nodes[i].visited && nodes[i].cost < std::numeric_limits<float>::max() && (best == nodes.size() || nodes[i].cost < nodes[best].cost)) {
+						best = i;
+					}
+				}
+				if (best == nodes.size()) {
+					break;
+				}
+				if (best == 1) {
+					std::vector<glm::vec3> corners;
+					for (size_t i = 1; i != 0; i = nodes[i].previous) {
+						corners.push_back(nodes[i].position);
+					}
+					std::ranges::reverse(corners);
+					return corners;
+				}
+				nodes[best].visited = true;
+				const auto spot = layer.Nearest(nodes[best].position);
+				for (size_t i = 1; i < nodes.size(); ++i) {
+					const float cost = nodes[best].cost + glm::distance(nodes[best].position, nodes[i].position);
+					if (nodes[i].visited || cost >= nodes[i].cost || !layer.IsStraight(*spot, nodes[i].position)) {
+						continue;
+					}
+					if (const auto contact = mObstacles.FirstContact(nodes[best].position, nodes[i].position, walker.radius)) {
+						searchAgain |= meet(contact->id);
+						continue;
+					}
+					nodes[i].cost = cost;
+					nodes[i].previous = best;
+				}
+			}
+		}
+
+		// No way round: up to the first obstacle on the straight route.
+		const auto [leg, fraction] = *firstBlock;
+		std::vector<glm::vec3> corners(route.begin(), route.begin() + leg);
+		const auto from = leg > 0 ? route[leg - 1] : walker.position;
+		corners.push_back(glm::mix(from, route[leg], fraction));
+		return corners;
 	}
 }

@@ -3,6 +3,7 @@
 
 // Include
 #include "navmesh.h"
+#include "obstacles.h"
 
 #include <optional>
 #include <string>
@@ -11,8 +12,8 @@
 // Game
 namespace Game {
 	// Navigation
-	// Answers where a creature can stand and walk in the level, from the level's walking map. It knows
-	// the ground only, not doors or crates. In a level without a map every point is good ground.
+	// Answers where a creature can stand and walk in the level, from the level's walking map and the
+	// obstacles that stand on it. In a level without a map every point is good ground.
 	class Navigation {
 		public:
 			// Who asks: where it stands and how wide it is.
@@ -25,6 +26,9 @@ namespace Game {
 			explicit Navigation(NavMesh mesh);
 
 			bool Load(const std::string& levelName);
+
+			void SetObstacle(uint32_t id, const Obstacles::Box& box);
+			void RemoveObstacle(uint32_t id);
 
 			// The ground nearest to a point, for a creature of this radius or for no one in particular.
 			glm::vec3 Closest(const glm::vec3& point, std::optional<float> radius = {}) const;
@@ -45,10 +49,13 @@ namespace Game {
 			std::vector<glm::vec3> Route(const Walker& walker, const glm::vec3& to) const;
 
 		private:
+			// The same walk around the obstacles in its way, or up to the first of them.
+			std::vector<glm::vec3> Detour(const NavLayer& layer, const Walker& walker, const std::vector<glm::vec3>& route) const;
 			bool IsReachable(const Walker& walker, const glm::vec3& point, float below, float above) const;
 
 		private:
 			std::optional<NavMesh> mMesh;
+			Obstacles mObstacles;
 	};
 }
 
