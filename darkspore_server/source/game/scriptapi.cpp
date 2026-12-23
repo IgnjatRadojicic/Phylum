@@ -181,7 +181,8 @@ namespace {
 				rank = ScriptRankOf(rank),
 				sequenceIndex = step,
 				instanceId = nextInstanceId,
-				startTime = nGameSimulator.GetGameTime()
+				startTime = nGameSimulator.GetGameTime(),
+				agentSnapshot = object:GetAttributeSnapshot()
 			}
 		end
 
@@ -290,7 +291,8 @@ namespace {
 		end
 
 		function nAbility.GetAgentAttributeSnapshot()
-			return currentCast().object:GetAttributeSnapshot()
+			local cast = currentCast()
+			return cast.agentSnapshot or cast.object:GetAttributeSnapshot()
 		end
 
 		function nAbility.GetAbilityInstanceID()
@@ -611,9 +613,13 @@ namespace {
 			return ability and ability[name] or nil
 		end
 
-		-- The client takes the agent's attributes again for the cast. The server reads them live
-		-- each time (GetAgentAttributeSnapshot), so there is nothing to take again.
-		function nAbility.RetakeAgentSnapshot() end
+		-- A cast attacks with its agent's attributes as they were when it began (0x9e0ae0), until it takes
+		-- them again (0xa66630). Life drains raise LifeSteal, take them, and lower it before they hit.
+		function nAbility.RetakeAgentSnapshot()
+			local cast = currentCast()
+			cast.agentSnapshot = cast.object:GetAttributeSnapshot()
+			return cast.agentSnapshot
+		end
 		function nAbility.DebugDrawDamageArc() end
 		function nDebug.Assert() end
 		function nDebug.LogToConsole() end

@@ -89,7 +89,9 @@ Lightning Tempest's and the laser zone.
   its id or given as the script itself.
 - `GetProperty(name)` gives the field of that name from the cast's ability script. The client reads
   the ability's definition, which can hold more than the script does.
-- `RetakeAgentSnapshot()` does nothing: the server reads the agent's attributes live.
+- `GetAgentAttributeSnapshot()` gives the agent's attributes as they were when the cast began (`Darkspore.exe` 0x9e0ae0,
+  0xa664d0), and `RetakeAgentSnapshot()` takes them again (0xa66630). The life drains raise `LifeSteal`, retake, and lower
+  it before the first hit, so only the drain itself steals.
 - A cast runs the ability's Activate step (`ability[nAbilityFns.Activate]`, or else `activate`) once,
   before its tick and in the same cast, unless `hasActivate` is false. Scripts keep what the tick
   needs there, such as Soul Ravager's shot count. Before this the server never ran it.

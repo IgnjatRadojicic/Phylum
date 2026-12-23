@@ -117,6 +117,23 @@ namespace {
 			nThread.WaitForXSeconds(100)
 		end
 
+		-- A cast that raises a stat only for its own snapshot, as the life drains do.
+		ModifierCheckSnapshots = {}
+		local drains = {}
+		nAbility.RegisterAbility("ModifierCheckDrains", drains)
+		drains[nAbilityFns.Tick] = function()
+			local agent = nAbility.GetAgentID()
+			local function stolen()
+				return nAttribute.GetAttributeValue_FromSnapshot(nAbility.GetAgentAttributeSnapshot(), nAttributeType.LifeSteal)
+			end
+			local raised = nAttribute.AddAttributeModifier(agent, nAttributeType.LifeSteal, 1)
+			ModifierCheckSnapshots.begun = stolen()
+			nAbility.RetakeAgentSnapshot()
+			nAttribute.RemoveAttributeModifier(agent, raised)
+			ModifierCheckSnapshots.retaken = stolen()
+			ModifierCheckSnapshots.agent = nAttribute.GetAttributeValue(agent, nAttributeType.LifeSteal)
+		end
+
 		-- A cast that raises a stat for as long as it runs, as charges and channels do.
 		ModifierCheckCancel = {}
 		local cancelled = {}
@@ -379,11 +396,13 @@ namespace {
 			nAbility.scripts.ModifierCheckStealthCast = nil
 			nAbility.scripts.ModifierCheckCancelledWithChild = nil
 			nAbility.scripts.ModifierCheckFinishes = nil
+			nAbility.scripts.ModifierCheckDrains = nil
+			ModifierCheckSnapshots = nil
 			-- RegisterAbility also lists an ability as a modifier (one registry, as in the client)
 			for _, name in ipairs({ "ModifierCheckWaits", "ModifierCheckFails", "ModifierCheckCancelled", "ModifierCheckDeactivateFails",
 				"ModifierCheckStealthCast", "ModifierCheckCancelledWithChild", "ModifierCheckFinishes",
 				"ModifierCheckListensCast", "ModifierCheckSendsToItself", "ModifierCheckChannel", "ModifierCheckWatcher",
-				"ModifierCheckReadsTargetLater" }) do
+				"ModifierCheckReadsTargetLater", "ModifierCheckDrains" }) do
 				nModifier.registered[nUtil.SPID(name)] = nil
 			end
 		end
@@ -524,6 +543,7 @@ namespace {
 				CheckAuraSlowsEnemyInside();
 				CheckWreathOrbsStrikeAndEnd();
 				CheckStealthEndsOnUsedAbility();
+				CheckCastKeepsItsSnapshot();
 				CheckStealthCastKeepsItsStealth();
 				CheckTimeBubbleEnds();
 				CheckElectronSphereFlies();
@@ -1379,6 +1399,22 @@ namespace {
 				Report("stealth-ends-on-used-ability", id != 0 && hidden != Game::StealthType::None && after == Game::StealthType::None,
 					"id=" + std::to_string(id) + " hidden=" + std::to_string(static_cast<int>(hidden)) +
 					" after=" + std::to_string(static_cast<int>(after)));
+			}
+
+			// Only the attack itself steals life: the cast's own snapshot has it, its agent does not.
+			void CheckCastKeepsItsSnapshot() {
+				RakNet::CombatData cast {};
+				cast.abilityId = utils::hash_id("ModifierCheckDrains");
+				cast.abilityRank = 1;
+				mLua.GetAbility(cast.abilityId)->FindNumberedTick();
+				mGame.UseAbility(Spawn(), cast);
+				Wait(100);
+
+				sol::table stolen = mState["ModifierCheckSnapshots"];
+				const float begun = stolen["begun"].get_or(-1.f);
+				const float retaken = stolen["retaken"].get_or(-1.f);
+				const float agent = stolen["agent"].get_or(-1.f);
+				Report("cast-keeps-its-snapshot", begun == 0.f && retaken == 1.f && agent == 0.f, std::format("begun={} retaken={} agent={}", begun, retaken, agent));
 			}
 
 			// A cast that stealths its caster must not be broken by its own UsedAbility event, but the
