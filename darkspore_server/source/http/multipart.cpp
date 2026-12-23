@@ -27,7 +27,7 @@ namespace HTTP {
 
 		std::string boundary;
 		boost::cmatch match;
-		if (boost::regex_search(contentType.data(), match, mRegex)) {
+		if (boost::regex_search(contentType.data(), contentType.data() + contentType.size(), match, mRegex)) {
 			if (match[1] == "boundary") {
 				boundary = match[2];
 			}
@@ -57,7 +57,7 @@ namespace HTTP {
 			}
 
 			boost::cmatch match;
-			if (boost::regex_search(formData.data(), match, mMultipartRegex)) {
+			if (boost::regex_search(formData.data(), formData.data() + formData.size(), match, mMultipartRegex)) {
 				std::string_view value = formData.substr(match.position() + match.length() + 4);
 				value.remove_suffix(2);
 
