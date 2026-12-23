@@ -245,7 +245,7 @@ namespace Game {
 		if (it.second) {
 			it.first->second = std::make_shared<Player>(*this, user, index);
 			if (Config::GetBool(ConfigKey::CONFIG_TEST_FULL_OVERDRIVE)) {
-				it.first->second->ChangeOverdrive([](Overdrive& overdrive) { overdrive.Fill(); });
+				it.first->second->UnlockOverdrive();
 			}
 		}
 

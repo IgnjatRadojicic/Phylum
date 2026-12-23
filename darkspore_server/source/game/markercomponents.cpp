@@ -33,6 +33,7 @@ namespace Game {
 		data.secondsToActivate = node.child("timeToActivate").text().as_float();
 		data.isOnceOnly = node.child("triggerOnceOnly").text().as_bool();
 		data.onEnter = node.child("onEnter").text().as_string();
+		data.onEnterScript = node.child("luaCallbackOnEnter").text().as_string();
 		data.onEnterEvent = node.child("events").child("onEnterEvent").text().as_string();
 		data.onExitEvent = node.child("events").child("onExitEvent").text().as_string();
 		return data;

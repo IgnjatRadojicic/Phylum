@@ -7,6 +7,7 @@
 #include "character.h"
 #include "catalyst.h"
 #include "noun.h"
+#include "featurelocks.h"
 #include "overdrive.h"
 #include "herogear.h"
 
@@ -92,12 +93,18 @@ namespace Game {
 			uint32_t GetAbilityId(uint8_t creatureIndex, uint8_t abilityIndex) const;
 			uint32_t GetAbilityRank(uint8_t creatureIndex, uint8_t abilityIndex) const;
 			bool IsAbilityLocked(uint8_t abilityIndex) const;
+			// From the levels' scripts, for a new player.
+			void UnlockNextAbility();
+			void UnlockCrystals();
+			void UnlockOverdrive();
+			void UnlockEverything();
 
 			// Its changes reach the client with the next update, energy in steps it can draw.
 			const Overdrive& GetOverdrive() const;
 			void ChangeOverdrive(const std::function<void(Overdrive&)>& change);
 
 			void Setup();
+			void TellLocks();
 
 			void GetStatus(uint32_t& status, float& progress) const;
 			void SetStatus(uint32_t status, float progress);
@@ -170,6 +177,7 @@ namespace Game {
 			std::array<Catalyst, 9> mCatalysts {};
 			std::array<bool, 8> mCatalystBonuses { false };
 			Overdrive mOverdrive;
+			FeatureLocks mLocks;
 
 			uint64_t mPlayerOnlineId = 0;
 
@@ -177,7 +185,6 @@ namespace Game {
 			uint32_t mCurrentCreatureId = 0;
 			uint32_t mAvatarLevel = 0;
 			uint32_t mChainProgression = 0;
-			uint32_t mLockedAbilityMin = 0;
 			uint32_t mLockedDeckIndexMin = 0;
 			uint32_t mDeckScore = 0;
 
@@ -197,8 +204,6 @@ namespace Game {
 
 			bool mbDataSetup = false; // if true then game thinks your lvl/xp is capped (demo mode?)
 			bool mLockCamera = false;
-			bool mbLockedOverdrive = false;
-			bool mbLockedCrystals = false;
 
 			std::bitset<PlayerDataBits::Count> mDataBits;
 			uint16_t mUpdateBits = 0;

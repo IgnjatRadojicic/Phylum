@@ -59,7 +59,7 @@ namespace {
 			-- folder they are asked by (Objectives!objective_LootCrystals.lua).
 			local path
 			for _, candidate in ipairs({ directory .. "/" .. file, directory .. "/" .. HashedScriptName(file),
-				"lua/" .. file, "lua/" .. HashedScriptName(file) }) do
+				"lua/" .. file, "lua/" .. HashedScriptName(file), folder .. "/" .. file }) do
 				path = FindGameFile("data/serverdata/" .. candidate .. ".lua")
 				if path then
 					break
@@ -2244,6 +2244,7 @@ namespace Game {
 		};
 		director["ActivateMinionSpawn"] = spawnAt(EnemySpawner::Rank::Minion);
 		director["ActivateLieutenantSpawn"] = spawnAt(EnemySpawner::Rank::Special);
+		director["ActivateHordeSpawn"] = [this](uint32_t trigger) { GetGame().GetEncounters().StartSpawn(trigger); };
 		director["SetBossId"] = [this](sol::optional<uint32_t> boss) { GetGame().GetEncounters().SetBoss(boss.value_or(0)); };
 
 		sol::table objective = mState.create_named_table("nObjective");

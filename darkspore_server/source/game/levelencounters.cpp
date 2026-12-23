@@ -27,6 +27,7 @@ namespace Game {
 		}
 		for (const auto& marker : level.GetMarkers()) {
 			AddSpawnTrigger(*marker);
+			AddScriptTrigger(*marker);
 			for (const auto& listener : marker->GetEventListeners()) {
 				AddListener(*marker, listener);
 			}
@@ -64,14 +65,39 @@ namespace Game {
 		if (!data || (!data->IsHorde() && !data->IsBoss())) {
 			return;
 		}
-		mTriggers.insert_or_assign(marker.GetId(), PlacedTrigger {
+		const auto id = marker.GetId();
+		mSpawns[id] = [this, position = marker.GetPosition(), spawn = *data] {
+			if (spawn.IsBoss()) {
+				StartBossFight(position, spawn);
+			} else {
+				StartHorde(spawn);
+			}
+		};
+		mTriggers.insert_or_assign(id, PlacedTrigger {
 			LevelTrigger(data->trigger, marker.GetPosition(), marker.GetRotation().z),
-			[this, position = marker.GetPosition(), spawn = *data](uint32_t) {
-				if (spawn.IsBoss()) {
-					StartBossFight(position, spawn);
-				} else {
-					StartHorde(spawn);
+			[this, id, script = data->trigger.onEnterScript](uint32_t hero) {
+				if (!mGame.GetLua().GetLevelScripts().Run(script, id, hero)) {
+					StartSpawn(id);
 				}
+			}
+		});
+	}
+
+	void LevelEncounters::StartSpawn(uint32_t markerId) {
+		if (const auto spawn = mSpawns.find(markerId); spawn != mSpawns.end()) {
+			spawn->second();
+		}
+	}
+
+	void LevelEncounters::AddScriptTrigger(const Marker& marker) {
+		const auto& data = marker.GetTriggerVolumeData();
+		if (!data || !mGame.GetLua().GetLevelScripts().Has(data->onEnterScript)) {
+			return; // Most are sounds and messages, which the client does by itself
+		}
+		mTriggers.insert_or_assign(marker.GetId(), PlacedTrigger {
+			LevelTrigger(*data, marker.GetPosition(), marker.GetRotation().z),
+			[this, id = marker.GetId(), script = data->onEnterScript](uint32_t hero) {
+				mGame.GetLua().GetLevelScripts().Run(script, id, hero);
 			}
 		});
 	}

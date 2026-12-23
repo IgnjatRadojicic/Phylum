@@ -16,6 +16,7 @@
 #include "finitevector.h"
 #include "gamefile.h"
 
+#include "sporenet/user.h"
 #include "utils/functions.h"
 #include "utils/log.h"
 
@@ -2513,6 +2514,33 @@ namespace Game {
 		// Client 0xa04ef0, 0xa04f60 and 0xa04fd0.
 		const auto playerAt = [this](uint32_t playerId) {
 			return playerId < playerSlots ? mGame.GetPlayerByIndex(static_cast<uint8_t>(playerId)) : nullptr;
+		};
+		nPlayer["HasBeatenThisLevel"] = [this, playerAt](uint32_t playerId) {
+			const auto player = playerAt(playerId);
+			return player && player->GetUser()->get_account().chainProgression >= mGame.GetChainData().GetLevelIndex();
+		};
+		nPlayer["UnlockNextAbility"] = [playerAt](uint32_t playerId) {
+			if (const auto player = playerAt(playerId)) {
+				player->UnlockNextAbility();
+			}
+		};
+		nPlayer["UnlockOverdrive"] = [playerAt](uint32_t playerId) {
+			if (const auto player = playerAt(playerId)) {
+				player->UnlockOverdrive();
+			}
+		};
+		nPlayer["UnlockCrystals"] = [playerAt](uint32_t playerId) {
+			if (const auto player = playerAt(playerId)) {
+				player->UnlockCrystals();
+			}
+		};
+		// One for each player, around the hero (0xa0bb10).
+		nPlayer["DropCrystals"] = [this, playerAt, players](uint32_t playerId) {
+			const auto player = playerAt(playerId);
+			const auto hero = player ? player->GetDeployedCharacterObject() : nullptr;
+			for (size_t count = hero ? players().size() : 0; count > 0; --count) {
+				mGame.GetRewardDrops().DropOne(*hero, DropType::Catalysts);
+			}
 		};
 		nPlayer["IsOverdriveActive"] = [playerAt](uint32_t playerId) {
 			const auto player = playerAt(playerId);

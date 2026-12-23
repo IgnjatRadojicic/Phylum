@@ -38,6 +38,8 @@ namespace Game {
 			// for now, and then the fight goes on.
 			void SetBoss(uint32_t boss);
 			bool IsBossDead() const { return mIsBossDead; }
+			// The horde or boss of a marker, for a script that runs first.
+			void StartSpawn(uint32_t markerId);
 
 		private:
 			struct PlacedTrigger {
@@ -61,6 +63,7 @@ namespace Game {
 			};
 
 			void AddSpawnTrigger(const Marker& marker);
+			void AddScriptTrigger(const Marker& marker);
 			void AddListener(const Marker& marker, const EventListenerData& listener);
 
 			void StartHorde(const SpawnTriggerData& data);
@@ -82,6 +85,7 @@ namespace Game {
 			EnemySpawner& mSpawner;
 			LevelEvents mEvents;
 			std::map<uint32_t, PlacedTrigger> mTriggers; // By marker
+			std::map<uint32_t, std::function<void()>> mSpawns; // What each spawn trigger brings
 			std::map<uint32_t, uint32_t> mDoors;         // The object of each marker
 			std::vector<Horde> mHordes;                  // Those going on
 			std::optional<BossFight> mBossFight;         // While the boss lives

@@ -182,6 +182,7 @@ add_executable(recap_tests
     tests/wirequaternion_test.cpp
     tests/projectilemotion_test.cpp
     tests/overdrive_test.cpp
+    tests/featurelocks_test.cpp
     tests/simstep_test.cpp
     tests/levellayout_test.cpp
     tests/aiopening_test.cpp
@@ -239,6 +240,7 @@ add_executable(recap_tests
     source/game/fallingshot.cpp
     source/game/projectilemotion.cpp
     source/game/overdrive.cpp
+    source/game/featurelocks.cpp
     source/game/levellayout.cpp
     source/game/aiopening.cpp
     source/game/nearbyspot.cpp

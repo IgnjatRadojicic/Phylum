@@ -61,6 +61,7 @@ namespace Game {
 			{ "hurt", "hurt PERCENT [RADIUS]: takes that much of their health from every enemy, or those that near", &DevCommands::Hurt },
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
 			{ "drop", "drop item|crystal|dna [COUNT]: as an enemy of this level would", &DevCommands::Drop },
+			{ "unlock", "unlock: all abilities, crystals and Overdrive, which a new player gets on the first levels", &DevCommands::Unlock },
 			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
 			{ "find", "find NAME: objects of that name", &DevCommands::Find },
 			{ "help", "help: this list", &DevCommands::Help }
@@ -211,6 +212,14 @@ namespace Game {
 			mGame.GetRewardDrops().DropOne(*GetHero(), type);
 		}
 		return std::format("dropped {}", count);
+	}
+
+	std::string DevCommands::Unlock(const DevCommandLine&) {
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			player->UnlockEverything();
+			mGame.SendLabsPlayerUpdate(player);
+		}
+		return "unlocked";
 	}
 
 	std::string DevCommands::Where(const DevCommandLine&) {

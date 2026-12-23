@@ -49,6 +49,7 @@ namespace Game {
 		// The engine function to run, and the event to announce.
 		std::string onEnter;
 		std::string onEnterEvent;
+		std::string onEnterScript; // Runs instead, and may do it later
 		std::string onExitEvent;
 
 		// Its area for a marker there, turned by degrees about the up axis.

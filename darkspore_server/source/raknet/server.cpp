@@ -902,7 +902,7 @@ namespace RakNet {
 			<< " hero: " << static_cast<uint32_t>(creatureIndex)
 			<< " target: " << command.ability.targetId
 			<< " seq: " << static_cast<uint32_t>(command.data.unk[0]) << std::endl;
-		if (combatData.abilityId == 0) {
+		if (combatData.abilityId == 0 || player->IsAbilityLocked(static_cast<uint8_t>(command.ability.index))) {
 			SendActionReject(client, command.data.unk[0], command.data.objectId);
 			return;
 		}

@@ -111,12 +111,34 @@ namespace Game {
 	}
 
 	bool Player::IsAbilityLocked(uint8_t abilityIndex) const {
-		if (abilityIndex < mLockedAbilityMin) {
-			return true;
-		} else if (mLockedAbilityMin == 5) {
-			return (abilityIndex - 6) == mCurrentDeckIndex;
-		}
-		return false;
+		return !mLocks.IsAbilityOpen(abilityIndex, mCurrentDeckIndex);
+	}
+
+	void Player::UnlockNextAbility() {
+		mLocks.UnlockNextAbility();
+		TellLocks();
+	}
+
+	void Player::UnlockCrystals() {
+		mLocks.UnlockCrystals();
+		TellLocks();
+	}
+
+	void Player::UnlockOverdrive() {
+		ChangeOverdrive([](Overdrive& overdrive) { overdrive.Unlock(); });
+		TellLocks();
+	}
+
+	void Player::UnlockEverything() {
+		mLocks = FeatureLocks();
+		UnlockOverdrive();
+	}
+
+	void Player::TellLocks() {
+		mDataBits.set(PlayerDataBits::LockAbilityMin);
+		mDataBits.set(PlayerDataBits::LockCrystals);
+		mDataBits.set(PlayerDataBits::LockOverdrive);
+		SetUpdateBits(PlayerUpdateBits::PlayerBits);
 	}
 
 	const Overdrive& Player::GetOverdrive() const {
@@ -166,7 +188,6 @@ namespace Game {
 		mTeam = 1;
 		mPlayerOnlineId = mUser->get_id();
 		mLockCamera = false;
-		mLockedAbilityMin = 0xFF; // num abilities shown in hud (including squad abilities)
 		mLockedDeckIndexMin = 0xFF; // num creatures shown in squad
 
 		const auto& accountData = mUser->get_account();
@@ -174,11 +195,16 @@ namespace Game {
 		mDNA = accountData.dna;
 		ShowExperience(accountData.xp);
 
+		mLocks = FeatureLocks::After(accountData.chainProgression);
+		if (FeatureLocks::IsOverdriveLockedAfter(accountData.chainProgression)) {
+			mOverdrive.Lock();
+		}
+		TellLocks();
+
 		mDataBits.set(PlayerDataBits::DataSetup);
 		mDataBits.set(PlayerDataBits::Team);
 		mDataBits.set(PlayerDataBits::PlayerOnlineId);
 		mDataBits.set(PlayerDataBits::LockCamera);
-		mDataBits.set(PlayerDataBits::LockAbilityMin);
 		mDataBits.set(PlayerDataBits::LockDeckIndexMin);
 		mDataBits.set(PlayerDataBits::Level);
 		mDataBits.set(PlayerDataBits::DNA);
@@ -505,11 +531,11 @@ namespace Game {
 		Write(stream, mDeckScore);
 
 		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x1414));
-		Write(stream, mbLockedOverdrive);
-		Write(stream, mbLockedCrystals);
+		Write(stream, mOverdrive.IsLocked());
+		Write(stream, mLocks.AreCrystalsLocked());
 
 		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x1418));
-		Write(stream, mLockedAbilityMin);
+		Write(stream, mLocks.GetOpenAbilities());
 
 		stream.SetWriteOffset(writeOffset + bytes_to_bits(0x1420));
 		Write(stream, mLockedDeckIndexMin);
@@ -542,9 +568,9 @@ namespace Game {
 			if (mDataBits.test(16)) { reflector.write<16>(mAvatarXP); }
 			if (mDataBits.test(17)) { reflector.write<17>(mChainProgression); }
 			if (mDataBits.test(18)) { reflector.write<18>(mLockCamera); }
-			if (mDataBits.test(19)) { reflector.write<19>(mbLockedOverdrive); }
-			if (mDataBits.test(20)) { reflector.write<20>(mbLockedCrystals); }
-			if (mDataBits.test(21)) { reflector.write<21>(mLockedAbilityMin); }
+			if (mDataBits.test(19)) { reflector.write<19>(mOverdrive.IsLocked()); }
+			if (mDataBits.test(20)) { reflector.write<20>(mLocks.AreCrystalsLocked()); }
+			if (mDataBits.test(21)) { reflector.write<21>(mLocks.GetOpenAbilities()); }
 			if (mDataBits.test(22)) { reflector.write<22>(mLockedDeckIndexMin); }
 			if (mDataBits.test(23)) { reflector.write<23>(mDeckScore); }
 		}

@@ -17,7 +17,12 @@ namespace Game {
 			float GetEnergy() const;
 			bool IsActive() const;
 
-			// Full and not running yet (client 0x9c29f0).
+			// A new player's stays locked until 2-1, which opens it with a full bar (client 0xa05180).
+			void Lock();
+			void Unlock();
+			bool IsLocked() const;
+
+			// Open, full and not running yet (client 0x9c29f0).
 			bool CanStart() const;
 			bool Start();
 
@@ -36,6 +41,7 @@ namespace Game {
 		private:
 			float mEnergy = 0.f;
 			bool mActive = false;
+			bool mIsLocked = false;
 	};
 }
 

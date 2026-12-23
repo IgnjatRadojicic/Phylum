@@ -14,8 +14,21 @@ namespace Game {
 		return mActive;
 	}
 
+	void Overdrive::Lock() {
+		mIsLocked = true;
+	}
+
+	void Overdrive::Unlock() {
+		mIsLocked = false;
+		Fill();
+	}
+
+	bool Overdrive::IsLocked() const {
+		return mIsLocked;
+	}
+
 	bool Overdrive::CanStart() const {
-		return !mActive && mEnergy >= Capacity;
+		return !mIsLocked && !mActive && mEnergy >= Capacity;
 	}
 
 	bool Overdrive::Start() {

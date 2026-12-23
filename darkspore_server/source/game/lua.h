@@ -7,6 +7,7 @@
 #include "attributes.h"
 #include "cashoutrules.h"
 #include "objectives.h"
+#include "levelscripts.h"
 #include "objectivescripts.h"
 #include "runningcasts.h"
 #include "scriptgaps.h"
@@ -231,6 +232,7 @@ namespace Game {
 			// The AI's conditions, which scripts register through nCondition.
 			ConditionRegistry& GetConditions();
 			const ObjectiveScripts& GetObjectiveScripts() const;
+			LevelScripts& GetLevelScripts();
 
 			// What the game's LootRules.lua gives for these medals.
 			CashOutOdds GetCashOutOdds(uint32_t planets, uint32_t world, const MedalCount& medals, bool hasDailyBonus);
@@ -339,6 +341,7 @@ namespace Game {
 			std::unordered_map<uint32_t, sol::table> mPrivateTables;
 			std::unique_ptr<ConditionRegistry> mConditions;
 			ObjectiveScripts mObjectiveScripts;
+			LevelScripts mLevelScripts;
 
 			std::unordered_set<LuaThread*> mYieldedThreads;
 			std::unordered_map<uint64_t, LuaThread*> mTrackedThreads;

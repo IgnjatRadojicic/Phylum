@@ -44,6 +44,7 @@ namespace Game {
 			std::string Hurt(const DevCommandLine& line);
 			std::string Spawn(const DevCommandLine& line);
 			std::string Drop(const DevCommandLine& line);
+			std::string Unlock(const DevCommandLine& line);
 			std::string Where(const DevCommandLine& line);
 			std::string Find(const DevCommandLine& line);
 			std::string Help(const DevCommandLine& line);

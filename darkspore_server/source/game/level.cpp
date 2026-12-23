@@ -103,6 +103,9 @@ namespace Game {
 		if (const auto teleporter = components.child("teleporter")) {
 			mTeleporterData = TeleporterData::Read(teleporter);
 		}
+		if (const auto trigger = components.child("triggerComponent").child("triggerVolume")) {
+			mTriggerVolumeData = TriggerVolumeData::Read(trigger);
+		}
 		if (const auto spawnTrigger = components.child("spawnTrigger")) {
 			mSpawnTriggerData = SpawnTriggerData::Read(spawnTrigger, mNounName);
 		}
@@ -117,6 +120,10 @@ namespace Game {
 
 	const std::optional<TeleporterData>& Marker::GetTeleporterData() const {
 		return mTeleporterData;
+	}
+
+	const std::optional<TriggerVolumeData>& Marker::GetTriggerVolumeData() const {
+		return mTriggerVolumeData;
 	}
 
 	const std::optional<SpawnTriggerData>& Marker::GetSpawnTriggerData() const {

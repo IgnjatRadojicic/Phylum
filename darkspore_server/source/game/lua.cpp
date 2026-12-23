@@ -385,7 +385,8 @@ namespace Game {
 	// Lua
 	Lua::Lua(Instance& game) : LuaBase(), mGame(game),
 		mConditions(std::make_unique<ConditionRegistry>([this](const std::string& line) { Trace(line); })),
-		mObjectiveScripts([this](const std::string& error) { Trace("ERROR objective " + error); }) {}
+		mObjectiveScripts([this](const std::string& error) { Trace("ERROR objective " + error); }),
+		mLevelScripts(mState, [this](const std::string& line) { Trace(line); }) {}
 	Lua::~Lua() {
 		while (!mThreads.empty()) {
 			auto it = mThreads.begin();
@@ -515,6 +516,10 @@ namespace Game {
 		return mObjectiveScripts;
 	}
 
+	LevelScripts& Lua::GetLevelScripts() {
+		return mLevelScripts;
+	}
+
 	void Lua::PreloadBehaviors() {
 		// The AI's behaviors (nBehavior_FollowOwner), one global table per file (BehaviorRunner).
 		const std::filesystem::path folder = "data/serverdata/behaviors";
@@ -543,6 +548,7 @@ namespace Game {
 		PreloadConditions();
 		PreloadBehaviors();
 		PreloadObjectives();
+		mLevelScripts.Load();
 
 		// Each script registers itself under its own name when it runs.
 		const auto run = [this](const sol::bytecode& code, bool report) {

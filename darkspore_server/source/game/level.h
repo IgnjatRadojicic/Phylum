@@ -43,6 +43,7 @@ namespace Game {
 			void Read(pugi::xml_node node);
 
 			const std::optional<TeleporterData>& GetTeleporterData() const;
+			const std::optional<TriggerVolumeData>& GetTriggerVolumeData() const;
 			const std::optional<SpawnTriggerData>& GetSpawnTriggerData() const;
 			const std::vector<EventListenerData>& GetEventListeners() const;
 			const std::unique_ptr<MarkerInteractableData>& GetInteractableData() const;
@@ -64,6 +65,7 @@ namespace Game {
 
 		private:
 			std::optional<TeleporterData> mTeleporterData;
+			std::optional<TriggerVolumeData> mTriggerVolumeData;
 			std::optional<SpawnTriggerData> mSpawnTriggerData;
 			std::vector<EventListenerData> mEventListeners;
 			std::unique_ptr<MarkerInteractableData> mInteractableData;
