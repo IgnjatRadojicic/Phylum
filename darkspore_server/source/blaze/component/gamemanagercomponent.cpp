@@ -1054,6 +1054,10 @@ namespace Blaze {
 		const auto& game = Game::GameManager::GetGame(gameId);
 		if (game) {
 			game->RemovePlayer(personaId);
+			// Left running it would keep the game port, and the player's next mission would land in it.
+			if (game->GetPlayers().empty()) {
+				Game::GameManager::RemoveGame(gameId);
+			}
 		}
 
 		const auto& user = SporeNet::Get().GetUserManager().GetUserById(personaId);

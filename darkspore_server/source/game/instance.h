@@ -216,6 +216,8 @@ namespace Game {
 			void OnObjectDeath(const ObjectPtr& object);
 			// Its death animation, by the hit that killed it.
 			void ShowDeath(const ObjectPtr& object);
+			bool IsAnyHeroAlive() const;
+			void FailMission();
 
 			void OnPlayerStart(const PlayerPtr& player);
 

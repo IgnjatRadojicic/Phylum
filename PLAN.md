@@ -67,7 +67,7 @@ Make one level, 1-1, play properly.
 - [x] Read how `aidefinition` and `phase` data drive enemies
 - [ ] Turn the enemy AI on by default once threat works and the ground is settled
 - [x] Use `directortuning` and `difficultytuning` for pacing and scaling
-- [ ] Hero death, squad swapping and level failure
+- [x] Hero death, squad swapping and level failure
 - [ ] Health obelisks and orb drops
 - [ ] Replace placeholder enemy hit reactions
 

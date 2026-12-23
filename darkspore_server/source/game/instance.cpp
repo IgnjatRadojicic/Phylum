@@ -385,6 +385,9 @@ namespace Game {
 		mModifiers->OnAgentDeath(object->GetId());
 		if (object->IsPlayerControlled()) {
 			mSquadOverdrive->HeroGone(object->GetPlayer());
+			if (!IsAnyHeroAlive()) {
+				FailMission();
+			}
 		} else {
 			mSquadOverdrive->EnemyDied(*object);
 		}
@@ -401,6 +404,26 @@ namespace Game {
 			if (!object->GetAI() || !noun->IsCreature()) {
 				ShowDeath(object);
 			}
+		}
+	}
+
+	bool Instance::IsAnyHeroAlive() const {
+		return std::ranges::any_of(mPlayers, [](const auto& entry) {
+			const auto& player = entry.second;
+			for (uint32_t index = 0; index < 3; ++index) {
+				if (const auto hero = player->GetCharacterObject(index); hero && !hero->IsDead()) {
+					return true;
+				}
+			}
+			return false;
+		});
+	}
+
+	// The client shows its game over screen, whose button goes back to the ship.
+	void Instance::FailMission() {
+		mLua->Trace("MISSION failed");
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendChainGame(client, 1);
 		}
 	}
 
