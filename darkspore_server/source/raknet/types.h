@@ -687,7 +687,7 @@ namespace RakNet {
 		Immune		= 0x000040,
 		Resist		= 0x000080,
 		Resurrected	= 0x000100,
-		Flag0200	= 0x000200,
+		NoReaction	= 0x000200, // No sound for a hit on your own hero (0x4e2ca0)
 		Slowed		= 0x000800,
 		Stunned		= 0x001000,
 		Taunted		= 0x004000,

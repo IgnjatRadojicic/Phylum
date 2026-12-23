@@ -1117,7 +1117,7 @@ namespace LuaFunction {
 
 				combatEvent.mDeltaHealth = result.damage;
 				combatEvent.mIntegerHpChange = static_cast<int32_t>(combatEvent.mDeltaHealth);
-				combatEvent.mFlags = Game::CombatFlagsFor(result);
+				combatEvent.mFlags = Game::CombatFlagsFor(result, descriptors);
 
 				game.SendCombatEvent(combatEvent);
 

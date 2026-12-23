@@ -69,7 +69,7 @@ Make one level, 1-1, play properly.
 - [x] Use `directortuning` and `difficultytuning` for pacing and scaling
 - [x] Hero death, squad swapping and level failure
 - [x] Health obelisks and orb drops (`docs/director.md`)
-- [ ] Replace placeholder enemy hit reactions
+- [x] Replace placeholder enemy hit reactions (`docs/damage.md`)
 
 Done when: 1-1 has its full enemy population, enemies fight back, and you can win or lose.
 

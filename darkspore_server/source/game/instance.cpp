@@ -7,6 +7,7 @@
 #include "modifiersystem.h"
 #include "castpayment.h"
 #include "damageevents.h"
+#include "hitreaction.h"
 #include "facing.h"
 #include "actionevents.h"
 #include "abilityeventdelivery.h"
@@ -286,6 +287,7 @@ namespace Game {
 	void Instance::ReportDamage(const DamageReport& hit) {
 		mRecentDamage.Record(hit.victim, hit.amount, mGameTime);
 		AngerVictim(hit.victim, hit.attacker, hit.amount);
+		ShowHitReaction(hit);
 		if (mDamageEvents) {
 			mDamageEvents->Report(hit);
 		}
@@ -457,6 +459,26 @@ namespace Game {
 		if (state != 0) {
 			SendAnimationState(object, state);
 		}
+	}
+
+	void Instance::ShowHitReaction(const DamageReport& hit) {
+		const auto victim = mObjectManager->Get(hit.victim);
+		if (hit.amount <= 0 || (hit.descriptors & static_cast<uint32_t>(Descriptors::HitReactNone))) {
+			return;
+		}
+		if (!victim || victim->GetHealth() <= 0 || victim->GetMaxHealth() <= 0 || !victim->IsCreature()) {
+			return;
+		}
+
+		auto direction = victim->GetLastHit().direction;
+		const auto attacker = mObjectManager->Get(hit.attacker);
+		if (attacker && glm::dot(direction, direction) <= 0.f) {
+			direction = victim->GetPosition() - attacker->GetPosition();
+		}
+
+		mLua->Trace(std::format("HIT object={} by={} took={:.1f} of={:.0f}", hit.victim, hit.attacker, hit.amount, victim->GetMaxHealth()));
+		const auto facing = victim->GetOrientation() * glm::vec3(0, 1, 0);
+		SendAnimationState(victim, HitReaction(facing, direction, hit.amount / victim->GetMaxHealth()), true);
 	}
 
 	void Instance::OnPlayerStart(const PlayerPtr& player) {
@@ -1042,7 +1064,7 @@ namespace Game {
 
 		combatEvent.mDeltaHealth = damage;
 		combatEvent.mIntegerHpChange = static_cast<int32_t>(damage);
-		combatEvent.mFlags = CombatFlagsFor(result);
+		combatEvent.mFlags = CombatFlagsFor(result, Descriptors::IsBasic);
 		SendCombatEvent(combatEvent);
 
 		DamageReport hit;

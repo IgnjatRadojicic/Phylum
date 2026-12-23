@@ -221,6 +221,7 @@ namespace Game {
 			OrbDrops& GetOrbDrops();
 			// Its death animation, by the hit that killed it.
 			void ShowDeath(const ObjectPtr& object);
+			void ShowHitReaction(const DamageReport& hit);
 			bool IsAnyHeroAlive() const;
 			void FailMission();
 

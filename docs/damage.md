@@ -115,6 +115,15 @@ Not done yet:
 - Darkspin uses (Strength − 10) × 5 for health. The client code reads Strength × 5, which is what
   the server uses.
 
+## Being hit
+
+- **The hero** needs nothing more than the combat event: the client shows the number, shakes the screen and plays a light, medium or heavy sound by the share of health lost: any, 3%, 6% (0x4e2ca0). Flag 0x200 leaves the sound out. Thorns set it (`HitReactNone`).
+- **Everyone flinches**, over what they are doing. The game has twelve such animations, front, back, left and right, each light, medium and heavy. The client never picks one, so the server did.
+- `HitReaction` picks: front up to `SideDamageAngle` (45°) from where the victim looks, back from `BehindDamageAngle` (135°), a side between.
+- The older `hitreact_*` modifiers play one fixed animation and nothing starts them.
+
+Approximate: the strengths use the shares of the hero's sounds, and damage over time flinches too, since only thorns are marked as not doing so.
+
 ## Death
 
 - **The last hit** is kept as the flags scripts ask for (`GetHitDescriptors`: critical, source, type, area, over time). `HitDescription` makes them.

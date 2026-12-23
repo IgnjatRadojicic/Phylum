@@ -1920,13 +1920,19 @@ namespace Game {
 		return { scaled(std::get<0>(range)), scaled(std::get<1>(range)) };
 	}
 
-	CombatEventFlags CombatFlagsFor(const DamageResult& result) {
+	CombatEventFlags CombatFlagsFor(const DamageResult& result, Descriptors descriptors) {
 		switch (result.outcome) {
 			case HitOutcome::Dodged: return CombatEventFlags::Dodge;
 			case HitOutcome::Resisted: return CombatEventFlags::Resist;
 			case HitOutcome::Immune: return CombatEventFlags::Immune;
-			default: return result.critical ? CombatEventFlags::Critical : CombatEventFlags::None;
+			default: break;
 		}
+
+		auto flags = static_cast<uint32_t>(result.critical ? CombatEventFlags::Critical : CombatEventFlags::None);
+		if (static_cast<uint32_t>(descriptors) & static_cast<uint32_t>(Descriptors::HitReactNone)) {
+			flags |= static_cast<uint32_t>(CombatEventFlags::NoReaction);
+		}
+		return static_cast<CombatEventFlags>(flags);
 	}
 
 	float Object::GetDifficultyDamageMultiplier() const {
