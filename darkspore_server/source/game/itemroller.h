@@ -3,6 +3,7 @@
 #define _GAME_ITEMROLLER_HEADER
 
 // Include
+#include "itemstats.h"
 #include "sporenet/partrarity.h"
 
 #include <cstdint>
@@ -24,6 +25,7 @@ namespace Game {
 		bool isBasic = false; // A suffix that a basic item can have
 		std::vector<std::string> partTypes;    // Empty fits all. Some names are cut off in front ("nse").
 		std::vector<std::string> scienceTypes;
+		AttributeValues values {}; // Of a prefix or suffix
 
 		bool FitsLevel(uint32_t level) const;
 		bool Improves(const ItemPiece& part) const;
@@ -35,6 +37,9 @@ namespace Game {
 		std::vector<ItemPiece> suffixes;
 
 		static const ItemTables& Instance();
+
+		// Null for a number that is not in the list.
+		static const ItemPiece* Find(const std::vector<ItemPiece>& pieces, uint16_t id);
 	};
 
 	// RolledItem
@@ -63,8 +68,6 @@ namespace Game {
 			// The difficulty decides which types of parts there are; the item's level, which of them.
 			std::optional<RolledItem> Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const;
 
-
-			static uint32_t PriceOf(uint32_t level);
 
 		private:
 			using Pick = std::function<bool(const ItemPiece&)>;

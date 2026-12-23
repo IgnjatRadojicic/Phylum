@@ -15,6 +15,7 @@
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
 #include "sporenet/vendor.h"
+#include "sporenet/heropictures.h"
 
 #include "utils/functions.h"
 #include "utils/json.h"
@@ -250,6 +251,22 @@ auto parse_cookies(HTTP::Request& request) {
 }
 
 // Game
+namespace {
+	SporeNet::HeroPictures GetHeroPictures() {
+		return SporeNet::HeroPictures(Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "creature_png");
+	}
+
+	void SetHeroVersion(SporeNet::Creature& hero, uint32_t version) {
+		const auto address = [&](std::string_view size) {
+			return version == SporeNet::HeroPictures::originalVersion ? std::string() : std::format("http://{}:{}/creature_png/{}",
+				Game::Config::Get(Game::CONFIG_SERVER_HOST), Game::Config::Get(Game::CONFIG_SERVER_HTTP_PORT),
+				SporeNet::HeroPictures::NameOf(hero.GetId(), version, size));
+		};
+		hero.SetVersion(version);
+		hero.SetImageURLs(address("large"), address("thumb"));
+	}
+}
+
 namespace Game {
 	constexpr std::string_view skipLauncherScript = R"(
 <!DOCTYPE html PUBLIC "-//IETF//DTD HTML 2.0//EN">
@@ -531,17 +548,16 @@ namespace Game {
 		});
 
 		router->add("/creature_png/([a-zA-Z0-9_.]+)", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {
-			const auto& request = session.get_request();
-
-			std::string storagePath = Config::Get(CONFIG_STORAGE_PATH);
-			std::string path = storagePath + request.uri.resource();
+			const std::filesystem::path name = session.get_request().uri.resource();
+			const auto path = GetHeroPictures().Find(name.filename().string());
 			if (!std::filesystem::exists(path)) {
-				path = storagePath + "default.png";
+				response.result() = boost::beast::http::status::not_found;
+				return;
 			}
 
 			response.version() |= 0x1000'0000;
 			response.result() = boost::beast::http::status::ok;
-			response.body() = std::move(path);
+			response.body() = path.string();
 		});
 
 		router->add("/game/service/png", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {
@@ -1030,8 +1046,8 @@ namespace Game {
 			utils::xml_add_text_node(docResponse, "timestamp", timestamp);
 			utils::xml_add_text_node(docResponse, "expires", timestamp + (3 * 60 * 60 * 1000));
 
-			const auto& vendor = SporeNet::Get().GetVendor();
-			vendor.GetPartOfferList().WriteApi(docResponse, true);
+			// The rotating offers. The weapons that are always for sale are in the client itself.
+			docResponse.append_child("parts");
 		}
 
 		set_response_body(response, document, boost::beast::http::status::ok);
@@ -1043,67 +1059,25 @@ namespace Game {
 			return;
 		}
 
-		SporeNet::Parts parts;
+		auto& account = user->get_account();
+		SporeNet::Buyer buyer {
+			.dna = account.dna, .level = account.level, .chainProgression = account.chainProgression, .inventorySize = account.unlockInventoryIdentify
+		};
+		const auto bought = SporeNet::Get().GetVendor().Trade(session.get_request().uri.parameter("transactions"), user->get_parts(), buyer);
 
-		const auto& request = session.get_request();
-		const auto& transactionsString = request.uri.parameter("transactions");
-		if (!transactionsString.empty()) {
-			for (const auto& transaction : utils::explode_string(transactionsString, ';')) {
-				// w = weapon, check for more later
-				char type = transaction[0];
-				int64_t data = utils::to_number<int64_t>(std::string_view(&transaction[1]));
-
-				SporeNet::Part part(0);
-				switch (type) {
-					case 'w': {
-						// weapon
-						part.SetRigblock(static_cast<uint16_t>(data));
-						part.SetIsFlair(false);
-						part.SetLevel(5);
-						part.SetMarketStatus(1);
-						part.SetRarity(SporeNet::PartRarity::Rare);
-						part.SetStatus(0);
-						part.SetUsage(1);
-						part.SetCreationDate(utils::get_unix_time());
-
-						break;
-					}
-
-					case 'p': {
-						// parts
-						const auto& vendor = SporeNet::Get().GetVendor();
-						part = vendor.GetPartOfferList().GetPart(data);
-						break;
-					}
-
-					case 'b': {
-						// buyback
-						break;
-					}
-
-					case 's': {
-						// sell
-						break;
-					}
-
-					case 'f': {
-						// flair
-						break;
-					}
-				}
-
-				parts.data().push_back(std::move(part));
-			}
-		}
-
-		// Add part to user inventory
-		// Resend all user parts?
 		auto [document, docResponse] = create_xml_response();
-		add_common_keys(docResponse);
+		add_common_keys(docResponse, bought.has_value());
+		if (bought) {
+			account.dna = buyer.dna;
+			user->Save();
 
-		parts.WriteApi(docResponse, false);
-		utils::xml_add_text_node(docResponse, "dna", user->get_account().dna);
-
+			// Only what is new to the client, which changed the rest itself (0x4c1c80).
+			auto docParts = docResponse.append_child("parts");
+			for (const auto& part : *bought) {
+				part.WriteApi(docParts, 0, false);
+			}
+			utils::xml_add_text_node(docResponse, "dna", account.dna);
+		}
 		set_response_body(response, document, boost::beast::http::status::ok);
 	}
 
@@ -1123,9 +1097,9 @@ namespace Game {
 		if (len > 0) {
 			auto& parts = user->get_parts();
 			for (size_t i = 0; i < len; ++i) {
-				auto partIndex = utils::to_number<uint32_t>(partIds[i]);
-				auto status = utils::to_number<uint8_t>(statuses[i]);
-				parts.data()[partIndex].SetStatus(status);
+				if (auto* part = parts.Find(utils::to_number<uint32_t>(partIds[i]))) {
+					part->SetStatus(utils::to_number<uint8_t>(statuses[i]));
+				}
 			}
 		}
 
@@ -1661,23 +1635,22 @@ namespace Game {
 	}
 
 	void API::game_creature_resetCreature(HTTP::Session& session, HTTP::Response& response) {
-		const auto& request = session.get_request();
+		// The client could not load a hero from its picture, and asks again until it gets one it can load.
 		const auto& user = session.get_user();
+		const auto creature = user ? user->GetCreatureById(session.get_request().uri.parameter<uint32_t>("id")) : nullptr;
 
 		auto [document, docResponse] = create_xml_response();
-		add_common_keys(docResponse);
-
-		if (user) {
-			auto creature = user->GetCreatureById(request.uri.parameter<uint32_t>("id"));
-			if (creature) {
-				if (auto creatureNode = docResponse.append_child("creature")) {
-					creature->Write(creatureNode);
-				}
-			} else {
-				// Error, creature not found.
+		add_common_keys(docResponse, creature != nullptr);
+		if (creature) {
+			if (!GetHeroPictures().Has(creature->GetId(), creature->GetVersion())) {
+				// What the hero wore went with the picture, and is in the bag again.
+				user->get_parts().Equip(creature->GetId(), {});
+				creature->Update(0, creature->GetItemPoints(), "", "");
+				SetHeroVersion(*creature, SporeNet::HeroPictures::originalVersion);
+				user->Save();
 			}
-		} else {
-			// Error, not logged in.
+			auto docCreature = docResponse.append_child("creature");
+			utils::xml_add_text_node(docCreature, "version", creature->GetVersion());
 		}
 
 		set_response_body(response, document, boost::beast::http::status::ok);
@@ -1767,51 +1740,40 @@ token = 100
 version = 1
 	*/
 
-		const auto& request = session.get_request();
-		const auto& uri = request.uri;
+		const auto& uri = session.get_request().uri;
+		const auto& user = session.get_user();
+		const auto creatureId = uri.parameter<uint32_t>("id");
+		const auto creature = user ? user->GetCreatureById(creatureId) : nullptr;
+
+		std::vector<uint32_t> parts;
+		for (const auto& id : utils::explode_string(uri.parameter("parts"), ',')) {
+			if (!id.empty()) {
+				parts.push_back(utils::to_number<uint32_t>(id));
+			}
+		}
+
+		// Taking decoration off gives DNA back, so the cost can be below 0.
+		const auto cost = uri.parameter<int32_t>("cost");
+		const bool isSaved = creature && cost <= static_cast<int64_t>(user->get_account().dna) && user->get_parts().Equip(creatureId, parts);
 
 		auto [document, docResponse] = create_xml_response();
-		add_common_keys(docResponse);
+		add_common_keys(docResponse, isSaved);
+		if (isSaved) {
+			user->get_account().dna -= cost;
 
-		const auto& user = session.get_user();
-		if (user) {
-			auto creature_id = uri.parameter<uint32_t>("id");
-			auto creature = user->GetCreatureById(creature_id);
-			if (creature) {
-				auto version = creature->GetVersion();
-
-				// save large/thumb images
-				std::string storagePath = Config::Get(CONFIG_STORAGE_PATH) + "creature_png/";
-				std::string creaturePath = std::to_string(creature_id) + "_" + std::to_string(version);
-
-				if (auto largePng = uri.parameter("large"); !largePng.empty()) {
-					auto largeCrc = uri.parameter<uint32_t>("large_crc");
-					auto data = base64_decode(largePng, true);
-					lodepng::save_file(std::vector<uint8_t>(data.begin(), data.end()), storagePath + creaturePath + "_large.png");
-				}
-
-				if (auto thumbPng = uri.parameter("thumb"); !thumbPng.empty()) {
-					auto thumbCrc = uri.parameter<uint32_t>("thumb_crc");
-					auto data = base64_decode(thumbPng, true);
-					lodepng::save_file(std::vector<uint8_t>(data.begin(), data.end()), storagePath + creaturePath + "_thumb.png");
-				}
-
-				const auto& partsString = uri.parameter("parts");
-				// parse parts
-
-				creature->Update(
-					uri.parameter<float>("gear"),
-					uri.parameter<float>("points"),
-					partsString,
-					uri.parameter("stats"),
-					uri.parameter("stats_ability_keyvalues")
-				);
-
-				auto creatureNode = docResponse.append_child("creature");
-				utils::xml_add_text_node(docResponse, "version", version);
+			// The client loads the hero from the picture of the version it is told.
+			const auto version = creature->GetVersion() + 1;
+			if (GetHeroPictures().Save(creatureId, version, base64_decode(uri.parameter("large"), true), base64_decode(uri.parameter("thumb"), true))) {
+				SetHeroVersion(*creature, version);
+			} else {
+				std::cout << "Cannot save the pictures of hero " << creatureId << std::endl;
 			}
-		} else {
-			// TODO: Error, no user logged in.
+
+			creature->Update(uri.parameter<float>("gear"), uri.parameter<float>("points"), uri.parameter("stats"), uri.parameter("stats_ability_keyvalues"));
+			user->Save();
+
+			auto docCreature = docResponse.append_child("creature");
+			utils::xml_add_text_node(docCreature, "version", creature->GetVersion());
 		}
 
 		set_response_body(response, document, boost::beast::http::status::ok);

@@ -1533,6 +1533,57 @@ namespace Game {
 		SetAttributeValue(derived, StatShares::Value(*share, classBase, GetAttributeValue(share->primary)));
 	}
 
+	void Object::PutOn(const HeroGear& gear, float limitScale) {
+		const auto& hero = mNoun ? mNoun->GetPlayerClassData() : nullptr;
+		const auto& attributes = hero ? hero->GetAttributes() : nullptr;
+		if (!attributes) {
+			return;
+		}
+
+		// A class without a limit has 0 there (0x9e2800).
+		const auto within = [&](float value, ClassAttribute::Key key) {
+			const float limit = attributes->GetMaxAttribute(key) * limitScale;
+			return limit > 0 ? std::min(value, limit) : value;
+		};
+
+		using Stat = std::pair<AttributeType, ClassAttribute::Key>;
+		constexpr std::array primaries {
+			Stat(AttributeType::Strength, ClassAttribute::Strength), Stat(AttributeType::Dexterity, ClassAttribute::Dexterity),
+			Stat(AttributeType::Mind, ClassAttribute::Mind)
+		};
+		constexpr std::array derived {
+			Stat(AttributeType::MaxHealth, ClassAttribute::Health), Stat(AttributeType::MaxMana, ClassAttribute::Mana),
+			Stat(AttributeType::PhysicalDefense, ClassAttribute::PhysicalDefense), Stat(AttributeType::EnergyDefense, ClassAttribute::EnergyDefense),
+			Stat(AttributeType::CriticalRating, ClassAttribute::Critical)
+		};
+
+		for (const auto& [type, key] : primaries) {
+			SetAttributeValue(type, within(attributes->GetBaseAttribute(key) + gear.GetValue(type), key));
+		}
+		for (const auto& [type, key] : derived) {
+			const float base = attributes->GetBaseAttribute(key) + gear.GetValue(type);
+			SetStatShareBase(type, base);
+			const float total = GetAttributeValue(type);
+			SetStatShareBase(type, base + within(total, key) - total);
+		}
+
+		const auto isStat = [](size_t attribute, const auto& stats) {
+			return std::ranges::any_of(stats, [&](const Stat& stat) { return static_cast<size_t>(stat.first) == attribute; });
+		};
+		for (size_t i = 0; i < gear.GetValues().size(); ++i) {
+			if (const float value = gear.GetValues()[i]; value != 0 && !isStat(i, primaries) && !isStat(i, derived)) {
+				const auto attribute = static_cast<uint8_t>(i);
+				SetAttributeValue(attribute, GetAttributeValue(attribute) + value);
+			}
+		}
+
+		const auto [least, most] = gear.GetWeaponDamage(hero->GetWeaponMinDamage(), hero->GetWeaponMaxDamage());
+		mAttributes->SetWeaponDamage(least, most);
+
+		SetHealth(GetMaxHealth());
+		SetMana(GetMaxMana());
+	}
+
 	void Object::RefreshStatShares(AttributeType primary) {
 		for (const auto& share : GameStatShares().All()) {
 			if (share.primary != primary) {

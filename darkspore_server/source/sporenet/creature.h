@@ -206,7 +206,7 @@ namespace SporeNet {
 			void Write(pugi::xml_node& node) const;
 			void WriteApi(pugi::xml_node& node, bool profile_data, bool include_abilities, bool include_parts) const;
 
-			void Update(float gearScore, float itemPoints, const std::string& parts, const std::string& stats, const std::string& abilityStats);
+			void Update(float gearScore, float itemPoints, const std::string& stats, const std::string& abilityStats);
 
 			std::string GetName() const;
 
@@ -231,6 +231,7 @@ namespace SporeNet {
 
 			uint32_t GetVersion() const;
 			void SetVersion(uint32_t version);
+			void SetImageURLs(std::string large, std::string thumb);
 
 		private:
 			// Parts mEquippedParts;

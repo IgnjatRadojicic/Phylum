@@ -8,6 +8,7 @@
 #include "catalyst.h"
 #include "noun.h"
 #include "overdrive.h"
+#include "herogear.h"
 
 #include <functional>
 #include <tuple>
@@ -89,7 +90,6 @@ namespace Game {
 			uint32_t GetCurrentDeckIndex() const;
 			std::shared_ptr<PlayerClass> GetCreatureClass(uint8_t creatureIndex) const;
 			uint32_t GetAbilityId(uint8_t creatureIndex, uint8_t abilityIndex) const;
-			std::tuple<float, float> GetWeaponDamage(uint8_t creatureIndex) const;
 			uint32_t GetAbilityRank(uint8_t creatureIndex, uint8_t abilityIndex) const;
 			bool IsAbilityLocked(uint8_t abilityIndex) const;
 
@@ -154,7 +154,7 @@ namespace Game {
 		private:
 			bool NeedUpdate() const;
 
-			void SetCharacter(Character&& character, uint32_t index);
+			void SetCharacter(Character&& character, uint32_t index, const HeroGear& gear);
 			void SetSwapReadyAt(uint64_t time);
 
 			void UpdateCatalystBonuses();

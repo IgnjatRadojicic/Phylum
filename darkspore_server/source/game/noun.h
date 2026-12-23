@@ -256,6 +256,9 @@ namespace Game {
 			float GetWeaponMinDamage() const { return mWeaponMinDamage; }
 			float GetWeaponMaxDamage() const { return mWeaponMaxDamage; }
 
+			bool HasHands() const { return !mNoHands; }
+			bool HasFeet() const { return !mNoFeet; }
+
 			const glm::vec3& GetSharedAbilityOffset() const;
 
 			Homeworld GetHomeworld() const;

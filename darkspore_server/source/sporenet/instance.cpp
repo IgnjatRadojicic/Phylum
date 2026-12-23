@@ -15,7 +15,7 @@ namespace SporeNet {
 
 		mUserManager = std::make_unique<UserManager>();
 		mRoomManager = std::make_unique<RoomManager>();
-		mVendor = std::make_unique<Vendor>();
+		mVendor = std::make_unique<Vendor>(Vendor::ReadOffers("data/serverdata/weapontuning/WeaponTuning.WeaponTuning.xml"));
 	}
 
 	Instance::~Instance() {

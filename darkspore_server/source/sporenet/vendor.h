@@ -3,35 +3,58 @@
 #define _SPORENET_VENDOR_HEADER
 
 // Include
-#include "predefined.h"
 #include "part.h"
 
-#include <map>
-#include <unordered_map>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 // SporeNet
 namespace SporeNet {
+	// WeaponOffer
+	// A weapon the ship's shop always sells, from the game's WeaponTuning.
+	struct WeaponOffer {
+		uint32_t id = 0;
+		uint16_t rigblock = 0;
+		uint16_t suffix = 0;
+		uint16_t itemLevel = 0;
+		uint32_t price = 0;
+		uint32_t playerLevel = 0;      // The least that may buy it
+		uint32_t chainProgression = 0; // The same
+	};
+
+	// Buyer
+	// What the shop needs to know of a player.
+	struct Buyer {
+		uint32_t dna = 0;
+		uint32_t level = 0;
+		uint32_t chainProgression = 0;
+		uint32_t inventorySize = 0;
+	};
+
 	// Vendor
+	// The ship's shop. The client's rules are at 0x435820 (docs/items.md).
 	class Vendor {
 		public:
-			Vendor();
-			~Vendor();
+			explicit Vendor(std::vector<WeaponOffer> offers) : mOffers(std::move(offers)) {}
 
-			const Parts& GetPartOfferList() const;
+			static std::vector<WeaponOffer> ReadOffers(const char* path);
 
-			void OnBuy(const UserPtr& user, size_t partIndex);
-			void OnSell(const UserPtr& user, size_t partIndex);
-
-			void RefreshPartOfferList();
+			// Does everything a request asks ("p12;s7": buy offer 12, sell item 7) or, if anything in it is not
+			// allowed, nothing. Returns the items bought.
+			std::optional<std::vector<Part>> Trade(std::string_view request, Parts& parts, Buyer& buyer) const;
 
 		private:
-			void OnBuyWeapon();
-			void OnBuyPart();
+			bool Buy(uint32_t offerId, Parts& parts, Buyer& buyer) const;
+			static bool BuyBack(Part& part, const Parts& parts, Buyer& buyer);
+			static bool Sell(Part& part, Buyer& buyer);
+			static bool MakeFlair(Part& part);
+
+			static uint32_t SalePrice(const Part& part);
+			static bool HasRoom(const Parts& parts, const Buyer& buyer);
 
 		private:
-			std::unordered_map<UserPtr, Parts> mBuybackMap;
-
-			Parts mPartOfferList;
+			std::vector<WeaponOffer> mOffers;
 	};
 }
 

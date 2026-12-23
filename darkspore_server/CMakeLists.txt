@@ -145,6 +145,10 @@ add_executable(recap_tests
     tests/cashout_test.cpp
     tests/drops_test.cpp
     tests/playerlevels_test.cpp
+    tests/itemstats_test.cpp
+    tests/herogear_test.cpp
+    tests/inventory_test.cpp
+    tests/heropictures_test.cpp
     tests/gravityfield_test.cpp
     tests/approachside_test.cpp
     tests/orbrules_test.cpp
@@ -189,6 +193,14 @@ add_executable(recap_tests
     tests/spawnpoints_test.cpp
     source/game/scriptsource.cpp
     source/game/playerlevels.cpp
+    source/game/itemstats.cpp
+    source/game/itemvalues.cpp
+    source/game/herogear.cpp
+    source/sporenet/part.cpp
+    source/sporenet/vendor.cpp
+    source/sporenet/heropictures.cpp
+    source/utils/functions.cpp
+    source/utils/json.cpp
     source/game/scriptgaps.cpp
     source/game/projectilesweep.cpp
     source/game/lobarc.cpp
@@ -257,7 +269,7 @@ add_executable(recap_tests
     source/game/levelevents.cpp
     source/game/leveltrigger.cpp
     source/game/markercomponents.cpp)
-target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR})
+target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR} "${rapidjson_SOURCE_DIR}/include")
 target_link_libraries(recap_tests PRIVATE lua pugixml)
 
 # Sol

@@ -1,0 +1,56 @@
+# Items: what they give, wearing them, and the shop
+
+What drops, and with which odds, is in `docs/loot.md`.
+
+## What an item gives
+
+`ItemStats` works it out as the client does (0x9cd3d0); the game's own tooltip shows the same numbers. The values are
+from `LootPreferences`.
+
+- **Points.** An item has 50, times 1.05 for each of its first ten levels (1.04 up to level 70, then 1.035, 1.03 and
+  1.02), and a fifth more for each stat its improvements raise.
+- **Shares.** The suffix gets all of them on a basic or uncommon item, 60 % on a rare and 40 % on an epic one; the
+  prefixes get the rest (40, or 30 and 30). A unique item counts as uncommon, a rare unique as rare, an epic unique as
+  epic.
+- **Prices.** Strength, dexterity and mind cost ten points each, power three, health and the ratings one. Other values
+  are given as they are, percents as fractions.
+- **The slot** gives something by itself: offense 22 critical rating, defense 75 health, utility 25 power (all of a
+  hundred, bought with the points); hands 0.25 % faster shots for each level and feet as much speed.
+- A hero without hands or feet gets what those would give from the weapon, from 5-1 and 3-1 on.
+- **Weapons** scale the hero's damage with 0.58824 times the level's growth.
+
+## What a hero has
+
+`HeroGear` adds up the six items, `Object::PutOn` gives them to the hero (0x9e2800). A stat stops at the class's
+limit, which the ship's stat upgrades raise (property 0xF11B9979). Speed never more than doubles. The hero's level is
+the level whose growth is the mean of the items' (`ItemStats::GearScore`).
+
+## Wearing them
+
+The editor sends everything at once: `api.creature.updateCreature` with the items by number, the cost in DNA, the new
+level, and two pictures.
+
+- **The pictures are the hero.** As in Spore, the client builds the edited hero from the picture. `HeroPictures` keeps
+  them by hero and version. Version 1 is the hero as EA made it and has no picture.
+- **A missing picture** makes the client ask `resetCreature` again and again before it lets the player in. The answer
+  is version 1, and the items go back into the bag.
+- **In a level** the client keeps looks by a single number. An edited hero's holds its version and its id; an original
+  one has its noun's (`HeroPictures::LookOf`, Darkspin's formula).
+- The client counts an item's rarity and market status from one (0x4acc60), the messages inside a level from zero.
+
+## The shop
+
+One request holds everything, such as `p12;s7` (0x435820). `Vendor::Trade` does all of it or nothing.
+
+| | | Rule |
+|---|---|---|
+| `p` | buy a weapon | from `WeaponTuning`: its price, the least player level and planet |
+| `s` | sell | half the price of the item's level; not while worn |
+| `b` | buy back | for the same DNA, until the next login |
+| `f` | make decoration | free; it then gives nothing and takes no room |
+
+## Not done
+
+- The other offers, which changed with time.
+- Items that change an ability.
+- Pictures are kept by the hero's id only, and two accounts can have the same ids: fine for playing alone.

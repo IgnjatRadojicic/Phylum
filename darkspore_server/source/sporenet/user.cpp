@@ -471,21 +471,7 @@ namespace SporeNet {
 
 			mFeed.Read(docUser);
 			mParts.Read(docUser);
-			/*
-			for (uint16_t i = 0x7F; i < 0xFF; ++i) {
-				Part part(267 + (i++));
-				part.SetCreationDate(utils::get_unix_time() + i);
-				part.SetIsFlair(false);
-				part.SetMarketStatus(1);
-				part.SetCost(1000);
-				part.SetLevel(30);
-				part.SetRarity(PartRarity::Rare);
-				part.SetStatus(i);
-				part.SetUsage(1);
-
-				mParts.data().push_back(std::move(part));
-			}
-			*/
+			mParts.ForgetSold();
 		}
 
 		return true;

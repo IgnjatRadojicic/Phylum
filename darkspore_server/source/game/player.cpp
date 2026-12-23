@@ -3,11 +3,13 @@
 #include "player.h"
 #include "playerlevels.h"
 #include "crystalgrid.h"
+#include "equippeditems.h"
 
 #include "instance.h"
 #include "objectmanager.h"
 
 #include "sporenet/user.h"
+#include "sporenet/heropictures.h"
 
 #include "utils/functions.h"
 
@@ -97,14 +99,6 @@ namespace Game {
 		}
 
 		return 0;
-	}
-
-	std::tuple<float, float> Player::GetWeaponDamage(uint8_t creatureIndex) const {
-		const auto playerClass = GetCreatureClass(creatureIndex);
-		if (!playerClass) {
-			return { 0.f, 0.f };
-		}
-		return { playerClass->GetWeaponMinDamage(), playerClass->GetWeaponMaxDamage() };
 	}
 
 	uint32_t Player::GetAbilityRank(uint8_t creatureIndex, uint8_t abilityIndex) const {
@@ -263,9 +257,6 @@ namespace Game {
 		characterData.SetMana(characterObject->GetMana());
 		characterData.SetMaxMana(characterObject->GetMaxMana());
 
-		// TODO: update attributes
-		// characterData.mPartAttributes
-
 		SetUpdateBits(PlayerUpdateBits::CharacterBits << characterIndex);
 		return true;
 	}
@@ -286,6 +277,7 @@ namespace Game {
 			uint32_t creatureIndex = 0;
 			for (uint32_t creatureId : mSquad->GetCreatureIds()) {
 				Character character;
+				HeroGear gear;
 
 				const auto& creature = mUser->GetCreatureById(creatureId);
 				if (creature) {
@@ -294,6 +286,9 @@ namespace Game {
 					character.SetCreatureType(static_cast<uint32_t>(creature->GetType()));
 					character.SetGearScore(creature->GetGearScore());
 					character.SetGearScoreFlattened(creature->GetGearScoreFlattened());
+					if (const auto& heroClass = GetCreatureClass(static_cast<uint8_t>(creatureIndex))) {
+						gear = GetHeroGear(mUser->get_parts(), creatureId, *heroClass);
+					}
 				} else {
 					character.SetNoun(0);
 					character.SetVersion(0);
@@ -302,7 +297,7 @@ namespace Game {
 					character.SetGearScoreFlattened(0.f);
 				}
 
-				SetCharacter(std::move(character), creatureIndex);
+				SetCharacter(std::move(character), creatureIndex, gear);
 				creatureIndex++;
 			}
 		} else {
@@ -320,7 +315,7 @@ namespace Game {
 		return mCharacterData[index];
 	}
 
-	void Player::SetCharacter(Character&& character, uint32_t index) {
+	void Player::SetCharacter(Character&& character, uint32_t index, const HeroGear& gear) {
 		if (index >= mCharacterData.size()) {
 			return;
 		}
@@ -336,12 +331,18 @@ namespace Game {
 		}
 
 		if (characterObject) {
-			// characterRef.mAssetId = characterObject->GetId();
-			characterRef.mAssetId = characterObject->GetAssetId();
+			const auto heroId = mSquad ? mSquad->GetCreatureIds()[index] : 0;
+			characterRef.mAssetId = SporeNet::HeroPictures::LookOf(heroId, characterRef.GetVersion(), characterRef.mNounId);
+			characterObject->SetAssetId(characterRef.mAssetId);
 			characterRef.mAbilityPoints = 10;
 			characterRef.mAbilityRanks.fill(1);
 
-			// The object worked these out from its class.
+			characterObject->PutOn(gear, HeroGear::LimitScale(mUser->get_account().unlockStats));
+			for (uint8_t i = 0; i < gear.GetValues().size(); ++i) {
+				characterRef.mPartAttributes.SetValue(i, gear.GetValues()[i]);
+			}
+
+			// The object worked these out from its class and gear.
 			characterRef.SetMaxHealth(characterObject->GetMaxHealth());
 			characterRef.SetHealth(characterObject->GetHealth());
 			characterRef.SetMaxMana(characterObject->GetMaxMana());

@@ -1,0 +1,40 @@
+
+#ifndef _SPORENET_HEROPICTURES_HEADER
+#define _SPORENET_HEROPICTURES_HEADER
+
+// Include
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+// SporeNet
+namespace SporeNet {
+	// HeroPictures
+	// The pictures of edited heroes. As in Spore, a picture holds the hero itself: the client builds the hero from it.
+	// It asks for them by the hero's version; version 1 is the hero as made by EA and needs none (docs/items.md).
+	class HeroPictures {
+		public:
+			static constexpr uint32_t originalVersion = 1;
+
+			explicit HeroPictures(std::filesystem::path folder) : mFolder(std::move(folder)) {}
+
+			// Both or none.
+			bool Save(uint32_t heroId, uint32_t version, std::string_view large, std::string_view thumb) const;
+			bool Has(uint32_t heroId, uint32_t version) const;
+
+			// The file for a name the client asks for: in a level it uses the look's number instead of the hero's.
+			std::filesystem::path Find(std::string_view name) const;
+
+			// Tells one look of a hero from another. The client keeps looks by this number alone (Darkspin's formula;
+			// an original look has the number of its noun).
+			static uint64_t LookOf(uint32_t heroId, uint32_t version, uint32_t noun);
+
+			static std::string NameOf(uint32_t heroId, uint32_t version, std::string_view size);
+
+		private:
+			std::filesystem::path mFolder;
+	};
+}
+
+#endif

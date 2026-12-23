@@ -4,6 +4,7 @@
 #include "game/cashoutrules.h"
 #include "game/itemlevel.h"
 #include "game/itemroller.h"
+#include "sporenet/partprice.h"
 
 using Game::CashOutOdds;
 using Game::CashOutRules;
@@ -67,7 +68,7 @@ TEST_CASE("An item is a part of its level with improvements that fit it") {
 }
 
 TEST_CASE("Prices grow three percent a level, in tens") {
-	CHECK(ItemRoller::PriceOf(1) == 20);
-	CHECK(ItemRoller::PriceOf(11) == 30);
-	CHECK(ItemRoller::PriceOf(50) == 90);
+	CHECK(SporeNet::PriceOfLevel(1) == 20);
+	CHECK(SporeNet::PriceOfLevel(11) == 30);
+	CHECK(SporeNet::PriceOfLevel(50) == 90);
 }

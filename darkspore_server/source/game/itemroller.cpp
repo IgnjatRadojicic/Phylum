@@ -1,7 +1,9 @@
 
 // Include
 #include "itemroller.h"
+#include "itemvalues.h"
 
+#include "sporenet/partprice.h"
 #include "utils/functions.h"
 
 #include <pugixml.hpp>
@@ -62,6 +64,7 @@ namespace {
 				std::ranges::transform(type, type.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
 				piece.partTypes.push_back(std::move(type));
 			}
+			piece.values = Game::ReadItemValues(node);
 			pieces.push_back(std::move(piece));
 		}
 		if (pieces.empty()) {
@@ -106,6 +109,11 @@ namespace Game {
 		return tables;
 	}
 
+	const ItemPiece* ItemTables::Find(const std::vector<ItemPiece>& pieces, uint16_t id) {
+		const auto place = std::ranges::lower_bound(pieces, id, {}, &ItemPiece::id);
+		return place != pieces.end() && place->id == id ? &*place : nullptr;
+	}
+
 	ItemRoller::ItemRoller(const ItemTables& tables, Random random) : mTables(tables), mRandom(std::move(random)) {}
 
 	std::optional<RolledItem> ItemRoller::Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const {
@@ -124,7 +132,7 @@ namespace Game {
 		if (!part) {
 			return std::nullopt;
 		}
-		RolledItem item { .part = part->id, .level = level, .price = PriceOf(level), .rarity = rarity };
+		RolledItem item { .part = part->id, .level = level, .price = SporeNet::PriceOfLevel(level), .rarity = rarity };
 
 		const auto improves = [&](const ItemPiece& piece) { return piece.FitsLevel(level) && piece.Improves(*part); };
 		const auto* suffix = PickOne(mTables.suffixes, [&](const ItemPiece& piece) {
@@ -159,15 +167,6 @@ namespace Game {
 			}
 		}
 		return types.empty() ? weaponType : types[mRandom(types.size())];
-	}
-
-	uint32_t ItemRoller::PriceOf(uint32_t level) {
-		// itemCost_Multiplier, _LevelPower and _RoundingVal of LootPreferences.
-		constexpr float base = 20.f;
-		constexpr float growth = 1.03f;
-		constexpr uint32_t step = 10;
-		const auto price = static_cast<uint32_t>(base * std::pow(growth, static_cast<float>(level)));
-		return std::max((price + step / 2) / step * step, step);
 	}
 
 	const ItemPiece* ItemRoller::PickOne(const std::vector<ItemPiece>& pieces, const Pick& fits) const {

@@ -4,6 +4,7 @@
 
 #include "utils/functions.h"
 
+#include <algorithm>
 #include <map>
 
 // Part names
@@ -54,7 +55,8 @@ namespace SporeNet {
 		mCost = utils::xml_get_text_node<uint32_t>(node, "cost");
 		mEquippedToCreatureId = utils::xml_get_text_node<uint32_t>(node, "creature_id");
 		mLevel = utils::xml_get_text_node<uint16_t>(node, "level");
-		mMarketStatus = utils::xml_get_text_node<uint8_t>(node, "market_status");
+		mId = utils::xml_get_text_node<uint32_t>(node, "id");
+		mMarketStatus = utils::xml_get_text_node<MarketStatus>(node, "market_status");
 		mRarity = utils::xml_get_text_node<PartRarity>(node, "rarity");
 		mStatus = utils::xml_get_text_node<uint8_t>(node, "status");
 		mUsage = utils::xml_get_text_node<uint8_t>(node, "usage");
@@ -71,6 +73,7 @@ namespace SporeNet {
 	void Part::Write(pugi::xml_node& node) const {
 		auto part = node.append_child("part");
 
+		utils::xml_add_text_node(part, "id", mId);
 		utils::xml_add_text_node(part, "is_flair", mIsFlair);
 		utils::xml_add_text_node(part, "cost", mCost);
 		utils::xml_add_text_node(part, "creature_id", mEquippedToCreatureId);
@@ -87,13 +90,16 @@ namespace SporeNet {
 	}
 
 	void Part::WriteApi(pugi::xml_node& node, uint32_t index, bool offer) const {
+		// The client counts both of these from one (0x4acc60).
+		const auto rarity = static_cast<uint32_t>(mRarity) + 1;
+
 		auto part = node.append_child("part");
 		if (offer) {
 			utils::xml_add_text_node(part, "cost", mCost);
 			utils::xml_add_text_node(part, "level", mLevel);
 			utils::xml_add_text_node(part, "prefix_asset_id", mPrefixAssetHash);
 			utils::xml_add_text_node(part, "prefix_secondary_asset_id", mPrefixSecondaryAssetHash);
-			utils::xml_add_text_node(part, "rarity", mRarity);
+			utils::xml_add_text_node(part, "rarity", rarity);
 			utils::xml_add_text_node(part, "reference_id", index);
 			utils::xml_add_text_node(part, "rigblock_asset_id", mRigblockAssetHash);
 			utils::xml_add_text_node(part, "suffix_asset_id", mSuffixAssetHash);
@@ -101,13 +107,13 @@ namespace SporeNet {
 			utils::xml_add_text_node(part, "is_flair", mIsFlair);
 			utils::xml_add_text_node(part, "cost", mCost);
 			utils::xml_add_text_node(part, "creature_id", mEquippedToCreatureId);
-			utils::xml_add_text_node(part, "id", index);
+			utils::xml_add_text_node(part, "id", mId);
 			utils::xml_add_text_node(part, "level", mLevel);
-			utils::xml_add_text_node(part, "market_status", mMarketStatus);
+			utils::xml_add_text_node(part, "market_status", static_cast<uint32_t>(mMarketStatus) + 1);
 			utils::xml_add_text_node(part, "prefix_asset_id", mPrefixAssetHash);
 			utils::xml_add_text_node(part, "prefix_secondary_asset_id", mPrefixSecondaryAssetHash);
-			utils::xml_add_text_node(part, "rarity", mRarity);
-			utils::xml_add_text_node(part, "reference_id", index);
+			utils::xml_add_text_node(part, "rarity", rarity);
+			utils::xml_add_text_node(part, "reference_id", mId);
 			utils::xml_add_text_node(part, "rigblock_asset_id", mRigblockAssetHash);
 			utils::xml_add_text_node(part, "status", mStatus);
 			utils::xml_add_text_node(part, "suffix_asset_id", mSuffixAssetHash);
@@ -123,7 +129,7 @@ namespace SporeNet {
 
 		mCost = utils::json::GetUint(object, "cost");
 		mLevel = utils::json::GetUint16(object, "level");
-		mMarketStatus = utils::json::GetUint8(object, "market_status");
+		mMarketStatus = static_cast<MarketStatus>(utils::json::GetUint8(object, "market_status"));
 		mRarity = static_cast<SporeNet::PartRarity>(utils::json::GetUint8(object, "rarity"));
 		mUsage = utils::json::GetUint8(object, "usage");
 
@@ -148,7 +154,7 @@ namespace SporeNet {
 		rapidjson::Value object = utils::json::NewObject();
 		utils::json::Set(object, "cost", mCost, allocator);
 		utils::json::Set(object, "level", mLevel, allocator);
-		utils::json::Set(object, "market_status", mMarketStatus, allocator);
+		utils::json::Set(object, "market_status", static_cast<uint8_t>(mMarketStatus), allocator);
 		utils::json::Set(object, "rarity", static_cast<uint8_t>(mRarity), allocator);
 		utils::json::Set(object, "usage", mUsage, allocator);
 
@@ -268,7 +274,7 @@ namespace SporeNet {
 		mRarity = rarity;
 	}
 
-	void Part::SetMarketStatus(uint8_t marketStatus) {
+	void Part::SetMarketStatus(MarketStatus marketStatus) {
 		mMarketStatus = marketStatus;
 	}
 
@@ -285,26 +291,57 @@ namespace SporeNet {
 	}
 
 	// Parts
-	Part& Parts::GetPart(size_t index) {
-		return mItems[index];
-	}
-
-	const Part& Parts::GetPart(size_t index) const {
-		return mItems[index];
+	Part* Parts::Find(uint32_t id) {
+		const auto part = std::ranges::find(mItems, id, &Part::mId);
+		return part != mItems.end() ? &*part : nullptr;
 	}
 
 	void Parts::AddPart(Part part) {
-		mItems.push_back(part);
+		part.mId = ++mLastId;
+		mItems.push_back(std::move(part));
+	}
+
+	bool Parts::Equip(uint32_t creatureId, std::span<const uint32_t> ids) {
+		for (const auto id : ids) {
+			const auto* part = Find(id);
+			if (!part || part->mMarketStatus != MarketStatus::Owned || (part->mEquippedToCreatureId != 0 && part->mEquippedToCreatureId != creatureId)) {
+				return false;
+			}
+		}
+		for (auto& part : mItems) {
+			if (std::ranges::find(ids, part.mId) != ids.end()) {
+				part.mEquippedToCreatureId = creatureId;
+				part.mUsage = 1; // Used, and stays so when taken off
+			} else if (part.mEquippedToCreatureId == creatureId) {
+				part.mEquippedToCreatureId = 0;
+			}
+		}
+		return true;
+	}
+
+	void Parts::ForgetSold() {
+		std::erase_if(mItems, [](const Part& part) { return part.mMarketStatus == MarketStatus::Sold; });
 	}
 
 	void Parts::Read(const pugi::xml_node& node) {
-		for (const auto& part : node.child("parts")) {
-			mItems.emplace_back(part);
+		const auto& list = node.child("parts");
+		mLastId = list.attribute("last_id").as_uint();
+		for (const auto& entry : list) {
+			Part part(entry);
+			if (part.mId != 0) {
+				mLastId = std::max(mLastId, part.mId);
+				mItems.push_back(std::move(part));
+			} else {
+				// Saved before items had numbers, when 1 stood for owned.
+				part.mMarketStatus = MarketStatus::Owned;
+				AddPart(std::move(part));
+			}
 		}
 	}
 
 	void Parts::Write(pugi::xml_node& node) const {
 		if (auto parts = node.append_child("parts")) {
+			parts.append_attribute("last_id").set_value(mLastId);
 			for (const auto& part : mItems) {
 				part.Write(parts);
 			}

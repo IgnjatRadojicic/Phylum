@@ -6,6 +6,7 @@
 #include "effectlist.h"
 #include "noun.h"
 #include "attributes.h"
+#include "herogear.h"
 #include "attributestack.h"
 #include "aiopening.h"
 #include "threatlist.h"
@@ -517,6 +518,9 @@ namespace Game {
 			// A stat that grows with a primary stat (see StatShares) keeps its class base here,
 			// and is worked out again whenever that primary stat changes.
 			void SetStatShareBase(AttributeType derived, float classBase);
+
+			// Adds a hero's gear to what its class gives, with the class's limits times limitScale, and heals it.
+			void PutOn(const HeroGear& gear, float limitScale);
 
 			// A change made by a script. The handle takes it off again.
 			uint32_t AddAttributeChange(uint8_t idx, float value, AttributeOp op);

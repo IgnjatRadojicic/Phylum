@@ -5,6 +5,7 @@
 // Include
 #include "partrarity.h"
 #include <cstdint>
+#include <span>
 #include <string_view>
 #include <vector>
 #include <pugixml.hpp>
@@ -12,9 +13,12 @@
 
 // SporeNet
 namespace SporeNet {
-	// PartUsage
-	enum class PartUsage : uint8_t {
-
+	// MarketStatus
+	// As the client's shop reads it (0x435820).
+	enum class MarketStatus : uint8_t {
+		Owned = 0,
+		Offered = 1,
+		Sold = 2 // And still there to buy back
 	};
 
 	// Part
@@ -35,6 +39,21 @@ namespace SporeNet {
 
 			std::string_view GetName() const;
 
+			// Which of its player's items this is, 0 for none's.
+			uint32_t GetId() const { return mId; }
+
+			uint16_t GetRigblockId() const { return mRigblockAssetId; }
+			uint16_t GetPrefixId() const { return mPrefixAssetId; }
+			uint16_t GetPrefixSecondaryId() const { return mPrefixSecondaryAssetId; }
+			uint16_t GetSuffixId() const { return mSuffixAssetId; }
+
+			MarketStatus GetMarketStatus() const { return mMarketStatus; }
+			uint32_t GetEquippedToCreatureId() const { return mEquippedToCreatureId; }
+			bool IsFlair() const { return mIsFlair; }
+
+			// Whether it fills a place in the inventory.
+			bool TakesRoom() const { return !mIsFlair && mMarketStatus == MarketStatus::Owned && mEquippedToCreatureId == 0; }
+
 			uint64_t GetTimestamp() const;
 
 			uint32_t GetRigblockAssetHash() const;
@@ -53,7 +72,7 @@ namespace SporeNet {
 			void SetCost(uint32_t cost);
 			void SetLevel(uint16_t level);
 			void SetRarity(PartRarity rarity);
-			void SetMarketStatus(uint8_t marketStatus);
+			void SetMarketStatus(MarketStatus marketStatus);
 			void SetStatus(uint8_t status);
 			void SetUsage(uint8_t usage);
 			void SetIsFlair(bool flair);
@@ -66,6 +85,7 @@ namespace SporeNet {
 			uint32_t mPrefixSecondaryAssetHash = 0;
 			uint32_t mSuffixAssetHash = 0;
 			uint32_t mCost = 0;
+			uint32_t mId = 0;
 			uint32_t mEquippedToCreatureId = 0;
 
 			uint16_t mRigblockAssetId = 0;
@@ -75,7 +95,7 @@ namespace SporeNet {
 			uint16_t mLevel = 0;
 
 			PartRarity mRarity = PartRarity::Basic;
-			uint8_t mMarketStatus = 0;
+			MarketStatus mMarketStatus = MarketStatus::Owned;
 			uint8_t mStatus = 0;
 			uint8_t mUsage = 0;
 
@@ -98,10 +118,17 @@ namespace SporeNet {
 			size_t size() const { return mItems.size(); }
 			bool empty() const { return mItems.empty(); }
 
-			Part& GetPart(size_t index);
-			const Part& GetPart(size_t index) const;
+			// Null if there is no item with the number.
+			Part* Find(uint32_t id);
 
+			// Gives the item the next free number.
 			void AddPart(Part part);
+
+			// Takes everything off a hero and puts these on. Changes nothing if one is not the player's to put on.
+			bool Equip(uint32_t creatureId, std::span<const uint32_t> ids);
+
+			// What the player sold is gone for good.
+			void ForgetSold();
 
 			void Read(const pugi::xml_node& node);
 			void Write(pugi::xml_node& node) const;
@@ -109,6 +136,7 @@ namespace SporeNet {
 
 		private:
 			std::vector<Part> mItems;
+			uint32_t mLastId = 0; // Never given twice, or the client would take one item for another
 	};
 }
 

@@ -448,7 +448,7 @@ namespace SporeNet {
 		}
 	}
 
-	void Creature::Update(float gearScore, float itemPoints, const std::string& parts, const std::string& stats, const std::string& abilityStats) {
+	void Creature::Update(float gearScore, float itemPoints, const std::string& stats, const std::string& abilityStats) {
 		mGearScore = gearScore;
 		mItemPoints = itemPoints;
 
@@ -520,6 +520,11 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 
 	const std::string& Creature::GetThumbImageURL() const {
 		return mPngThumbUrl;
+	}
+
+	void Creature::SetImageURLs(std::string large, std::string thumb) {
+		mPngLargeUrl = std::move(large);
+		mPngThumbUrl = std::move(thumb);
 	}
 
 	float Creature::GetGearScore() const {
