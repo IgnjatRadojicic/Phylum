@@ -611,6 +611,8 @@ namespace Game {
 			bool CheckCritical(const AttributesPtr& attackerAttributes) const;
 			// Rating per percent of dodge, resist and critical chance at this level.
 			float GetRatingPerPercent() const;
+			// What this level does to the damage and healing it deals: 1 for heroes.
+			float GetDifficultyDamageMultiplier() const;
 			void DistributeDamageAmongSquad(float damage);
 
 			int32_t CanUseAbility(

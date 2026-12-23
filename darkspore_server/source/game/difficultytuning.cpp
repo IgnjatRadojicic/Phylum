@@ -9,15 +9,33 @@
 
 // Game
 namespace Game {
-	DifficultyTuning::DifficultyTuning(std::vector<float> ratingConversions) : mRatingConversions(std::move(ratingConversions)) {}
+	namespace {
+		// Each value sits one level deeper: <entry><entry>10.0</entry></entry>
+		std::vector<float> ReadTable(const pugi::xml_node& node) {
+			std::vector<float> values;
+			for (const auto& entry : node.children("entry")) {
+				values.push_back(entry.child("entry").text().as_float());
+			}
+			return values;
+		}
+
+		float ValueAt(const std::vector<float>& table, uint32_t difficulty, float missing) {
+			if (table.empty()) {
+				return missing;
+			}
+			const size_t index = difficulty > 0 ? difficulty - 1 : 0;
+			return table[std::min(index, table.size() - 1)];
+		}
+	}
+
+	DifficultyTuning::DifficultyTuning(Tables tables) : mTables(std::move(tables)) {}
 
 	DifficultyTuning DifficultyTuning::FromXml(const pugi::xml_node& root) {
-		// Each value sits one level deeper: <entry><entry>10.0</entry></entry>
-		std::vector<float> ratingConversions;
-		for (const auto& entry : root.child("RatingConversion").children("entry")) {
-			ratingConversions.push_back(entry.child("entry").text().as_float());
-		}
-		return DifficultyTuning(std::move(ratingConversions));
+		return DifficultyTuning({
+			.ratingConversion = ReadTable(root.child("RatingConversion")),
+			.health = ReadTable(root.child("HealthPercentIncrease")),
+			.damage = ReadTable(root.child("DamagePercentIncrease"))
+		});
 	}
 
 	const DifficultyTuning& DifficultyTuning::Game() {
@@ -35,12 +53,14 @@ namespace Game {
 	}
 
 	float DifficultyTuning::GetRatingConversion(uint32_t difficulty) const {
-		if (mRatingConversions.empty()) {
-			return 0.f;
-		}
+		return ValueAt(mTables.ratingConversion, difficulty, 0.f);
+	}
 
-		const size_t last = mRatingConversions.size() - 1;
-		const size_t index = std::min<size_t>(difficulty > 0 ? difficulty - 1 : 0, last);
-		return mRatingConversions[index];
+	float DifficultyTuning::GetHealthMultiplier(uint32_t difficulty) const {
+		return ValueAt(mTables.health, difficulty, 1.f);
+	}
+
+	float DifficultyTuning::GetDamageMultiplier(uint32_t difficulty) const {
+		return ValueAt(mTables.damage, difficulty, 1.f);
 	}
 }

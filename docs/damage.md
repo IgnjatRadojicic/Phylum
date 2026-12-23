@@ -52,6 +52,7 @@ uses the same steps (`AttackerDamage`):
    `EnergyDamageBuff` (energy source), `AoEDamage` (`IsAoE`), and `DoTDamageDoneIncrease` (`IsDoT`)
    or else `DirectAttackDamagePercent`. For `IsPhysicalDamage` it adds `PhysicalDamageDoneIncrease`,
    plus `PhysicalDamageDoneByAbilityIncrease` when the hit is not basic. Energy works the same way.
+   Then, for anything but a hero, × the level's `DamagePercentIncrease` (see Difficulty).
 4. **Direct attack.** + `DirectAttackDamage`, except for `IsDoT` and `IsHoT` (`0x9e4ef0`).
 5. **AutoCrit.** × (`CriticalDamageIncrease` + `CriticalDamageBonus`, MagicNumbers `+0x30`). The
    tooltip only shows the AutoCrit case; the random critical roll is step 4 above.
@@ -62,6 +63,16 @@ in mode 3). It is left out, because the modes are not identified.
 
 Bit 2 of the descriptors is `IsBasic`. Darkspin reads it as Resonance, and replaces step 3's
 defense start value, so its numbers differ there and in the ignored amount (it uses −1).
+
+## Difficulty
+
+`DifficultyTuning` has one value for each level, 1 at 1-1:
+
+- **Health** of anything but a hero × `HealthPercentIncrease`, 0.6 at 1-1 and 1.28 at 2-1 (`0x9e2d20`, `0x9e2430`).
+- **Healing** by anything but a hero × `DamagePercentIncrease`, 1 at 1-1 and 1.39 at 2-1 (`0x9e5d10`, `0x9e5a20`).
+  That their damage uses it too is implied by its name. The damage roll did not ship.
+
+Left out: more health with more players, and star mode (× 1.2 health and × 1.05 damage per star).
 
 ## Approximate
 

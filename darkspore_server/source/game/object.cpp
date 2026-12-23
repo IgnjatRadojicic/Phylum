@@ -917,6 +917,8 @@ namespace Game {
 			if (attributes) {
 				auto health = attributes->GetBaseAttribute(ClassAttribute::Health);
 				if (health > 0) {
+					health *= DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
+
 					// Zero leaves mobs as they are. Otherwise they survive being tested on in the real game.
 					if (const auto testHealth = Config::GetU32(ConfigKey::CONFIG_TEST_MOB_HEALTH); testHealth > 0 && mNoun->IsCreature()) {
 						health = static_cast<decltype(health)>(testHealth);
@@ -1890,6 +1892,9 @@ namespace Game {
 
 		const auto flags = static_cast<uint32_t>(descriptors);
 		scale *= AttackerDamage::Multiplier(bonuses, flags, type, source);
+		if (attacker) {
+			scale *= attacker->GetDifficultyDamageMultiplier();
+		}
 		const float direct = AttackerDamage::DirectAttack(bonuses, flags);
 		const auto scaled = [&](float amount) {
 			return std::max(0.f, amount * scale + direct);
@@ -1904,6 +1909,13 @@ namespace Game {
 			case HitOutcome::Immune: return CombatEventFlags::Immune;
 			default: return result.critical ? CombatEventFlags::Critical : CombatEventFlags::None;
 		}
+	}
+
+	float Object::GetDifficultyDamageMultiplier() const {
+		if (GetPlayerIndex() != 0xFF) {
+			return 1.f;
+		}
+		return DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex());
 	}
 
 	float Object::GetRatingPerPercent() const {
@@ -1932,6 +1944,7 @@ namespace Game {
 			if (attackerAttributes) {
 				const auto& attackerOwner = attackerAttributes->GetOwnerObject();
 				if (attackerOwner) {
+					value *= attackerOwner->GetDifficultyDamageMultiplier();
 					attackerPlayerIndex = attackerOwner->GetPlayerIndex();
 					if (attackerPlayerIndex != 0xFF) {
 						healCoefficient *= attackerOwner->GetPrimaryAttributeValue() - MagicNumbers::Game().primaryAttributeIgnoreAmount;

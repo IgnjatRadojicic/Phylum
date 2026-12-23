@@ -17,8 +17,15 @@ namespace Game {
 	// is the level number, counted the way the chain counts levels: 1 is 1-1, 5 is 2-1.
 	class DifficultyTuning {
 		public:
+			// One value for each difficulty, from 1 on. Outside a table the nearest end counts.
+			struct Tables {
+				std::vector<float> ratingConversion;
+				std::vector<float> health;
+				std::vector<float> damage;
+			};
+
 			DifficultyTuning() = default;
-			explicit DifficultyTuning(std::vector<float> ratingConversions);
+			explicit DifficultyTuning(Tables tables);
 
 			// Reads the <difficultytuning> root of the game's file.
 			static DifficultyTuning FromXml(const pugi::xml_node& root);
@@ -26,12 +33,16 @@ namespace Game {
 			// data/serverdata/difficultytuning, read on first use.
 			static const DifficultyTuning& Game();
 
-			// Rating points that make one percent (nTuning.DefenseRatingPerPercent). Outside the
-			// table it gives the nearest end, and 0 when the table is empty.
+			// Rating points that make one percent (nTuning.DefenseRatingPerPercent), 0 without a table.
 			float GetRatingConversion(uint32_t difficulty) const;
 
+			// What the health and the damage or healing of anything but a hero are multiplied by.
+			// 1 without a table.
+			float GetHealthMultiplier(uint32_t difficulty) const;
+			float GetDamageMultiplier(uint32_t difficulty) const;
+
 		private:
-			std::vector<float> mRatingConversions;
+			Tables mTables;
 	};
 }
 
