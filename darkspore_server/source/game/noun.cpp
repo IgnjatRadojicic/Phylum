@@ -586,6 +586,18 @@ namespace Game {
 		return mPassiveIdle;
 	}
 
+	const std::string& AIDefinition::GetPreAggroIdle() const {
+		return mPreAggroIdle;
+	}
+
+	const std::string& AIDefinition::GetSecondaryPreAggroIdle() const {
+		return mSecondaryPreAggroIdle;
+	}
+
+	float AIDefinition::GetSecondaryStartChance() const {
+		return mUseSecondaryStart;
+	}
+
 	uint32_t AIDefinition::GetPassiveAbility() const {
 		return mPassiveAbility;
 	}

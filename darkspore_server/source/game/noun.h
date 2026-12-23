@@ -448,6 +448,12 @@ namespace Game {
 			const std::string& GetCombatIdle() const;
 			const std::string& GetPassiveIdle() const;
 
+			// What it idles with until it first notices someone, and how likely (0 to 1) it is to take
+			// the secondary start: that idle and the secondary first-aggro ability.
+			const std::string& GetPreAggroIdle() const;
+			const std::string& GetSecondaryPreAggroIdle() const;
+			float GetSecondaryStartChance() const;
+
 			bool FaceTarget() const;
 			bool AlwaysRun() const;
 			bool RandomizeCooldowns() const;

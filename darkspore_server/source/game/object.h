@@ -7,6 +7,7 @@
 #include "noun.h"
 #include "attributes.h"
 #include "attributestack.h"
+#include "aiopening.h"
 #include "behaviorrunner.h"
 #include "cooldowntable.h"
 #include "hitroll.h"
@@ -251,6 +252,11 @@ namespace Game {
 			// condition is a script, and a cast that fails before it pays its cooldown would
 			// otherwise go again on the next update.
 			void Think();
+
+			// A mob that has not noticed anyone yet idles, and opens on the first hostile it finds.
+			// Returns whether that is all it does for now. A hero's summon has no such start here.
+			bool Open(const AIDefinition& definition);
+
 			const Phase* CurrentPhase(const AIDefinition& definition) const;
 			// A turret has no locomotion to turn it, so it turns itself to its target.
 			void TurnToward(const ObjectPtr& target);
@@ -282,6 +288,7 @@ namespace Game {
 
 			uint8_t mGambit = 0;
 
+			std::optional<AIOpening> mOpening;
 			bool mFirstAggro = false;
 	};
 

@@ -252,6 +252,7 @@ namespace Game {
 
 			// Trace lines for tools/ingame/probe.py: an object's footprint after its SPAWN line, and the
 			// range and server gap (edge to edge) of a targeted cast as it is decided.
+			void TraceNotice(const ObjectPtr& object, const ObjectPtr& target, uint32_t abilityId) const;
 			void TraceFootprint(const ObjectPtr& object) const;
 			void TraceReach(const ObjectPtr& caster, const ObjectPtr& target, uint32_t abilityId, float range) const;
 

@@ -369,6 +369,10 @@ namespace Game {
 			return;
 		}
 
+		if (Open(*definition)) {
+			return;
+		}
+
 		const auto* phase = CurrentPhase(*definition);
 		if (!phase) {
 			RunIdle(*definition);
@@ -416,6 +420,35 @@ namespace Game {
 			game.TraceReach(mObject.shared_from_this(), cast->target, cast->ability->GetId(), runner.Range(*cast));
 		}
 		Cast(cast->ability, cast->target, cast->position);
+	}
+
+	bool AI::Open(const AIDefinition& definition) {
+		if (IsHeroSummon(mObject)) {
+			return false;
+		}
+		if (!mOpening) {
+			mOpening.emplace(
+				AIOpening::Start { definition.GetPreAggroIdle(), definition.GetFirstAggroAbility() },
+				AIOpening::Start { definition.GetSecondaryPreAggroIdle(), definition.GetSecondaryFirstAggroAbility() },
+				definition.GetSecondaryStartChance(), utils::random::get(0.f, 1.f));
+		}
+
+		if (mOpening->HasNoticed()) {
+			// The opening ability still runs: no attack cuts it short.
+			return mObject.GetLuaThread() != nullptr;
+		}
+
+		const auto target = GetBestTarget();
+		if (!target) {
+			const auto& idle = mOpening->Idle();
+			mBehavior.Run(idle.empty() ? definition.GetPassiveIdle() : idle);
+			return true;
+		}
+
+		mBehavior.Exit();
+		const auto ability = mOpening->Notice();
+		mObject.GetGame().TraceNotice(mObject.shared_from_this(), target, ability);
+		return ability != 0 && Cast(ability, target, target->GetPosition());
 	}
 
 	void AI::Pursue(const GambitCast& cast, float distance) {

@@ -897,6 +897,12 @@ namespace Game {
 		}
 	}
 
+	void Instance::TraceNotice(const ObjectPtr& object, const ObjectPtr& target, uint32_t abilityId) const {
+		if (mLua && object && target) {
+			mLua->Trace(std::format("NOTICE object={} target={} ability={}", object->GetId(), target->GetId(), abilityId));
+		}
+	}
+
 	void Instance::TraceFootprint(const ObjectPtr& object) const {
 		if (mLua && object) {
 			mLua->Trace(std::format("FOOTPRINT object={} radius={:.2f}", object->GetId(), object->GetFootprintRadius()));
