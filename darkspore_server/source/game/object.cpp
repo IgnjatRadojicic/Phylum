@@ -709,7 +709,7 @@ namespace Game {
 		// A walk to a point beside the target, not a follow: the client walks a follow straight at the
 		// target, and the turn before the bite (sent at the server's spot) then walked the pet back to
 		// the side spot and broke the bite.
-		const float angle = ApproachSide(mObject.GetId(), mPursuitAttempt);
+		const float angle = ApproachSide(mObject.GetId(), mPursuitAttempt, distance);
 		const glm::vec3 side = glm::angleAxis(angle, glm::vec3(0.f, 0.f, 1.f)) * glm::normalize(away);
 
 		// The idle's exit stops the agent, so it goes before the walk, not after. That stop is not
