@@ -1075,7 +1075,8 @@ namespace LuaFunction {
 			const auto& objectManager = game.GetObjectManager();
 
 			auto object = LuaGetObject(objectManager, objectValue);
-			if (object) {
+			// An attack begun before a swap still names the hero that left.
+			if (object && !object->IsInSquadReserve()) {
 				auto attacker = LuaGetObject(objectManager, attackerValue);
 
 				Game::AttributesPtr attributes;
@@ -2706,6 +2707,8 @@ namespace Game {
 
 		object["IsVisible"] = &Object::IsVisible;
 		object["SetVisible"] = &Object::SetVisible;
+		object["SetHasCollision"] = &Object::SetHasCollision;
+		object["SetNavCollision"] = &Object::SetNavCollision;
 		object["GetModifiedMovementSpeed"] = &Object::GetModifiedMovementSpeed;
 		object["GetCurrentSpeed"] = &Object::GetCurrentSpeed;
 		object["GetBodyRadius"] = &Object::GetBodyRadius;

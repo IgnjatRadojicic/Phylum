@@ -1912,6 +1912,14 @@ namespace Game {
 		GetGame().UpdateObstacle(*this);
 	}
 
+	void Object::SetNavCollision(bool collides) {
+		if (!HasLocomotionData()) {
+			return;
+		}
+		mDisableRepulsion = !collides;
+		mDataBits.set(ObjectDataBits::DisableRepulsion);
+	}
+
 	bool Object::IsVisible() const {
 		return mVisible;
 	}
@@ -1919,6 +1927,14 @@ namespace Game {
 	void Object::SetVisible(bool visible) {
 		mVisible = visible;
 		mDataBits.set(ObjectDataBits::Visible);
+	}
+
+	void Object::SetInSquadReserve(bool reserve) {
+		mInSquadReserve = reserve;
+		SetVisible(!reserve);
+		// Hidden is not enough: the client keeps the body of whatever has collision (0x9bc9d0), and
+		// enemies stood still behind a hero nobody could see.
+		SetHasCollision(!reserve);
 	}
 
 	bool Object::IsDirty() const {
@@ -2379,6 +2395,10 @@ namespace Game {
 			mCombatantData->mCorpseState = CorpseState::Alive;
 			mCombatantData->mIsFadingAway = false;
 		}
+
+		// Death took its collision, and with that the client removes the body it walks with (0x9bc9d0).
+		// Without one a hero answers every click with a walk to 0, 0, 0. One in reserve gets it on its return.
+		SetHasCollision(!IsInSquadReserve());
 
 		// Passives usually end on death, so it starts again.
 		GetGame().StartPassive(shared_from_this());

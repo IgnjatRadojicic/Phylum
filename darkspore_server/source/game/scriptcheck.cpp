@@ -108,6 +108,8 @@ namespace Game {
 				function object:ClearCooldown() end
 				function object:ScaleCooldown() end
 				function object:IsPlayerControlled() return team == 1 end
+				function object:SetHasCollision() end
+				function object:SetNavCollision() end
 				function object:SetAnimationState() calls.animation = calls.animation + 1 end
 				function object:TakeDamage()
 					calls.damage = calls.damage + 1

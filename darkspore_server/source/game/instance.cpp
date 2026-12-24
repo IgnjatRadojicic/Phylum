@@ -481,7 +481,8 @@ namespace Game {
 
 		const auto& noun = object->GetNoun();
 		if (noun) {
-			if (noun->IsCreature() || noun->GetType() == NounType::DestructibleOrnament) {
+			// What else is destroyed says so in its own death script (nPhysics.RemovePhysicsForObject).
+			if (noun->IsCreature()) {
 				object->SetHasCollision(false);
 			}
 
@@ -663,8 +664,7 @@ namespace Game {
 			// Only the deployed hero is in the world; the others wait hidden until a swap brings them
 			// in (Darkspin does the same). Shown, they stood at the spawn with name labels and could
 			// be clicked as a cast's target.
-			const bool deployed = i == player->GetCurrentDeckIndex();
-			characterObject->SetVisible(deployed);
+			characterObject->SetInSquadReserve(i != player->GetCurrentDeckIndex());
 
 			characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
 
@@ -1233,7 +1233,7 @@ namespace Game {
 	void Instance::WeaponAttack(const ObjectPtr& attacker, uint32_t targetId, uint32_t abilityId, const std::tuple<float, float>& damageRange) {
 		// For abilities with no script: apply weapon damage directly.
 		const auto target = mObjectManager->Get(targetId);
-		if (!attacker || !target || target == attacker || target->IsMarkedForDeletion() || !target->HasCombatantData() || target->GetHealth() <= 0) {
+		if (!attacker || !target || target == attacker || target->IsMarkedForDeletion() || target->IsInSquadReserve() || !target->HasCombatantData() || target->GetHealth() <= 0) {
 			return;
 		}
 
@@ -1322,9 +1322,7 @@ namespace Game {
 			if (incoming) {
 				incoming->SetPosition(outgoing->GetPosition());
 				incoming->SetOrientation(outgoing->GetOrientation());
-				outgoing->SetVisible(false);
 				outgoing->SetInSquadReserve(true);
-				incoming->SetVisible(true);
 				incoming->SetInSquadReserve(false);
 				// Who fought the one now fights the other.
 				for (const auto& object : mObjectManager->GetActiveObjects()) {

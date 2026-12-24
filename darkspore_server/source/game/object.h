@@ -606,13 +606,17 @@ namespace Game {
 
 			bool HasCollision() const;
 			void SetHasCollision(bool collision);
+			// Whether creatures that walk keep off each other here (0xa03cc0). A charge does not.
+			void SetNavCollision(bool collides);
 
 			bool IsVisible() const;
 			void SetVisible(bool visible);
 
-			// A squad hero that is not deployed: hidden, and out of the world for searches.
+			// A squad hero that is not deployed. The original deletes the object and keeps the hero's
+			// health and power (0x9be400). Here it stays, but hidden, without a body, and out of reach for
+			// searches, damage and modifiers.
 			bool IsInSquadReserve() const { return mInSquadReserve; }
-			void SetInSquadReserve(bool reserve) { mInSquadReserve = reserve; }
+			void SetInSquadReserve(bool reserve);
 
 			bool IsDirty() const;
 			void SetDirty(bool dirty);

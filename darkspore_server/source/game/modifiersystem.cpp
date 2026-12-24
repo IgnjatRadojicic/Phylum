@@ -49,9 +49,10 @@ namespace Game {
 	uint32_t ModifierSystem::Request(const ModifierSpec& spec, const ModifierDurationRules& rules, float seconds, uint32_t agent, uint32_t initiator, sol::table context) {
 		using Action = ModifierDecision::Action;
 
-		// A deactivate script can ask for a modifier on an agent that is on its way out.
+		// A deactivate script can ask for a modifier on an agent that is on its way out, and a cast can
+		// land on a hero that was swapped out meanwhile.
 		const auto object = mGame.GetObjectManager().Get(agent);
-		if (!object || object->IsMarkedForDeletion()) {
+		if (!object || object->IsMarkedForDeletion() || object->IsInSquadReserve()) {
 			return 0;
 		}
 

@@ -103,6 +103,8 @@ namespace Game {
 			void UnlockSecondHero();
 			// Whether the squad has a hero there, and the player may play it already.
 			bool IsHeroOpen(uint32_t index) const;
+			// Open and not fallen, as the client asks before a swap (0x9c2b30).
+			bool CanBringIn(uint32_t index) const;
 			void UnlockOverdrive();
 			void UnlockEverything();
 

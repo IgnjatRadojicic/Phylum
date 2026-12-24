@@ -85,6 +85,20 @@ namespace {
 			end)
 		end
 
+		-- As an ability of this rank whose script passes no rank on.
+		function ModifierCheckRequestFromRank(agent, guid, rank)
+			nThread.Create(agent, function()
+				CastContext.Set({ instanceId = 0, rank = rank })
+				nModifier.RequestModifier(agent, agent, guid)
+			end)
+		end
+
+		function ModifierCheckHit(agent)
+			nThread.Create(agent, function()
+				nGameObject.TakeDamage(nil, agent, { 10, 10 })
+			end)
+		end
+
 		-- Not in a thread, where coroutine.running gives nil.
 		function ModifierCheckPropertyRequestOnMain(agent)
 			nModifier.RequestModifier(agent, agent, nUtil.SPID("ModifierCheckProperty"), nil, 1, 8)
@@ -551,6 +565,8 @@ namespace {
 				CheckCancelledCastUndoesItsChanges("ModifierCheckCancelledWithChild", "cancelled-cast-with-child-undoes-its-changes");
 				CheckJumpLandsWhereItAimed();
 				CheckLineFindsMobOnIt();
+				CheckRequestTakesTheAskersRank();
+				CheckHeroInReserveIsOutOfReach();
 
 				sol::protected_function forget = mState["ModifierCheckForgetHelper"];
 				forget();
@@ -1559,6 +1575,46 @@ namespace {
 				Report("aura-slows-enemy-inside", id != 0 && inside && !agentSlowed && !outside && volumesAfter == volumesBefore,
 					"id=" + std::to_string(id) + " inside=" + std::to_string(inside) + " agent=" + std::to_string(agentSlowed) +
 					" outside=" + std::to_string(outside) + " volumes=" + std::to_string(volumesBefore) + "->" + std::to_string(volumesAfter));
+			}
+
+			// The exploding robot's stun: 0, 1 and 2 seconds for ranks 1 to 3, and only ranks 2 and 3 give it.
+			// Taken as rank 1 it had no duration and held a hero until the player swapped.
+			void CheckRequestTakesTheAskersRank() {
+				const auto stun = utils::hash_id("CitadelMinionSuicideStun");
+				auto agent = Spawn();
+				sol::protected_function request = mState["ModifierCheckRequestFromRank"];
+				request(agent->GetId(), stun, 2);
+				Wait(200);
+				const bool landed = Manager().HasAny(agent->GetId(), stun);
+				Wait(1200);
+				const bool ended = !Manager().HasAny(agent->GetId(), stun);
+				Report("request-takes-the-askers-rank", landed && ended, std::format("landed={} ended={}", landed, ended));
+				agent->MarkForDeletion();
+			}
+
+			// An enemy's attack that began before a swap hit, and poisoned, the hero that had left.
+			void CheckHeroInReserveIsOutOfReach() {
+				const auto stun = utils::hash_id("CitadelMinionSuicideStun");
+				auto hero = Spawn();
+				sol::protected_function request = mState["ModifierCheckRequestFromRank"];
+				sol::protected_function hit = mState["ModifierCheckHit"];
+
+				hero->SetAttributeValue(Game::AttributeType::PhysicalDefense, 0.f); // Could dodge it
+
+				hero->SetInSquadReserve(true);
+				const float before = hero->GetHealth();
+				hit(hero->GetId());
+				request(hero->GetId(), stun, 2);
+				Wait(200);
+				const bool isOutOfReach = hero->GetHealth() == before && !Manager().HasAny(hero->GetId(), stun);
+
+				hero->SetInSquadReserve(false);
+				hit(hero->GetId());
+				request(hero->GetId(), stun, 2);
+				Wait(200);
+				const bool isBack = hero->GetHealth() < before && Manager().HasAny(hero->GetId(), stun);
+				Report("hero-in-reserve-is-out-of-reach", isOutOfReach && isBack, std::format("outOfReach={} back={}", isOutOfReach, isBack));
+				hero->MarkForDeletion();
 			}
 
 			// A script's jump, as charges and knockbacks make them: the object rises on the way and

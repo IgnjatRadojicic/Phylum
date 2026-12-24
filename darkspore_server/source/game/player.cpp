@@ -378,6 +378,10 @@ namespace Game {
 		return index < mLocks.GetOpenHeroes() && GetCharacterObject(index);
 	}
 
+	bool Player::CanBringIn(uint32_t index) const {
+		return IsHeroOpen(index) && !GetCharacterObject(index)->IsDead();
+	}
+
 	void Player::TellAbilityRanks() {
 		for (uint8_t hero = 0; hero < mCharacterData.size(); ++hero) {
 			auto& ranks = mCharacterData[hero].mAbilityRanks;

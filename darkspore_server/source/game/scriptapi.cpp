@@ -2115,8 +2115,11 @@ namespace {
 			return Game.GetRecentDamage(id, tonumber(cap) or 0, tonumber(seconds) or 0)
 		end
 
-		-- The server knows no obstacles yet, so there is nothing to walk through.
 		function nGameObject.SetNavCollision(id, collides)
+			local object = get(id)
+			if object then
+				object:SetNavCollision(collides == true)
+			end
 		end
 
 		-- The server has no physics bodies either. Creatures have no moving body in the client too,
@@ -2149,9 +2152,19 @@ namespace {
 			end
 			return Locomotion.IsInLineOfSight(object, get(target), 0, 0, 0)
 		end
+		-- Whether an object is in the way (0xa00280, 0xa002a0). The death scripts take it off, and give it
+		-- back to one that is revived; a wreck whose script does not stays solid.
+		local function setInTheWay(id, isInTheWay)
+			local object = get(id)
+			if object then
+				object:SetHasCollision(isInTheWay)
+			end
+		end
 		function nPhysics.AddPhysicsForObject(id)
+			setInTheWay(id, true)
 		end
 		function nPhysics.RemovePhysicsForObject(id)
+			setInTheWay(id, false)
 		end
 		function nPhysics.SetObjectAsCollidable(id, collidable)
 		end

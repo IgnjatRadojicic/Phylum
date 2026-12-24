@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <functional>
 #include <memory>
@@ -54,6 +55,13 @@ namespace {
 			end)
 		end
 
+		function FlightCheckMiss(agent, projectile, x, y, speed, range, ended)
+			nThread.Create(projectile, function()
+				nThread.WaitForProjectile(agent, projectile, { mDirection = { x, y, 0 }, mSpeed = speed, mRange = range })
+				ended[#ended + 1] = projectile
+			end)
+		end
+
 		-- As Andromeda's repulsion wave does to an enemy's shot, and SRS-42's rockets.
 		function FlightCheckTurn(projectile, team, speed)
 			nGameObject.SetLinearVelocity(projectile, -speed, 0, 0)
@@ -79,6 +87,8 @@ namespace {
 		// A shot passes a mob that wins a roll against Incorporeal, or has Intangible (0xa2f7f0).
 		float incorporeal = 0;
 		float intangible = 0;
+		// A squad hero that is not deployed.
+		bool isInReserve = false;
 	};
 
 	// What happens to a shot in flight, a quarter of a second after it starts.
@@ -93,6 +103,8 @@ namespace {
 		// Indexes into mobs, in the order they should be hit.
 		std::vector<size_t> expected;
 		Fate fate = Fate::Flies;
+		// Where the shooter stands; mobs are not relative to it.
+		glm::vec2 from {};
 	};
 
 	std::vector<Shot> GetShots() {
@@ -108,8 +120,11 @@ namespace {
 			{ "ally-is-not-hit", false, 20, 30, { { stack, shooterTeam } }, {} },
 			{ "intangible-mob-is-passed", false, 20, 30, { { { 7, 0 }, enemyTeam, 0, 1 }, { { 14, 0 } } }, { 1 } },
 			{ "incorporeal-mob-is-passed", false, 20, 30, { { { 7, 0 }, enemyTeam, 1, 0 }, { { 14, 0 } } }, { 1 } },
+			{ "hero-in-reserve-is-passed", false, 20, 30, { { { 7, 0 }, enemyTeam, 0, 0, true }, { { 14, 0 } } }, { 1 } },
 			{ "turned-shot-hits-its-own-side", false, 20, 30, { { { 14, 0 } }, { { 2, 0 }, shooterTeam } }, { 1 }, Fate::IsTurned },
-			{ "downed-shot-hits-nobody", false, 20, 30, { { { 14, 0 } } }, {}, Fate::IsShotDown }
+			{ "downed-shot-hits-nobody", false, 20, 30, { { { 14, 0 } } }, {}, Fate::IsShotDown },
+			// 1-2 and 2-3 have ground this far out, where nothing used to be found.
+			{ "mob-far-out-is-hit", false, 20, 30, { { { -3990, 0 } } }, { 0 }, Fate::Flies, { -4000, 0 } }
 		};
 	}
 
@@ -156,6 +171,38 @@ namespace {
 		const bool good = waiting == threadCount && leftOver == 0;
 		report << "FLIGHT threads-released-from-objects " << (good ? "good" : "wrong")
 			<< " waiting=" << waiting << " leftOver=" << leftOver << "\n";
+	}
+
+	// Far from the middle of the map and in odd directions the distance flown is a rounding off the range. Up to half of
+	// such misses used to hang at the end of their flight.
+	void CheckMissesEnd(Game::Instance& game, Game::Lua& lua, uint32_t shooterNoun, uint32_t projectileNoun, std::ostream& report) {
+		constexpr size_t shotCount = 64;
+		constexpr float speed = 12;
+		constexpr float range = 15;
+		constexpr int ticksNeeded = static_cast<int>(range / speed / tickSeconds) + 5;
+
+		auto& objects = game.GetObjectManager();
+		sol::state_view state(lua.GetState());
+		sol::protected_function fire = state["FlightCheckMiss"];
+		sol::table ended = state.create_table();
+
+		const auto shooter = objects.Create(shooterNoun);
+		shooter->SetPosition(glm::vec3(-1260.7f, 491.8f, 37.2f));
+		shooter->SetTeam(shooterTeam);
+		for (size_t index = 0; index < shotCount; ++index) {
+			const auto projectile = objects.Create(projectileNoun);
+			projectile->SetPosition(shooter->GetPosition());
+			projectile->SetTeam(shooterTeam);
+			projectile->SetOwnerObject(shooter);
+			const auto angle = static_cast<float>(index) * 0.1f;
+			fire(shooter->GetId(), projectile->GetId(), std::cos(angle), std::sin(angle), speed, range, ended);
+		}
+		for (int ticks = 0; ticks < ticksNeeded; ++ticks) {
+			objects.Update(tickSeconds);
+			lua.Update();
+		}
+		report << "FLIGHT every-miss-ends " << (ended.size() == shotCount ? "good" : "wrong")
+			<< " ended=" << ended.size() << " of=" << shotCount << "\n";
 	}
 
 	// The client flies a shot itself, so this order is what makes it visible and moving.
@@ -289,8 +336,8 @@ namespace Game {
 				return object;
 			};
 
-			auto shooter = spawn(mobNoun, { 0, 0 }, shooterTeam);
-			auto projectile = spawn(projectileNoun, { 0, 0 }, shooterTeam);
+			auto shooter = spawn(mobNoun, shot.from, shooterTeam);
+			auto projectile = spawn(projectileNoun, shot.from, shooterTeam);
 			if (!shooter || !projectile || !projectile->HasLocomotionData()) {
 				report << "FLIGHT " << shot.name << " wrong could not create objects\n";
 				continue;
@@ -304,6 +351,7 @@ namespace Game {
 				if (object) {
 					object->SetAttributeValue(Game::AttributeType::Incorporeal, mob.incorporeal);
 					object->SetAttributeValue(Game::AttributeType::Intangible, mob.intangible);
+					object->SetInSquadReserve(mob.isInReserve);
 				}
 				mobIds.push_back(object ? object->GetId() : 0);
 			}
@@ -355,6 +403,7 @@ namespace Game {
 			report << "\n";
 		}
 
+		CheckMissesEnd(game, lua, mobNoun, projectileNoun, report);
 		CheckThreadsAreReleased(game, lua, mobNoun, report);
 
 		// The observer outlives this check, so it shares the list instead of borrowing it.

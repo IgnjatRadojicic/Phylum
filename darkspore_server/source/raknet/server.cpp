@@ -762,7 +762,7 @@ namespace RakNet {
 				Read<uint32_t>(mInStream, command.value);
 
 				// The client asks for no swap it knows is too early, and says so itself.
-				if (!player->CanSwap(mGame.GetTime()) || !player->IsHeroOpen(command.value)) {
+				if (!player->CanSwap(mGame.GetTime()) || !player->CanBringIn(command.value)) {
 					break;
 				}
 				RejectPendingBasicAttack(client);
