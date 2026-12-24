@@ -13,7 +13,7 @@ public sealed class Level : AssetCatalog
             Field("footstepEffect", DataType.Key, 0x54),
             NStruct("levelConfig", "LevelConfig", 0x58), 
             NStruct("firstTimeConfig", "LevelConfig", 0x5c),
-            Field("planetConfig", DataType.Key, 0x60),
+            Field("planetConfig", DataType.Asset, 0x60),
             Field("levelObjectives", DataType.Asset, 0x64),
             Field("name", DataType.UInt32, 0x68),
             Field("briefDescription", DataType.UInt32, 0x6c),

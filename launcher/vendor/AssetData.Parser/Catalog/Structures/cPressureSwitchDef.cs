@@ -4,7 +4,7 @@ public sealed class cPressureSwitchDef : AssetCatalog
 {
     protected override void Build()
     {
-        Struct("cPressureSwitchDef", 24,
+        Struct("cPressureSwitchDef", 40,
             NStruct("graphicsState_unpressed", "cNewGfxState", 0),
             NStruct("graphicsState_pressing", "cNewGfxState", 4),
             NStruct("graphicsState_pressed", "cNewGfxState", 8),

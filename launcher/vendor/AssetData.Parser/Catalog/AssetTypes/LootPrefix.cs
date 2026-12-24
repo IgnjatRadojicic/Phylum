@@ -4,7 +4,7 @@ public sealed class LootPrefix : AssetCatalog
 {
     protected override void Build()
     {
-        Struct("LootPrefix", 0x234,
+        Struct("LootPrefix", 0x230,
             Field("prefixId", DataType.UInt32, 0x0),
             ArrayStruct("partTypes", "LootData", 0x4),
             ArrayStruct("classTypes", "LootData", 0xc),

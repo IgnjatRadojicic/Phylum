@@ -8,6 +8,7 @@ public sealed class cLabsMarker : AssetCatalog
             Field("markerName", DataType.CharPtr, 0x0),
             Field("markerId", DataType.UInt32, 0x4),
             Field("nounDef", DataType.Asset, 0x8),
+            UInt64("assetOverrideId", 0x10),
             Field("pos", DataType.Vector3, 0x1c),
             Field("rotDegrees", DataType.Vector3, 0x28),
             Field("scale", DataType.Float, 0x34),

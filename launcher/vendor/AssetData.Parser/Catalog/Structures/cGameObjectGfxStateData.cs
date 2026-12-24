@@ -7,9 +7,9 @@ public sealed class cGameObjectGfxStateData : AssetCatalog
         Struct("cGameObjectGfxStateData", 56,
             Field("name", DataType.Key, 12),
             Field("model", DataType.Key, 28),
-            Field("prefab", DataType.Key, 48),
+            Field("prefab", DataType.Asset, 48),
             Field("animation", DataType.Key, 44),
-            Field("animationLoops", DataType.Key, 52)
+            Field("animationLoops", DataType.Bool, 52)
         );
     }
 }

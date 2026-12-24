@@ -17,12 +17,11 @@ public sealed class cThumbnailCaptureParameters : AssetCatalog
             Vector3("cameraRotation_1", 0x28),
             Vector3("cameraRotation_2", 0x34),
             Field("mouseCameraDataValid", DataType.Bool, 0x40),
-            Field("mouseCameraOffset", DataType.Float, 0x44),
-            Vector3("mouseCameraSubjectPosition", 0x48),
-            Field("mouseCameraTheta", DataType.Float, 0x54),
-            Field("mouseCameraPhi", DataType.Float, 0x58),
-            Field("mouseCameraRoll", DataType.Float, 0x5C),
-            // 0x60 (float ~0.098) and 0x64 (0) unidentified — confirm names vs Ghidra ground truth
+            Vector3("mouseCameraOffset", 0x44),
+            Vector3("mouseCameraSubjectPosition", 0x50),
+            Field("mouseCameraTheta", DataType.Float, 0x5C),
+            Field("mouseCameraPhi", DataType.Float, 0x60),
+            Field("mouseCameraRoll", DataType.Float, 0x64),
             Field("poseAnimID", DataType.UInt32, 0x68)
         );
     }

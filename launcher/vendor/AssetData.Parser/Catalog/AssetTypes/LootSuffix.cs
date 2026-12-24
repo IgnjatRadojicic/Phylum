@@ -4,7 +4,7 @@ public sealed class LootSuffix : AssetCatalog
 {
     protected override void Build()
     {
-        Struct("LootSuffix", 0x248,
+        Struct("LootSuffix", 0x244,
             Field("suffixId", DataType.UInt32, 0x0),
             Field("suffixName", DataType.Key, 0x10),
             Field("minLevel", DataType.Int, 0x14),
@@ -14,8 +14,8 @@ public sealed class LootSuffix : AssetCatalog
             ArrayStruct("scienceTypes", "LootData", 0x2c),
             Field("isUnique", DataType.Bool, 0x34),
             Field("isBasic", DataType.Bool, 0x35),
-            ArrayStruct("modifierGranted", "LootData", 0x208),
-            ArrayStruct("abilityImproved", "LootData", 0x210),
+            ArrayStruct("modifierGranted", "LootData", 0x204),
+            ArrayStruct("abilityImproved", "LootData", 0x20c),
             Field("strength", DataType.Float, 0x38),
             Field("dexterity", DataType.Float, 0x3c),
             Field("mind", DataType.Float, 0x40),

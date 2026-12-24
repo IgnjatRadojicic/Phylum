@@ -253,7 +253,7 @@ public sealed class AssetParser
                 WireHash.Bool => new BoolValue
                 {
                     Name = field.Name,
-                    Value = ReadUInt32(offset) != 0,
+                    Value = ReadUInt8(offset) != 0,  // Phylum: one byte, as flags lie side by side
                     BinaryOffset = offset
                 },
                 WireHash.Int or WireHash.Int32 => new NumberValue
@@ -704,7 +704,7 @@ public sealed class AssetParser
         WireHash.Bool => new BoolValue
         {
             Name = name,
-            Value = ReadUInt32(offset) != 0,
+            Value = ReadUInt8(offset) != 0,  // Phylum: one byte, as flags lie side by side
             BinaryOffset = offset
         },
         WireHash.Int or WireHash.Int32 => new NumberValue

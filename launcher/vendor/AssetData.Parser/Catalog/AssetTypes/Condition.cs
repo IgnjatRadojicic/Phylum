@@ -4,7 +4,7 @@ public sealed class Condition : AssetCatalog
 {
     protected override void Build()
     {
-        Struct("Condition", 16,
+        Struct("Condition", 36,
             Field("condition", DataType.Key, 0xc),
             IStruct("conditionProps", "cAssetPropertyList", 0x10),
             Field("activateOnce", DataType.Bool, 0x18),

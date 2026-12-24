@@ -6,11 +6,12 @@ public sealed class PlayerClass : AssetCatalog
     {
         Struct("PlayerClass", 0x100,
             Field("testingOnly", DataType.Bool, 0x0),
+            UInt32("creatureType", 0x4),
             Field("speciesName", DataType.CharPtr, 0x10),
             Field("nameLocaleKey", DataType.Key, 0x20),
             Field("shortNameLocaleKey", DataType.Key, 0x30),
             Field("localeTableID", DataType.Key, 0x40),
-            Field("homeworld", DataType.Bool, 0x44),
+            UInt32("homeworld", 0x44),
             Field("creatureClass", DataType.Enum, 0x48),
             Field("primaryAttribute", DataType.Enum, 0x4c),
             Field("unlockLevel", DataType.Int, 0x50),
