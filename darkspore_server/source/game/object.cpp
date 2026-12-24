@@ -879,6 +879,7 @@ namespace Game {
 		}
 
 		mAssetId = mNoun->GetAssetId();
+		mLifetimeLeft = mNoun->GetLifetime();
 		mTeam = mNoun->GetTeam();
 		mMovementType = mNoun->GetMovementType();
 
@@ -1070,6 +1071,14 @@ namespace Game {
 	}
 
 	void Object::OnTick(float deltaTime) {
+		if (mLifetimeLeft > 0) {
+			mLifetimeLeft -= deltaTime;
+			if (mLifetimeLeft <= 0) {
+				MarkForDeletion();
+				return;
+			}
+		}
+
 		if (mLocomotionData) {
 			mLocomotionData->Update(deltaTime);
 		}
@@ -1362,7 +1371,9 @@ namespace Game {
 				auto min = bBox.GetMin();
 				auto max = bBox.GetMax();
 
-				result = glm::length(glm::min(glm::abs(min), glm::abs(max)));
+				// The longer half each way, as a box need not lie in the middle (0x9d70e0).
+				const auto half = glm::max(glm::abs(min), glm::abs(max));
+				result = glm::length(glm::vec2(half));
 			} else {
 				result = glm::sqrt(glm::dot(extent.x, extent.x) * 2) * 0.5f;
 			}

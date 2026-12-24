@@ -779,6 +779,7 @@ namespace Game {
 
 			float mScale = 1;
 			float mMarkerScale = 1;
+			float mLifetimeLeft = 0; // 0 for an object that stays
 
 			uint8_t mTeam = 0;
 			uint8_t mPlayerIndex = 0xFF;

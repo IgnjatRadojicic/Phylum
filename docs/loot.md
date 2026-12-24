@@ -40,7 +40,7 @@ up to 130, then 1 %. It is taken by touch.
 They drop from 1-4 on. The one in footage of 1-3 is a gift of the level's script, and as good as one of 1-4: level 14.
 
 `CrystalTuning` gives the weights: 100 for a common one, 20 rare, 4 epic. `PickUpCrystal` puts one into the first open
-slot of the grid; with none open it stays on the ground.
+slot of the grid; with none open it stays on the ground, until its two minutes (`lifetime` in its data) are over.
 
 - **Slots:** three are free and six are bought with DNA. They open in the order of the client's 0xa17a70, not row by row.
 - **Effect:** each crystal is a modifier on the hero in the field, with the crystal's level as its rank. For each full

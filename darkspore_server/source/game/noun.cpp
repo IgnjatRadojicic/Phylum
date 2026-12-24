@@ -811,6 +811,7 @@ namespace Game {
 			mPresetExtents = utils::xml_get_text_node<PresetExtents>(node, "presetExtents");
 			mMovementType = utils::xml_get_text_node<MovementType>(node, "locomotionType");
 			mGraphicsScale = node.child("graphicsScale").text().as_float(1.f);
+			mLifetime = node.child("lifetime").text().as_float();
 
 			if (auto bboxNode = node.child("cSPBoundingBox")) {
 				mBoundingBox = BoundingBox(
@@ -846,7 +847,8 @@ namespace Game {
 			if (const auto interactable = node.child("SharedComponentData").child("interactable")) {
 				mInteraction = Interaction {
 					.ability = utils::hash_id(utils::xml_get_text_node(interactable, "interactableAbility")),
-					.usesAllowed = utils::xml_get_text_node<int32_t>(interactable, "numUsesAllowed")
+					.usesAllowed = utils::xml_get_text_node<int32_t>(interactable, "numUsesAllowed"),
+					.challengeValue = utils::xml_get_text_node<int32_t>(interactable, "challengeValue")
 				};
 			}
 
@@ -1007,6 +1009,10 @@ namespace Game {
 
 	float Noun::GetGraphicsScale() const {
 		return mGraphicsScale;
+	}
+
+	float Noun::GetLifetime() const {
+		return mLifetime;
 	}
 
 	bool Noun::HasLocomotion() const {

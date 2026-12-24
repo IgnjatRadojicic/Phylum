@@ -14,10 +14,14 @@ namespace {
 
 namespace Game {
 	int32_t DropSource::WorthOf(const Instance& game, const Object& source) {
+		const auto& noun = source.GetNoun();
 		if (const auto interactable = InteractableOf(game, source)) {
+			// A marker that says 0 leaves it to the kind of object (0x9d8be4): half the levels' obelisks do.
+			if (interactable->GetChallengeValue() == 0 && noun && noun->GetInteraction()) {
+				return noun->GetInteraction()->challengeValue;
+			}
 			return interactable->GetChallengeValue();
 		}
-		const auto& noun = source.GetNoun();
 		const auto data = noun ? noun->GetNonPlayerClassData() : nullptr;
 		return data ? data->GetChallengeValue() : 0;
 	}

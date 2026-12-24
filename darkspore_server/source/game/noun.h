@@ -662,6 +662,7 @@ namespace Game {
 			struct Interaction {
 				uint32_t ability = 0;
 				int32_t usesAllowed = 0;
+				int32_t challengeValue = 0;
 			};
 			const std::optional<Interaction>& GetInteraction() const { return mInteraction; }
 			// What a crystal does for a hero (crystalDef), 0 for anything else.
@@ -695,6 +696,8 @@ namespace Game {
 			PresetExtents GetPresetExtents() const;
 			MovementType GetMovementType() const;
 			float GetGraphicsScale() const;
+			// Seconds it lies in the world before it is gone, 0 for good: dropped orbs 30, crystals 120.
+			float GetLifetime() const;
 
 			bool HasLocomotion() const;
 			// Has health and can be fought: creatures and breakables.
@@ -732,6 +735,7 @@ namespace Game {
 			PresetExtents mPresetExtents = PresetExtents::None;
 			MovementType mMovementType = MovementType::Default;
 			float mGraphicsScale = 1.f;
+			float mLifetime = 0.f;
 
 			bool mHasLocomotion = false;
 			bool mHasCombatant = false;
