@@ -41,6 +41,13 @@ namespace Game {
 		}
 	}
 
+	std::shared_ptr<SporeNet::User> NewPlayer::Register(const std::string& name, const std::string& username, const std::string& password) {
+		const auto user = SporeNet::Get().GetUserManager().SignUp(name, username, password);
+		SetUp(*user);
+		user->Save();
+		return user;
+	}
+
 	void NewPlayer::GiveStart(SporeNet::User& user) {
 		auto& account = user.get_account();
 		account.newPlayerProgress = 0;

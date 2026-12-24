@@ -9,8 +9,11 @@
 #include "http/server.h"
 #include "qos/server.h"
 #include "game/api.h"
+#include "launcherpipe.h"
 
 #include <filesystem>
+#include <optional>
+#include <string>
 
 // Application
 class Application {
@@ -37,6 +40,9 @@ class Application {
 
 		boost::asio::io_context& get_io_service();
 
+		// SERVER_HOST as a number, the same for every port.
+		const std::string& GetHostAddress() const;
+
 		Scheduler& GetScheduler() const;
 
 		SporeNet::Instance& GetSporeNet() const;
@@ -52,10 +58,15 @@ class Application {
 		QoS::Server* get_qos_server() const;
 
 	private:
+		void ObeyLauncher();
+
+	private:
 		static Application* sApplication;
 
 		boost::asio::io_context mIoService;
 		boost::asio::signal_set mSignals;
+		std::optional<LauncherPipe> mLauncher;
+		std::string mHostAddress;
 
 		std::unique_ptr<Scheduler> mScheduler;
 

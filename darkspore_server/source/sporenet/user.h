@@ -10,6 +10,7 @@
 #include "part.h"
 #include "squad.h"
 #include "room.h"
+#include "signintickets.h"
 
 #include "game/instance.h"
 
@@ -19,6 +20,7 @@
 #include <cstdint>
 #include <string>
 #include <map>
+#include <optional>
 #include <span>
 #include <pugixml.hpp>
 
@@ -188,6 +190,12 @@ namespace SporeNet {
 			UserPtr SignUp(const std::string& name, const std::string& username, const std::string& password);
 			std::tuple<UserPtr, bool, bool> Login(const std::string& username, const std::string& password);
 
+			// Signs in without a password, for who has shown a ticket. Null without a save that can be read.
+			UserPtr Open(const std::string& username);
+
+			void AddTicket(const SignInTicket& ticket);
+			std::optional<std::string> UseTicket(const std::string& username, const std::string& code);
+
 			std::vector<UserPtr> GetUsers() const;
 
 			UserPtr GetUserById(int64_t id) const;
@@ -196,10 +204,12 @@ namespace SporeNet {
 
 		private:
 			void RemoveUser(const std::string& username);
+			static UserPtr Read(const std::string& username);
 
 		private:
 			mutable std::recursive_mutex mMutex;
 			std::map<std::string, UserPtr> sUsersByEmail;
+			SignInTickets mTickets;
 
 			friend class User;
 	};

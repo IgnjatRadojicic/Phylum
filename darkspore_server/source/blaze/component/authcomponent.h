@@ -34,6 +34,8 @@ namespace Blaze {
 			static void GetAuthToken(Request& request);
 
 			// Login
+			// By a ticket of the launcher or a password. Null if neither is right.
+			static SporeNet::UserPtr SignIn(const std::string& username, const std::string& password);
 			static void Login(Request& request);
 			static void SilentLogin(Request& request);
 			static void ExpressLogin(Request& request);

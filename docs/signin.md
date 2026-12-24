@@ -1,0 +1,36 @@
+# Signing in
+
+`UserManager` knows who is signed in, `AuthComponent::SignIn` lets them in. The game sends an account name (`MAIL`) and a
+password (`PASS`), and there are two ways in:
+
+- **A password.** The one in the account's save. An empty one is refused, also when the save has none.
+- **A ticket.** The launcher makes it and has our DLL type it into the password field. An account without a password can
+  only be opened this way.
+
+## The launcher's pipe
+
+With `--launcher` the server reads its standard input (`LauncherPipe`, `ParseLauncherOrder`). Without it, never. Lines
+are UTF-8 without a BOM and end in `\n` or `\r\n`. A line that is not exactly in one of these forms is dropped, and the log
+does not repeat it.
+
+    ticket <account> <ticket> <seconds> <player name>
+    stop
+
+- **ticket:** 32 lowercase hex characters, good for 1 to 600 seconds and one sign-in (`SignInTickets`). An account has one
+  at most: a new one replaces it. A wrong try does not use it up. It is only ever in memory. The player's name is the rest of
+  the line. If the account has no save yet, the sign-in makes one with that name, as the registration does. A save that
+  cannot be read is refused, not replaced.
+- **stop:** ends the missions, saves everyone signed in, and ends the program. SIGTERM and Ctrl+C do the same.
+
+If the pipe closes without `stop`, the server carries on, so that a running game is not cut off.
+
+After a lost connection the game signs in again, and needs a new ticket.
+
+## Where the server listens
+
+Every port is opened on `SERVER_HOST` only, `127.0.0.1` unless `config.xml` says otherwise. RakNet, which runs the levels,
+knows IPv4 addresses only.
+
+## Not tried
+
+The pipe on Windows. The server takes it before it opens its console, which may put another input in its place.

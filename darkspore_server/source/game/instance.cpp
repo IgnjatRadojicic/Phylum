@@ -72,7 +72,7 @@ namespace Game {
 			CreateWorld();
 		}
 
-		mServer->start(mData.hostNetwork.exip.port);
+		mServer->start(Application::GetApp().GetHostAddress(), mData.hostNetwork.exip.port);
 		mGameStartTime = utils::get_milliseconds();
 		return true;
 	}

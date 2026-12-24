@@ -7,6 +7,8 @@
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 
+#include "game/newplayer.h"
+
 #include "blaze/client.h"
 #include "blaze/functions.h"
 #include "utils/functions.h"
@@ -551,6 +553,28 @@ namespace Blaze {
 		UserSessionComponent::NotifyUserUpdated(request, user, SessionState::Authenticated);
 	}
 
+	SporeNet::UserPtr AuthComponent::SignIn(const std::string& username, const std::string& password) {
+		auto& users = SporeNet::Get().GetUserManager();
+		const auto player = users.UseTicket(username, password);
+		if (!player) {
+			const auto [user, success, alreadyLoggedIn] = users.Login(username, password);
+			return success || alreadyLoggedIn ? user : nullptr;
+		}
+
+		if (auto user = users.Open(username)) {
+			return user;
+		}
+		try {
+			// The launcher's player plays for the first time.
+			Game::NewPlayer::Register(*player, username, "");
+		} catch (const std::runtime_error& error) {
+			// Not made over a save that cannot be read.
+			std::cout << "No new account: " << error.what() << std::endl;
+			return nullptr;
+		}
+		return users.Open(username);
+	}
+
 	void AuthComponent::Login(Request& request) {
 		uint64_t dvid = request["DVID"].GetUint64(); // device id?
 
@@ -560,9 +584,9 @@ namespace Blaze {
 		std::string token = request["TOKN"].GetString();
 		LoginTokenType tokenType = static_cast<LoginTokenType>(request["TYPE"].GetUint());
 
-		const auto& [user, success, alreadyLoggedIn] = SporeNet::Get().GetUserManager().Login(username, password);
-		if (!success && !alreadyLoggedIn) {
-			std::cout << "User '" << username << "' not found." << std::endl;
+		const auto user = SignIn(username, password);
+		if (!user) {
+			std::cout << "Sign-in of '" << username << "' refused." << std::endl;
 
 			request.reply(ErrorCode::AUTH_ERR_INVALID_USER);
 			return;
@@ -626,9 +650,9 @@ namespace Blaze {
 		std::string password = request["PASS"].GetString();
 		std::string personaName = request["PNAM"].GetString();
 
-		const auto [user, success, alreadyLoggedIn] = SporeNet::Get().GetUserManager().Login(username, password);
-		if (!success && !alreadyLoggedIn) {
-			std::cout << "User '" << username << "' not found." << std::endl;
+		const auto user = SignIn(username, password);
+		if (!user) {
+			std::cout << "Sign-in of '" << username << "' refused." << std::endl;
 
 			request.reply(ErrorCode::AUTH_ERR_INVALID_USER);
 			return;

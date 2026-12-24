@@ -1,11 +1,13 @@
 
 // Include
 #include "main.h"
+#include "launcherorder.h"
 #include "crashreport.h"
 #include "scheduler.h"
 #include "version.h"
 
 #include "sporenet/instance.h"
+#include "sporenet/user.h"
 
 #include "http/uri.h"
 
@@ -55,6 +57,7 @@ Application::Application() : mIoService(), mSignals(mIoService, SIGINT, SIGTERM)
 
 Application& Application::InitApp(int argc, char* argv[]) {
 	if (!sApplication) {
+		std::optional<LauncherPipe> launcher;
         for (int i = 1; i < argc; i++) {
             if (strcmp(argv[i], "--timestamps") == 0 ||
                 strcmp(argv[i], "-ts") == 0) {
@@ -78,6 +81,8 @@ Application& Application::InitApp(int argc, char* argv[]) {
             } else if (strcmp(argv[i], "--darkspore-path") == 0) {
                 i++;
                 darksporeInstallPath = std::string(argv[i]);
+            } else if (strcmp(argv[i], "--launcher") == 0) {
+                launcher.emplace();
             } else if (strcmp(argv[i], "--help") == 0 ||
                        strcmp(argv[i], "-h") == 0) {
                 std::cout << "Usage: " << argv[0] << " [options]\n";
@@ -85,12 +90,14 @@ Application& Application::InitApp(int argc, char* argv[]) {
                 std::cout << "  --timestamps, -ts    Timestamp log\n";
                 std::cout << "  --version, -v        Display server version\n";
                 std::cout << "  --check-scripts [part]  Check every ability script (flight, modifiers, abilities or threat; default the first three) and exit\n";
+                std::cout << "  --launcher           Take tickets and the order to stop from standard input (docs/signin.md)\n";
                 std::cout << "  --help, -h           Shows this help\n";
                 exit(0);
             }
         }
         
         sApplication = new Application;
+        sApplication->mLauncher = launcher;
 #ifdef _WIN32
 		/*
 		SetConsoleCtrlHandler([](DWORD) -> BOOL {
@@ -162,6 +169,7 @@ bool Application::OnInit() {
 	const auto http_qos_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_HTTP_QOS_PORT);
 
 	const auto ip = utils::net::resolve_ip(host, http_port);
+	mHostAddress = ip.to_string();
 
 	// A port that is already taken throws here; usually another recap_server is still running.
 	try {
@@ -193,6 +201,10 @@ bool Application::OnInit() {
 	//
 	mGameAPI->setup();
 
+	if (mLauncher) {
+		ObeyLauncher();
+	}
+
 	// Preparing the data folder
 	std::thread t([this]() {
 		if (!darksporeInstallPath.empty())
@@ -219,6 +231,13 @@ int Application::OnExit() {
 	}
 	Game::GameManager::RemoveAllGames();
 
+	// What was earned in a level that was still running is saved at its end or at the sign-out, and neither comes now.
+	if (mSporeNet) {
+		for (const auto& user : mSporeNet->GetUserManager().GetUsers()) {
+			user->Save();
+		}
+	}
+
 	mGameAPI.reset();
 	mRedirectorServer.reset();
 	mBlazeServer.reset();
@@ -229,6 +248,26 @@ int Application::OnExit() {
 
 	Game::GlobalLua::Instance().Shutdown();
 	return 0;
+}
+
+void Application::ObeyLauncher() {
+	// Carried out between the network's own work, not on the thread that reads.
+	mLauncher->Listen([this](std::string line) {
+		boost::asio::post(mIoService, [this, line = std::move(line)] {
+			const auto order = ParseLauncherOrder(line);
+			if (!order) {
+				std::cout << "The launcher sent a line that was not understood." << std::endl;
+			} else if (const auto* ticket = std::get_if<SporeNet::SignInTicket>(&*order)) {
+				mSporeNet->GetUserManager().AddTicket(*ticket);
+			} else {
+				mIoService.stop();
+			}
+		});
+	});
+}
+
+const std::string& Application::GetHostAddress() const {
+	return mHostAddress;
 }
 
 void Application::Run() {

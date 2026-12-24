@@ -153,8 +153,8 @@ namespace RakNet {
 		stop();
 	}
 
-	void Server::start(uint16_t port) {
-		mThread = std::thread([this, port] {
+	void Server::start(const std::string& address, uint16_t port) {
+		mThread = std::thread([this, address, port] {
 			CrashReport::GuardThread();
 			// Here and not in the generator, so the script checks roll the same every time.
 			utils::random::seed(std::random_device{}());
@@ -169,8 +169,16 @@ namespace RakNet {
 			// when RakNet answers that it takes no connections yet.
 			mSelf->SetMaximumIncomingConnections(4);
 
-			auto socketDescriptor = SocketDescriptor(port, nullptr);
+			// RakNet knows IPv4 only, and copies the address into a field of fixed size without looking at its length.
+			SocketDescriptor socketDescriptor(port, nullptr);
+			if (address.size() >= std::size(socketDescriptor.hostAddress)) {
+				std::cout << "Could not open the level's port: no IPv4 address." << std::endl;
+				return;
+			}
+			std::ranges::copy(address, socketDescriptor.hostAddress);
+			socketDescriptor.hostAddress[address.size()] = '\0';
 			if (!mSelf->Startup(4, 10, &socketDescriptor, 1)) {
+				std::cout << "Could not open the level's port on " << address << "." << std::endl;
 				return;
 			}
 

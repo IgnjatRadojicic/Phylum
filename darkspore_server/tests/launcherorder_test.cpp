@@ -1,0 +1,42 @@
+// Include
+#include <doctest/doctest.h>
+
+#include "launcherorder.h"
+
+#include <ostream>
+#include <string>
+#include <vector>
+
+namespace {
+	const std::string code = "0123456789abcdef0123456789abcdef";
+}
+
+TEST_CASE("The launcher sends a ticket") {
+	for (const std::string end : { "", "\r" }) {
+		const auto order = ParseLauncherOrder("ticket me-1@phylum.local " + code + " 300 Lunar Raptor" + end);
+		REQUIRE(order);
+		const auto* ticket = std::get_if<SporeNet::SignInTicket>(&*order);
+		REQUIRE(ticket);
+		CHECK(ticket->account == "me-1@phylum.local");
+		CHECK(ticket->code == code);
+		CHECK(ticket->lifetime == std::chrono::seconds(300));
+		CHECK(ticket->player == "Lunar Raptor");
+	}
+}
+
+TEST_CASE("The launcher asks the server to stop") {
+	const auto order = ParseLauncherOrder("stop");
+	REQUIRE(order);
+	CHECK(std::holds_alternative<StopOrder>(*order));
+}
+
+TEST_CASE("A line in any other form is no order") {
+	for (const auto& line : std::vector<std::string> { "", "ticket", "stop now", "Stop",
+		"ticket me " + code, "ticket me " + code + " 300", "ticket me " + code + " 300 ", "ticket  me " + code + " 300 Me",
+		"ticket ../me " + code + " 300 Me", "ticket me " + code + "0 300 Me", "ticket me ABCDEF6789abcdef0123456789abcdef 300 Me",
+		"ticket me " + code + " 0 Me", "ticket me " + code + " 601 Me", "ticket me " + code + " -5 Me",
+		"ticket me " + code + " 3x Me", "ticket me " + code + " 300 M\te" }) {
+		CAPTURE(line);
+		CHECK_FALSE(ParseLauncherOrder(line));
+	}
+}

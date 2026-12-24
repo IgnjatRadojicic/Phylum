@@ -155,6 +155,8 @@ add_executable(recap_tests
     tests/heropictures_test.cpp
     tests/accountname_test.cpp
     tests/authtoken_test.cpp
+    tests/signintickets_test.cpp
+    tests/launcherorder_test.cpp
     tests/messagebuffer_test.cpp
     tests/scheduler_test.cpp
     tests/shipupgrades_test.cpp
@@ -224,6 +226,8 @@ add_executable(recap_tests
     source/sporenet/heropictures.cpp
     source/sporenet/accountname.cpp
     source/sporenet/authtoken.cpp
+    source/sporenet/signintickets.cpp
+    source/launcherorder.cpp
     source/blaze/messagebuffer.cpp
     source/blaze/tdf.cpp
     source/databuffer.cpp

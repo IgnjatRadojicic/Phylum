@@ -794,10 +794,12 @@ namespace Game {
 		auto avatar = request.uri.parameter("avatar");
 
 		try {
-			const auto& user = SporeNet::Get().GetUserManager().SignUp(name, mail, pass);
-		
+			if (pass.empty()) {
+				throw std::runtime_error("Please choose a password");
+			}
+
+			const auto user = NewPlayer::Register(name, mail, pass);
 			user->get_account().avatarId = std::min<uint32_t>(utils::to_number<uint32_t>(avatar), 16);
-			NewPlayer::SetUp(*user);
 			user->Save();
 
 			rapidjson::Document document = utils::json::NewDocumentObject();

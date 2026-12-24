@@ -299,7 +299,8 @@ namespace SporeNet {
 			return false;
 		}
 
-		if (auto docUser = document.child("user")) {
+		const auto docUser = document.child("user");
+		if (docUser) {
 			mName = utils::xml_get_text_node(docUser, "name");
 			mPassword = utils::xml_get_text_node(docUser, "password"); // Hash this later?
 
@@ -319,7 +320,7 @@ namespace SporeNet {
 			mParts.ForgetSold();
 		}
 
-		return true;
+		return static_cast<bool>(docUser);
 	}
 
 	bool User::Save() {
@@ -487,28 +488,44 @@ namespace SporeNet {
 	}
 	std::tuple<UserPtr, bool, bool> UserManager::Login(const std::string& username, const std::string& password) {
 		const std::scoped_lock lock(mMutex);
-		UserPtr user;
 
-		bool success = false;
-		bool alreadyLoggedIn = false;
+		// Still signed in after a client that ended without signing out. That is no reason to skip the password.
+		const bool wasSignedIn = GetUserByEmail(username) != nullptr;
 
-		auto it = sUsersByEmail.find(username);
-		if (it != sUsersByEmail.end()) {
-			// Still signed in after a client that ended without signing out. That is no reason to skip the password.
-			user = it->second;
-			alreadyLoggedIn = user->get_password() == password;
-		} else {
-			user = std::make_shared<User>(username);
-			if (IsAccountName(username) && user->Load() && user->get_password() == password) {
-				success = true;
-			}
-		}
-
-		if (success) {
+		auto user = wasSignedIn ? GetUserByEmail(username) : Read(username);
+		// An account without a password is the launcher's: only a ticket opens it.
+		const bool matches = user && !password.empty() && user->get_password() == password;
+		if (matches && !wasSignedIn) {
 			sUsersByEmail.emplace(username, user);
 		}
+		return std::make_tuple(user, matches && !wasSignedIn, matches && wasSignedIn);
+	}
 
-		return std::make_tuple(user, success, alreadyLoggedIn);
+	UserPtr UserManager::Open(const std::string& username) {
+		const std::scoped_lock lock(mMutex);
+		if (auto user = GetUserByEmail(username)) {
+			return user;
+		}
+		auto user = Read(username);
+		if (user) {
+			sUsersByEmail.emplace(username, user);
+		}
+		return user;
+	}
+
+	UserPtr UserManager::Read(const std::string& username) {
+		auto user = std::make_shared<User>(username);
+		return IsAccountName(username) && user->Load() ? user : nullptr;
+	}
+
+	void UserManager::AddTicket(const SignInTicket& ticket) {
+		const std::scoped_lock lock(mMutex);
+		mTickets.Add(ticket, std::chrono::steady_clock::now());
+	}
+
+	std::optional<std::string> UserManager::UseTicket(const std::string& username, const std::string& code) {
+		const std::scoped_lock lock(mMutex);
+		return mTickets.Use(username, code, std::chrono::steady_clock::now());
 	}
 
 	std::vector<UserPtr> UserManager::GetUsers() const {

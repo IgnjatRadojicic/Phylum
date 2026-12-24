@@ -130,7 +130,7 @@ namespace RakNet {
 			Server(Game::Instance& game);
 			~Server();
 
-			void start(uint16_t port);
+			void start(const std::string& address, uint16_t port);
 			void stop();
 			bool is_running();
 
