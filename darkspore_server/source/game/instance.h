@@ -22,6 +22,7 @@
 #include <map>
 #include <set>
 #include <memory>
+#include <optional>
 #include <functional>
 
 #include "campaign.h"
@@ -40,7 +41,9 @@
 #include "experience.h"
 #include "orbdrops.h"
 #include "rewarddrops.h"
+#include "interactionwalk.h"
 #include "recentdamage.h"
+#include "selfcheck.h"
 #include "serverevent.h"
 
 // Game
@@ -262,6 +265,11 @@ namespace Game {
 			// Breaks its roots, stops it and puts it there.
 			void TeleportObject(const ObjectPtr& object, const glm::vec3& position);
 			void SendTeleport(const ObjectPtr& object);
+			// The hero's cast of the object's own ability, when it can be used.
+			void UpdateInteractionWalks();
+			// How much nearer the caster has to come, or less than 0 within range.
+			float GetWayToRange(const Object& caster, const Object& target, const RakNet::CombatData& cast) const;
+			std::optional<RakNet::CombatData> MakeInteraction(const PlayerPtr& player, uint32_t objectId) const;
 			// The boss's health bar and the calls on the screen.
 			void SendMissionResults();
 			// The tutorial has no results: the client fades out with the experience it is told, and leaves the game.
@@ -308,6 +316,9 @@ namespace Game {
 			void WeaponAttack(const ObjectPtr& attacker, uint32_t targetId, uint32_t abilityId, const std::tuple<float, float>& damageRange);
 			void SwapCharacter(const PlayerPtr& player, uint32_t creatureIndex);
 			void InteractWithObject(const PlayerPtr& player, uint32_t objectId);
+			// The same as the player orders it: from too far off the hero walks there first.
+			void WalkToInteract(const PlayerPtr& player, uint32_t objectId);
+			void ForgetInteraction(uint32_t heroId);
 			void CancelAction(const PlayerPtr& player, const ObjectPtr& object);
 
 			// Loot
@@ -379,6 +390,7 @@ namespace Game {
 			std::unique_ptr<LevelEncounters> mEncounters;
 			std::unique_ptr<OrbDrops> mOrbDrops;
 			std::unique_ptr<RewardDrops> mRewardDrops;
+			std::unique_ptr<SelfCheck> mSelfCheck; // None without development commands
 			std::unique_ptr<CrystalEffects> mCrystalEffects;
 			std::unique_ptr<EnemyDrops> mEnemyDrops;
 			std::unique_ptr<Experience> mExperience;
@@ -389,6 +401,7 @@ namespace Game {
 			bool mIsLevelCleared = false;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
+			InteractionWalk mInteractionWalk;
 			DevCheats mCheats;
 
 			std::unordered_map<uint32_t, MarkerPtr> mMarkers;

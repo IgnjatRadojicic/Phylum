@@ -85,6 +85,9 @@ namespace Game {
 		mEncounters = std::make_unique<LevelEncounters>(*this, *mEnemySpawner);
 		mOrbDrops = std::make_unique<OrbDrops>(*this);
 		mRewardDrops = std::make_unique<RewardDrops>(*this);
+		if (DevCommands::AreEnabled()) {
+			mSelfCheck = std::make_unique<SelfCheck>(*this);
+		}
 		mCrystalEffects = std::make_unique<CrystalEffects>(*this);
 		mEnemyDrops = std::make_unique<EnemyDrops>(*this);
 		mExperience = std::make_unique<Experience>(*this);
@@ -138,6 +141,7 @@ namespace Game {
 		mExperience.reset();
 		mEnemyDrops.reset();
 		mCrystalEffects.reset();
+		mSelfCheck.reset();
 		mRewardDrops.reset();
 		mOrbDrops.reset();
 		mEncounters.reset();
@@ -157,6 +161,7 @@ namespace Game {
 		mIsLevelCleared = false;
 		mRecentDamage = {};
 		mCastPursuit = {};
+		mInteractionWalk = {};
 		mMarkers.clear();
 		mPlayerSpawnpoints.clear();
 		mLevel = {};
@@ -641,8 +646,10 @@ namespace Game {
 
 		// Create creatures
 		glm::vec3 spawnpoint;
-		if (player->GetId() < mPlayerSpawnpoints.size()) {
-			spawnpoint = mPlayerSpawnpoints[player->GetId()];
+		if (!mPlayerSpawnpoints.empty()) {
+			// The tutorial has one for everybody. Without one a hero stood at 0, 0, 0, and its first step led
+			// to the nearest ground, halfway through the level.
+			spawnpoint = mPlayerSpawnpoints[player->GetId() % mPlayerSpawnpoints.size()];
 		}
 
 		// Force send character objects so the client can find them when swapping.
@@ -732,6 +739,7 @@ namespace Game {
 				SendPendingCreates();
 			}
 			mGravityFields->Update();
+			UpdateInteractionWalks();
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
 			for (const auto& [_, player] : mPlayers) {
 				mSquadOverdrive->Update(player, delta / 1000.f);
@@ -739,6 +747,9 @@ namespace Game {
 			}
 
 			mMissionEnd->Update();
+			if (mSelfCheck && mGameStarted) {
+				mSelfCheck->Update();
+			}
 
 			return true;
 		}
@@ -1334,21 +1345,17 @@ namespace Game {
 		SendLabsPlayerUpdate(player);
 	}
 
-	void Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
-		if (!player) {
-			return;
-		}
-
-		const auto& object = mObjectManager->Get(objectId);
-		if (!object || object->IsMarkedForDeletion()) {
-			return;
+	std::optional<RakNet::CombatData> Instance::MakeInteraction(const PlayerPtr& player, uint32_t objectId) const {
+		const auto hero = player ? player->GetDeployedCharacterObject() : nullptr;
+		const auto object = mObjectManager->Get(objectId);
+		if (!hero || hero->IsDead() || !object || object->IsMarkedForDeletion()) {
+			return std::nullopt;
 		}
 
 		// The object's own ability, cast by the hero; its script counts the use.
-		const auto hero = player->GetDeployedCharacterObject();
 		const auto& interactable = object->GetInteractableData();
-		if (!hero || hero->IsDead() || !interactable || !object->HasInteractableUsesLeft()) {
-			return;
+		if (!interactable || !object->HasInteractableUsesLeft()) {
+			return std::nullopt;
 		}
 		RakNet::CombatData cast {};
 		cast.abilityId = interactable->GetAbility();
@@ -1356,7 +1363,64 @@ namespace Game {
 		cast.targetId = objectId;
 		cast.cursorPosition = object->GetPosition();
 		cast.targetPosition = object->GetPosition();
-		UseAbility(hero, cast);
+		return cast;
+	}
+
+	void Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
+		if (const auto cast = MakeInteraction(player, objectId)) {
+			UseAbility(player->GetDeployedCharacterObject(), *cast);
+		}
+	}
+
+	float Instance::GetWayToRange(const Object& caster, const Object& target, const RakNet::CombatData& cast) const {
+		const auto& ability = mLua->GetAbility(cast.abilityId);
+		if (!ability || !ability->ShouldPursue()) {
+			return 0;
+		}
+		return glm::distance(caster.GetPosition(), target.GetPosition()) - caster.GetFootprintRadius() - target.GetFootprintRadius() -
+			ability->GetRange(cast.abilityRank);
+	}
+
+	void Instance::WalkToInteract(const PlayerPtr& player, uint32_t objectId) {
+		const auto cast = MakeInteraction(player, objectId);
+		if (!cast) {
+			return;
+		}
+		const auto hero = player->GetDeployedCharacterObject();
+		const auto object = mObjectManager->Get(objectId);
+		const auto& locomotion = hero->GetLocomotionData();
+		if (!locomotion || GetWayToRange(*hero, *object, *cast) <= CastPursuit::slack) {
+			InteractWithObject(player, objectId);
+			return;
+		}
+
+		mInteractionWalk.Start(hero->GetId(), objectId, GetTime());
+		locomotion->SetGoalObject(object, hero->GetFootprintRadius() + object->GetFootprintRadius() + mLua->GetAbility(cast->abilityId)->GetRange(cast->abilityRank), false, false);
+		MoveObject(hero, *locomotion);
+		mActionEvents->StartedNewAction(hero->GetId());
+	}
+
+	void Instance::ForgetInteraction(uint32_t heroId) {
+		mInteractionWalk.Forget(heroId);
+	}
+
+	void Instance::UpdateInteractionWalks() {
+		for (const auto& [_, player] : mPlayers) {
+			const auto hero = player->GetDeployedCharacterObject();
+			const auto objectId = hero ? mInteractionWalk.GetObject(hero->GetId()) : std::nullopt;
+			if (!objectId) {
+				continue;
+			}
+			const auto cast = MakeInteraction(player, *objectId);
+			if (!cast) {
+				mInteractionWalk.Forget(hero->GetId()); // Used up, gone, or the hero fell
+				continue;
+			}
+			const bool isInRange = GetWayToRange(*hero, *mObjectManager->Get(*objectId), *cast) <= CastPursuit::slack;
+			if (mInteractionWalk.Arrive(hero->GetId(), isInRange, GetTime())) {
+				InteractWithObject(player, *objectId);
+			}
+		}
 	}
 
 	void Instance::CancelAction(const PlayerPtr& player, const ObjectPtr& object) {
@@ -1588,11 +1652,14 @@ namespace Game {
 						mServer->SendObjectTeleport(client, object, object->GetPosition(),
 							OrientationFromDirection(locomotion->GetFacing()).value_or(object->GetOrientation()));
 					} else {
-#if 0 // If unreliable update
-						mServer->SendLocomotionDataUnreliableUpdate(client, object, locomotion->GetGoalPosition());
-#else
-						mServer->SendLocomotionDataUpdate(client, object, *locomotion);
-#endif
+						if (!isFlying) {
+							// A turn on the spot. The update below holds only what is marked as changed, which
+							// a turn is not: standing enemies attacked over their shoulder.
+							mServer->SendLocomotionMove(client, object, *locomotion);
+						}
+						if (isFlying || locomotion->HasMarkedChanges()) {
+							mServer->SendLocomotionDataUpdate(client, object, *locomotion);
+						}
 					}
 				}
 				newFlags &= ~Object::UpdateLocomotion;

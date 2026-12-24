@@ -732,6 +732,8 @@ LAB_009ef634:
 		auto radius = mObject->GetFootprintRadius();
 		mAllowedStopDistance = radius;
 		mDesiredStopDistance = radius;
+
+		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLocomotion);
 	}
 	
 	void Locomotion::MoveToPointWhileFacingTarget(const glm::vec3& position, const ObjectPtr& object) {

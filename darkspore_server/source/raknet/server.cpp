@@ -485,13 +485,21 @@ namespace RakNet {
 			auto it = mClients.try_emplace(packet->systemAddress);
 			if (it.second) {
 				auto client = std::make_shared<Client>(*this, it.first->first);
-				client->mId = static_cast<uint8_t>(mClients.size() - 1);
+				client->mId = GetFreeClientId();
 
 				it.first->second = std::move(client);
 			}
 			return it.first->second;
 		}
 		return nullptr;
+	}
+
+	uint8_t Server::GetFreeClientId() const {
+		uint8_t id = 0;
+		while (std::ranges::any_of(mClients, [id](const auto& entry) { return entry.second && entry.second->GetId() == id; })) {
+			++id;
+		}
+		return id;
 	}
 
 	void Server::RemoveClient(Packet* packet) {
@@ -704,6 +712,7 @@ namespace RakNet {
 		}
 		std::cout << std::dec << std::endl;
 #endif
+		mGame.ForgetInteraction(object->GetId()); // Every order replaces a walk to an obelisk
 		switch (command.data.type) {
 			// Movement
 			case ActionCommand::Movement: {
@@ -839,7 +848,7 @@ namespace RakNet {
 			case ActionCommand::CatalystPickup: {
 				Read<ActionCommandCatalystData>(mInStream, command.catalyst);
 
-				mGame.InteractWithObject(player, command.catalyst.objectId);
+				mGame.WalkToInteract(player, command.catalyst.objectId);
 				break;
 			}
 
@@ -856,7 +865,7 @@ namespace RakNet {
 			case ActionCommand::UseInteractableObject: {
 				Read<uint32_t>(mInStream, command.value);
 
-				mGame.InteractWithObject(player, command.value);
+				mGame.WalkToInteract(player, command.value);
 				break;
 			}
 

@@ -39,6 +39,12 @@ namespace Game {
 			return isOn ? "on" : "off";
 		}
 
+		// By its count alone: Object::HasInteractableUsesLeft never calls a switch used up.
+		bool IsUnused(const Object& object) {
+			const auto& interactable = object.GetInteractableData();
+			return interactable && interactable->GetTimesUsed() < interactable->GetUsesAllowed();
+		}
+
 		bool HasIgnoringCase(std::string_view text, std::string_view part) {
 			return !std::ranges::search(text, part, [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); }).empty();
 		}
@@ -62,6 +68,7 @@ namespace Game {
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
 			{ "drop", "drop item|crystal|dna [COUNT]: as an enemy of this level would", &DevCommands::Drop },
 			{ "unlock", "unlock: all abilities, crystals and Overdrive, which a new player gets on the first levels", &DevCommands::Unlock },
+			{ "use", "use: goes to the nearest obelisk, switch or item that is not used up, and uses it", &DevCommands::Use },
 			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
 			{ "find", "find NAME: objects of that name", &DevCommands::Find },
 			{ "help", "help: this list", &DevCommands::Help }
@@ -220,6 +227,27 @@ namespace Game {
 			mGame.SendLabsPlayerUpdate(player);
 		}
 		return "unlocked";
+	}
+
+	std::string DevCommands::Use(const DevCommandLine&) {
+		const auto hero = GetHero();
+		const auto distance = [&](const ObjectPtr& object) { return glm::distance(object->GetPosition(), hero->GetPosition()); };
+		ObjectPtr nearest;
+		for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
+			if (IsUnused(*object) && !object->IsMarkedForDeletion() && (!nearest || distance(object) < distance(nearest))) {
+				nearest = object;
+			}
+		}
+		if (!nearest) {
+			return "nothing left to use";
+		}
+		mGame.TeleportObject(hero, mGame.GetNavigation().Closest(nearest->GetPosition()));
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (player->GetDeployedCharacterObject() == hero) {
+				mGame.InteractWithObject(player, nearest->GetId());
+			}
+		}
+		return "uses " + Describe(*nearest);
 	}
 
 	std::string DevCommands::Where(const DevCommandLine&) {

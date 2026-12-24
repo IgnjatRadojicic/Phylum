@@ -245,6 +245,8 @@ namespace Game {
 			// Only the fields of a move (goal flags to target position), all of them. The client's
 			// reflected receiver (0x539900) takes it for every object, the player's own hero too.
 			void WriteMoveReflection(RakNet::BitStream& stream) const;
+			// Whether WriteReflection has anything to write.
+			bool HasMarkedChanges() const { return mDataBits.any(); }
 			void WriteForceReflection(RakNet::BitStream& stream) const;
 
 		private:

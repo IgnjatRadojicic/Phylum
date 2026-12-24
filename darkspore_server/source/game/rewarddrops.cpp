@@ -132,6 +132,7 @@ namespace Game {
 		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
 		const auto rolled = roller.Roll(difficulty, ItemLevel::Of(difficulty, rarity, 0, isFromBoss), rarity);
 		if (!rolled) {
+			mGame.GetLua().Trace(std::format("ITEM none difficulty={} rarity={}", difficulty, std::to_underlying(rarity)));
 			return;
 		}
 

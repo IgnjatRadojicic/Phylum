@@ -146,6 +146,8 @@ namespace RakNet {
 
 			ClientPtr AddClient(Packet* packet);
 			void RemoveClient(Packet* packet);
+			// The lowest number no client has: one that left may have had any.
+			uint8_t GetFreeClientId() const;
 			ClientPtr GetClient(Packet* packet) const;
 			ClientPtr GetClient(uint8_t id) const;
 
