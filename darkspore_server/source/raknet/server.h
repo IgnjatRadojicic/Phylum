@@ -172,6 +172,9 @@ namespace RakNet {
 			void OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId);
 			void RejectPendingBasicAttack(const ClientPtr& client);
 			void UpdatePendingBasicAttacks();
+			// Tells the client to walk its hero there first, and again for a moment (PursuitReminder).
+			void OrderPursuit(const ClientPtr& client, uint8_t sequence, uint32_t objectId);
+			void UpdatePursuitReminders();
 			void OnChainPlayerMsgs(const ClientPtr& client);
 			void OnCrystalDragMessage(const ClientPtr& client);
 			void OnLootDropMessage(const ClientPtr& client);

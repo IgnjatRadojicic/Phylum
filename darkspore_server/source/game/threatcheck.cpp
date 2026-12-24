@@ -22,6 +22,8 @@ namespace {
 	constexpr uint8_t heroTeam = 1;
 	constexpr uint8_t mobTeam = 2;
 
+	constexpr uint32_t blitzBasicAttack = 868969257;
+
 	// An AI thinks every 250 ms.
 	constexpr int oneThought = 400;
 
@@ -94,6 +96,7 @@ namespace {
 				CheckRepaired("special-repaired-twice", 9000, mobNoun, 2, false);
 				CheckRepaired("special-repaired-past-six", 10000, mobNoun, 7, true);
 				CheckShooterMeetsHero(11000);
+				CheckBusyHeroWaits(12000);
 				CheckTutorialIsFound();
 			}
 
@@ -270,6 +273,33 @@ namespace {
 				}
 				mReport << "THREAT shooter-fires-once-in-range" << (isWalking && fires() && !walksAway && inRangeMs <= oneThought ? " good" : " wrong")
 					<< " walking=" << isWalking << " fires=" << fires() << " walks_away=" << walksAway << " in_range_ms=" << inRangeMs << std::endl;
+			}
+
+			// A click on a far enemy in the middle of a swing waits for the swing; only then is the hero sent
+			// walking, and it still knows the enemy on arrival. Told to walk in the swing, the hero froze for 3 s.
+			void CheckBusyHeroWaits(float x) {
+				const auto hero = Spawn(heroTeam, x, "PC_EL_Rogue.Noun");
+				const auto near = Spawn(mobTeam, x + 2);
+				const auto far = Spawn(mobTeam, x + 14);
+				RakNet::CombatData click {};
+				click.abilityId = blitzBasicAttack;
+				click.abilityRank = 1;
+				const auto pursues = [&](uint32_t targetId) {
+					click.targetId = targetId;
+					return mGame.PursueBeforeCast(hero, click);
+				};
+
+				const bool swings = !pursues(near->GetId()) && mGame.UseAbility(hero, click);
+				const bool isBusy = !mGame.IsCastReady(hero, click.abilityId, click.abilityRank);
+				const bool walksBusy = pursues(far->GetId());
+				for (int i = 0; i < 200 && !mGame.IsCastReady(hero, click.abilityId, click.abilityRank); ++i) {
+					Wait(20);
+				}
+				const bool walksFree = pursues(far->GetId());
+				const bool runsOnArrival = !pursues(0) && click.targetId == far->GetId();
+				mReport << "THREAT busy-hero-waits" << (swings && isBusy && !walksBusy && walksFree && runsOnArrival ? " good" : " wrong")
+					<< " swings=" << swings << " busy=" << isBusy << " walks_busy=" << walksBusy
+					<< " walks_free=" << walksFree << " runs_on_arrival=" << runsOnArrival << std::endl;
 			}
 
 			// What a repair robot leaves on a fallen one brings it back to life: a minion with the second

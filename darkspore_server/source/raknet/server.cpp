@@ -190,6 +190,7 @@ namespace RakNet {
 					run_one();
 				}
 				UpdatePendingBasicAttacks();
+				UpdatePursuitReminders();
 
 				if (mGame.Update()) {
 					// Loop clients instead of using broadcasting to get separate client data
@@ -707,6 +708,7 @@ namespace RakNet {
 		std::cout << std::dec << std::endl;
 #endif
 		mGame.ForgetInteraction(object->GetId()); // Every order replaces a walk to an obelisk
+		client->GetPursuitReminder().Stop();
 		switch (command.data.type) {
 			// Movement
 			case ActionCommand::Movement: {
@@ -922,7 +924,7 @@ namespace RakNet {
 
 		if (mGame.PursueBeforeCast(object, combatData)) {
 			RejectPendingBasicAttack(client);
-			SendActionPursuit(client, command.data.unk[0], object->GetId());
+			OrderPursuit(client, command.data.unk[0], object->GetId());
 
 			// The hero walks to its target first, which is a new action too (0xa149c0).
 			if (auto events = mGame.GetActionEvents()) {
@@ -979,7 +981,7 @@ namespace RakNet {
 
 			case State::Walking:
 				RejectPendingBasicAttack(client);
-				SendActionPursuit(client, sequence, command.data.objectId);
+				OrderPursuit(client, sequence, command.data.objectId);
 				break;
 
 			case State::Using: {
@@ -1029,6 +1031,19 @@ namespace RakNet {
 			const auto [command, expiresAt] = *pending;
 			client->SetPendingBasicAttack(std::nullopt);
 			UseCharacterAbility(client, object, command, expiresAt);
+		}
+	}
+
+	void Server::OrderPursuit(const ClientPtr& client, uint8_t sequence, uint32_t objectId) {
+		SendActionPursuit(client, sequence, objectId);
+		client->GetPursuitReminder().Start({ sequence, objectId }, mGame.GetTime());
+	}
+
+	void Server::UpdatePursuitReminders() {
+		for (const auto& [_, client] : mClients) {
+			if (const auto answer = client->GetPursuitReminder().TakeDue(mGame.GetTime())) {
+				SendActionPursuit(client, answer->sequence, answer->objectId);
+			}
 		}
 	}
 

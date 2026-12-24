@@ -304,6 +304,7 @@ namespace Game {
 
 			// Whether a hero's cast waits for the client to walk the hero into range (CastPursuit).
 			// Asked before PayForCast: a waiting cast costs nothing. Gives the retry on arrival its target back.
+			// Never while the hero is busy: PayForCast then refuses the cast, or has it wait and be asked about again.
 			bool PursueBeforeCast(const ObjectPtr& object, RakNet::CombatData& combatData);
 
 			// Trace lines for tools/ingame/probe.py: an object's footprint after its SPAWN line, and the

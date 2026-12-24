@@ -1081,6 +1081,13 @@ namespace Game {
 			return false;
 		}
 
+		// The client's order (0x9e0660): first whether the hero is free, then whether the target is in range. It
+		// sends a click up to 250 ms before the swing ends (0x4df1f0) and ignores "walk there first" until it has
+		// ended. It then swung at an enemy that had come near and waited 3 s for the answer it had missed.
+		if (!IsCastReady(object, combatData.abilityId, combatData.abilityRank)) {
+			return false;
+		}
+
 		CastPursuit::Cast cast;
 		cast.casterId = object->GetId();
 		cast.abilityId = combatData.abilityId;

@@ -4,6 +4,7 @@
 
 // Include
 #include "predefined.h"
+#include "pursuitreminder.h"
 #include "types.h"
 
 #include <RakPeerInterface.h>
@@ -68,6 +69,8 @@ namespace RakNet {
 			const std::optional<PendingBasicAttack>& GetPendingBasicAttack() const;
 			void SetPendingBasicAttack(std::optional<PendingBasicAttack> pending);
 
+			PursuitReminder& GetPursuitReminder();
+
 		private:
 			// Client To Server
 			
@@ -89,6 +92,7 @@ namespace RakNet {
 			GameState mGameState = GameState::Invalid;
 
 			std::optional<PendingBasicAttack> mPendingBasicAttack;
+			PursuitReminder mPursuitReminder;
 
 			friend class Server;
 	};

@@ -134,4 +134,8 @@ namespace RakNet {
 	void Client::SetPendingBasicAttack(std::optional<PendingBasicAttack> pending) {
 		mPendingBasicAttack = std::move(pending);
 	}
+
+	PursuitReminder& Client::GetPursuitReminder() {
+		return mPursuitReminder;
+	}
 }
