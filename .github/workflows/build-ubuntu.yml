@@ -12,6 +12,8 @@ on:
 
 jobs:
   build:
+    env:
+      CPM_SOURCE_CACHE: /tmp/cpm
     runs-on: ubuntu-24.04
 
     steps:
@@ -26,6 +28,12 @@ jobs:
 
       - name: Set LDFLAGS environment
         run: echo "LDFLAGS=-Wl,--copy-dt-needed-entries" >> $GITHUB_ENV
+
+      - name: Keep the downloaded libraries  # RakNet comes from web.archive.org, which is down at times
+        uses: actions/cache@v4
+        with:
+          path: /tmp/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
 
       - name: Configure
         env:

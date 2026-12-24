@@ -12,6 +12,8 @@ on:
 
 jobs:
   build:
+    env:
+      CPM_SOURCE_CACHE: D:/cpm
     runs-on: windows-2022  # The newest image has no Visual Studio 2022
     defaults:
       run:
@@ -39,6 +41,12 @@ jobs:
         run: |
           pacman -Syu --noconfirm
           pacman -S --needed --noconfirm git
+
+      - name: Keep the downloaded libraries  # RakNet comes from web.archive.org, which is down at times
+        uses: actions/cache@v4
+        with:
+          path: D:/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
 
       - name: Configure
         run: |
