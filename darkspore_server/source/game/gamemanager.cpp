@@ -3,6 +3,8 @@
 #include "gamemanager.h"
 #include "raknet/server.h"
 
+#include <utility>
+
 // Game
 namespace Game {
 	// GameManager
@@ -17,6 +19,13 @@ namespace Game {
 		auto game = Instance::Create(id);
 		sGames[game->GetId()] = game;
 		return game;
+	}
+
+	void GameManager::RemoveAllGames() {
+		for (const auto& [_, game] : std::exchange(sGames, {})) {
+			// Others may still hold on to it, so it is stopped and not just let go.
+			game->Stop();
+		}
 	}
 
 	void GameManager::RemoveGame(uint32_t id) {

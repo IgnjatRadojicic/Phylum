@@ -22,6 +22,8 @@ namespace Game {
 			// Game
 			static InstancePtr CreateGame();
 			static void RemoveGame(uint32_t id);
+			// Ends every game. For when the server closes, before what the games use is taken down.
+			static void RemoveAllGames();
 
 			static InstancePtr GetGame(uint32_t id);
 			static void StartGame(uint32_t id);

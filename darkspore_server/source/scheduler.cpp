@@ -41,8 +41,6 @@ Scheduler::Scheduler() {
 }
 
 uint32_t Scheduler::AddTask(uint32_t delay, const std::function<void(uint32_t)>& f) {
-	static thread_local uint32_t taskId = 0;
-
 	bool notify = false;
 	mLock.lock();
 	if (mState.load(std::memory_order_relaxed) != 0) {
@@ -50,12 +48,12 @@ uint32_t Scheduler::AddTask(uint32_t delay, const std::function<void(uint32_t)>&
 		return 0;
 	}
 
-	if (++taskId == 0) {
-		taskId = 1;
+	if (++mLastTaskId == 0) {
+		mLastTaskId = 1;
 	}
 
 	auto task = new Task(delay, f);
-	task->SetId(taskId);
+	task->SetId(mLastTaskId);
 
 	mTaskIds.insert(task->GetId());
 	mTasks.push(task);

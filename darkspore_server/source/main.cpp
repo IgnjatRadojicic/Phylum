@@ -10,6 +10,8 @@
 #include "http/uri.h"
 
 #include "game/config.h"
+#include "game/gamemanager.h"
+#include "game/instance.h"
 #include "game/noun.h"
 #include "game/lua.h"
 #include "game/scriptcheck.h"
@@ -210,14 +212,19 @@ bool Application::OnInit() {
 }
 
 int Application::OnExit() {
+	// The games tick on threads of their own, and their scripts' timers run on the scheduler's. Both stop before
+	// anything they use goes. A game that ends still cancels its timers, so the scheduler itself goes last.
+	if (mScheduler) {
+		mScheduler->Shutdown();
+	}
+	Game::GameManager::RemoveAllGames();
+
 	mGameAPI.reset();
 	mRedirectorServer.reset();
 	mBlazeServer.reset();
 	mHttpServer.reset();
 	mQosServer.reset();
 	mSporeNet.reset();
-
-	mScheduler->Shutdown();
 	mScheduler.reset();
 
 	Game::GlobalLua::Instance().Shutdown();

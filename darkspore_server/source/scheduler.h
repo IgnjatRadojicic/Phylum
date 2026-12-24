@@ -57,6 +57,8 @@ class Scheduler {
 	private:
 		std::priority_queue<Task*, std::deque<Task*>, TaskComparator> mTasks;
 		std::unordered_set<uint32_t> mTaskIds;
+		// One count for all threads: with one each, two tasks shared a number and the second was dropped.
+		uint32_t mLastTaskId = 0;
 
 		std::atomic<uint8_t> mState;
 		std::thread mThread;
