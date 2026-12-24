@@ -1076,6 +1076,11 @@ LAB_009ef634:
 
 	void Locomotion::BeginFlight(const glm::vec3& position) {
 		mFlightStart = position;
+		mHasSpentRange = false;
+	}
+
+	bool Locomotion::HasSpentRange() const {
+		return mHasSpentRange;
 	}
 
 	bool Locomotion::TakeProjectileHit(SweepHit& hit) {
@@ -1221,6 +1226,7 @@ LAB_009ef634:
 
 		// The client flies its own copy, so this position is only for finding hits.
 		mObject->SetPositionSimulated(mObject->GetPosition() + movementSpeed);
+		mHasSpentRange = reachesRange;
 
 		const auto& angularVelocity = mObject->GetAngularVelocity();
 		if (angularVelocity != glm::zero<glm::vec3>()) {

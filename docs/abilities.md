@@ -28,8 +28,8 @@ Cost = `nAbility.GetManaCost(namespace, agent, rank)` + `manaCoefficient` × `Ge
   none (`Object::GetAbilityAttributeValue`).
 - In overdrive a cast is free (`modifier_overdrive` sets `costReduction` to 1).
 
-There is no mana regeneration in the game data or the scripts: mana comes back from orbs, which are
-not built yet. Until they are, `TEST_FREE_MANA` set to 1 in `config.xml` makes every cast free.
+There is no mana regeneration in the game data or the scripts: mana comes back from orbs (`OrbDrops`).
+For testing, `TEST_FREE_MANA` set to 1 in `config.xml` makes every cast free.
 
 ## Cooldown
 
@@ -41,6 +41,9 @@ and the server does the same (`AbilityCost`):
 2. A basic attack's is divided by 1 + `AttackSpeedScale`, which never counts below -0.9.
    Any other's is multiplied by 1 - `CooldownScale`. Overdrive adds 0.4 to `CooldownScale`.
    A negative `CooldownScale` lengthens cooldowns.
+
+A manual ability (`cooldownType`, 45 of them) pays when its script says so, at the hit. Its cooldown still counts from the
+start of the cast (0x9e0360).
 
 Scripts change running cooldowns with four functions. Each does what the client's does
 (`CooldownTable`):

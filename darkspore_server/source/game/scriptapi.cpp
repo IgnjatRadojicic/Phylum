@@ -464,7 +464,7 @@ namespace {
 			local ability = cast.ability
 			if nCooldownType and ability.cooldownType == nCooldownType.Manual then
 				cast.paid = true
-				cast.object:PayForCast(ability.id, cast.rank)
+				cast.object:PayForCast(ability.id, cast.rank, nThread.GetDurationElapsed())
 			end
 		end
 
@@ -1121,7 +1121,8 @@ namespace {
 			end
 			local direction = x and vec3.new(x, y, z) or nil
 			-- With no caster there is no attacker (a hazard), so the victim gets no DealtDamage event.
-			local attacker = nAbility.GetCaster()
+			-- False and not nil, which the call would refuse.
+			local attacker = nAbility.GetCaster() or false
 			return target:TakeDamage(attacker, snapshot or false, damage, damageType or 0, damageSource or 0, coefficient or 0, descriptors or 0, multiplier, direction)
 		end
 
@@ -1438,6 +1439,11 @@ namespace {
 				return kObjIDNone
 			end
 
+			-- Most scripts leave the rank out. It is then that of the ability or modifier that asks (0xa65600).
+			if rank == nil then
+				local asking = CastContext.Get()
+				rank = asking and asking.rank
+			end
 			rank = ScriptRankOf(rank)
 
 			local caster = get(initiator)

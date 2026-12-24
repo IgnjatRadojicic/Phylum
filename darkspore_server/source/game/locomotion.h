@@ -177,6 +177,9 @@ namespace Game {
 
 			// Marks where a shot's range is measured from.
 			void BeginFlight(const glm::vec3& position);
+			// The shot came to the end of its range. Asked instead of measured: the distance flown can fall a rounding
+			// short of the range, and the shot would hang there forever.
+			bool HasSpentRange() const;
 
 			// Sends a lobbed projectile along an arc, from the given game time.
 			void StartLob(const LobArc& arc, uint64_t startTime, bool groundCollisionOnly, bool stopBounceOnCreatures);
@@ -304,6 +307,7 @@ namespace Game {
 			bool mHasCollided = false;
 
 			glm::vec3 mFlightStart {};
+			bool mHasSpentRange = false;
 
 			std::optional<LobArc> mLobArc;
 			float mLobSeconds = 0;

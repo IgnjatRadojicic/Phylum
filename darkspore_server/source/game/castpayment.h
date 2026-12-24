@@ -24,9 +24,9 @@ namespace Game {
 			bool CanPay() const;
 
 			// Takes the mana and starts the cooldown. Returns the cooldown now running, which is
-			// empty when the cast has none. With TEST_FREE_MANA, until orbs refill mana as in the
-			// game, a cast costs no mana at all.
-			CooldownSpan Pay();
+			// empty when the cast has none. With TEST_FREE_MANA a cast costs no mana at all.
+			// `castForMs` is how long ago the cast began: the cooldown counts from there.
+			CooldownSpan Pay(uint32_t castForMs = 0);
 
 		private:
 			Object& mCaster;

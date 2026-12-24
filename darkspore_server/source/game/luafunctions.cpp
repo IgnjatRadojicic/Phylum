@@ -1045,13 +1045,14 @@ namespace LuaFunction {
 			return object && ability ? object->GetAbilityAttributeValue(*ability) : 0.f;
 		}
 
-		// For an ability whose script says when it is paid (nAbility.PayCooldownAndMana)
-		auto PayForCast(sol::this_state L, sol::object objectValue, uint32_t abilityId, sol::optional<int32_t> rank) {
+		// For an ability whose script says when it is paid (nAbility.PayCooldownAndMana). `castFor` is how many seconds
+		// it has been cast for by then: its cooldown counts from the start all the same (0x9e0360).
+		auto PayForCast(sol::this_state L, sol::object objectValue, uint32_t abilityId, sol::optional<int32_t> rank, sol::optional<float> castFor) {
 			auto& game = LuaGetGame(L);
 			auto object = LuaGetObject(game.GetObjectManager(), objectValue);
 			const auto& ability = game.GetLua().GetAbility(abilityId);
 			if (object && ability) {
-				const auto span = Game::CastPayment(*object, *ability, abilityId, rank.value_or(1)).Pay();
+				const auto span = Game::CastPayment(*object, *ability, abilityId, rank.value_or(1)).Pay(static_cast<uint32_t>(castFor.value_or(0.f) * 1000.f));
 				if (span.Duration() > 0) {
 					SendCooldown(game, object, abilityId, span);
 				}
@@ -2198,7 +2199,7 @@ namespace Game {
 						return finish(0, true, object->GetPosition(), remaining);
 					}
 
-					if (remaining > 0) {
+					if (remaining > 0 && !locomotionData->HasSpentRange()) {
 						if (chooseTarget.valid()) {
 							RetargetShot(chooseTarget, *object);
 						}

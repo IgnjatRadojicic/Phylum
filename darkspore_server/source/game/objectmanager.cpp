@@ -208,6 +208,9 @@ namespace Game {
 				mGame.GetModifiers().OnAgentDestroyed(object->GetId());
 				// A pet's follow behavior would otherwise wait for it forever.
 				object->OnRemoved();
+				// The thread a script gave it ends with it (client 0x9d1b30): a laser burns for as long
+				// as its job object is there.
+				lua.CancelThread(object->GetLuaThread());
 				object->SetHasCollision(false);
 			}
 

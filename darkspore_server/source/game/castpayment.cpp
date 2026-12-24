@@ -42,14 +42,14 @@ namespace Game {
 		return !mCaster.HasCooldown(mAbilityId) && mCaster.GetMana() >= mCost.mana;
 	}
 
-	CooldownSpan CastPayment::Pay() {
+	CooldownSpan CastPayment::Pay(uint32_t castForMs) {
 		if (mCost.mana > 0) {
 			mCaster.SetMana(mCaster.GetMana() - mCost.mana);
 		}
 
-		if (mCost.cooldownMs == 0) {
+		if (mCost.cooldownMs <= castForMs) {
 			return {};
 		}
-		return mCaster.GetCooldowns().Start(mAbilityId, mCaster.GetGame().GetTime(), mCost.cooldownMs);
+		return mCaster.GetCooldowns().Start(mAbilityId, mCaster.GetGame().GetTime(), mCost.cooldownMs - castForMs);
 	}
 }
