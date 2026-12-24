@@ -1422,7 +1422,7 @@ namespace Game {
 	void Instance::UpdateInteractionWalks() {
 		for (const auto& [_, player] : mPlayers) {
 			const auto hero = player->GetDeployedCharacterObject();
-			const auto objectId = hero ? mInteractionWalk.GetObject(hero->GetId()) : std::nullopt;
+			const auto objectId = hero ? mInteractionWalk.GetTargetId(hero->GetId()) : std::nullopt;
 			if (!objectId) {
 				continue;
 			}

@@ -22,7 +22,7 @@ namespace Game {
 
 			// The object to use now: once, when the hero is there. Forgets a walk that takes too long.
 			std::optional<uint32_t> Arrive(uint32_t heroId, bool isInRange, uint64_t nowMs);
-			std::optional<uint32_t> GetObject(uint32_t heroId) const;
+			std::optional<uint32_t> GetTargetId(uint32_t heroId) const;
 
 		private:
 			struct Walk {

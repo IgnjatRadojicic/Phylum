@@ -25,7 +25,7 @@ namespace Game {
 		return isInRange && !isOver ? std::optional(walk.objectId) : std::nullopt;
 	}
 
-	std::optional<uint32_t> InteractionWalk::GetObject(uint32_t heroId) const {
+	std::optional<uint32_t> InteractionWalk::GetTargetId(uint32_t heroId) const {
 		const auto it = mWalks.find(heroId);
 		return it == mWalks.end() ? std::nullopt : std::optional(it->second.objectId);
 	}
