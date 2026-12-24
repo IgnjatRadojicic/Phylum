@@ -5,16 +5,19 @@ using Phylum.Launcher.Application.Settings;
 using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Desktop.Updates;
 using Phylum.Launcher.Infrastructure;
 
 namespace Phylum.Launcher.Desktop.Settings;
 
-internal sealed partial class SettingsViewModel(LauncherFolders folders, ISettingsStore settings, SetupViewModel setup, ILogPack logs, IFilePicker files)
+internal sealed partial class SettingsViewModel(LauncherFolders folders, ISettingsStore settings, SetupViewModel setup, UpdatesViewModel updates, ILogPack logs, IFilePicker files)
     : ObservableObject, IPage
 {
     public string Title => "Settings";
 
     public SetupViewModel Setup { get; } = setup;
+
+    public UpdatesViewModel Updates { get; } = updates;
 
     public string DataFolder => folders.Data;
 

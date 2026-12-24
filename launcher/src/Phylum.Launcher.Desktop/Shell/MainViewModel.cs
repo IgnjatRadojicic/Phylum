@@ -5,6 +5,7 @@ using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Settings;
 using Phylum.Launcher.Desktop.Setup;
+using Phylum.Launcher.Desktop.Updates;
 
 namespace Phylum.Launcher.Desktop.Shell;
 
@@ -19,12 +20,13 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly ProfilesViewModel _profiles;
     private readonly SetupViewModel _setup;
 
-    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup)
+    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates)
     {
         _profiles = profiles;
         _setup = setup;
         Settings = settings;
         Play = play;
+        Updates = updates;
         Pages = [play, multiplayer, profiles, settings];
         CurrentPage = play;
     }
@@ -34,6 +36,8 @@ internal sealed partial class MainViewModel : ObservableObject
     public SettingsViewModel Settings { get; }
 
     public PlayViewModel Play { get; }
+
+    public UpdatesViewModel Updates { get; }
 
     public string Version { get; } = $"Version {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 
@@ -46,9 +50,12 @@ internal sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task Load()
     {
+        // First and beside the rest: if something below fails, an update may be what repairs it
+        var checking = Updates.CheckAsync();
         await Settings.LoadAsync();
         await _profiles.LoadAsync();
         await _setup.RunAsync();
+        await checking;
     }
 
     [RelayCommand]

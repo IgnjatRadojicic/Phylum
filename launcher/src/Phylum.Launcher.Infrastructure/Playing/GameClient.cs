@@ -11,16 +11,20 @@ namespace Phylum.Launcher.Infrastructure.Playing;
 /// <summary>Starts the game through our own <c>PhylumStart.exe</c>, and answers the hook in it (client_hook).</summary>
 internal sealed partial class GameClient(LauncherFolders folders, IPlatformPrograms platform, ILogger<GameClient> logger) : IGameClient
 {
-    private readonly string _starter = Path.Combine(folders.Programs, "game", "PhylumStart.exe");
+    private const string Starter = "PhylumStart.exe";
 
     public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
     {
-        if (!File.Exists(_starter))
+        var source = Path.Combine(folders.Programs, "game");
+        if (!File.Exists(Path.Combine(source, Starter)))
         {
-            LogMissing(_starter);
+            LogMissing(source);
             return PlayError.ProgramsMissing;
         }
-        var start = platform.WindowsProgram(_starter, Path.Combine(game.Folder, "DarksporeBin", "Darkspore.exe"), Path.Combine(folders.Data, "wine"));
+        // A copy that stays where it is, for the same reason as the server's
+        var helper = Path.Combine(folders.Data, "game");
+        FolderCopy.Update(source, helper);
+        var start = platform.WindowsProgram(Path.Combine(helper, Starter), Path.Combine(game.Folder, "DarksporeBin", "Darkspore.exe"), Path.Combine(folders.Data, "wine"));
         if (start is null)
         {
             return PlayError.ProtonMissing;
@@ -92,7 +96,7 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "Our helper for the game is not at {Path}")]
+    [LoggerMessage(LogLevel.Error, "Our helper for the game is not in {Path}")]
     private partial void LogMissing(string path);
 
     [LoggerMessage(LogLevel.Error, "The game cannot be started")]

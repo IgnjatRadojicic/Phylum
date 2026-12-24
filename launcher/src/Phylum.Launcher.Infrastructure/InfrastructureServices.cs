@@ -7,12 +7,14 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Application.Settings;
 using Phylum.Launcher.Application.Setup;
+using Phylum.Launcher.Application.Updates;
 using Phylum.Launcher.Infrastructure.GameData;
 using Phylum.Launcher.Infrastructure.Games;
 using Phylum.Launcher.Infrastructure.Logs;
 using Phylum.Launcher.Infrastructure.Playing;
 using Phylum.Launcher.Infrastructure.Profiles;
 using Phylum.Launcher.Infrastructure.Settings;
+using Phylum.Launcher.Infrastructure.Updates;
 
 namespace Phylum.Launcher.Infrastructure;
 
@@ -26,6 +28,7 @@ public static class InfrastructureServices
         .AddSingleton<INameSuggester, RandomNameSuggester>()
         .AddSingleton<ISettingsStore, JsonSettingsStore>()
         .AddSingleton<ILogPack, ZipLogPack>()
+        .AddSingleton<IUpdater, VelopackUpdater>()
         .AddSingleton<ILoggerProvider, FileLoggerProvider>()
         .AddSingleton<SteamLibraries>()
         .AddSingleton<IGameFolders, SteamGameFolders>()

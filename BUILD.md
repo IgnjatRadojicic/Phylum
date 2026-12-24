@@ -4,6 +4,7 @@
 * [Linux](#linux)
 * [Windows](#windows)
 * [Tests](#tests)
+* [Launcher](#launcher)
 
 ## Docker
 The process of building the server with a Docker container can be executed from any system, as long as you have Docker installed.
@@ -70,3 +71,14 @@ Needs no Visual Studio install. From PowerShell, in `scripts/windows`:
    python ..\game_data.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```
    It runs the scripts beside it one after the other. Each says at its top what it mends.
+
+## Launcher
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download). In `launcher`:
+
+* `dotnet build Phylum.Launcher.slnx` builds it, `dotnet test` in each folder of `tests` runs its tests. Set `PHYLUM_TEST_GAME` to the game's folder to also run those that read the real game.
+* `bash try.sh PATH_OF_RECAP_SERVER` opens it on Linux with everything beside it, with its own data. Needs MinGW (Debian and Ubuntu: `g++-mingw-w64-i686-win32`).
+* `bash pack.sh` makes an installer for Windows or an AppImage for Linux. The AppImage needs `squashfs-tools`.
+
+To make a release, run "Release Phylum" under Actions on GitHub. It makes a draft. Once you publish the draft, installed launchers update to it.
+
+To try an update before that, start an installed launcher with `PHYLUM_UPDATES` set to the output folder of `pack.sh`.

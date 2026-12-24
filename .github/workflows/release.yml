@@ -1,0 +1,100 @@
+name: Release Phylum
+
+# Builds the server, our helper for the game and the launcher, and puts them together for Windows and Linux.
+# Started by hand. The result is a draft release: players see nothing, and no launcher updates, until somebody publishes it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 0.1.0. Higher than the last one, or no launcher will update to it
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  server-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install what the build needs
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install g++-13 cmake libfindbin-libs-perl build-essential
+      - name: Build
+        working-directory: darkspore_server
+        env:
+          LDFLAGS: -Wl,--copy-dt-needed-entries
+        run: |
+          cmake . -B build -DCMAKE_INSTALL_PREFIX=./dist -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations -Wno-narrowing"
+          cmake --build build --parallel
+          cmake -DCOMPONENT=recap_server -Pbuild/cmake_install.cmake
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-linux
+          path: darkspore_server/dist/bin/recap_server
+          if-no-files-found: error
+
+  server-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.30'
+      - uses: ilammy/setup-nasm@v1
+      - name: Build
+        working-directory: darkspore_server
+        run: |
+          cmake . -B build -G "Visual Studio 17 2022" -DCMAKE_INSTALL_PREFIX=./dist
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake -DCOMPONENT=recap_server -P build/cmake_install.cmake
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-windows
+          path: darkspore_server/dist/bin/recap_server.exe
+          if-no-files-found: error
+
+  package:
+    needs: [server-linux, server-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # For the draft release
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          path: servers
+      - name: Install what the packages need
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install g++-mingw-w64-i686-win32 squashfs-tools
+      - name: Test the launcher
+        working-directory: launcher
+        run: |
+          for part in Domain Application Infrastructure; do dotnet test "tests/Phylum.Launcher.$part.Tests"; done
+      - name: Build our helper for the game
+        run: bash client_hook/build.sh "$PWD/hook"
+      - name: Pack
+        run: |
+          for system in linux win; do
+            # The last release, so that players who have it download only what changed. There is none the first time
+            (cd launcher && dotnet tool restore && dotnet vpk "[$system]" download github --repoUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --token "$GH_TOKEN" --outputDir ../release) || true
+          done
+          chmod +x servers/server-linux/recap_server
+          bash launcher/pack.sh linux "$VERSION" servers/server-linux/recap_server hook release
+          bash launcher/pack.sh win "$VERSION" servers/server-windows/recap_server.exe hook release
+      - name: Make the draft release
+        working-directory: launcher
+        run: |
+          for system in linux win; do
+            dotnet vpk "[$system]" upload github --repoUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --token "$GH_TOKEN" --outputDir ../release --tag "v$VERSION" --releaseName "Phylum $VERSION" --targetCommitish "$GITHUB_SHA" --merge
+          done

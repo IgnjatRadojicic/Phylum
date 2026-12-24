@@ -15,6 +15,7 @@ using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Settings;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Desktop.Updates;
 using Phylum.Launcher.Infrastructure;
 using Phylum.Launcher.Linux;
 using Phylum.Launcher.Windows;
@@ -62,6 +63,7 @@ internal sealed partial class App : Avalonia.Application
         .AddSingleton<ProfilesViewModel>()
         .AddSingleton<SettingsViewModel>()
         .AddSingleton<SetupViewModel>()
+        .AddSingleton<UpdatesViewModel>()
         .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
     private static IServiceCollection AddPlatform(IServiceCollection services)

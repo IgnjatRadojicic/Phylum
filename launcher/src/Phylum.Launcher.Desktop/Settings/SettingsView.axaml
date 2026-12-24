@@ -49,10 +49,13 @@
           </DockPanel>
         </Border>
         <Border Classes="row">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="strong" FontSize="17" Text="Updates" />
-            <TextBlock Classes="quiet" Text="Not built yet" />
-          </StackPanel>
+          <DockPanel DataContext="{Binding Updates}">
+            <Button Classes="plain" DockPanel.Dock="Right" Content="Look now" Margin="24,0,0,0" Command="{Binding CheckCommand}" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" FontSize="17" Text="Updates" />
+              <TextBlock Classes="quiet" Text="{Binding Status}" />
+            </StackPanel>
+          </DockPanel>
         </Border>
       </StackPanel>
     </ScrollViewer>

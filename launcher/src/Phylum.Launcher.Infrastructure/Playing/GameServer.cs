@@ -8,18 +8,22 @@ using Phylum.Launcher.Infrastructure.Logs;
 
 namespace Phylum.Launcher.Infrastructure.Playing;
 
-/// <summary>Runs the server that came with the launcher, in the launcher's server folder.</summary>
+/// <summary>
+/// Runs the server that came with the launcher, as a copy in the launcher's server folder. The launcher's own folder is
+/// not there to stay: an update replaces it, and on Linux it goes when the launcher ends. The server may go on longer.
+/// </summary>
 internal sealed partial class GameServer(LauncherFolders folders, IPlatformPrograms platform, ILogger<GameServer> logger) : IGameServer
 {
     private static readonly TimeSpan StartTime = TimeSpan.FromSeconds(30), SaveTime = TimeSpan.FromSeconds(60);
 
-    private readonly string _program = Path.Combine(folders.Programs, "server", platform.ServerName);
+    private readonly string _source = Path.Combine(folders.Programs, "server");
+    private readonly string _program = Path.Combine(folders.Server, platform.ServerName);
 
     public async Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation)
     {
-        if (!File.Exists(_program))
+        if (!File.Exists(Path.Combine(_source, platform.ServerName)))
         {
-            LogMissing(_program);
+            LogMissing(_source);
             return PlayError.ProgramsMissing;
         }
         Directory.CreateDirectory(folders.Saves);  // The server cannot make a new account without it
@@ -30,7 +34,7 @@ internal sealed partial class GameServer(LauncherFolders folders, IPlatformProgr
         try
         {
             await CloseLeftoversAsync(cancellation);
-            FolderCopy.Update(Path.Combine(folders.Programs, "server", "data"), Path.Combine(folders.Server, "data"));
+            FolderCopy.Update(_source, folders.Server);
             var ports = ServerConfig.Write(Path.Combine(folders.Server, "config.xml"));
             if (Launch() is { } process)
             {
@@ -144,7 +148,7 @@ internal sealed partial class GameServer(LauncherFolders folders, IPlatformProgr
         return false;
     }
 
-    [LoggerMessage(LogLevel.Error, "The server is not at {Path}")]
+    [LoggerMessage(LogLevel.Error, "The server is not in {Path}")]
     private partial void LogMissing(string path);
 
     [LoggerMessage(LogLevel.Error, "The server cannot be started")]

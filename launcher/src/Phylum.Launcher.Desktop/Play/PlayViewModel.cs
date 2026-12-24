@@ -6,11 +6,13 @@ using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Settings;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Desktop.Updates;
 
 namespace Phylum.Launcher.Desktop.Play;
 
 internal sealed partial class PlayViewModel(
-    PlayService service, ProfileService profileService, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup) : ObservableObject, IPage
+    PlayService service, ProfileService profileService, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates)
+    : ObservableObject, IPage
 {
     public string Title => "Singleplayer";
 
@@ -36,7 +38,7 @@ internal sealed partial class PlayViewModel(
             return;
         }
         IsProblem = false;
-        Setup.IsLocked = Profiles.IsLocked = true;
+        Setup.IsLocked = Profiles.IsLocked = updates.IsLocked = true;
         try
         {
             // Progress hands the reports to this thread in their order
@@ -51,7 +53,7 @@ internal sealed partial class PlayViewModel(
         }
         finally
         {
-            Setup.IsLocked = Profiles.IsLocked = false;
+            Setup.IsLocked = Profiles.IsLocked = updates.IsLocked = false;
         }
         await Profiles.RefreshAsync();
     }
