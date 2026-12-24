@@ -1,0 +1,41 @@
+using System.Text;
+using System.Xml;
+using System.Xml.Linq;
+
+namespace Phylum.Launcher.Infrastructure.Profiles;
+
+/// <summary>The game server's file for one account: a <c>user</c> with a name, a password in plain text and all progress.</summary>
+internal static class ServerSave
+{
+    /// <summary>No document type: one from a stranger could otherwise read other files or fill the memory.</summary>
+    private static readonly XmlReaderSettings Strict = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+
+    /// <summary>Null if this is not a save.</summary>
+    public static XElement? Read(byte[] content)
+    {
+        try
+        {
+            using var reader = XmlReader.Create(new MemoryStream(content), Strict);
+            var user = XDocument.Load(reader).Root;
+            return user?.Name == "user" && user.Element("account") is not null ? user : null;
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
+    }
+
+    public static string PlayerName(XElement user) => user.Element("name")?.Value ?? "";
+
+    /// <summary>The same save with an empty password: it opens an account, and players use one password in many places.</summary>
+    public static byte[] WithoutPassword(XElement user)
+    {
+        user.Element("password")?.SetValue("");
+        using var content = new MemoryStream();
+        using (var writer = XmlWriter.Create(content, new XmlWriterSettings { Encoding = Encoding.Latin1, Indent = true, IndentChars = "\t" }))
+        {
+            user.Save(writer);
+        }
+        return content.ToArray();
+    }
+}

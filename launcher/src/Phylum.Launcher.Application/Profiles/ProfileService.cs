@@ -90,7 +90,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         }
         var profile = new Profile(exported.Id, roster.FreeName(exported.Name), exported.Key, save);
         roster.Add(profile);
-        // The progress first: if storing the roster then fails, importing again puts it right
+        // The progress first: if storing the roster then fails, the save still finds its way back (AdoptSavesAsync)
         if (exported.Progress is not null)
         {
             await saves.WriteAsync(save, exported.Progress, cancellation);
@@ -99,7 +99,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         return profile;
     }
 
-    /// <summary>Gives every save from before the launcher a profile, and returns the new ones.</summary>
+    /// <summary>Gives every save without a profile one, and returns the new ones.</summary>
     public async Task<IReadOnlyList<Profile>> AdoptSavesAsync(CancellationToken cancellation = default)
     {
         var roster = await profiles.LoadAsync(cancellation);

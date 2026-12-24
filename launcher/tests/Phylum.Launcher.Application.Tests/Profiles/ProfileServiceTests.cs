@@ -93,6 +93,17 @@ public class ProfileServiceTests
     }
 
     [Fact]
+    public async Task An_import_that_failed_halfway_is_adopted_as_the_same_profile()
+    {
+        var exported = new ExportedProfile(ProfileId.New(), new FixedName("Tovan").Suggest(), ProfileKey.New(), [5]);
+        _home.File.Content = exported;
+        _home.Profiles.Fails = true;
+        await Assert.ThrowsAsync<IOException>(() => _home.Service.ImportAsync(Stream.Null));
+        _home.Profiles.Fails = false;
+        Assert.Equal(exported.Id, Assert.Single(await _home.Service.AdoptSavesAsync()).Id);
+    }
+
+    [Fact]
     public async Task A_foreign_file_is_refused() =>
         Assert.Equal(ProfileError.UnreadableFile, (await _home.Service.ImportAsync(Stream.Null)).Error);
 

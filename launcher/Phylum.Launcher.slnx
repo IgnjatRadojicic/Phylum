@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/Phylum.Launcher.Domain/Phylum.Launcher.Domain.csproj" />
     <Project Path="src/Phylum.Launcher.Application/Phylum.Launcher.Application.csproj" />
+    <Project Path="src/Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Phylum.Launcher.Domain.Tests/Phylum.Launcher.Domain.Tests.csproj" />
     <Project Path="tests/Phylum.Launcher.Application.Tests/Phylum.Launcher.Application.Tests.csproj" />
+    <Project Path="tests/Phylum.Launcher.Infrastructure.Tests/Phylum.Launcher.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>

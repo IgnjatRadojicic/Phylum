@@ -7,7 +7,7 @@ public interface ISaveStore
 {
     Task<IReadOnlyList<SaveSummary>> ListAsync(CancellationToken cancellation);
 
-    /// <summary>Null if the profile has not been played yet.</summary>
+    /// <summary>The save without its password, or null if the profile has not been played yet.</summary>
     Task<byte[]?> ReadAsync(SaveKey save, CancellationToken cancellation);
 
     Task WriteAsync(SaveKey save, byte[] content, CancellationToken cancellation);

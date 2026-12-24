@@ -7,11 +7,19 @@ public sealed record SaveKey
 {
     private const int MaxLength = 100;
 
+    private const string OwnEnding = "@phylum.local";
+
     private SaveKey(string value) => Value = value;
 
     public string Value { get; }
 
-    public static SaveKey For(ProfileId id) => new($"{id}@phylum.local");
+    public static SaveKey For(ProfileId id) => new(id + OwnEnding);
+
+    /// <summary>The profile this save was made for, or null for a save from before the launcher.</summary>
+    public ProfileId? Owner =>
+        Value.EndsWith(OwnEnding, StringComparison.Ordinal) && Guid.TryParseExact(Value[..^OwnEnding.Length], "N", out var id)
+            ? new ProfileId(id)
+            : null;
 
     /// <summary>Refuses everything that could lead out of the server's folder.</summary>
     public static bool TryCreate(string? text, [NotNullWhen(true)] out SaveKey? key)
