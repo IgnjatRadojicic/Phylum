@@ -28,6 +28,8 @@ namespace Blaze {
 			auto& get_socket() { return mSocket.lowest_layer(); }
 
 			auto get_id() const { return mId; }
+			// Where the game connects from, without the port. Empty once the connection is gone.
+			std::string get_address() const;
 
 			const SporeNet::UserPtr& get_user() const { return mUser; }
 			void set_user(const SporeNet::UserPtr& user);

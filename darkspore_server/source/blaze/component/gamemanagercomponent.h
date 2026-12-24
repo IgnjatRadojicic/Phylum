@@ -53,6 +53,8 @@ namespace Blaze {
 			static void SetPlayerAttributes(Request& request);
 			static void JoinGame(Request& request);
 			static void RemovePlayer(Request& request);
+			// Takes a player out of a match, which ends with its last one.
+			static void LeaveGame(int64_t userId, uint32_t gameId);
 			static void StartMatchmaking(Request& request);
 			static void CancelMatchmaking(Request& request);
 			static void FinalizeGameCreation(Request& request);

@@ -87,7 +87,7 @@ namespace RakNet {
 
 			uint64_t mLastPing;
 
-			uint8_t mId;
+			uint8_t mId = 0xFF; // Its player's place in the match, once it has said who it is
 
 			GameStateData mGameStateData;
 

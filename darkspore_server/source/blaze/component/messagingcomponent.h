@@ -5,6 +5,7 @@
 // Include
 #include "blaze/component.h"
 #include "blaze/functions.h"
+#include "predefined.h"
 
 // Blaze
 namespace Blaze {
@@ -34,6 +35,9 @@ namespace Blaze {
 			static void OnPurgeMessages(Request& request);
 			static void OnTouchMessages(Request& request);
 			static void OnGetMessages(Request& request);
+
+			// A development command from the chat, without its "!". What to show in answer.
+			static std::string RunCommand(const Game::InstancePtr& game, const std::string& text);
 	};
 }
 

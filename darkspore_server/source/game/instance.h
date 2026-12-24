@@ -34,6 +34,7 @@
 #include "gravityfields.h"
 #include "newcomers.h"
 #include "levelencounters.h"
+#include "matchroster.h"
 #include "missionend.h"
 #include "missionstats.h"
 #include "objectives.h"
@@ -157,6 +158,8 @@ namespace Game {
 			PlayerPtr AddPlayer(const SporeNet::UserPtr& user, uint8_t index);
 			void RemovePlayer(int64_t id);
 			const std::map<int64_t, PlayerPtr>& GetPlayers() const;
+			// Who may play here. GetPlayers has those who are in the level.
+			MatchRoster& GetRoster() { return mRoster; }
 
 			uint32_t GetId() const;
 			uint64_t GetTime() const;
@@ -426,6 +429,7 @@ namespace Game {
 
 			std::unordered_map<uint32_t, MarkerPtr> mMarkers;
 			std::map<int64_t, PlayerPtr> mPlayers;
+			MatchRoster mRoster;
 
 			std::set<uint32_t> mEvents;
 			// Creatures a script made this step; sent once it has set their owner and team.

@@ -15,6 +15,7 @@
 
 #include "blaze/client.h"
 #include "blaze/functions.h"
+#include "blaze/onlineclients.h"
 #include "utils/functions.h"
 
 #include <iostream>
@@ -144,68 +145,26 @@ namespace Blaze {
 		auto localId = std::get<2>(clientMessage.target);
 		switch (componentId) {
 			case GameManagerComponent::Id: {
-				const auto& game = Game::GameManager::GetGame(static_cast<uint32_t>(localId));
-				if (!game) {
+				const auto& user = request.get_user();
+				const auto game = Game::GameManager::GetGame(static_cast<uint32_t>(localId));
+				if (!user || !game || !game->GetRoster().Has(user->get_id())) {
 					break;
 				}
+				serverMessage.name = user->get_name();
 
-				const auto& player = game->GetPlayerByIndex(0);
-				if (!player) {
-					break;
-				}
-
-				const auto& user = player->GetUser();
-				if (user) {
-					serverMessage.name = user->get_name();
-				}
-
-				// Commands - Move this somewhere else when scripting is added
 				auto& messageText = serverMessage.message.attributes[0xFF02];
-				if (messageText.starts_with("!") && messageText.length() >= 2) {
-					std::string_view messageTextView = &messageText[1];
-					if (messageTextView.starts_with("packet ")) {
-						// !packet id extra_data
-						if (messageTextView.length() < 8) {
-							break;
-						}
+				if (messageText.starts_with("!") && Game::DevCommands::AreEnabled() && game->GetRoster().IsHost(user->get_id())) {
+					messageText = RunCommand(game, messageText.substr(1));
+					break; // Its answer is for the one who asked
+				}
 
-						messageTextView = &messageText[8];
-						if (messageTextView.starts_with("reload")) {
-							game->AddClientTask(0, RakNet::PacketID::ReloadLevel);
-							messageText = "<reloaded level>";
-						} else if (messageTextView.starts_with("deploycharacter")) {
-							game->AddClientTask(0, RakNet::PacketID::PlayerCharacterDeploy);
-							messageText = "<tried to deploy character>";
-						} else {
-							auto packetId = utils::to_number<RakNet::PacketID>(messageTextView, 0);
-							game->AddClientTask(0, packetId);
-
-							std::string valueStr(messageTextView);
-							messageText = "<sent packet " + valueStr + ">";
-						}
-					} else if (messageTextView.starts_with("lua ")) {
-						// !lua script
-						if (messageTextView.length() < 5) {
-							break;
-						}
-
-						messageTextView = &messageText[5];
-						if (messageTextView.starts_with("reload")) {
-							game->AddServerTask([game] { game->GetLua().Reload(); });
-							messageText = "<reload lua scripts>";
-						} else {
-							game->AddServerTask([game, buffer = std::string(messageTextView)] {
-								game->GetLua().LoadBuffer(buffer);
-							});
-							messageText = "<load lua buffer>";
-						}
-					} else if (messageTextView.starts_with("debug")) {
-						game->AddClientTask(0, RakNet::PacketID::PhysicsChanged);
-					} else if (Game::DevCommands::AreEnabled()) {
-						messageText = Game::DevCommands::Run(game, messageTextView);
+				for (const auto userId : game->GetRoster().GetUsers()) {
+					if (userId != user->get_id()) {
+						const auto packet = std::make_shared<TDF::Packet>();
+						serverMessage.Write(*packet);
+						OnlineClients::Instance().Notify(userId, packet, Id, PacketID::NotifyMessage);
 					}
 				}
-
 				break;
 			}
 
@@ -225,6 +184,38 @@ namespace Blaze {
 
 			request.notify(packet, Id, PacketID::NotifyMessage);
 		}
+	}
+
+	std::string MessagingComponent::RunCommand(const Game::InstancePtr& game, const std::string& text) {
+		const std::string_view command = text;
+		if (command.starts_with("packet ")) {
+			// packet id
+			const auto packet = command.substr(7);
+			if (packet.starts_with("reload")) {
+				game->AddClientTask(0, RakNet::PacketID::ReloadLevel);
+				return "<reloaded level>";
+			}
+			if (packet.starts_with("deploycharacter")) {
+				game->AddClientTask(0, RakNet::PacketID::PlayerCharacterDeploy);
+				return "<tried to deploy character>";
+			}
+			game->AddClientTask(0, utils::to_number<RakNet::PacketID>(packet, 0));
+			return "<sent packet " + std::string(packet) + ">";
+		}
+		if (command.starts_with("lua ")) {
+			const auto script = command.substr(4);
+			if (script.starts_with("reload")) {
+				game->AddServerTask([game] { game->GetLua().Reload(); });
+				return "<reload lua scripts>";
+			}
+			game->AddServerTask([game, buffer = std::string(script)] { game->GetLua().LoadBuffer(buffer); });
+			return "<load lua buffer>";
+		}
+		if (command.starts_with("debug")) {
+			game->AddClientTask(0, RakNet::PacketID::PhysicsChanged);
+			return text;
+		}
+		return Game::DevCommands::Run(game, command);
 	}
 
 	void MessagingComponent::OnSendMessage(Request& request) {

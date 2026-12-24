@@ -12,8 +12,8 @@ Type them in the game's chat with `!` in front (`!god`), or send them from the s
 curl --data "tp BossSecurityTeleporter" http://127.0.0.1/dev/command
 ```
 
-Use the port of `SERVER_HTTP_PORT`. Requests from other computers are refused, but anyone in the game can use
-the chat, so leave them off on a server that others play on.
+Use the port of `SERVER_HTTP_PORT`. Requests from other computers are refused, and in the chat only the one who made
+the match can give commands. Still leave them off on a server that others play on.
 
 | Command | What it does |
 |---|---|
@@ -37,7 +37,8 @@ the chat, so leave them off on a server that others play on.
 
 `god`, `free` and `freeze` flip without `on` or `off`, and end with the game. Each command leaves a `DEV` line
 in the script log, so a log shows when a run was helped. A new command is a method of `DevCommands` and a line in
-its table. `!lua` and `!packet` are older and work without the setting.
+its table. `!lua`, `!packet` and `!debug` are older and only work in the chat, with the setting on. `!lua` runs any code
+on the server's computer.
 
 ## Faults that raise no error
 

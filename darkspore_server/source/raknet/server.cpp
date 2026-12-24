@@ -433,6 +433,9 @@ namespace RakNet {
 			// Drop connection?
 			return;
 		}
+		if (!client->GetPlayer() && static_cast<PacketID>(packetType) != PacketID::HelloPlayerRequest) {
+			return;
+		}
 #if 1 // logging
 		std::cout << std::endl << "--- packet: " << (int)packetType << ", length: " << (packet->bitSize >> 3) << " gotten from raknet ---" << std::endl << std::endl;
 		std::cout << std::format("Recieved packet '{}', length: 0x{:02X}", to_string(static_cast<PacketID>(packetType)), packet->bitSize >> 3) << std::endl;
@@ -481,39 +484,37 @@ namespace RakNet {
 	}
 
 	ClientPtr Server::AddClient(Packet* packet) {
-		// TODO: check for duplicated, cant bother atm
 		if (packet) {
-			auto it = mClients.try_emplace(packet->systemAddress);
-			if (it.second) {
-				auto client = std::make_shared<Client>(*this, it.first->first);
-				client->mId = GetFreeClientId();
-
-				it.first->second = std::move(client);
+			auto [it, isNew] = mStrangers.try_emplace(packet->systemAddress);
+			if (isNew) {
+				it->second = std::make_shared<Client>(*this, it->first);
 			}
-			return it.first->second;
+			return it->second;
 		}
 		return nullptr;
-	}
-
-	uint8_t Server::GetFreeClientId() const {
-		uint8_t id = 0;
-		while (std::ranges::any_of(mClients, [id](const auto& entry) { return entry.second && entry.second->GetId() == id; })) {
-			++id;
-		}
-		return id;
 	}
 
 	void Server::RemoveClient(Packet* packet) {
 		if (packet) {
 			mClients.erase(packet->systemAddress);
+			mStrangers.erase(packet->systemAddress);
 		}
+	}
+
+	void Server::Disconnect(const ClientPtr& client) {
+		// Its own copy: the caller's may be the one in the map.
+		const auto address = client->mSystemAddress;
+		mSelf->CloseConnection(address, true);
+		mClients.erase(address);
+		mStrangers.erase(address);
 	}
 
 	ClientPtr Server::GetClient(Packet* packet) const {
 		if (packet) {
-			auto it = mClients.find(packet->systemAddress);
-			if (it != mClients.end()) {
-				return it->second;
+			for (const auto* clients : { &mClients, &mStrangers }) {
+				if (const auto it = clients->find(packet->systemAddress); it != clients->end()) {
+					return it->second;
+				}
 			}
 		}
 		return nullptr;
@@ -610,13 +611,32 @@ namespace RakNet {
 		uint64_t blazeId;
 		Read(mInStream, blazeId);
 
-		client->SetUser(SporeNet::Get().GetUserManager().GetUserById(blazeId));
-
-		// Get player (null if user is null)
-		const auto& player = client->GetPlayer();
-		if (!player) {
+		if (client->GetPlayer()) {
+			std::cout << "A player said hello again." << std::endl;
 			return;
 		}
+
+		// The game only names a player. What shows that it is theirs: they are in this match, and signed in from there.
+		const auto user = SporeNet::Get().GetUserManager().GetUserById(blazeId);
+		const std::string address = client->mSystemAddress.ToString(false);
+		const auto place = user ? mGame.GetRoster().Enter(user->get_id(), address) : std::nullopt;
+		if (!place) {
+			std::cout << "Turned away a connection from " << address << ": it is not from a player of this match." << std::endl;
+			Disconnect(client);
+			return;
+		}
+
+		// A game that ended without a word is still there when its player comes back.
+		for (const auto& other : std::vector<std::pair<SystemAddress, ClientPtr>>(mClients.begin(), mClients.end())) {
+			if (other.second->GetUser() == user) {
+				Disconnect(other.second);
+			}
+		}
+
+		client->mId = *place;
+		client->SetUser(user);
+		mStrangers.erase(client->mSystemAddress);
+		mClients.insert_or_assign(client->mSystemAddress, client);
 
 		std::cout << "Hello " << client->GetUser()->get_name() << "! " << std::endl;
 
@@ -693,6 +713,11 @@ namespace RakNet {
 		const auto& object = mGame.GetObjectManager().Get(command.data.objectId);
 		if (!object) {
 			// Could not find the object.
+			return;
+		}
+		if (object->GetPlayer() != player) {
+			mGame.GetLua().Trace(std::format("REFUSED order={} for object={} from player={}", static_cast<int>(command.data.type),
+				object->GetId(), player->GetId()));
 			return;
 		}
 

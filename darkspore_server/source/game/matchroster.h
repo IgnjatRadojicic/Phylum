@@ -1,0 +1,52 @@
+
+#ifndef _GAME_MATCHROSTER_HEADER
+#define _GAME_MATCHROSTER_HEADER
+
+// Include
+#include <array>
+#include <cstdint>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
+
+// Game
+namespace Game {
+	// MatchRoster
+	// Who belongs to a match, and in which place. The sign-in's connection writes it, and the level's connection asks it:
+	// there the game only names a player, without any proof. Safe from any thread.
+	class MatchRoster {
+		public:
+			static constexpr uint8_t mostPlayers = 4;
+
+			// The player's place, which stays the same until they leave. Nothing when the match is full. The address is
+			// the one they are signed in from. The first to join is the host.
+			std::optional<uint8_t> Join(int64_t userId, const std::string& address);
+			void Leave(int64_t userId);
+
+			// The place of a player who connects to the level, or nothing if they do not belong there, or connect from
+			// somewhere else than they signed in from.
+			std::optional<uint8_t> Enter(int64_t userId, const std::string& address) const;
+
+			bool Has(int64_t userId) const;
+			// The one who made the match. Nobody takes that over when they leave.
+			bool IsHost(int64_t userId) const;
+			bool IsEmpty() const;
+			std::vector<int64_t> GetUsers() const;
+
+		private:
+			struct Member {
+				int64_t userId = 0;
+				std::string address;
+			};
+
+			std::optional<uint8_t> Find(int64_t userId) const;
+
+		private:
+			mutable std::mutex mMutex;
+			std::array<std::optional<Member>, mostPlayers> mMembers;
+			std::optional<int64_t> mHost;
+	};
+}
+
+#endif

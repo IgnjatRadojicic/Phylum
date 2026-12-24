@@ -995,9 +995,9 @@ namespace Blaze {
 		auto gameId = request["GID"].GetUint();
 		auto reason = static_cast<DestroyGameReason>(request["REAS"].GetUint());
 
-		Game::GameManager::RemoveGame(gameId);
-		if (const auto& user = request.get_user(); user && user->get_game() && user->get_game()->GetId() == gameId) {
-			user->set_game(nullptr);
+		// The others in it play on.
+		if (const auto& user = request.get_user()) {
+			LeaveGame(user->get_id(), gameId);
 		}
 
 		TDF::Packet packet;
@@ -1029,6 +1029,16 @@ namespace Blaze {
 			return;
 		}
 
+		if (const auto previous = user->get_game(); previous && previous != game) {
+			LeaveGame(user->get_id(), previous->GetId());
+		}
+
+		const auto place = game->GetRoster().Join(user->get_id(), request.get_client().get_address());
+		if (!place) {
+			request.reply(ErrorCode::GAMEMANAGER_ERR_GAME_FULL);
+			return;
+		}
+
 		user->set_game(game);
 
 		const auto& gameInfo = game->GetInfo();
@@ -1040,7 +1050,7 @@ namespace Blaze {
 		player.name = user->get_name();
 		player.id = user->get_id();
 		player.hostNetwork = gameInfo.hostNetwork;
-		player.slot = 1;
+		player.slot = *place;
 		player.slotType = Slot::Public;
 		player.state = PlayerState::Connected;
 		player.tIndex = 0xFFFF;
@@ -1063,25 +1073,40 @@ namespace Blaze {
 		int64_t personaId = request["PID"].GetInt64();
 		PlayerRemovedReason reason = static_cast<PlayerRemovedReason>(request["REAS"].GetUint());
 
+		// Everybody may leave, and only the host may send another away.
+		const auto& user = request.get_user();
 		const auto& game = Game::GameManager::GetGame(gameId);
-		if (game) {
-			game->RemovePlayer(personaId);
-			// Left running it would keep the game port, and the player's next mission would land in it.
-			if (game->GetPlayers().empty()) {
-				Game::GameManager::RemoveGame(gameId);
-			}
+		if (!user || (user->get_id() != personaId && !(game && game->GetRoster().IsHost(user->get_id())))) {
+			request.reply(ErrorCode::GAMEMANAGER_ERR_PERMISSION_DENIED);
+			return;
 		}
-
-		const auto& user = SporeNet::Get().GetUserManager().GetUserById(personaId);
-		if (user) {
-			user->set_game(nullptr);
-		}
+		LeaveGame(personaId, gameId);
 
 		//
 		request.reply();
 
 		// Notifications
 		NotifyPlayerRemoved(request, gameId, personaId, reason);
+	}
+
+	void GameManagerComponent::LeaveGame(int64_t userId, uint32_t gameId) {
+		const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+		if (user && user->get_game() && user->get_game()->GetId() == gameId) {
+			user->set_game(nullptr);
+		}
+
+		const auto game = Game::GameManager::GetGame(gameId);
+		if (!game || !game->GetRoster().Has(userId)) {
+			return;
+		}
+		game->GetRoster().Leave(userId);
+		if (game->GetRoster().IsEmpty()) {
+			// Left running it would keep the game port, and the player's next mission would land in it.
+			Game::GameManager::RemoveGame(gameId);
+		} else {
+			// The others play on, so this waits for the level's own thread.
+			game->AddServerTask([game, userId] { game->RemovePlayer(userId); });
+		}
 	}
 
 	void GameManagerComponent::StartMatchmaking(Request& request) {
@@ -1165,9 +1190,8 @@ namespace Blaze {
 
 		// A game the user left (an aborted mission) would otherwise keep running and hold the game
 		// port, and the client would join it again instead of the new one.
-		if (const auto& previous = user->get_game()) {
-			Game::GameManager::RemoveGame(previous->GetId());
-			user->set_game(nullptr);
+		if (const auto previous = user->get_game()) {
+			LeaveGame(user->get_id(), previous->GetId());
 		}
 
 		const auto& game = Game::GameManager::CreateGame();
@@ -1179,7 +1203,7 @@ namespace Blaze {
 		user->set_game(game);
 
 		int64_t userId = user->get_id();
-		uint8_t userSlot = 0;
+		const uint8_t userSlot = game->GetRoster().Join(userId, request.get_client().get_address()).value();
 
 		GameManager::CreateGameRequest gameData;
 		gameData.Read(request.get_request());

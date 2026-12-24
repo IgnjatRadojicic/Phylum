@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <limits>
+#include <random>
 
 /*
 <feed>
@@ -471,8 +473,9 @@ namespace SporeNet {
 		else {
 			user = std::make_shared<User>(name, username, password);
 
-			srand(time(NULL));
-			user->get_account().id = rand();
+			// Any two saves may meet on one server, so no two should have the same number.
+			std::random_device random;
+			user->get_account().id = std::uniform_int_distribution<uint32_t>(1, std::numeric_limits<int32_t>::max())(random);
 
 			std::string filepath = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/" + username + ".xml";
 			if (std::filesystem::exists(filepath)) {

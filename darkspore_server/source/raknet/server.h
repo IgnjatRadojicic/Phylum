@@ -151,8 +151,7 @@ namespace RakNet {
 
 			ClientPtr AddClient(Packet* packet);
 			void RemoveClient(Packet* packet);
-			// The lowest number no client has: one that left may have had any.
-			uint8_t GetFreeClientId() const;
+			void Disconnect(const ClientPtr& client);
 			ClientPtr GetClient(Packet* packet) const;
 			ClientPtr GetClient(uint8_t id) const;
 
@@ -274,6 +273,8 @@ namespace RakNet {
 			Game::Instance& mGame;
 
 			std::map<SystemAddress, ClientPtr> mClients;
+			// Connected, but have not shown yet that they belong here. They are told nothing of the match.
+			std::map<SystemAddress, ClientPtr> mStrangers;
 			PacketObserver mPacketObserver;
 
 			// Thread
