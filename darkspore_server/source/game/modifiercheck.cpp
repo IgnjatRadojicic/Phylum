@@ -1361,8 +1361,10 @@ namespace {
 				}
 				const auto at = mob->GetPosition();
 				sol::protected_function along = mState["nObjectManager"]["GetObjectsAlongLine"];
+				// As TargetUtils calls it, with the type in the radius' place.
+				const sol::object creature = mState["kType_Creature"];
 				auto countOn = [&](float sideways) -> size_t {
-					sol::protected_function_result result = along(at.x - 10, at.y + sideways, at.z + 0.5f, at.x + 10, at.y + sideways, at.z + 0.5f, 0);
+					sol::protected_function_result result = along(at.x - 10, at.y + sideways, at.z + 0.5f, at.x + 10, at.y + sideways, at.z + 0.5f, creature);
 					if (!result.valid() || result.get_type() != sol::type::table) {
 						return SIZE_MAX;
 					}
