@@ -41,6 +41,7 @@
 #include "experience.h"
 #include "orbdrops.h"
 #include "rewarddrops.h"
+#include "interactionuse.h"
 #include "interactionwalk.h"
 #include "recentdamage.h"
 #include "selfcheck.h"
@@ -317,9 +318,17 @@ namespace Game {
 			void FaceCast(const ObjectPtr& caster, const ObjectPtr& target, const glm::vec3& cursor);
 			void WeaponAttack(const ObjectPtr& attacker, uint32_t targetId, uint32_t abilityId, const std::tuple<float, float>& damageRange);
 			void SwapCharacter(const PlayerPtr& player, uint32_t creatureIndex);
-			void InteractWithObject(const PlayerPtr& player, uint32_t objectId);
+			// What became of a player's order to use an object: the ability it uses it with, and how long that holds the hero.
+			struct Interaction {
+				enum class State { Refused, Walking, Using };
+
+				State state = State::Refused;
+				uint32_t abilityId = 0;
+				uint64_t holdMs = 0;
+			};
+			Interaction InteractWithObject(const PlayerPtr& player, uint32_t objectId);
 			// The same as the player orders it: from too far off the hero walks there first.
-			void WalkToInteract(const PlayerPtr& player, uint32_t objectId);
+			Interaction WalkToInteract(const PlayerPtr& player, uint32_t objectId);
 			void ForgetInteraction(uint32_t heroId);
 			void CancelAction(const PlayerPtr& player, const ObjectPtr& object);
 
@@ -405,6 +414,7 @@ namespace Game {
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;
 			InteractionWalk mInteractionWalk;
+			InteractionUse mInteractionUse;
 			DevCheats mCheats;
 
 			std::unordered_map<uint32_t, MarkerPtr> mMarkers;

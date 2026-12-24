@@ -842,7 +842,7 @@ namespace RakNet {
 			case ActionCommand::CatalystPickup: {
 				Read<ActionCommandCatalystData>(mInStream, command.catalyst);
 
-				mGame.WalkToInteract(player, command.catalyst.objectId);
+				OrderInteraction(client, command, command.catalyst.objectId);
 				break;
 			}
 
@@ -859,7 +859,7 @@ namespace RakNet {
 			case ActionCommand::UseInteractableObject: {
 				Read<uint32_t>(mInStream, command.value);
 
-				mGame.WalkToInteract(player, command.value);
+				OrderInteraction(client, command, command.value);
 				break;
 			}
 
@@ -963,6 +963,35 @@ namespace RakNet {
 		}
 		if (!scripted && command.ability.index == 0 && !mGame.GetLua().GetAbility(combatData.abilityId)) {
 			mGame.WeaponAttack(object, command.ability.targetId, combatData.abilityId, object->GetAttributeData()->GetWeaponDamage());
+		}
+	}
+
+	void Server::OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId) {
+		using State = Game::Instance::Interaction::State;
+
+		// The client holds the hero still until it is answered: unanswered, it stood for seconds after each item.
+		const auto sequence = command.data.unk[0];
+		const auto interaction = mGame.WalkToInteract(client->GetPlayer(), objectId);
+		switch (interaction.state) {
+			case State::Refused:
+				SendActionReject(client, sequence, command.data.objectId);
+				break;
+
+			case State::Walking:
+				RejectPendingBasicAttack(client);
+				SendActionPursuit(client, sequence, command.data.objectId);
+				break;
+
+			case State::Using: {
+				RejectPendingBasicAttack(client);
+				AbilityCommandResponse answer {};
+				answer.abilityId = interaction.abilityId;
+				answer.timeImmobilized = interaction.holdMs;
+				answer.cooldown = interaction.holdMs;
+				answer.userData = 0xFFFFFFFF;
+				SendActionCommandResponse(client, answer, sequence);
+				break;
+			}
 		}
 	}
 

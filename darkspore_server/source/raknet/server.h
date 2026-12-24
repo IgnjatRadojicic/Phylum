@@ -168,6 +168,8 @@ namespace RakNet {
 			void OnPlayerStatusUpdate(const ClientPtr& client);
 			void OnActionCommandMsgs(const ClientPtr& client);
 			void UseCharacterAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt = 0);
+			// A player orders its hero to use an obelisk or a switch, or to take an item.
+			void OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId);
 			void RejectPendingBasicAttack(const ClientPtr& client);
 			void UpdatePendingBasicAttacks();
 			void OnChainPlayerMsgs(const ClientPtr& client);

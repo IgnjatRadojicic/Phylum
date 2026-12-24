@@ -1894,6 +1894,12 @@ namespace Game {
 			}
 		};
 
+		thread["ReleaseAgent"] = [this](sol::this_state L) {
+			if (auto thread = GetThread(L)) {
+				thread->release_agent();
+			}
+		};
+
 		thread["GetValue"] = [this](sol::this_state L, std::string key) {
 			auto thread = GetThread(L);
 			return (thread != nullptr) ? thread->get_value(key) : sol::make_object(L, sol::lua_nil);

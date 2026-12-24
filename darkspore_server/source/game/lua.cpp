@@ -799,6 +799,7 @@ namespace Game {
 		sol::main_table cast = std::move(thread->mCastContext);
 		thread->mCastContext = sol::main_table();
 		thread->mEndRequested = false;
+		thread->mHasReleasedAgent = false;
 
 		// Before its Deactivate runs, so what that step raises does not reach the cast that is ending.
 		mRunningCasts.Remove(thread);
@@ -963,6 +964,18 @@ namespace Game {
 			return 0.f;
 		}
 		return result.get<float>(0);
+	}
+
+	uint64_t Ability::GetReleaseTime(int32_t rank) const {
+		sol::state_view state(mLua.GetState());
+		sol::protected_function read = state["AbilityApi"]["ReleaseTime"];
+		sol::protected_function_result result = read(mSelf, std::max(1, rank));
+		if (!result.valid()) {
+			sol::error error = result;
+			mLua.Trace("ERROR release time ability=" + std::to_string(mId) + " " + error.what());
+			return 0;
+		}
+		return static_cast<uint64_t>(std::max(0.f, result.get<float>(0)) * 1000.f);
 	}
 
 	bool Ability::IsInRange(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const {

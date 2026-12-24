@@ -373,6 +373,16 @@ namespace {
 			ModifierCheckEvents.selfEnded = true
 		end
 
+		-- Lets its agent go before it is done, as an obelisk does before it drops its loot.
+		local letsGo = {}
+		nAbility.RegisterAbility("ModifierCheckLetsGo", letsGo)
+		letsGo[nAbilityFns.Tick] = function()
+			nThread.WaitForXSeconds(0.1)
+			nAbility.ReleaseAgent(nAbility.GetAgentID())
+			nThread.WaitForXSeconds(0.2)
+			ModifierCheckEvents.wentOn = (ModifierCheckEvents.wentOn or 0) + 1
+		end
+
 		-- Reads where it was cast only after a wait, as Quantum Blink does after its wind-up.
 		local readsLater = {}
 		nAbility.RegisterAbility("ModifierCheckReadsTargetLater", readsLater)
@@ -400,6 +410,7 @@ namespace {
 			nModifier.registered[nUtil.SPID("ModifierCheckBreaksOnTeleport")] = nil
 			nAbility.scripts.ModifierCheckListensCast = nil
 			nAbility.scripts.ModifierCheckSendsToItself = nil
+			nAbility.scripts.ModifierCheckLetsGo = nil
 			nAbility.scripts.ModifierCheckReadsTargetLater = nil
 			nAbility.scripts.ModifierCheckChannel = nil
 			nAbility.scripts.ModifierCheckWatcher = nil
@@ -415,7 +426,7 @@ namespace {
 			-- RegisterAbility also lists an ability as a modifier (one registry, as in the client)
 			for _, name in ipairs({ "ModifierCheckWaits", "ModifierCheckFails", "ModifierCheckCancelled", "ModifierCheckDeactivateFails",
 				"ModifierCheckStealthCast", "ModifierCheckCancelledWithChild", "ModifierCheckFinishes",
-				"ModifierCheckListensCast", "ModifierCheckSendsToItself", "ModifierCheckChannel", "ModifierCheckWatcher",
+				"ModifierCheckListensCast", "ModifierCheckSendsToItself", "ModifierCheckLetsGo", "ModifierCheckChannel", "ModifierCheckWatcher",
 				"ModifierCheckReadsTargetLater", "ModifierCheckDrains" }) do
 				nModifier.registered[nUtil.SPID(name)] = nil
 			end
@@ -545,6 +556,7 @@ namespace {
 				CheckPrivateTableStartsMissing();
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
+				CheckReleasedAgentLeavesItRunning();
 				CheckCastKeepsItsTargetPoint();
 				CheckTeleportBreaksRoot();
 				CheckChannelEndsOnNewAction();
@@ -1167,6 +1179,31 @@ namespace {
 				const bool resumed = events.get_or("resumed", false);
 				Report("cast-ended-from-itself-ends-at-its-wait", sent && ended && !resumed && agent->GetLuaThread() == nullptr,
 					"sent=" + std::to_string(sent) + " ended=" + std::to_string(ended) + " resumed=" + std::to_string(resumed));
+			}
+
+			// A player's next order stops a script that still holds its hero, and leaves one that let go: an obelisk
+			// gave nothing to a hero that walked on at once.
+			void CheckReleasedAgentLeavesItRunning() {
+				auto agent = Spawn();
+				const auto player = mGame.GetPlayers().begin()->second;
+				RakNet::CombatData cast {};
+				cast.abilityId = utils::hash_id("ModifierCheckLetsGo");
+				cast.abilityRank = 1;
+				mLua.GetAbility(cast.abilityId)->FindNumberedTick();
+				sol::table events = mState["ModifierCheckEvents"];
+
+				mGame.UseAbility(agent, cast);
+				mGame.CancelAction(player, agent);
+				Wait(500);
+				const auto stopped = events.get_or("wentOn", 0) == 0;
+
+				mGame.UseAbility(agent, cast);
+				Wait(200);
+				mGame.CancelAction(player, agent);
+				Wait(400);
+				const auto wentOn = events.get_or("wentOn", 0) == 1;
+				Report("released-agent-leaves-the-script-running", stopped && wentOn,
+					"stopped=" + std::to_string(stopped) + " wentOn=" + std::to_string(wentOn));
 			}
 
 			// A cast keeps the point it was cast at for its whole run, also after it first waits.

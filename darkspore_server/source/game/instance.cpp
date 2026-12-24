@@ -1388,10 +1388,22 @@ namespace Game {
 		return cast;
 	}
 
-	void Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
-		if (const auto cast = MakeInteraction(player, objectId)) {
-			UseAbility(player->GetDeployedCharacterObject(), *cast);
+	Instance::Interaction Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
+		const auto cast = MakeInteraction(player, objectId);
+		const auto& ability = cast ? mLua->GetAbility(cast->abilityId) : nullptr;
+		if (!ability) {
+			return {};
 		}
+		const auto hero = player->GetDeployedCharacterObject();
+		if (const auto timeLeft = mInteractionUse.GetTimeLeft(hero->GetId(), objectId, GetTime())) {
+			return { Interaction::State::Using, cast->abilityId, *timeLeft }; // Clicked twice
+		}
+		const auto holdMs = ability->GetReleaseTime(cast->abilityRank);
+		mInteractionUse.Start(hero->GetId(), objectId, GetTime(), holdMs);
+		if (!UseAbility(hero, *cast)) {
+			return {};
+		}
+		return { Interaction::State::Using, cast->abilityId, holdMs };
 	}
 
 	float Instance::GetWayToRange(const Object& caster, const Object& target, const RakNet::CombatData& cast) const {
@@ -1403,23 +1415,23 @@ namespace Game {
 			ability->GetRange(cast.abilityRank);
 	}
 
-	void Instance::WalkToInteract(const PlayerPtr& player, uint32_t objectId) {
+	Instance::Interaction Instance::WalkToInteract(const PlayerPtr& player, uint32_t objectId) {
 		const auto cast = MakeInteraction(player, objectId);
 		if (!cast) {
-			return;
+			return {};
 		}
 		const auto hero = player->GetDeployedCharacterObject();
 		const auto object = mObjectManager->Get(objectId);
 		const auto& locomotion = hero->GetLocomotionData();
 		if (!locomotion || GetWayToRange(*hero, *object, *cast) <= CastPursuit::slack) {
-			InteractWithObject(player, objectId);
-			return;
+			return InteractWithObject(player, objectId);
 		}
 
 		mInteractionWalk.Start(hero->GetId(), objectId, GetTime());
 		locomotion->SetGoalObject(object, hero->GetFootprintRadius() + object->GetFootprintRadius() + mLua->GetAbility(cast->abilityId)->GetRange(cast->abilityRank), false, false);
 		MoveObject(hero, *locomotion);
 		mActionEvents->StartedNewAction(hero->GetId());
+		return { .state = Interaction::State::Walking };
 	}
 
 	void Instance::ForgetInteraction(uint32_t heroId) {
@@ -1457,6 +1469,10 @@ namespace Game {
 		auto luaThread = object->GetLuaThread();
 		if (!luaThread) {
 			// No active action
+			return;
+		}
+		if (luaThread->has_released_agent()) {
+			// Its script let the hero go already: an obelisk drops its loot a second later, wherever the hero is by then.
 			return;
 		}
 

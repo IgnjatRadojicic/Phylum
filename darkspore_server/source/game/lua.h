@@ -62,6 +62,10 @@ namespace Game {
 			void set_resume_condition(const ResumeCondition& condition);
 			void set_resume_condition(ResumeCondition&& condition);
 
+			// The script needs its agent no longer (nAbility.ReleaseAgent): the agent's next order leaves it running.
+			void release_agent() { mHasReleasedAgent = true; }
+			bool has_released_agent() const { return mHasReleasedAgent; }
+
 			// Runs once if the next resume fails, then is dropped (also when the thread goes back to
 			// the pool). A modifier's Tick starts on that resume (ModifierApi.Start waits one update).
 			void on_next_resume_failure(std::function<void()> handler);
@@ -121,6 +125,7 @@ namespace Game {
 
 			// Asked to end while it was running (Lua::EndCast), so it ends when it next waits.
 			bool mEndRequested = false;
+			bool mHasReleasedAgent = false;
 
 			ResumeCondition mResumeCondition;
 			uint64_t mStartMs = 0;
@@ -411,6 +416,8 @@ namespace Game {
 			AbilityCostData GetCostData(const ObjectPtr& object, int32_t rank) const;
 			// The script's range at this rank, 0 when it has none.
 			float GetRange(int32_t rank) const;
+			// How long the script holds its caster, in ms.
+			uint64_t GetReleaseTime(int32_t rank) const;
 
 			bool IsInRange(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const;
 			bool IsAbleToHit(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const;

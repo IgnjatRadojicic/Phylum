@@ -174,6 +174,7 @@ add_executable(recap_tests
     tests/orbit_test.cpp
     tests/recentdamage_test.cpp
     tests/suspicions_test.cpp
+    tests/interactionuse_test.cpp
     tests/interactionwalk_test.cpp
     tests/testenemyring_test.cpp
     tests/devcommandline_test.cpp
@@ -244,6 +245,7 @@ add_executable(recap_tests
     source/game/orbit.cpp
     source/game/recentdamage.cpp
     source/game/suspicions.cpp
+    source/game/interactionuse.cpp
     source/game/interactionwalk.cpp
     source/game/testenemyring.cpp
     source/game/devcommandline.cpp

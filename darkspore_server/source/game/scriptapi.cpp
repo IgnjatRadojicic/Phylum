@@ -347,6 +347,11 @@ namespace {
 			return type(range) == "number" and range or 0
 		end
 
+		function AbilityApi.ReleaseTime(ability, rank)
+			local time = GetRankedValueHelper(ability.timetorelease or 0, rank)
+			return type(time) == "number" and time or 0
+		end
+
 		function nAbility.GetAbilityAttributeValue(agentId, abilityId)
 			local agent = agentId and agentId ~= kObjIDNone and nObjectManager.GetObject(agentId) or nil
 			return agent and agent:GetAbilityAttributeValue(abilityId) or 0
@@ -542,6 +547,7 @@ namespace {
 		end
 
 		function nAbility.ReleaseAgent(_)
+			nThread.ReleaseAgent()
 			local cast = currentCast()
 			local id = agentOf(cast)
 			if id and boundBy[id] == cast then
