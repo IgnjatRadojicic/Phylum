@@ -26,19 +26,15 @@ namespace SporeNet {
 	// RoomView
 	class RoomView {
 		private:
-			RoomView(RoomManager& manager);
+			RoomView() = default;
 
 		public:
-			~RoomView();
-
 			uint32_t GetId() const { return mId; }
 			const auto& GetName() const { return mName; }
 
 			void WriteTo(Blaze::TDF::Packet& packet) const;
 
 		private:
-			RoomManager& mManager;
-
 			std::string mName;
 
 			uint32_t mId = 0;
@@ -51,11 +47,9 @@ namespace SporeNet {
 	// RoomCategory
 	class RoomCategory {
 		private:
-			RoomCategory(RoomManager& manager);
+			RoomCategory() = default;
 
 		public:
-			~RoomCategory();
-
 			auto GetId() const { return mId; }
 			const auto& GetName() const { return mName; }
 
@@ -65,8 +59,6 @@ namespace SporeNet {
 			void WriteTo(Blaze::TDF::Packet& packet) const;
 
 		private:
-			RoomManager& mManager;
-
 			RoomViewPtr mView;
 
 			std::string mName;
@@ -86,8 +78,6 @@ namespace SporeNet {
 			Room(RoomManager& manager);
 
 		public:
-			~Room();
-
 			uint32_t GetId() const { return mId; }
 			const auto& GetName() const { return mName; }
 
@@ -120,6 +110,8 @@ namespace SporeNet {
 	using RoomPtr = std::shared_ptr<Room>;
 
 	// RoomManager
+	// Owns the rooms, categories and views. None of them takes itself off the lists when it goes: that would be in the
+	// middle of taking down the list, or after it when a user still held the room.
 	class RoomManager {
 		public:
 			RoomManager();

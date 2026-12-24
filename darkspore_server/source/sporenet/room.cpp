@@ -58,12 +58,6 @@ RoomData
 // SporeNet
 namespace SporeNet {
 	// RoomView
-	RoomView::RoomView(RoomManager& manager) : mManager(manager) {}
-
-	RoomView::~RoomView() {
-		mManager.RemoveRoomView(mId);
-	}
-
 	void RoomView::WriteTo(Blaze::TDF::Packet& packet) const {
 		packet.put_string("DISP", "hello");
 
@@ -82,12 +76,6 @@ namespace SporeNet {
 	}
 
 	// RoomCategory
-	RoomCategory::RoomCategory(RoomManager& manager) : mManager(manager) {}
-
-	RoomCategory::~RoomCategory() {
-		mManager.RemoveRoomCategory(mId);
-	}
-
 	void RoomCategory::WriteTo(Blaze::TDF::Packet& packet) const {
 		uint32_t viewId;
 		if (mView) {
@@ -125,10 +113,6 @@ namespace SporeNet {
 
 	// Room
 	Room::Room(RoomManager& manager) : mManager(manager) {}
-
-	Room::~Room() {
-		mManager.RemoveRoom(mId);
-	}
 
 	void Room::AddUser(const UserPtr& user) {
 		if (user) {
@@ -268,7 +252,7 @@ namespace SporeNet {
 
 		const auto& [it, success] = mRoomCategories.try_emplace(id, nullptr);
 		if (success) {
-			auto roomCategory = RoomCategoryPtr(new RoomCategory(*this));
+			auto roomCategory = RoomCategoryPtr(new RoomCategory());
 			roomCategory->mId = id;
 			roomCategory->mName = "Lobby Category #" + std::to_string(id);
 			it->second = std::move(roomCategory);
@@ -302,7 +286,7 @@ namespace SporeNet {
 
 		const auto& [it, success] = mRoomViews.try_emplace(id, nullptr);
 		if (success) {
-			auto roomView = RoomViewPtr(new RoomView(*this));
+			auto roomView = RoomViewPtr(new RoomView());
 			roomView->mId = id;
 			roomView->mName = "Lobby View #" + std::to_string(id);
 			it->second = std::move(roomView);
