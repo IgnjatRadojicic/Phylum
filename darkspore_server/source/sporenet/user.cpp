@@ -3,6 +3,7 @@
 #include "user.h"
 #include "instance.h"
 #include "vendor.h"
+#include "accountname.h"
 
 #include "game/config.h"
 #include "blaze/component/associationcomponent.h"
@@ -290,6 +291,7 @@ namespace SporeNet {
 	}
 
 	bool User::Load() {
+		const auto lock = Lock();
 		std::string filepath = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/" + mUsername + ".xml";
 
 		pugi::xml_document document;
@@ -321,6 +323,7 @@ namespace SporeNet {
 	}
 
 	bool User::Save() {
+		const auto lock = Lock();
 		std::string filepath = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/" + mUsername + ".xml";
 
 		pugi::xml_document document;
@@ -453,6 +456,11 @@ namespace SporeNet {
 
 	// UserManager
 	UserPtr UserManager::SignUp(const std::string& name, const std::string& username, const std::string& password) {
+		const std::scoped_lock lock(mMutex);
+		if (!IsAccountName(username)) {
+			throw std::runtime_error("This is no valid e-mail");
+		}
+
 		UserPtr user;
 
 		auto it = sUsersByEmail.find(username);
@@ -478,6 +486,7 @@ namespace SporeNet {
 		return user;
 	}
 	std::tuple<UserPtr, bool, bool> UserManager::Login(const std::string& username, const std::string& password) {
+		const std::scoped_lock lock(mMutex);
 		UserPtr user;
 
 		bool success = false;
@@ -490,7 +499,7 @@ namespace SporeNet {
 			alreadyLoggedIn = user->get_password() == password;
 		} else {
 			user = std::make_shared<User>(username);
-			if (user->Load() && user->get_password() == password) {
+			if (IsAccountName(username) && user->Load() && user->get_password() == password) {
 				success = true;
 			}
 		}
@@ -503,6 +512,7 @@ namespace SporeNet {
 	}
 
 	std::vector<UserPtr> UserManager::GetUsers() const {
+		const std::scoped_lock lock(mMutex);
 		// Cache this somewhere
 		std::vector<UserPtr> result;
 		for (const auto& [_, user] : sUsersByEmail) {
@@ -512,6 +522,7 @@ namespace SporeNet {
 	}
 
 	UserPtr UserManager::GetUserById(int64_t id) const {
+		const std::scoped_lock lock(mMutex);
 		for (const auto& [_, user] : sUsersByEmail) {
 			if (user->get_id() == id) {
 				return user;
@@ -521,6 +532,7 @@ namespace SporeNet {
 	}
 
 	UserPtr UserManager::GetUserByEmail(const std::string& username) const {
+		const std::scoped_lock lock(mMutex);
 		if (auto it = sUsersByEmail.find(username); it != sUsersByEmail.end()) {
 			return it->second;
 		}
@@ -528,8 +540,9 @@ namespace SporeNet {
 	}
 
 	UserPtr UserManager::GetUserByAuthToken(const std::string& authToken) const {
+		const std::scoped_lock lock(mMutex);
 		for (const auto& [_, user] : sUsersByEmail) {
-			if (user->get_auth_token() == authToken) {
+			if (!authToken.empty() && user->get_auth_token() == authToken) {
 				return user;
 			}
 		}
@@ -537,6 +550,7 @@ namespace SporeNet {
 	}
 
 	void UserManager::RemoveUser(const std::string& email) {
+		const std::scoped_lock lock(mMutex);
 		auto it = sUsersByEmail.find(email);
 		if (it != sUsersByEmail.end()) {
 			sUsersByEmail.erase(it);

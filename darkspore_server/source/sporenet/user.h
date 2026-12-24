@@ -15,6 +15,7 @@
 
 #include "blaze/functions.h"
 
+#include <mutex>
 #include <cstdint>
 #include <string>
 #include <map>
@@ -131,6 +132,10 @@ namespace SporeNet {
 			const RoomPtr& GetRoom() const;
 			void SetRoom(const RoomPtr& room);
 
+			// Held while the account is read or changed: the running game does so on its own thread, the web server on
+			// another. Keep it short, and ask for nothing else that waits meanwhile.
+			[[nodiscard]] std::unique_lock<std::recursive_mutex> Lock() const { return std::unique_lock(mMutex); }
+
 			// Storage
 			bool Load();
 			bool Save();
@@ -150,6 +155,8 @@ namespace SporeNet {
 			void WriteSquadsAPI(pugi::xml_node& node) const;
 
 		private:
+			mutable std::recursive_mutex mMutex;
+
 			Account mAccount;
 
 			std::map<uint32_t, Blaze::ListMembers> mAssociationLists;
@@ -191,6 +198,7 @@ namespace SporeNet {
 			void RemoveUser(const std::string& username);
 
 		private:
+			mutable std::recursive_mutex mMutex;
 			std::map<std::string, UserPtr> sUsersByEmail;
 
 			friend class User;

@@ -23,9 +23,6 @@ class Task {
 		void SetId(uint32_t id) { mId = id; }
 
 	private:
-		Task(uint32_t delay, const std::function<void(uint32_t)>& f) :
-			mExecutionPoint(std::chrono::system_clock::now() + std::chrono::milliseconds(delay)), mFunction(f) {}
-
 		Task(uint32_t delay, std::function<void(uint32_t)>&& f) :
 			mExecutionPoint(std::chrono::system_clock::now() + std::chrono::milliseconds(delay)), mFunction(std::move(f)) {}
 
@@ -48,8 +45,7 @@ class Scheduler {
 	public:
 		Scheduler();
 
-		uint32_t AddTask(uint32_t delay, const std::function<void(uint32_t)>& f);
-		uint32_t AddTask(uint32_t delay, std::function<void(uint32_t)>&& f);
+		uint32_t AddTask(uint32_t delay, std::function<void(uint32_t)> f);
 		void CancelTask(uint32_t id);
 
 		void Shutdown();

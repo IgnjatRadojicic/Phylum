@@ -31,6 +31,7 @@
 #include <iostream>
 #include <algorithm>
 #include <tuple>
+#include <utility>
 #include <array>
 
 // TODO: Use broadcast to send packets instead of loops
@@ -179,12 +180,13 @@ namespace RakNet {
 
 			std::unique_lock<std::mutex> taskUniqueLock(mTaskMutex, std::defer_lock);
 			while (is_running()) {
+				// Run without the lock: a task may add another, or wait for an account the web server is using.
 				taskUniqueLock.lock();
-				while (!mTasks.empty()) {
-					mTasks.front()();
-					mTasks.pop();
-				}
+				auto tasks = std::exchange(mTasks, {});
 				taskUniqueLock.unlock();
+				for (; !tasks.empty(); tasks.pop()) {
+					tasks.front()();
+				}
 
 				if (mGame.ServerUpdate()) {
 					run_one();
@@ -1307,6 +1309,7 @@ namespace RakNet {
 			return;
 		}
 
+		const auto lock = user->Lock();
 		const auto& squad = user->GetSquadById(squadId);
 		if (!squad) {
 			std::cout << "Could not prepare the game: no squad " << squadId << std::endl;

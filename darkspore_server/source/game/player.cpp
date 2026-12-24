@@ -58,6 +58,7 @@ namespace Game {
 			return nullptr;
 		}
 
+		const auto lock = mUser->Lock();
 		const auto& creatureIds = mSquad->GetCreatureIds();
 		const auto& creature = mUser->GetCreatureById(creatureIds[creatureIndex]);
 		if (!creature) {
@@ -307,6 +308,7 @@ namespace Game {
 	}
 
 	void Player::SetSquad(const SporeNet::SquadPtr& squad) {
+		const auto lock = mUser->Lock();
 		mSquad = squad;
 
 		mCurrentDeckIndex = 0;
@@ -457,6 +459,7 @@ namespace Game {
 	}
 
 	void Player::AddDNA(uint32_t amount) {
+		const auto lock = mUser->Lock();
 		auto& account = mUser->get_account();
 		account.dna += amount;
 		mDNA = account.dna;

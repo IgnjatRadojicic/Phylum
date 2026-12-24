@@ -5,6 +5,7 @@
 // Include
 #include "types.h"
 #include "functions.h"
+#include "messagebuffer.h"
 
 #include "network/client.h"
 
@@ -51,11 +52,12 @@ namespace Blaze {
 		private:
 			void send(MessageType message_type, uint32_t message_id, uint16_t component_id, uint16_t command_id, uint16_t error_code, const DataBuffer& buffer);
 
-			void parse_packets();
+			void parse_packet(DataBuffer& message);
 
 		protected:
 			boost::asio::ssl::stream<boost::asio::ip::tcp::socket> mSocket;
 
+			MessageBuffer mReceived;
 			TDF::Parser mParser;
 
 			std::vector<DataBuffer> mWriteBuffers;

@@ -216,6 +216,7 @@ namespace Game {
 		mItems.erase(entry);
 
 		if (const auto& user = player.GetUser()) {
+			const auto lock = user->Lock();
 			user->TakePart(part);
 			user->Save();
 		}

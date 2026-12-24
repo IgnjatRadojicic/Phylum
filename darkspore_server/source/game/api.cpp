@@ -269,6 +269,13 @@ namespace {
 }
 
 namespace Game {
+	namespace {
+		// What signs a player in stays out of the log: people send their logs around.
+		bool IsSecret(std::string_view parameter) {
+			return parameter == "token" || parameter == "key" || parameter == "pass" || parameter == "password";
+		}
+	}
+
 	constexpr std::string_view skipLauncherScript = R"(
 <!DOCTYPE html PUBLIC "-//IETF//DTD HTML 2.0//EN">
 <html>
@@ -460,7 +467,7 @@ namespace Game {
 			}
 
 			for (auto& [name, value] : request.uri) {
-				std::cout << name << " = " << value << std::endl;
+				std::cout << name << " = " << (IsSecret(name) ? "(hidden)" : value) << std::endl;
 			}
 			std::cout << std::endl;
 
@@ -475,6 +482,10 @@ namespace Game {
 				}
 				response.set(boost::beast::http::field::set_cookie, "token=" + token);
 			}
+
+			// The running game may be giving this player something right now.
+			const auto user = session.get_user();
+			const auto lock = user ? user->Lock() : std::unique_lock<std::recursive_mutex>();
 
 			auto method = request.uri.parameter("method");
 			if (method.empty()) {
@@ -536,7 +547,7 @@ namespace Game {
 			} else {
 				std::cout << "Undefined /game/api method: " << method << std::endl;
 				for (const auto& [name, value] : request.uri) {
-					std::cout << name << " = " << value << std::endl;
+					std::cout << name << " = " << (IsSecret(name) ? "(hidden)" : value) << std::endl;
 				}
 				std::cout << std::endl;
 				empty_xml_response(response);
@@ -785,7 +796,7 @@ namespace Game {
 		try {
 			const auto& user = SporeNet::Get().GetUserManager().SignUp(name, mail, pass);
 		
-			user->get_account().avatarId = stoi(avatar);
+			user->get_account().avatarId = std::min<uint32_t>(utils::to_number<uint32_t>(avatar), 16);
 			NewPlayer::SetUp(*user);
 			user->Save();
 

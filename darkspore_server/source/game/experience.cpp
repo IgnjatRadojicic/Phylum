@@ -56,6 +56,7 @@ namespace Game {
 			if (player->GetId() >= mEarned.size()) {
 				continue;
 			}
+			const auto lock = player->GetUser()->Lock();
 			auto& account = player->GetUser()->get_account();
 			const auto before = account.xp;
 			account.xp = std::max(before, std::min(before + mEarned[player->GetId()], PlayerLevels::MostExperience()));

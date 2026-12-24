@@ -87,15 +87,24 @@ namespace Blaze {
 			buffer.encode_tdf_integer(value);
 		}
 
+		// The length comes from outside: checked before any memory is taken for it.
+		static void CheckLength(const DataBuffer& buffer, uint64_t length) {
+			if (length > buffer.size() - buffer.position()) {
+				throw std::out_of_range("The message ends too early");
+			}
+		}
+
 		std::string read_string(DataBuffer& buffer) {
 			std::string str;
 
-			uint64_t length = buffer.decode_tdf_integer() - 1;
-			if (length > 0) {
-				str.resize(length);
-				buffer.read<char>(&str[0], length);
+			// The length counts the closing zero.
+			const uint64_t length = buffer.decode_tdf_integer();
+			if (length == 0) {
+				return str;
 			}
-
+			CheckLength(buffer, length);
+			str.resize(length - 1);
+			buffer.read<char>(str.data(), str.size());
 			buffer.skip<char>();
 			return str;
 		}
@@ -115,7 +124,9 @@ namespace Blaze {
 
 		void Parser::Read(DataBuffer& buffer) {
 			rapidjson::Document(rapidjson::kObjectType).Swap(mDocument);
-			while (!buffer.eof()) {
+			// The game ends some messages with a spare zero. What is shorter than a label holds nothing.
+			constexpr size_t labelSize = sizeof(uint32_t);
+			while (buffer.size() >= buffer.position() + labelSize) {
 				ReadValue(buffer, mDocument);
 			}
 		}
@@ -212,9 +223,6 @@ namespace Blaze {
 				default: {
 					std::cout << "Unknown header(" << position << ", " << header.label << "): " << static_cast<int>(header.type)
 						<< ", Previous type(" << previousHeader.label << "): " << static_cast<int>(previousHeader.type) << std::endl;
-					#ifdef _MSC_VER
-					__debugbreak();
-					#endif
 					break;
 				}
 			}
@@ -231,11 +239,10 @@ namespace Blaze {
 		rapidjson::Value Parser::ReadBlob(DataBuffer& buffer) {
 			std::string str;
 
-			uint64_t length = read_integer(buffer);
-			if (length > 0) {
-				str.resize(length);
-				buffer.read<char>(&str[0], length);
-			}
+			const uint64_t length = read_integer(buffer);
+			CheckLength(buffer, length);
+			str.resize(length);
+			buffer.read<char>(str.data(), length);
 
 			return rapidjson::Value(str, mDocument.GetAllocator());
 		}

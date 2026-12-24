@@ -4,6 +4,7 @@
 #include "component.h"
 #include "onlineclients.h"
 
+#include "component/authcomponent.h"
 #include "component/usersessioncomponent.h"
 
 #include "utils/log.h"
@@ -153,29 +154,21 @@ namespace Blaze {
 
 	void Client::handle_read(const boost::system::error_code& error, size_t bytes_transferred) {
 		if (!error) {
-			mReadBuffer.resize(bytes_transferred);
-			mReadBuffer.set_position(0);
-
-			mWriteBuffers.clear();
-			while (mReadBuffer.position() < bytes_transferred) {
-				parse_packets();
-			}
-
-#if 1
+			// Whatever a client sends, only its own connection may end by it.
 			try {
+				mReceived.Add({ mReadBuffer.data(), bytes_transferred });
+				mWriteBuffers.clear();
+				while (auto message = mReceived.Next()) {
+					parse_packet(*message);
+				}
 				flush();
 
 				mSocket.async_read_some(boost::asio::buffer(mReadBuffer.data(), mReadBuffer.capacity()),
 					boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
-			} catch (std::exception&) {
-				// Just drop connection?
+			} catch (const std::exception& fault) {
+				std::cout << "Connection closed: " << fault.what() << std::endl;
 				delete this;
 			}
-#else
-			boost::asio::async_write(mSocket,
-				boost::asio::buffer(mWriteBuffer.data(), mWriteBuffer.size()),
-				boost::bind(&Client::handle_write, this, boost::asio::placeholders::error));
-#endif
 		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
 			std::cout << "Error: Client disconnected." << std::endl;
 			delete this;
@@ -199,28 +192,17 @@ namespace Blaze {
 		}
 	}
 
-	void Client::parse_packets() {
-		/*
-		uint32_t message = mReadBuffer.read_u32_be();
-		header.message_type = static_cast<Blaze::MessageType>(message >> 30);
-		header.message_id = message & 0x3FFFFFF;
-		*/
-
+	void Client::parse_packet(DataBuffer& message) {
 		Request request(*this);
-		request.mLength = mReadBuffer.read_u16_be();
-		request.mComponent = mReadBuffer.read_u16_be();
-		request.mCommand = mReadBuffer.read_u16_be();
-		request.mErrorCode = mReadBuffer.read_u16_be();
+		request.mLength = message.read_u16_be();
+		request.mComponent = message.read_u16_be();
+		request.mCommand = message.read_u16_be();
+		request.mErrorCode = message.read_u16_be();
 
-		uint32_t message = mReadBuffer.read_u32_be();
-		request.mMessageType = static_cast<MessageType>(message >> 28);
-		request.mMessageId = message & 0xFFFFF;
-		/* As far as I can tell darkspore limits blaze packets to 0xFFFF bytes
-		if (message & 1) {
-			request.mLength |= mReadBuffer.read_u16_be();
-		}
-		*/
-		mParser.Read(mReadBuffer);
+		const uint32_t idAndType = message.read_u32_be();
+		request.mMessageType = static_cast<MessageType>(idAndType >> 28);
+		request.mMessageId = idAndType & 0xFFFFF;
+		mParser.Read(message);
 
 		const auto component = ComponentManager::Get(request.mComponent);
 		if (!component) {
@@ -232,7 +214,10 @@ namespace Blaze {
 			bool dontSend = request.mComponent == UserSessionComponent::Id && request.mCommand == 25;
 			if (!dontSend) {
 				std::cout << utils::timestamp << component->GetName() << "::" << component->GetReplyPacketName(request.mCommand) << " received" << std::endl;
-				Log(get_request());
+				// People send their logs around, and a sign-in carries the password.
+				if (request.mComponent != AuthComponent::Id) {
+					Log(get_request());
+				}
 				std::cout << std::endl;
 			}
 		} else {

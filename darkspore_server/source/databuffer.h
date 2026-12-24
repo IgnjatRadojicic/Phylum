@@ -6,6 +6,7 @@
 // Include
 #include <algorithm>
 #include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 // DataBuffer
@@ -97,15 +98,19 @@ class DataBuffer {
 
 		template<typename T>
 		inline T peek() {
-			T variable;
-			(void)peek<T>(&variable, 1);
+			T variable {};
+			if (peek<T>(&variable, 1) == 0) {
+				throw std::out_of_range("The message ends too early");
+			}
 			return variable;
 		}
 
 		template<typename T>
 		inline T read() {
-			T variable;
-			(void)read<T>(&variable, 1);
+			T variable {};
+			if (read<T>(&variable, 1) == 0) {
+				throw std::out_of_range("The message ends too early");
+			}
 			return variable;
 		}
 

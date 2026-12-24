@@ -714,7 +714,7 @@ namespace Game {
 	}
 
 	uint32_t Instance::AddTask(uint32_t delay, std::function<void(uint32_t)> task) {
-		auto id = GetApp().GetScheduler().AddTask(delay, task);
+		auto id = GetApp().GetScheduler().AddTask(delay, std::move(task));
 		mEvents.insert(id);
 		return id;
 	}

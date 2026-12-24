@@ -72,6 +72,7 @@ namespace Game {
 			.gold = static_cast<uint8_t>(reward.goldMedals)
 		};
 		const auto& user = player->GetUser();
+		const auto lock = user->Lock();
 		auto& lastBonus = user->get_account().cashoutBonusTime;
 		const auto now = utils::get_unix_time();
 		reward.hasDailyBonus = CashOutRules::HasDailyBonus(lastBonus, now);
@@ -104,6 +105,7 @@ namespace Game {
 	void MissionEnd::EndTutorial() {
 		for (const auto& [_, player] : mGame.GetPlayers()) {
 			const auto& user = player->GetUser();
+			const auto lock = user->Lock();
 			NewPlayer::FinishTutorial(*user);
 			user->Save();
 			mGame.GetLua().Trace(std::format("TUTORIAL complete player={} level={}", player->GetId(), user->get_account().level));
@@ -178,6 +180,7 @@ namespace Game {
 		bool isNew = false;
 		for (const auto& [_, player] : mGame.GetPlayers()) {
 			const auto& user = player->GetUser();
+			const auto lock = user->Lock();
 			if (auto& account = user->get_account(); account.chainProgression < completed) {
 				isNew = true;
 				account.chainProgression = completed;

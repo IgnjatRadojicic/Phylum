@@ -2,23 +2,29 @@
 // Include
 #include "scheduler.h"
 
+#include <utility>
+
 // Scheduler
 Scheduler::Scheduler() {
 	mThread = std::thread([this] {
 		std::unique_lock<std::mutex> eventLockUnique(mLock, std::defer_lock);
 		while (mState.load(std::memory_order_relaxed) == 0) {
-			std::cv_status ret = std::cv_status::no_timeout;
-
 			eventLockUnique.lock();
+			// Asked again under the lock: Shutdown may have come in between, and its signal is not repeated.
+			if (mState.load(std::memory_order_relaxed) != 0) {
+				return;
+			}
 			if (mTasks.empty()) {
 				mSignal.wait(eventLockUnique);
-			} else {
-				ret = mSignal.wait_until(eventLockUnique, mTasks.top()->GetExecutionPoint());
-			}
-
-			if (ret != std::cv_status::timeout) {
 				eventLockUnique.unlock();
 				continue;
+			}
+			if (mSignal.wait_until(eventLockUnique, mTasks.top()->GetExecutionPoint()) != std::cv_status::timeout) {
+				eventLockUnique.unlock();
+				continue;
+			}
+			if (mTasks.empty()) {
+				return; // Shutdown took them
 			}
 
 			auto task = mTasks.top();
@@ -40,7 +46,7 @@ Scheduler::Scheduler() {
 	});
 }
 
-uint32_t Scheduler::AddTask(uint32_t delay, const std::function<void(uint32_t)>& f) {
+uint32_t Scheduler::AddTask(uint32_t delay, std::function<void(uint32_t)> f) {
 	bool notify = false;
 	mLock.lock();
 	if (mState.load(std::memory_order_relaxed) != 0) {
@@ -52,10 +58,12 @@ uint32_t Scheduler::AddTask(uint32_t delay, const std::function<void(uint32_t)>&
 		mLastTaskId = 1;
 	}
 
-	auto task = new Task(delay, f);
-	task->SetId(mLastTaskId);
+	// Kept apart: once the lock is open, the task may have run already and be gone.
+	const uint32_t id = mLastTaskId;
+	auto task = new Task(delay, std::move(f));
+	task->SetId(id);
 
-	mTaskIds.insert(task->GetId());
+	mTaskIds.insert(id);
 	mTasks.push(task);
 
 	notify = task == mTasks.top();
@@ -64,7 +72,7 @@ uint32_t Scheduler::AddTask(uint32_t delay, const std::function<void(uint32_t)>&
 		mSignal.notify_one();
 	}
 
-	return task->GetId();
+	return id;
 }
 
 void Scheduler::CancelTask(uint32_t id) {
@@ -79,8 +87,8 @@ void Scheduler::CancelTask(uint32_t id) {
 }
 
 void Scheduler::Shutdown() {
-	mState.store(1, std::memory_order_relaxed);
 	mLock.lock();
+	mState.store(1, std::memory_order_relaxed);
 
 	while (!mTasks.empty()) {
 		delete mTasks.top();

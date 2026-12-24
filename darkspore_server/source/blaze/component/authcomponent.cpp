@@ -3,6 +3,7 @@
 #include "authcomponent.h"
 #include "usersessioncomponent.h"
 
+#include "sporenet/authtoken.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 
@@ -536,7 +537,10 @@ namespace Blaze {
 			return;
 		}
 
-		user->set_auth_token(std::to_string(user->get_id()));
+		// Kept while the player is signed in: a second client of theirs must not lock out the first.
+		if (user->get_auth_token().empty()) {
+			user->set_auth_token(SporeNet::MakeAuthToken());
+		}
 
 		TDF::Packet packet;
 		WriteAuthToken(packet, user->get_auth_token());
@@ -602,7 +606,7 @@ namespace Blaze {
 
 		const auto& user = SporeNet::Get().GetUserManager().GetUserByAuthToken(authToken);
 		if (!user) {
-			std::cout << "User with auth token '" << authToken << "' not found." << std::endl;
+			std::cout << "Silent login refused: nobody has this code." << std::endl;
 
 			request.reply(ErrorCode::AUTH_ERR_INVALID_USER);
 			return;
@@ -622,8 +626,8 @@ namespace Blaze {
 		std::string password = request["PASS"].GetString();
 		std::string personaName = request["PNAM"].GetString();
 
-		const auto& user = SporeNet::Get().GetUserManager().GetUserByEmail(username);
-		if (!user) {
+		const auto [user, success, alreadyLoggedIn] = SporeNet::Get().GetUserManager().Login(username, password);
+		if (!success && !alreadyLoggedIn) {
 			std::cout << "User '" << username << "' not found." << std::endl;
 
 			request.reply(ErrorCode::AUTH_ERR_INVALID_USER);

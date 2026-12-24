@@ -210,7 +210,7 @@ namespace Blaze {
 			}
 
 			case UserSessionComponent::Id: {
-				const auto& user = SporeNet::Get().GetUserManager().GetUserByAuthToken(std::to_string(localId));
+				const auto& user = SporeNet::Get().GetUserManager().GetUserById(localId);
 				if (user) {
 					serverMessage.name = user->get_name();
 				}
