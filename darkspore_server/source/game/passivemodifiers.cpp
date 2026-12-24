@@ -13,8 +13,8 @@ namespace Game {
 	PassiveModifiers::PassiveModifiers(Lua& lua) : mLua(lua) {}
 
 	uint32_t PassiveModifiers::NamedBy(const Noun& noun) {
-		if (const auto& playerClass = noun.GetPlayerClassData()) {
-			return playerClass->GetPassiveModifier();
+		if (noun.IsHero()) {
+			return noun.GetPlayerClassData()->GetPassiveModifier();
 		}
 		if (const auto& aiDefinition = noun.GetAIDefinition()) {
 			return aiDefinition->GetPassiveAbility();

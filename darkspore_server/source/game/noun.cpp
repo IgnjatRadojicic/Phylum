@@ -1027,6 +1027,10 @@ namespace Game {
 		return mBlocksWalking;
 	}
 
+	bool Noun::IsHero() const {
+		return GetPlayerClassData() && !GetNonPlayerClassData();
+	}
+
 	bool Noun::IsCreature() const {
 		return mIsCreature;
 	}

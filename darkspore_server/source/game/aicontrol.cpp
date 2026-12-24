@@ -13,7 +13,7 @@ namespace Game {
 	}
 
 	bool IsHero(const Object& object) {
-		return object.IsPlayerControlled() || (object.GetNoun() && object.GetNoun()->GetPlayerClassData());
+		return object.IsPlayerControlled() || (object.GetNoun() && object.GetNoun()->IsHero());
 	}
 
 	bool IsHeroSummon(const Object& object) {

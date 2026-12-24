@@ -705,6 +705,8 @@ namespace Game {
 			// Stands in the way while its collision is on (Darkspore.exe 0x9e7620): fixed, with physics.
 			bool BlocksWalking() const;
 			bool IsCreature() const;
+			// Some bosses have a player class too, left over from their making: what has an enemy class is an enemy.
+			bool IsHero() const;
 			bool IsPlayer() const;
 
 		private:

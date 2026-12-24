@@ -329,7 +329,7 @@ namespace {
 					well->SetOwnerObject(owner);
 					return Game::EnemyDrops::TypesFrom(*well);
 				};
-				const auto fromEnemy = dropsOfWellFrom(Spawn(mobTeam, x));
+				const auto fromEnemy = dropsOfWellFrom(Spawn(mobTeam, x, "ZelemBoss.Noun")); // It has a player class as well
 				const auto fromHero = dropsOfWellFrom(Spawn(heroTeam, x + 500, "PC_EL_Rogue.Noun"));
 				const bool good = fromEnemy == std::to_underlying(Game::DropType::Orbs) && fromHero == 0;
 				mReport << "THREAT summons-drop" << (good ? " good" : " wrong") << " enemy=" << fromEnemy << " hero=" << fromHero << std::endl;
