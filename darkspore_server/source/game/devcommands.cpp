@@ -24,6 +24,8 @@ namespace Game {
 		// Listing or spawning more would flood the chat or the level.
 		constexpr size_t mostListed = 8;
 		constexpr float mostSpawned = 12;
+		constexpr float usualToughness = 10;
+		constexpr float mostToughness = 100;
 		constexpr std::chrono::seconds answerTimeout { 2 };
 
 		std::string Name(const Object& object) {
@@ -59,6 +61,7 @@ namespace Game {
 	const std::vector<DevCommands::Command>& DevCommands::GetAll() {
 		static const std::vector<Command> commands {
 			{ "god", "god [on|off]: hits land on heroes, but take no health", &DevCommands::God },
+			{ "tough", "tough [TIMES]: the squad has that many times its health (10), and can still die; 1 ends it", &DevCommands::Tough },
 			{ "free", "free [on|off]: no power cost and no cooldown", &DevCommands::Free },
 			{ "freeze", "freeze [on|off]: enemies stop thinking", &DevCommands::Freeze },
 			{ "heal", "heal: the whole squad to full, the dead too", &DevCommands::Heal },
@@ -118,6 +121,28 @@ namespace Game {
 		auto& isOn = mGame.GetCheats().heroesKeepHealth;
 		isOn = line.GetSwitch(isOn);
 		return "god " + OnOrOff(isOn);
+	}
+
+	std::string DevCommands::Tough(const DevCommandLine& line) {
+		const auto times = std::clamp(line.GetNumber(0).value_or(usualToughness), 1.f, mostToughness);
+		auto& toughness = mGame.GetCheats().toughness;
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			for (uint32_t index = 0; index < squadSize; ++index) {
+				const auto hero = player->GetCharacterObject(index);
+				if (!hero) {
+					continue;
+				}
+				if (const auto earlier = toughness.find(hero->GetId()); earlier != toughness.end()) {
+					hero->RemoveAttributeChange(earlier->second);
+					toughness.erase(earlier);
+				}
+				if (times > 1) {
+					toughness[hero->GetId()] = hero->AddAttributeChange(static_cast<uint8_t>(AttributeType::MaxHealth), times - 1, AttributeOp::PercentChange);
+				}
+				player->SyncCharacterData(index);
+			}
+		}
+		return std::format("the squad has {:g} times its health", times);
 	}
 
 	std::string DevCommands::Free(const DevCommandLine& line) {

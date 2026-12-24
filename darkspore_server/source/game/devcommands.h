@@ -6,6 +6,7 @@
 #include "devcommandline.h"
 #include "predefined.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -19,6 +20,8 @@ namespace Game {
 		bool heroesKeepHealth = false;
 		bool castsAreFree = false;
 		bool enemiesAreFrozen = false;
+		// The change to its maximum health, by hero.
+		std::map<uint32_t, uint32_t> toughness;
 	};
 
 	// Development commands (docs/devcommands.md), from the chat or over HTTP. Off unless DEV_COMMANDS is
@@ -36,6 +39,7 @@ namespace Game {
 			std::string Execute(const DevCommandLine& line);
 
 			std::string God(const DevCommandLine& line);
+			std::string Tough(const DevCommandLine& line);
 			std::string Free(const DevCommandLine& line);
 			std::string Freeze(const DevCommandLine& line);
 			std::string Heal(const DevCommandLine& line);

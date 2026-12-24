@@ -18,6 +18,7 @@ the chat, so leave them off on a server that others play on.
 | Command | What it does |
 |---|---|
 | `god [on\|off]` | Hits land on heroes, with their numbers, threat and flinches, but take no health |
+| `tough [TIMES]` | The squad has that many times its health, 10 without a number. Hits, healing by share, swapping and death work as always, only later; flinches are rarer, as they go by the share of health lost. `tough 1` ends it |
 | `free [on\|off]` | Casts cost no power and have no cooldown |
 | `freeze [on\|off]` | Enemies stop thinking; one that is already walking finishes that walk |
 | `heal` | The whole squad to full health and power, the dead too |
