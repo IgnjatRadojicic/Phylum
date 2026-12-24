@@ -46,6 +46,7 @@ internal sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task Load()
     {
+        await Settings.LoadAsync();
         await _profiles.LoadAsync();
         await _setup.RunAsync();
     }

@@ -69,6 +69,16 @@ public sealed class ProfileRoster
         return renamed;
     }
 
+    /// <summary>If it was the one in use, the first of the others is.</summary>
+    public void Remove(ProfileId id)
+    {
+        _profiles.RemoveAt(IndexOf(id));
+        if (Current?.Id == id)
+        {
+            Current = _profiles.FirstOrDefault();
+        }
+    }
+
     public Profile Use(ProfileId id) => Current = _profiles[IndexOf(id)];
 
     private int IndexOf(ProfileId id)

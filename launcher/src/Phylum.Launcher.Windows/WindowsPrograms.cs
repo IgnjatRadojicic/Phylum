@@ -12,8 +12,10 @@ internal sealed partial class WindowsPrograms : IPlatformPrograms
 
     public string ServerName => "recap_server.exe";
 
-    // Without a window it still has a console, which AskToEnd needs. It writes there, so there is no log file
-    public ProcessStartInfo Server(string program, string log) => new(program, ["--launcher"]) { CreateNoWindow = true };
+    // Without a window it still has a console, which AskToEnd needs. The command line puts the output into the file.
+    // Through a pipe to the launcher, the server could not write any more once the launcher is gone
+    public ProcessStartInfo Server(string program, string log) =>
+        new("cmd.exe", $"""/d /s /c ""{program}" --launcher > "{log}" 2>&1" """) { CreateNoWindow = true };
 
     public ProcessStartInfo? WindowsProgram(string program, string file, string home) => new(program, [file]);
 

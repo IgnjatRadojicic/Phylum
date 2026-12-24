@@ -7,5 +7,7 @@ internal interface IFilePicker
 
     Task<Stream?> SaveProfileAsync(string suggestedName);
 
+    Task<Stream?> SaveLogsAsync();
+
     Task<string?> ChooseGameFolderAsync();
 }

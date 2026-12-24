@@ -41,6 +41,12 @@ internal sealed class MemorySaveStore : ISaveStore
         Saves[save] = ("", content);
         return Task.CompletedTask;
     }
+
+    public Task DeleteAsync(SaveKey save, CancellationToken cancellation)
+    {
+        Saves.Remove(save);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Remembers what was written instead of making a file of it.</summary>

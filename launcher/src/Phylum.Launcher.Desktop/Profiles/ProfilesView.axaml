@@ -76,9 +76,16 @@
                   <Button Classes="plain primary" Content="Export" Command="{Binding ExportCommand}" />
                   <Button Classes="plain" Content="Cancel" Command="{Binding CancelExportCommand}" />
                 </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsDeleting}">
+                  <TextBlock Classes="quiet problem" Text="This deletes all its progress for good." VerticalAlignment="Center" />
+                  <Button Classes="plain" Content="Delete" Command="{Binding DeleteCommand}" />
+                  <Button Classes="plain primary" Content="Keep" Command="{Binding CancelDeleteCommand}" />
+                </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
                   <Button Classes="plain" Content="Rename" Command="{Binding StartRenameCommand}" />
                   <Button Classes="plain" Content="Export" Command="{Binding StartExportCommand}" />
+                  <Button Classes="plain" Content="Delete" Command="{Binding StartDeleteCommand}"
+                          IsEnabled="{Binding !$parent[UserControl].((profiles:ProfilesViewModel)DataContext).IsLocked}" />
                   <Button Classes="plain primary" Content="In use" IsHitTestVisible="False" Focusable="False" IsVisible="{Binding IsCurrent}" />
                   <Button Classes="plain" Content="Use" Command="{Binding UseCommand}" IsVisible="{Binding !IsCurrent}" />
                 </StackPanel>

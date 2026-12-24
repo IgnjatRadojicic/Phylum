@@ -36,7 +36,7 @@ internal sealed partial class PlayViewModel(
             return;
         }
         IsProblem = false;
-        Setup.IsLocked = true;
+        Setup.IsLocked = Profiles.IsLocked = true;
         try
         {
             // Progress hands the reports to this thread in their order
@@ -51,7 +51,7 @@ internal sealed partial class PlayViewModel(
         }
         finally
         {
-            Setup.IsLocked = false;
+            Setup.IsLocked = Profiles.IsLocked = false;
         }
         await Profiles.RefreshAsync();
     }

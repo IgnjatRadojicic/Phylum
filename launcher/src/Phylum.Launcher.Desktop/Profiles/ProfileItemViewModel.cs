@@ -35,10 +35,15 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     public partial bool IsExporting { get; set; }
 
+    /// <summary>Asking whether the player means it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial bool IsDeleting { get; set; }
+
     [ObservableProperty]
     public partial string ExportPassword { get; set; } = "";
 
-    public bool IsIdle => !IsRenaming && !IsExporting;
+    public bool IsIdle => !IsRenaming && !IsExporting && !IsDeleting;
 
     [RelayCommand]
     private Task Use() => owner.UseAsync(Id);
@@ -51,6 +56,15 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
 
     [RelayCommand]
     private Task Rename() => owner.RenameAsync(Id, NewName);
+
+    [RelayCommand]
+    private void StartDelete() => IsDeleting = true;
+
+    [RelayCommand]
+    private void CancelDelete() => IsDeleting = false;
+
+    [RelayCommand]
+    private Task Delete() => owner.DeleteAsync(Id);
 
     [RelayCommand]
     private void StartExport() => (ExportPassword, IsExporting) = ("", true);

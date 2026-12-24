@@ -67,6 +67,21 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         return profile;
     }
 
+    /// <summary>Removes the profile and its progress for good.</summary>
+    public async Task<Result<Profile, ProfileError>> DeleteAsync(ProfileId id, CancellationToken cancellation = default)
+    {
+        var roster = await profiles.LoadAsync(cancellation);
+        if (roster.Find(id) is not { } profile)
+        {
+            return ProfileError.NotFound;
+        }
+        roster.Remove(id);
+        await profiles.SaveAsync(roster, cancellation);
+        // The progress last: if this fails, the save gets a profile again (AdoptSavesAsync) and nothing is half gone
+        await saves.DeleteAsync(profile.Save, cancellation);
+        return profile;
+    }
+
     /// <summary>Writes the profile with its private key and progress. Whoever can open this file can play as this profile.</summary>
     public async Task<Result<Profile, ProfileError>> ExportAsync(ProfileId id, Stream target, string? password = null, CancellationToken cancellation = default)
     {

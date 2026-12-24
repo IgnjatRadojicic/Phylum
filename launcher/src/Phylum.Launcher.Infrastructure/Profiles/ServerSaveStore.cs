@@ -50,6 +50,15 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<S
     public Task WriteAsync(SaveKey save, byte[] content, CancellationToken cancellation) =>
         SafeFile.WriteAsync(PathOf(save), content, cancellation);
 
+    public Task DeleteAsync(SaveKey save, CancellationToken cancellation)
+    {
+        if (Directory.Exists(folders.Saves))
+        {
+            File.Delete(PathOf(save));
+        }
+        return Task.CompletedTask;
+    }
+
     private string PathOf(SaveKey save) => Path.Combine(folders.Saves, save.Value + Ending);
 
     [LoggerMessage(LogLevel.Warning, "Not a save, or not a name the launcher can use: {Path}")]

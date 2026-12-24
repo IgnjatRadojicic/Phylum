@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Infrastructure.Logs;
 
 namespace Phylum.Launcher.Infrastructure.Playing;
 
@@ -22,7 +23,6 @@ internal sealed partial class GameServer(LauncherFolders folders, IPlatformProgr
             return PlayError.ProgramsMissing;
         }
         Directory.CreateDirectory(folders.Saves);  // The server cannot make a new account without it
-        Directory.CreateDirectory(folders.Logs);
         if (LockSaves() is not { } savesLock)
         {
             return PlayError.AlreadyPlaying;
@@ -109,7 +109,7 @@ internal sealed partial class GameServer(LauncherFolders folders, IPlatformProgr
 
     private Process? Launch()
     {
-        var start = platform.Server(_program, Path.Combine(folders.Logs, "server.log"));
+        var start = platform.Server(_program, LogFile.StartNew(folders.Logs, "server"));
         start.WorkingDirectory = folders.Server;
         start.RedirectStandardInput = true;
         start.StandardInputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);

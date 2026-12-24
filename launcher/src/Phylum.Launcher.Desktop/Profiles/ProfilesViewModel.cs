@@ -21,6 +21,10 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
     [ObservableProperty]
     public partial ProfileItemViewModel? Current { get; private set; }
 
+    /// <summary>While the game runs, the server would write the progress of a deleted profile back.</summary>
+    [ObservableProperty]
+    public partial bool IsLocked { get; set; }
+
     /// <summary>What came of the last thing the player did here.</summary>
     [ObservableProperty]
     public partial string? Message { get; private set; }
@@ -74,6 +78,15 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
             ? $"{p.Name} is exported. The file opens with your password only, and nobody can recover it."
             : $"{p.Name} is exported. Whoever has the file can play as this profile.");
         return result.IsSuccess;
+    }
+
+    public async Task DeleteAsync(ProfileId id)
+    {
+        await ShowAsync(await service.DeleteAsync(id), p => $"{p.Name} is deleted.");
+        if (Current is null)
+        {
+            await LoadAsync();  // It was the last one
+        }
     }
 
     [RelayCommand]

@@ -37,8 +37,7 @@ public sealed class GameService(IGameFolders folders, ISettingsStore settings)
 
     private async Task<GameInstallation> RememberAsync(GameInstallation game, CancellationToken cancellation)
     {
-        var known = await settings.LoadAsync(cancellation);
-        await settings.SaveAsync(known with { GameFolder = game.Folder }, cancellation);
+        await settings.ChangeAsync(known => known with { GameFolder = game.Folder }, cancellation);
         return game;
     }
 }

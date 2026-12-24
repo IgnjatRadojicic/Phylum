@@ -1,11 +1,16 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Phylum.Launcher.Application.Logs;
+using Phylum.Launcher.Application.Settings;
+using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
 using Phylum.Launcher.Infrastructure;
 
 namespace Phylum.Launcher.Desktop.Settings;
 
-internal sealed partial class SettingsViewModel(LauncherFolders folders, SetupViewModel setup) : ObservableObject, IPage
+internal sealed partial class SettingsViewModel(LauncherFolders folders, ISettingsStore settings, SetupViewModel setup, ILogPack logs, IFilePicker files)
+    : ObservableObject, IPage
 {
     public string Title => "Settings";
 
@@ -13,7 +18,27 @@ internal sealed partial class SettingsViewModel(LauncherFolders folders, SetupVi
 
     public string DataFolder => folders.Data;
 
-    /// <summary>Holds until the launcher is closed; remembering it comes with the remaining settings.</summary>
     [ObservableProperty]
     public partial bool IsAnimated { get; set; } = true;
+
+    /// <summary>Below the logs, once they are saved.</summary>
+    [ObservableProperty]
+    public partial string? LogsMessage { get; private set; }
+
+    public async Task LoadAsync() => IsAnimated = (await settings.LoadAsync(CancellationToken.None)).IsAnimated;
+
+    /// <summary>Remembers the check box as it stands after the click.</summary>
+    [RelayCommand]
+    private Task Remember() => settings.ChangeAsync(known => known with { IsAnimated = IsAnimated }, CancellationToken.None);
+
+    [RelayCommand]
+    private async Task SaveLogs()
+    {
+        await using var target = await files.SaveLogsAsync();
+        if (target is not null)
+        {
+            await logs.WriteAsync(target, CancellationToken.None);
+            LogsMessage = "The logs are saved. Attach the file to your bug report.";
+        }
+    }
 }
