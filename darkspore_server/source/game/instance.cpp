@@ -1407,7 +1407,7 @@ namespace Game {
 		return cast;
 	}
 
-	Instance::Interaction Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
+	Interaction Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
 		const auto cast = MakeInteraction(player, objectId);
 		const auto& ability = cast ? mLua->GetAbility(cast->abilityId) : nullptr;
 		if (!ability) {
@@ -1434,7 +1434,7 @@ namespace Game {
 			ability->GetRange(cast.abilityRank);
 	}
 
-	Instance::Interaction Instance::WalkToInteract(const PlayerPtr& player, uint32_t objectId) {
+	Interaction Instance::WalkToInteract(const PlayerPtr& player, uint32_t objectId) {
 		const auto cast = MakeInteraction(player, objectId);
 		if (!cast) {
 			return {};
@@ -1464,14 +1464,20 @@ namespace Game {
 			if (!objectId) {
 				continue;
 			}
+
+			// The client asks again on arrival only for the hero's own abilities (0x4d5f50). For this it waits up to
+			// 3 s for the answer to its first order, so that comes at the end of the walk, whichever way it ends.
 			const auto cast = MakeInteraction(player, *objectId);
 			if (!cast) {
 				mInteractionWalk.Forget(hero->GetId()); // Used up, gone, or the hero fell
+				mServer->EndInteractionWalk(*player, hero->GetId(), {});
 				continue;
 			}
 			const bool isInRange = GetWayToRange(*hero, *mObjectManager->Get(*objectId), *cast) <= CastPursuit::slack;
 			if (mInteractionWalk.Arrive(hero->GetId(), isInRange, GetTime())) {
-				InteractWithObject(player, *objectId);
+				mServer->EndInteractionWalk(*player, hero->GetId(), InteractWithObject(player, *objectId));
+			} else if (!mInteractionWalk.GetTargetId(hero->GetId())) {
+				mServer->EndInteractionWalk(*player, hero->GetId(), {}); // It took too long
 			}
 		}
 	}

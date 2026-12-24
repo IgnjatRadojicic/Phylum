@@ -10,6 +10,7 @@
 #include "client.h"
 
 #include "game/catalyst.h"
+#include "game/interaction.h"
 #include "game/modifiermanager.h"
 #include "game/objectives.h"
 
@@ -175,6 +176,9 @@ namespace RakNet {
 			void UseCharacterAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt = 0);
 			// A player orders its hero to use an obelisk or a switch, or to take an item.
 			void OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId);
+			void AnswerInteraction(const ClientPtr& client, uint8_t sequence, uint32_t heroId, const Game::Interaction& interaction);
+			// The hero's walk to an object is over: the client gets the last answer to that order.
+			void EndInteractionWalk(const Game::Player& player, uint32_t heroId, const Game::Interaction& interaction);
 			void UseSquadAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt = 0);
 			// Answers a cast that was refused (Instance::CastAnswer): it waits for its turn, or the client is told no.
 			void AnswerRefusedCast(const ClientPtr& client, const ActionCommandData& command, std::optional<uint32_t> readyInMs, uint64_t expiresAt);

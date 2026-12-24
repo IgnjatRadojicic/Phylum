@@ -720,6 +720,7 @@ namespace RakNet {
 #endif
 		mGame.ForgetInteraction(object->GetId()); // Every order replaces a walk to an obelisk
 		client->GetPursuitReminder().Stop();
+		client->SetInteractionSequence(std::nullopt);
 		switch (command.data.type) {
 			// Movement
 			case ActionCommand::Movement: {
@@ -992,19 +993,23 @@ namespace RakNet {
 	}
 
 	void Server::OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId) {
-		using State = Game::Instance::Interaction::State;
+		const auto interaction = mGame.WalkToInteract(client->GetPlayer(), objectId);
+		AnswerInteraction(client, command.data.unk[0], command.data.objectId, interaction);
+	}
+
+	void Server::AnswerInteraction(const ClientPtr& client, uint8_t sequence, uint32_t heroId, const Game::Interaction& interaction) {
+		using State = Game::Interaction::State;
 
 		// The client holds the hero still until it is answered: unanswered, it stood for seconds after each item.
-		const auto sequence = command.data.unk[0];
-		const auto interaction = mGame.WalkToInteract(client->GetPlayer(), objectId);
 		switch (interaction.state) {
 			case State::Refused:
-				SendActionReject(client, sequence, command.data.objectId);
+				SendActionReject(client, sequence, heroId);
 				break;
 
 			case State::Walking:
 				RejectPendingCast(client);
-				OrderPursuit(client, sequence, command.data.objectId);
+				client->SetInteractionSequence(sequence);
+				OrderPursuit(client, sequence, heroId);
 				break;
 
 			case State::Using: {
@@ -1018,6 +1023,16 @@ namespace RakNet {
 				break;
 			}
 		}
+	}
+
+	void Server::EndInteractionWalk(const Game::Player& player, uint32_t heroId, const Game::Interaction& interaction) {
+		const auto& client = GetClient(player.GetId());
+		const auto sequence = client ? client->TakeInteractionSequence() : std::nullopt;
+		if (!sequence) {
+			return;
+		}
+		client->GetPursuitReminder().Stop();
+		AnswerInteraction(client, *sequence, heroId, interaction);
 	}
 
 	void Server::RejectPendingCast(const ClientPtr& client) {
