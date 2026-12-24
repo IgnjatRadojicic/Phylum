@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Not our code: it stays close to the original, so our own rules do not apply -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AnalysisLevel>none</AnalysisLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Registries/*.txt" LogicalName="AssetData.Parser.Registries.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
