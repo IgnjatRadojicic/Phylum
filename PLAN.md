@@ -75,23 +75,23 @@ Done when: 1-1 has its full enemy population, enemies fight back, and you can wi
 
 ## Stage 3: Bosses and finishing a level
 
-- [ ] Run the `lua/objective_*` scripts, replacing placeholder objectives
-- [ ] Remove the objective update sent on every tick
-- [ ] Boss spawning, phases and boss obelisks
-- [ ] Real level completion, ending the level from the game's rules
-- [ ] Fix `template_ability_cone` dependents and the 23 failing scripts, or confirm the demo lacks their files
+- [x] Run the `lua/objective_*` scripts, replacing placeholder objectives
+- [x] Remove the objective update sent on every tick
+- [x] Boss spawning, phases and boss obelisks
+- [x] Real level completion, ending the level from the game's rules
+- [x] Fix `template_ability_cone` dependents and the 23 failing scripts, or confirm the demo lacks their files
 
 Done when: a level can be completed through its boss, with objectives and medals tracked.
 
 ## Stage 4: Campaign flow
 
-- [ ] Fix the vote-screen crash
-- [ ] Chain voting between levels, and moving to the next level
-- [ ] Support all campaign levels in the level table
-- [ ] Fix new accounts starting at 7-1
-- [ ] Start new accounts properly, including the tutorial if the demo allows
-- [ ] Handle levels beyond world 6, or remove them from the choice
-- [ ] Test every level in worlds 1 to 6
+- [x] Fix the vote-screen crash
+- [x] Chain voting between levels, and moving to the next level
+- [x] Support all campaign levels in the level table
+- [x] Fix new accounts starting at 7-1
+- [x] Start new accounts properly, including the tutorial if the demo allows
+- [x] Handle levels beyond world 6, or remove them from the choice
+- [x] Test every level in worlds 1 to 6
 
 Done when: a full run through all six worlds is possible in one session.
 
