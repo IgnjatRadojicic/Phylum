@@ -915,17 +915,33 @@ namespace Blaze {
 	}
 
 	void GameManagerComponent::NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason, const std::vector<int64_t>& others) {
-		const auto write = [&](TDF::Packet& packet) {
-			packet.put_integer("CNTX", 0);
-			packet.put_integer("GID", gameId);
-			packet.put_integer("PID", personaId);
-			packet.put_integer("REAS", reason);
-		};
-
 		TDF::Packet packet;
-		write(packet);
+		WritePlayerRemoved(packet, gameId, personaId, reason);
 		request.notify(packet, Id, PacketID::NotifyPlayerRemoved);
-		NotifyUsers(others, PacketID::NotifyPlayerRemoved, write);
+		NotifyUsers(others, PacketID::NotifyPlayerRemoved, [&](TDF::Packet& news) { WritePlayerRemoved(news, gameId, personaId, reason); });
+	}
+
+	void GameManagerComponent::WritePlayerRemoved(TDF::Packet& packet, uint32_t gameId, int64_t personaId, PlayerRemovedReason reason) {
+		packet.put_integer("CNTX", 0);
+		packet.put_integer("GID", gameId);
+		packet.put_integer("PID", personaId);
+		packet.put_integer("REAS", reason);
+	}
+
+	void GameManagerComponent::OnConnectionLost(const SporeNet::User& user) {
+		const auto game = user.get_game();
+		if (!game) {
+			return;
+		}
+		const auto gameId = game->GetId();
+		const auto userId = user.get_id();
+		auto others = game->GetRoster().GetUsers();
+		std::erase(others, userId);
+
+		LeaveGame(userId, gameId);
+		NotifyUsers(others, PacketID::NotifyPlayerRemoved, [&](TDF::Packet& packet) {
+			WritePlayerRemoved(packet, gameId, userId, PlayerRemovedReason::PlayerConnLost);
+		});
 	}
 
 	void GameManagerComponent::NotifyPlatformHostInitialized(Request& request, uint64_t gameId) {

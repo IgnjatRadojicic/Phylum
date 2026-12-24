@@ -23,6 +23,8 @@ namespace Blaze {
 
 			void Add(int64_t userId, Client& client);
 			void Remove(const Client& client);
+			// Whether this is the connection its player uses now.
+			bool IsOnline(const Client& client);
 
 			// Nothing for a player who is not there.
 			void Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command);

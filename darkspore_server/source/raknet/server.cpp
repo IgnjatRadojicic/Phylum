@@ -81,6 +81,10 @@
 // TEMPORARY VARIABLES, TESTING ONLY!
 static bool teleportMovement = false;
 
+// Milliseconds before RakNet gives up a connection that no longer answers.
+static constexpr uint32_t waitForEver = 0xFFFFFFFF;
+static constexpr uint32_t waitInParty = 30000;
+
 // RakNet
 namespace RakNet {
 	// Debug
@@ -163,8 +167,7 @@ namespace RakNet {
 			// Here and not in the generator, so the script checks roll the same every time.
 			utils::random::seed(std::random_device{}());
 			mSelf = RakNetworkFactory::GetRakPeerInterface();
-			// mSelf->SetTimeoutTime(30000, UNASSIGNED_SYSTEM_ADDRESS);
-			mSelf->SetTimeoutTime(0xFFFFFFFF, UNASSIGNED_SYSTEM_ADDRESS);
+			mSelf->SetTimeoutTime(waitForEver, UNASSIGNED_SYSTEM_ADDRESS);
 #ifdef PACKET_LOGGING
 			mSelf->AttachPlugin(&mLogger);
 #endif
@@ -1363,6 +1366,7 @@ namespace RakNet {
 
 	void Server::MergeParty() {
 		mGame.GetRoster().Close();
+		SetPatience();
 		if (mClients.size() > 1) {
 			// What was sent before the last of them came, that one has missed.
 			for (const auto& [_, player] : mGame.GetPlayers()) {
@@ -1372,6 +1376,13 @@ namespace RakNet {
 		}
 		for (const auto& [_, client] : mClients) {
 			SendPartyMergeComplete(client);
+		}
+	}
+
+	void Server::SetPatience() {
+		const auto patience = mClients.size() > 1 ? waitInParty : waitForEver;
+		for (const auto& [address, _] : mClients) {
+			mSelf->SetTimeoutTime(patience, address);
 		}
 	}
 
@@ -1425,6 +1436,7 @@ namespace RakNet {
 				SendPlayerDeparted(client, player->GetId());
 			}
 		}
+		SetPatience();
 		mPartySteps.Forget(player->GetId());
 		TakeSteps();
 	}

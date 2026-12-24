@@ -5,6 +5,7 @@
 #include "onlineclients.h"
 
 #include "component/authcomponent.h"
+#include "component/gamemanagercomponent.h"
 #include "component/usersessioncomponent.h"
 
 #include "utils/log.h"
@@ -151,10 +152,10 @@ namespace Blaze {
 				boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
 		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
 			std::cout << "Handshake error: Client disconnected." << std::endl;
-			delete this;
+			End();
 		} else {
 			std::cout << "Handshake error: " << error.message() << std::endl;
-			delete this;
+			End();
 		}
 	}
 
@@ -173,15 +174,23 @@ namespace Blaze {
 					boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
 			} catch (const std::exception& fault) {
 				std::cout << "Connection closed: " << fault.what() << std::endl;
-				delete this;
+				End();
 			}
 		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
 			std::cout << "Error: Client disconnected." << std::endl;
-			delete this;
+			End();
 		} else {
 			std::cout << "Error: " << error.message() << std::endl;
-			delete this;
+			End();
 		}
+	}
+
+	void Client::End() {
+		// Not when the same player has signed in again in the meantime: the match is the new connection's.
+		if (mUser && OnlineClients::Instance().IsOnline(*this)) {
+			GameManagerComponent::OnConnectionLost(*mUser);
+		}
+		delete this;
 	}
 
 	void Client::handle_write(const boost::system::error_code& error) {
@@ -191,10 +200,10 @@ namespace Blaze {
 				boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
 		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
 			std::cout << "Error: Client disconnected." << std::endl;
-			delete this;
+			End();
 		} else {
 			std::cout << "Error: " << error.message() << std::endl;
-			delete this;
+			End();
 		}
 	}
 

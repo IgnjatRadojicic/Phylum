@@ -56,6 +56,9 @@ namespace Blaze {
 
 			void parse_packet(DataBuffer& message);
 
+			// The connection is gone. Its player leaves the match, and the client is deleted.
+			void End();
+
 		protected:
 			boost::asio::ssl::stream<boost::asio::ip::tcp::socket> mSocket;
 

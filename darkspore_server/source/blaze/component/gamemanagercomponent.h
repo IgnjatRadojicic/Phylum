@@ -35,10 +35,13 @@ namespace Blaze {
 			static void NotifyPlayerJoining(Request& request, const ReplicatedGamePlayer& gamePlayer);
 			static void NotifyPlayerJoinCompleted(Request& request, uint32_t gameId, uint32_t personaId);
 			static void NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason, const std::vector<int64_t>& others = {});
+			static void WritePlayerRemoved(TDF::Packet& packet, uint32_t gameId, int64_t personaId, PlayerRemovedReason reason);
 			static void NotifyPlatformHostInitialized(Request& request, uint64_t gameId);
 			static void NotifyGameStateChange(Request& request, uint64_t gameId, GameState gameState);
 			// From anywhere, not as part of an answer.
 			static void NotifyGameStateChange(int64_t userId, uint64_t gameId, GameState gameState);
+			// Takes the player out of the match they were in, and tells the others there.
+			static void OnConnectionLost(const SporeNet::User& user);
 			static void NotifyGameReset(Request& request, ReplicatedGameData& gameData);
 			static void NotifyGameSessionUpdated(Request& request, uint32_t gameId);
 			static void NotifyGamePlayerStateChange(Request& request, uint32_t gameId, uint32_t personaId, PlayerState playerState);

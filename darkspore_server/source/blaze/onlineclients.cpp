@@ -7,6 +7,7 @@
 
 #include <exception>
 #include <iostream>
+#include <algorithm>
 #include <utility>
 
 // Blaze
@@ -24,6 +25,11 @@ namespace Blaze {
 	void OnlineClients::Remove(const Client& client) {
 		std::scoped_lock lock(mMutex);
 		std::erase_if(mClients, [&](const auto& entry) { return entry.second == &client; });
+	}
+
+	bool OnlineClients::IsOnline(const Client& client) {
+		std::scoped_lock lock(mMutex);
+		return std::ranges::any_of(mClients, [&](const auto& entry) { return entry.second == &client; });
 	}
 
 	void OnlineClients::Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command) {

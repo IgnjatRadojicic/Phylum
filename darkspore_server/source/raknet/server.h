@@ -197,6 +197,8 @@ namespace RakNet {
 			void ReachStep(const ClientPtr& client, Game::PartySteps::Step step);
 			void TakeSteps();
 			void MergeParty();
+			// How long a silent connection is waited for: with others in the match, not for ever.
+			void SetPatience();
 			void PrepareLevel();
 			void StartLevel();
 			void EnterLevel();
