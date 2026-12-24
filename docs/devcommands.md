@@ -28,7 +28,7 @@ the chat, so leave them off on a server that others play on.
 | `spawn NOUN [COUNT]` | Up to 12 creatures around the hero |
 | `drop item\|crystal\|dna [COUNT]` | What an enemy of this level could drop, beside the hero |
 | `unlock` | All abilities, crystals and Overdrive, which a new player gets on the first levels |
-| `where` | The hero's place and the nearest enemies |
+| `where` | The hero's place and the nearest enemies, with those that cannot be touched yet or do not hold a teleporter shut |
 | `find NAME` | Objects with that in their name |
 | `help` | The list |
 
