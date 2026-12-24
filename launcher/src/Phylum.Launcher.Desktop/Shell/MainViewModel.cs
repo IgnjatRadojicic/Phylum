@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Phylum.Launcher.Desktop.Multiplayer;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Settings;
@@ -18,12 +19,12 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly ProfilesViewModel _profiles;
     private readonly SetupViewModel _setup;
 
-    public MainViewModel(PlayViewModel play, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup)
+    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup)
     {
         _profiles = profiles;
         _setup = setup;
         Settings = settings;
-        Pages = [play, profiles, settings];
+        Pages = [play, multiplayer, profiles, settings];
         CurrentPage = play;
     }
 

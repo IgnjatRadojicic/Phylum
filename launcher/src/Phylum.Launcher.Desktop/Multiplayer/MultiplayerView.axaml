@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
+             x:Class="Phylum.Launcher.Desktop.Multiplayer.MultiplayerView" x:DataType="multiplayer:MultiplayerViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBox">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.column">
+      <Setter Property="Foreground" Value="{StaticResource Quiet}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="48,44">
+    <DockPanel Margin="0,0,0,24">
+      <TextBlock DockPanel.Dock="Right" Text="Coming Soon" Foreground="{StaticResource Accent}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock Classes="title" Text="Multiplayer" />
+    </DockPanel>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" IsEnabled="False">
+      <TextBox PlaceholderText="Search servers" AutomationProperties.Name="Search servers" />
+      <Button Grid.Column="1" Classes="plain" Content="Refresh" />
+      <Button Grid.Column="2" Classes="plain" Content="Add server" />
+    </Grid>
+    <Border Grid.Row="2" Background="{StaticResource Side}" CornerRadius="4" Margin="0,16">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,14">
+          <Grid ColumnDefinitions="*,110,110,110">
+            <TextBlock Classes="column" Text="Server" />
+            <TextBlock Grid.Column="1" Classes="column" Text="Players" />
+            <TextBlock Grid.Column="2" Classes="column" Text="Version" />
+            <TextBlock Grid.Column="3" Classes="column" Text="Delay" />
+          </Grid>
+        </Border>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="20">
+          <TextBlock Classes="strong" Text="Coming Soon" HorizontalAlignment="Center" />
+          <TextBlock Classes="quiet" TextAlignment="Center" MaxWidth="420"
+                     Text="Servers will be listed here. Choose one and sign in to play there, with its own heroes and progress." />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="strong" FontSize="17" Text="Join a friend" />
+        <Grid ColumnDefinitions="300,Auto" ColumnSpacing="12" HorizontalAlignment="Left" IsEnabled="False">
+          <TextBox PlaceholderText="Code from your friend" AutomationProperties.Name="Code from your friend" />
+          <Button Grid.Column="1" Classes="plain" Content="Join" />
+        </Grid>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="plain" Content="Host a server" VerticalAlignment="Bottom" IsEnabled="False" />
+    </Grid>
+  </Grid>
+</UserControl>

@@ -6,9 +6,20 @@ using Phylum.Launcher.Desktop.Services;
 
 namespace Phylum.Launcher.Desktop.Setup;
 
-/// <summary>Getting ready to play. The Play page and the settings both show parts of it.</summary>
+/// <summary>Getting ready to play. The Singleplayer page and the settings both show parts of it.</summary>
 internal sealed partial class SetupViewModel(SetupService setup, GameService games, IFilePicker files) : ObservableObject
 {
+    public IReadOnlyList<SetupPartViewModel> Parts { get; } = [.. setup.Stages.Select(stage => new SetupPartViewModel(stage))];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(State))]
+    [NotifyCanExecuteChangedFor(nameof(ChooseGameCommand))]
+    public partial bool IsRunning { get; private set; }
+
+    /// <summary>What is being done right now, for the line below the bar.</summary>
+    [ObservableProperty]
+    public partial string? Doing { get; private set; }
+
     /// <summary>The game's folder and version, or null if there is none yet.</summary>
     [ObservableProperty]
     public partial string? Game { get; private set; }
@@ -18,21 +29,36 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     public partial string? Problem { get; private set; }
 
     [ObservableProperty]
-    public partial bool IsGameMissing { get; private set; }
+    [NotifyPropertyChangedFor(nameof(State))]
+    private partial SetupError? Error { get; set; }
+
+    public SetupState State => IsRunning ? SetupState.Running : Error switch
+    {
+        null => SetupState.Ready,
+        SetupError.GameNotFound => SetupState.GameMissing,
+        _ => SetupState.Failed,
+    };
 
     /// <summary>Does what is left of the setup. Safe to call at every start.</summary>
     [RelayCommand]
     public async Task RunAsync()
     {
-        // The only step so far takes no time worth showing. The bar comes with unpacking.
-        var error = await setup.RunAsync(new Progress<SetupProgress>());
-        var game = await games.GetAsync();
-        Game = game is null ? null : $"{game.Folder} (version {game.Version})";
-        IsGameMissing = game is null;
-        Problem = error is { } reason ? Explain(reason) : null;
+        IsRunning = true;
+        try
+        {
+            // Progress hands the reports to this thread in their order
+            Error = await setup.RunAsync(new Progress<SetupProgress>(Show));
+            Problem = Error is { } reason ? Explain(reason) : null;
+            var game = await games.GetAsync();
+            Game = game is null ? null : $"{game.Folder} (version {game.Version})";
+        }
+        finally
+        {
+            IsRunning = false;
+        }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanChooseGame))]
     private async Task ChooseGame()
     {
         if (await files.ChooseGameFolderAsync() is not { } folder)
@@ -49,9 +75,26 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
         }
     }
 
+    // Another game in the middle of unpacking would mix the two
+    private bool CanChooseGame() => !IsRunning;
+
+    private void Show(SetupProgress progress)
+    {
+        Parts.Single(part => part.Stage == progress.Stage).Fraction = progress.Fraction;
+        Doing = progress.Stage switch
+        {
+            SetupStage.FindGame => "Looking for Darkspore",
+            SetupStage.UnpackGame => $"Unpacking the game, {progress.Fraction:0%}",
+            SetupStage.PrepareLevels => $"Preparing the levels, {progress.Fraction:0%}",
+            _ => throw new ArgumentOutOfRangeException(nameof(progress), progress, null),
+        };
+    }
+
     private static string Explain(SetupError error) => error switch
     {
         SetupError.GameNotFound => "Darkspore was not found. Install it with Steam, or choose its folder if you have it.",
+        SetupError.GameDamaged => "One of Darkspore's files cannot be read. Let Steam check the game's files, then try again.",
+        SetupError.CannotWrite => "The game's data could not be saved. Check that the disk has 1 GB free, then try again.",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
 }

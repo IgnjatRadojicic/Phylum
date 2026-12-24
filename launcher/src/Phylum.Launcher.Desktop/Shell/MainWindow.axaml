@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:Phylum.Launcher.Desktop.Shell" xmlns:play="using:Phylum.Launcher.Desktop.Play"
+        xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
         xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles" xmlns:settings="using:Phylum.Launcher.Desktop.Settings"
         x:Class="Phylum.Launcher.Desktop.Shell.MainWindow" x:DataType="shell:MainViewModel"
         Title="Phylum" Icon="avares://Phylum/Assets/phylum-logo.png" Width="1200" Height="720" MinWidth="820" MinHeight="560"
@@ -7,6 +8,7 @@
         FontFamily="{StaticResource Text}" FontSize="16">
   <Window.DataTemplates>
     <DataTemplate DataType="play:PlayViewModel"><play:PlayView /></DataTemplate>
+    <DataTemplate DataType="multiplayer:MultiplayerViewModel"><multiplayer:MultiplayerView /></DataTemplate>
     <DataTemplate DataType="profiles:ProfilesViewModel"><profiles:ProfilesView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
   </Window.DataTemplates>

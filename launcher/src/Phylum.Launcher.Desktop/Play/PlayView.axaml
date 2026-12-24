@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:play="using:Phylum.Launcher.Desktop.Play" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             xmlns:setup="using:Phylum.Launcher.Desktop.Setup"
              x:Class="Phylum.Launcher.Desktop.Play.PlayView" x:DataType="play:PlayViewModel">
   <UserControl.Styles>
     <Style Selector="Button.play">
@@ -21,7 +22,7 @@
     <TextBlock Text="PHYLUM" FontFamily="{StaticResource Lettering}" FontSize="58" LetterSpacing="2" Margin="48,44"
                FontWeight="Bold" VerticalAlignment="Top" HorizontalAlignment="Left" />
     <Border Grid.Row="1" Background="{StaticResource Ground}" Padding="48,20">
-      <Grid ColumnDefinitions="*,440" ColumnSpacing="24">
+      <Grid ColumnDefinitions="*,480" ColumnSpacing="24">
         <StackPanel Orientation="Horizontal" Spacing="14" DataContext="{Binding Profiles.Current}"
                     IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
           <controls:CellAvatar Width="56" Height="56" Seed="{Binding Id}" />
@@ -30,14 +31,25 @@
             <TextBlock Classes="quiet" Text="{Binding Progress}" />
           </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding Setup.IsGameMissing}">
+        <setup:SetupBar Grid.Column="1" DataContext="{Binding Setup}" VerticalAlignment="Center"
+                        IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Running}}" />
+        <StackPanel Grid.Column="1" Spacing="8"
+                    IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.GameMissing}}">
           <Button Classes="primary play" Content="Choose folder" Command="{Binding Setup.ChooseGameCommand}" />
           <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextAlignment="Center" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="8" IsVisible="{Binding !Setup.IsGameMissing}">
-          <Button Classes="primary play" Content="Play" Command="{Binding PlayCommand}" />
-          <TextBlock Classes="quiet" Text="{Binding Notice}" HorizontalAlignment="Center" />
+        <StackPanel Grid.Column="1" Spacing="8"
+                    IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Failed}}">
+          <Button Classes="primary play" Content="Try again" Command="{Binding Setup.RunCommand}" />
+          <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextAlignment="Center" />
         </StackPanel>
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8"
+              IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Ready}}">
+          <Button Classes="primary play" Content="Play" Command="{Binding PlayCommand}" />
+          <Button Grid.Column="1" Classes="plain" Content="Open to friends" Height="64" IsEnabled="False" />
+          <TextBlock Grid.Row="1" Classes="quiet" Text="{Binding Notice}" HorizontalAlignment="Center" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="quiet" Text="Coming Soon" HorizontalAlignment="Center" />
+        </Grid>
       </Grid>
     </Border>
   </Grid>

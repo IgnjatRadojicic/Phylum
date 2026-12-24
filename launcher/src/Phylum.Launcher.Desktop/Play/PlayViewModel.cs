@@ -9,7 +9,7 @@ namespace Phylum.Launcher.Desktop.Play;
 
 internal sealed partial class PlayViewModel(ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup) : ObservableObject, IPage
 {
-    public string Title => "Play";
+    public string Title => "Singleplayer";
 
     public ProfilesViewModel Profiles { get; } = profiles;
 

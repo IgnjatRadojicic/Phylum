@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:setup="using:Phylum.Launcher.Desktop.Setup"
+             x:Class="Phylum.Launcher.Desktop.Setup.SetupBar" x:DataType="setup:SetupViewModel">
+  <StackPanel Spacing="14">
+    <TextBlock Classes="strong" Text="Getting ready" />
+    <ItemsControl ItemsSource="{Binding Parts}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="6" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="setup:SetupPartViewModel">
+          <ProgressBar Maximum="1" Value="{Binding Fraction}" Height="6" MinHeight="6" MinWidth="0" CornerRadius="3"
+                       Background="{StaticResource Raised}" Foreground="{StaticResource Accent}" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="quiet" Text="{Binding Doing}" />
+  </StackPanel>
+</UserControl>

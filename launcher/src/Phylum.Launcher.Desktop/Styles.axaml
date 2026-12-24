@@ -30,6 +30,15 @@
     <Setter Property="Background" Value="{StaticResource Raised}" />
     <Setter Property="BorderBrush" Value="#5B7788" />
   </Style>
+  <Style Selector="Button.plain:disabled /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Side}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+    <Setter Property="Foreground" Value="#7C919D" />
+  </Style>
+  <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{StaticResource Side}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+  </Style>
   <Style Selector="Button.primary">
     <Setter Property="Background" Value="{StaticResource Accent}" />
     <Setter Property="Foreground" Value="{StaticResource OnAccent}" />

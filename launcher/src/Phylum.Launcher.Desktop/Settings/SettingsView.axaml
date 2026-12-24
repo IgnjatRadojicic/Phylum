@@ -19,7 +19,7 @@
             <CheckBox DockPanel.Dock="Right" Content="Animate" IsChecked="{Binding IsAnimated}" />
             <StackPanel Spacing="4">
               <TextBlock Classes="strong" FontSize="17" Text="Background" />
-              <TextBlock Classes="quiet" Text="Lets the cells on the Play page drift" />
+              <TextBlock Classes="quiet" Text="Lets the cells on the Singleplayer page drift" />
             </StackPanel>
           </DockPanel>
         </Border>
