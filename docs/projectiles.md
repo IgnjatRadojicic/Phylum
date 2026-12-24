@@ -58,11 +58,15 @@ Drones, trapped souls and the ends of the Citadel boss turrets' beams circle the
 radius. `Orbit` holds the rule. The client flies it by itself, so the server only follows along and sends nothing. It
 does not turn the object to face along the circle, as the client does.
 
+## Walls and ground
+
+Straight, homing and thrown shots end at the level's walls and ground. See [walls.md](walls.md).
+
 ## Rolling
 
 The Citadel's rolling grenade (movement type 7, client 0xa31750) keeps its speed along the ground, up and down slopes,
 and ends at ground too steep to roll over. Everything else is the straight flight's. The heights come from the walking
-map, so walls that stand on it do not stop the grenade.
+map. Walls do not stop the grenade, in the original neither.
 
 ## Turned round and shot down
 
@@ -73,7 +77,6 @@ them down with `TriggerFalseCollision` (0xa03700): the shot ends where it is, as
 
 ## Approximate or missing
 
-- Shots ignore walls, because the server cannot test level geometry.
 - The server does not fly the homing delay (only Zelem's ranged attack sets one) or the weave (client 0xa2e770).
   The client does: the weave is SRS-42's rockets, and the server sends how far and which way (`PackWeave`).
 - Bounces are approximate on the server: each keeps its ground speed and is shorter by the restitution. Only `Trapper_Grenade` bounces.
@@ -87,12 +90,3 @@ them down with `TriggerFalseCollision` (0xa03700): the shot ends where it is, as
 `BoulderToss` has a `damageCoefficient` of 0, and the toss template only deals damage above 0, so it lands without hurting anything.
 
 Basic attacks use the caster's weapon damage, so a test caster needs one. `Trapper_Grenade` and `VoodooTempestBasic` do nothing without it.
-
-## Where a shot from above lands
-
-The server sends the point (`expectedGeoCollision`), and the client ends the flight there (0xa2fc20, the
-point at locomotion +0x84). The original found it by sweeping the flight through the level (0xa33800).
-
-**Approximate:** this server has no level geometry, so Thunderstorm's bolts and falling rocks land at the
-height of the nearest creature (`FallingShot`). On level ground that is exact; beside a ledge a bolt can
-burst too high or too low. Shots across the level are not stopped by walls.

@@ -75,6 +75,11 @@ def refpack(source, size):
 
 def payloads_of(package, wanted):
     """{instance: payload} for every asset of the wanted type in a DBPF 3 package."""
+    return {instance: payload for _, instance, payload in assets_of(package, wanted)}
+
+
+def assets_of(package, wanted):
+    """Yields (group, instance, payload) for every asset of the wanted type in a DBPF 3 package."""
     with open(package, "rb") as handle:
         data = handle.read()
     if data[:4] != b"DBPF":
@@ -88,13 +93,14 @@ def payloads_of(package, wanted):
         if flags & bit:
             shared[name] = struct.unpack_from("<I", data, position)[0]
             position += 4
-    payloads = {}
     for _ in range(count):
         kind = shared.get("type")
         if kind is None:
             kind = struct.unpack_from("<I", data, position)[0]
             position += 4
-        if "group" not in shared:
+        group = shared.get("group")
+        if group is None:
+            group = struct.unpack_from("<I", data, position)[0]
             position += 4
         if "high" not in shared:
             position += 4
@@ -103,8 +109,7 @@ def payloads_of(package, wanted):
         if kind != wanted:
             continue
         raw = data[offset:offset + (stored & 0x7FFFFFFF)]
-        payloads[instance] = refpack(raw, size) if compression == 0xFFFF else raw
-    return payloads
+        yield group, instance, refpack(raw, size) if compression == 0xFFFF else raw
 
 
 class Cursor:

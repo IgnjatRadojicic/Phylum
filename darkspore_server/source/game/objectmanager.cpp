@@ -165,28 +165,17 @@ namespace Game {
 		return ProjectileSweep(from, to, halfExtent, intendedId).Find(targets);
 	}
 
+	// The client moves a box half the creature's size from its middle to the same height above the target
+	// (0x9e4c10). Approximate: a ball as wide as that box.
 	bool ObjectManager::IsInLineOfSight(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition) const {
 		if (!object) {
 			return false;
 		}
 
-		const auto& centerPosition = object->GetCenterPoint();
-
-		glm::vec3 testPosition = targetPosition;
-		if (target) {
-			testPosition = target->GetPosition();
-		}
-
-		testPosition.z = (centerPosition.z + testPosition.z) - object->GetPosition().z;
-
-		/*
-		if (physicsObject->SomeFunc(centerPoints, &local_34) > 0) {
-			return true;
-		}
-		*/
-
-		// return physicsObject->OtherFunc(&local_44, &stack0xffffffb0, &object->orientation, &stack0xffffffa4, 2, &local_40.z, 1);
-		return true;
+		const auto from = object->GetCenterPoint();
+		const float height = from.z - object->GetPosition().z;
+		const auto to = (target ? target->GetPosition() : targetPosition) + glm::vec3(0, 0, height);
+		return mGame.GetGeometry().IsClear(from, to, std::min(object->GetFootprintRadius(), height) * 0.5f);
 	}
 
 	void ObjectManager::Update(float deltaTime) {

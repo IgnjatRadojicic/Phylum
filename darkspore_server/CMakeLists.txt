@@ -183,7 +183,8 @@ add_executable(recap_tests
     tests/walktimer_test.cpp
     tests/effectlist_test.cpp
     tests/gamefile_test.cpp
-    tests/fallingshot_test.cpp
+    tests/spheresweep_test.cpp
+    tests/levelgeometry_test.cpp
     tests/wirequaternion_test.cpp
     tests/projectilemotion_test.cpp
     tests/overdrive_test.cpp
@@ -248,7 +249,9 @@ add_executable(recap_tests
     source/game/walktimer.cpp
     source/game/effectlist.cpp
     source/game/gamefile.cpp
-    source/game/fallingshot.cpp
+    source/game/boxentry.cpp
+    source/game/spheresweep.cpp
+    source/game/levelgeometry.cpp
     source/game/projectilemotion.cpp
     source/game/overdrive.cpp
     source/game/featurelocks.cpp

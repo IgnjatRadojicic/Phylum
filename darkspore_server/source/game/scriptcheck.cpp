@@ -187,6 +187,8 @@ namespace Game {
 			nObjectManager.GetObjectsAlongLine = function() return { 2 } end
 			nObjectManager.GetObjectsInRadius_SortedByFurthestDistance = function() return { 2 } end
 			nLocomotion.GetTerrainHeight = function(x, y, z) return z end
+			nPhysics.IsInLineOfSight = function() return true end
+			nPhysics.DistanceToTerrain = function(_, _, _, _, _, _, reach) return reach end
 			nLocomotion.FindGoodMeleePosition = function() return true, 1, 0, 0 end
 			nLocomotion.IsPositionReachable = function() return true end
 			nLocomotion.DistanceToObstacle = function() return 10 end

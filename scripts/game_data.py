@@ -14,6 +14,7 @@ STEPS = {
     "phase_gambits.py": "what creatures do in a fight",
     "aggro_types.py": "who fights at all",
     "nav_maps.py": "the walking map of each level",
+    "wall_shapes.py": "the walls and ground that shots stop at",
     "challenge_values.py": "what each enemy costs in a horde, and its rank",
     "elite_nouns.py": "enemies that were cut off",
 }

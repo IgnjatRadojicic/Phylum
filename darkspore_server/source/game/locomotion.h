@@ -169,6 +169,8 @@ namespace Game {
 			void Deflect(const glm::vec3& direction);
 			void SetTargetPosition(const glm::vec3& position);
 			void SetExpectedGeoCollision(const glm::vec3& position);
+			// Looks along the whole flight for the wall or ground that ends it, and tells the client (0xa2e320).
+			void ExpectGeoCollision();
 
 			bool HasCollidedWithCreature() const;
 			void SetHasCollidedWithCreature(bool hasCollided);
@@ -254,10 +256,14 @@ namespace Game {
 			// Goal and partial goal at the object's position, so a stop stays where it is.
 			void HoldPosition();
 			std::vector<SweepHit> SweepCreatures(const glm::vec3& from, const glm::vec3& to);
-			void SteerToTarget(float deltaTime);
+			// Where the shot meets a wall or the ground on a stretch of its way.
+			std::optional<glm::vec3> TouchLevel(const glm::vec3& from, const glm::vec3& to) const;
+			std::optional<glm::vec3> FindFlightEnd(const glm::vec3& position, const glm::vec3& step, bool followsTarget) const;
+			// Whether there is a target to follow.
+			bool SteerToTarget(float deltaTime);
 			void FlyLob(float deltaTime);
 
-			void Projectile(float value);
+			void Projectile(float value, bool followsTarget = false);
 			void OrbitOwner(float deltaTime);
 			void GroundRoll(float deltaTime);
 			bool JumpSimulation(float value);

@@ -12,6 +12,7 @@
 
 #include "player.h"
 #include "level.h"
+#include "levelgeometry.h"
 #include "navigation.h"
 
 #include <cstdint>
@@ -255,6 +256,7 @@ namespace Game {
 			void SendWalkCorner(const ObjectPtr& object);
 			// Where creatures can stand and walk in this level.
 			const Navigation& GetNavigation() const;
+			const LevelGeometry& GetGeometry() const;
 			// Puts an object in the way of walks while its collision is on, if it is one that blocks them.
 			void UpdateObstacle(const Object& object);
 			// Breaks its roots, stops it and puts it there.
@@ -417,6 +419,7 @@ namespace Game {
 
 			Level mLevel {};
 			Navigation mNavigation {};
+			LevelGeometry mGeometry {};
 
 			bool mScriptsReady = false;
 			bool mGameStarted = false;

@@ -38,7 +38,7 @@ The first milestone is the campaign played alone from start to finish. Multiplay
 | Heroes | All 100 run their abilities without a script error in the check |
 | Damage, effects | The game's own scripts and formulas. What is approximate is marked in [docs](./docs) |
 | Items and the ship | Loot, crystals, wearing items, the shop, upgrades, buying back |
-| Not there | Shots stop at no wall. Planet effects are off. No multiplayer |
+| Not there | Planet effects are off. No multiplayer |
 
 ## What this project changes
 
@@ -78,7 +78,6 @@ The first milestone is the campaign played alone from start to finish. Multiplay
 
 ## Known issues
 
-- Shots and beams go through walls.
 - The game needs a login, even alone.
 - Some numbers existed only on EA's servers and are estimates, such as experience for each enemy.
 

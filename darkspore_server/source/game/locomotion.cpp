@@ -5,6 +5,7 @@
 #include "object.h"
 #include "objectmanager.h"
 #include "instance.h"
+#include "lua.h"
 
 #include "actionevents.h"
 #include "facing.h"
@@ -15,9 +16,13 @@
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <format>
 
 // unknown functions
 namespace {
+	// Approximate: how near its landing a thrown shot may touch the ground without that being a wall.
+	constexpr float landingRoom = 1.f;
+
 	void Func(Game::Object& object) {}
 
 	// The way from one point to another, or the current facing when they are the same point
@@ -212,8 +217,7 @@ namespace Game {
 			}
 
 			case MovementType::HomingProjectile: {
-				SteerToTarget(deltaTime);
-				Projectile(deltaTime);
+				Projectile(deltaTime, SteerToTarget(deltaTime));
 				break;
 			}
 
@@ -485,7 +489,18 @@ LAB_009ef634:
 	void Locomotion::Deflect(const glm::vec3& direction) {
 		SetInitialDirection(direction);
 		SetReflectedLastUpdate(mReflectedLastUpdate + 1);
+		SetExpectedGeoCollision(glm::zero<glm::vec3>());  // The old way's end; the flight looks for walls as it goes
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLocomotion);
+	}
+
+	void Locomotion::ExpectGeoCollision() {
+		const auto from = mObject->GetPosition();
+		const auto end = TouchLevel(from, from + mProjectileParameters.mDirection * mProjectileParameters.mRange).value_or(glm::zero<glm::vec3>());
+		if (end != mExpectedGeoCollision) {
+			SetExpectedGeoCollision(end);
+			mObject->GetGame().GetLua().Trace(std::format("WALL object={} from={:.1f},{:.1f},{:.1f} at={:.1f},{:.1f},{:.1f} range={:.1f}",
+				mObject->GetId(), from.x, from.y, from.z, end.x, end.y, end.z, mProjectileParameters.mRange));
+		}
 	}
 
 	void Locomotion::SetTargetPosition(const glm::vec3& position) {
@@ -1022,6 +1037,31 @@ LAB_009ef634:
 		return volume->GetBoxExtents() * 0.5f;
 	}
 
+	std::optional<glm::vec3> Locomotion::TouchLevel(const glm::vec3& from, const glm::vec3& to) const {
+		const auto& noun = mObject->GetNoun();
+		if (!noun || !noun->GetProjectileData() || !noun->GetProjectileData()->GetOtherCollisionVolume()) {
+			return std::nullopt;
+		}
+
+		// Every shot in the game is a ball to the level.
+		const float radius = noun->GetProjectileData()->GetOtherCollisionVolume()->GetSphereRadius();
+		const auto contact = mObject->GetGame().GetGeometry().Sweep(from, to, radius);
+		return contact ? std::optional(contact->point) : std::nullopt;
+	}
+
+	// A straight shot's end is known since its launch. One that follows a target, or was pushed or turned
+	// round, looks at every step (0xa2fc20, 0xa30450).
+	std::optional<glm::vec3> Locomotion::FindFlightEnd(const glm::vec3& position, const glm::vec3& step, bool followsTarget) const {
+		if (mProjectileParameters.mIgnoreGroundCollide || mObject->GetMovementType() == MovementType::GroundRoll) {
+			return std::nullopt;
+		}
+		if (followsTarget || mExpectedGeoCollision == glm::zero<glm::vec3>()) {
+			return TouchLevel(position, position + step);
+		}
+		const auto left = mExpectedGeoCollision - position;
+		return glm::dot(left, left) <= glm::dot(step, step) ? std::optional(mExpectedGeoCollision) : std::nullopt;
+	}
+
 	std::vector<SweepHit> Locomotion::SweepCreatures(const glm::vec3& from, const glm::vec3& to) {
 		if (mProjectileParameters.mIgnoreCreatureCollide) {
 			return {};
@@ -1048,6 +1088,7 @@ LAB_009ef634:
 	void Locomotion::StartLob(const LobArc& arc, uint64_t startTime, bool groundCollisionOnly, bool stopBounceOnCreatures) {
 		mLobArc = arc;
 		mLobSeconds = 0;
+		mHasCollided = false;
 
 		mLobParameters.mStartPosition = arc.mStart;
 		mLobParameters.mDestination = arc.mDestination;
@@ -1073,23 +1114,35 @@ LAB_009ef634:
 	}
 
 	bool Locomotion::HasLobFinished() const {
-		return !mLobArc || mLobSeconds >= mLobArc->mTotalDuration;
+		return !mLobArc || mHasCollided || mLobSeconds >= mLobArc->mTotalDuration;
 	}
 
 	// The client flies its own copy, so this position is only for where the shot lands.
 	void Locomotion::FlyLob(float deltaTime) {
-		if (mLobArc) {
-			mLobSeconds += deltaTime;
-			mObject->SetPositionSimulated(mLobArc->GetPositionAt(mLobSeconds));
+		if (!mLobArc) {
+			return;
 		}
+
+		mLobSeconds += deltaTime;
+		const auto next = mLobArc->GetPositionAt(mLobSeconds);
+		// Approximate: only until it first comes down. Near its landing the ground is no obstacle.
+		if (mLobSeconds < mLobArc->mDuration && !mProjectileParameters.mIgnoreGroundCollide) {
+			const auto wall = TouchLevel(mObject->GetPosition(), next);
+			if (wall && glm::distance(*wall, mLobArc->mDestination) > landingRoom) {
+				mObject->SetPositionSimulated(*wall);
+				mHasCollided = true;
+				return;
+			}
+		}
+		mObject->SetPositionSimulated(next);
 	}
 
 	// The client's homing update (0xa30450). A dead target is no longer followed. Not done: the homing
 	// delay (only Zelem's ranged attack has one) and the random weave, which only the client knows.
-	void Locomotion::SteerToTarget(float deltaTime) {
+	bool Locomotion::SteerToTarget(float deltaTime) {
 		const auto& target = mObject->GetGame().GetObjectManager().Get(mTargetId);
 		if (!target || target->GetHealth() <= 0) {
-			return;
+			return false;
 		}
 
 		auto& turnRate = mProjectileParameters.mTurnRate;
@@ -1102,9 +1155,10 @@ LAB_009ef634:
 		if (toTarget != glm::zero<glm::vec3>()) {
 			mObject->SetLinearVelocity(ProjectileMotion::TurnToward(mObject->GetLinearVelocity(), glm::normalize(toTarget), turnRate * deltaTime));
 		}
+		return true;
 	}
 
-	void Locomotion::Projectile(float value) {
+	void Locomotion::Projectile(float value, bool followsTarget) {
 		if (mReflectedCurrentUpdate != mReflectedLastUpdate) {
 			SetInitialDirection(glm::normalize(mObject->GetLinearVelocity()));
 			mReflectedCurrentUpdate = mReflectedLastUpdate;
@@ -1156,15 +1210,10 @@ LAB_009ef634:
 			}
 		}
 
-		if (!mProjectileParameters.mIgnoreGroundCollide) {
-			if (mExpectedGeoCollision != glm::zero<glm::vec3>()) {
-				const auto toGround = mExpectedGeoCollision - mObject->GetPosition();
-				if (glm::dot(toGround, toGround) <= glm::dot(movementSpeed, movementSpeed)) {
-					mObject->SetPositionSimulated(mExpectedGeoCollision);
-					mHasCollided = true;
-					return;
-				}
-			}
+		if (const auto end = FindFlightEnd(position, movementSpeed, followsTarget)) {
+			mObject->SetPositionSimulated(*end);
+			mHasCollided = true;
+			return;
 		}
 
 		// The client flies its own copy, so this position is only for finding hits.

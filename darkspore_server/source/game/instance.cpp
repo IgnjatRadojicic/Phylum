@@ -191,6 +191,7 @@ namespace Game {
 		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
 			mNavigation.Load(levelName);
+			mGeometry.Load(levelName);
 
 			mEnemySpawner->Load(mLevel, mChainData.GetLevelIndex(), !mChainData.IsCompleted(), mChainData.GetLayoutSeed());
 			mEnemySpawner->Describe(mChainData);
@@ -960,6 +961,10 @@ namespace Game {
 
 	const Navigation& Instance::GetNavigation() const {
 		return mNavigation;
+	}
+
+	const LevelGeometry& Instance::GetGeometry() const {
+		return mGeometry;
 	}
 
 	void Instance::HoldMoves(uint32_t objectId) {

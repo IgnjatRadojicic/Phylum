@@ -2118,14 +2118,9 @@ namespace {
 		function nPhysics.IsDynamic(id)
 			return false
 		end
-		-- Approximate: how far a beam gets before it meets the ground below its start, as the server has no
-		-- walls. The client asks its level (0xa09830).
+		-- How far a beam gets before it meets a wall or the ground (0xa09830).
 		function nPhysics.DistanceToTerrain(x, y, z, directionX, directionY, directionZ, reach)
-			local drop = z - nLocomotion.GetTerrainHeight(x, y, z)
-			if directionZ >= 0 or drop <= 0 then
-				return reach
-			end
-			return math.min(drop / -directionZ, reach)
+			return Locomotion.DistanceToLevel(x, y, z, directionX, directionY, directionZ, reach)
 		end
 
 		-- Sends an object as it is now, a shot that was turned round (0xa00360).
@@ -2136,9 +2131,16 @@ namespace {
 			end
 		end
 
-		-- Approximate: nothing blocks the sight, since the server has no walls.
-		function nPhysics.IsInLineOfSight(id, target)
-			return get(id) ~= nil
+		-- IsInLineOfSight(id, target) or (id, x, y, z) (0xa09710).
+		function nPhysics.IsInLineOfSight(id, target, y, z)
+			local object = get(id)
+			if not object then
+				return false
+			end
+			if y then
+				return Locomotion.IsInLineOfSight(object, nil, target, y, z)
+			end
+			return Locomotion.IsInLineOfSight(object, get(target), 0, 0, 0)
 		end
 		function nPhysics.AddPhysicsForObject(id)
 		end
@@ -2147,9 +2149,16 @@ namespace {
 		function nPhysics.SetObjectAsCollidable(id, collidable)
 		end
 
-		-- Approximate: the walkable ground's height, where the client asks the terrain itself.
+		-- The height of the ground at a point (0xa0a790), or of the nearest walkable ground if there is none
+		-- under it. Looked for from a little above, as the walking map's heights are half a metre off.
 		function nLocomotion.GetTerrainHeight(x, y, z)
-			local _, _, height = Locomotion.ClosestGround(tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0)
+			x, y, z = tonumber(x) or 0, tonumber(y) or 0, tonumber(z) or 0
+			local above, reach = 2, 50
+			local fall = Locomotion.DistanceToLevel(x, y, z + above, 0, 0, -1, reach)
+			if fall < reach then
+				return z + above - fall
+			end
+			local _, _, height = Locomotion.ClosestGround(x, y, z)
 			return height
 		end
 

@@ -13,7 +13,6 @@
 #include "actionevents.h"
 #include "serverevent.h"
 #include "scripttriggervolumes.h"
-#include "fallingshot.h"
 #include "finitevector.h"
 #include "gamefile.h"
 
@@ -2047,30 +2046,11 @@ namespace Game {
 			sol::optional<sol::object> targetValue,
 			sol::optional<sol::protected_function> callbackValue
 		) {
-			const auto CalculateExpectedGeoCollision = [this](const auto& projectile, const auto& locomotion, const auto& parameters) {
+			const auto CalculateExpectedGeoCollision = [](const auto& locomotion) {
 				locomotion->SetHasCollidedWithCreature(false);
 				locomotion->SetHasCollided(false);
 				locomotion->SetReflectedLastUpdate(1000);
-
-				// *(undefined*)&object->locomotion->field_0x10 = 0;
-				// *(undefined4*)&object->locomotion->field_0x14 = 0;
-
-				// The client sweeps the whole flight through the level's geometry here (0xa33800). The server
-				// knows the ground only, so a shot from above lands on it and any other ends at its range.
-				std::optional<glm::vec3> landing;
-				const Game::FallingShot shot(projectile->GetPosition(), parameters.mDirection, parameters.mRange);
-				if (shot.IsFalling()) {
-					// Where it lands depends on the ground's height, which depends on where it lands.
-					const auto& navigation = mGame.GetNavigation();
-					auto ground = navigation.Closest(projectile->GetPosition());
-					if (const auto first = shot.LandingAt(ground.z)) {
-						ground = navigation.Closest(*first);
-					}
-					landing = shot.LandingAt(ground.z);
-				}
-				if (landing || locomotion->GetExpectedGeoCollision() != glm::zero<glm::vec3>()) {
-					locomotion->SetExpectedGeoCollision(landing.value_or(glm::zero<glm::vec3>()));
-				}
+				locomotion->ExpectGeoCollision();
 			};
 
 			const auto ProjectileFlagsOne = [=](const Game::ObjectPtr& projectile, const Game::ObjectPtr& target) {
@@ -2121,7 +2101,7 @@ namespace Game {
 
 					projectile->SetLinearVelocity(newDirection * parameters.mSpeed);
 
-					CalculateExpectedGeoCollision(projectile, projectileLocomotion, parameters);
+					CalculateExpectedGeoCollision(projectileLocomotion);
 					// *(undefined4*)&object->locomotion->field_0xd0 = 0x7f7fffff;
 				}
 
@@ -2185,7 +2165,7 @@ namespace Game {
 					}
 					ProjectileFlagsOne(projectile, target);
 				} else {
-					CalculateExpectedGeoCollision(projectile, locomotion, parameters);
+					CalculateExpectedGeoCollision(locomotion);
 				}
 
 				// The client asks this every frame whom a homing shot should follow (0xa30450). It runs on
@@ -2276,7 +2256,8 @@ namespace Game {
 					return false;
 				}
 
-				results.push_back({ L, sol::in_place, landing });
+				const bool metWall = object && object->GetLocomotionData()->HasCollided();
+				results.push_back({ L, sol::in_place, metWall ? object->GetPosition() : landing });
 				return true;
 			});
 
@@ -2420,6 +2401,14 @@ namespace Game {
 		};
 		locomotion["RollTo"] = [this, walker, coordinates](const Object& object, float x, float y, float z) {
 			return coordinates(mGame.GetNavigation().Roll(walker(object), { x, y, z }));
+		};
+		locomotion["DistanceToLevel"] = [this](float x, float y, float z, float directionX, float directionY, float directionZ, float reach) {
+			const glm::vec3 from(x, y, z);
+			const auto contact = mGame.GetGeometry().Sweep(from, from + glm::vec3(directionX, directionY, directionZ) * reach, 0);
+			return contact ? glm::distance(from, contact->point) : reach;
+		};
+		locomotion["IsInLineOfSight"] = [this](const ObjectPtr& object, const ObjectPtr& target, float x, float y, float z) {
+			return mGame.GetObjectManager().IsInLineOfSight(object, target, { x, y, z });
 		};
 		locomotion["FollowAsPet"] = &LuaFunction::Locomotion::FollowAsPet;
 
