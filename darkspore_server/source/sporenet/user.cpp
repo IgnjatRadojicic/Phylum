@@ -485,8 +485,9 @@ namespace SporeNet {
 
 		auto it = sUsersByEmail.find(username);
 		if (it != sUsersByEmail.end()) {
+			// Still signed in after a client that ended without signing out. That is no reason to skip the password.
 			user = it->second;
-			alreadyLoggedIn = true;
+			alreadyLoggedIn = user->get_password() == password;
 		} else {
 			user = std::make_shared<User>(username);
 			if (user->Load() && user->get_password() == password) {
