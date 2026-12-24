@@ -1456,10 +1456,6 @@ namespace Game {
 		util["ToGUID"] = [](std::string value) {
 			return utils::to_number<uint64_t>(value, 0);
 		};
-
-		util["GetAsset"] = [this](std::string value) {
-			return mAssets[value];
-		};
 	}
 
 	void LuaBase::RegisterClient() {
@@ -1510,36 +1506,6 @@ namespace Game {
 	void LuaBase::RegisterLocomotion() {
 		auto locomotion = mState.create_named_table("nLocomotion");
 		
-	}
-
-	void LuaBase::LoadAssetsCatalog() {
-		std::string filepath = "data/assets_catalog.xml";
-
-		pugi::xml_document document;
-		if (!document.load_file(filepath.c_str())) {
-			return;
-		}
-
-		if (auto catalog = document.child("catalog")) {
-			for (const auto& entry : catalog.child("entry")) {
-				auto asset = utils::xml_get_text_node(entry, "asset");
-				auto sourceFilePath = utils::xml_get_text_node(entry, "source_file");
-				std::vector<std::string> sourceFilePathComps = utils::explode_string(sourceFilePath, ".");
-
-				if (sourceFilePathComps.size() == 2) {
-					std::string folderName = utils::string_tolower(sourceFilePathComps[1]);
-					const auto sourceFileFullPath = Game::GameFile::Find("data/serverdata/" + folderName + "/" + sourceFilePath + ".xml");
-					if (!sourceFileFullPath.empty()) {
-						std::string sourceFile = utils::get_file_text(sourceFileFullPath.string());
-						mAssets.insert(std::make_pair(asset, sourceFile));
-					}
-					else
-					{
-						std::cout << "Asset " << sourceFilePath << " not found inside serverdata folder" << std::endl;
-					}
-				}
-			}
-		}
 	}
 
 	// Lua
