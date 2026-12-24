@@ -10,4 +10,10 @@ public enum ProfileError
     AlreadyHere,
 
     UnreadableFile,
+
+    /// <summary>The file has a password, and none was given.</summary>
+    PasswordNeeded,
+
+    /// <summary>The password is wrong, or the file was changed after it was made.</summary>
+    WrongPassword,
 }

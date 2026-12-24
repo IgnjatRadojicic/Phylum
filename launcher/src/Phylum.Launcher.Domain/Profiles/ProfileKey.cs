@@ -1,25 +1,55 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Security.Cryptography;
 
 namespace Phylum.Launcher.Domain.Profiles;
 
-/// <summary>Proves that a profile belongs to whoever holds it. The id only says which profile it is.</summary>
+/// <summary>
+/// Proves that a profile belongs to whoever holds it; the id only says which profile it is. A pair of keys: others may
+/// know the public one, the private one never leaves the player's own files.
+/// </summary>
 public sealed class ProfileKey
 {
-    public const int Size = 32;
+    private static readonly ECCurve Curve = ECCurve.NamedCurves.nistP256;
 
-    private readonly byte[] _bytes;
+    private readonly byte[] _private;
+    private readonly byte[] _public;
 
-    private ProfileKey(byte[] bytes) => _bytes = bytes;
+    private ProfileKey(ECDsa pair) => (_private, _public) = (pair.ExportPkcs8PrivateKey(), pair.ExportSubjectPublicKeyInfo());
 
-    public static ProfileKey New() => new(RandomNumberGenerator.GetBytes(Size));
+    /// <summary>The key that others may know, in the usual form (SubjectPublicKeyInfo).</summary>
+    public ReadOnlyMemory<byte> PublicKey => _public;
 
-    public static ProfileKey From(ReadOnlySpan<byte> bytes) => bytes.Length == Size
-        ? new ProfileKey(bytes.ToArray())
-        : throw new ArgumentException($"A key has {Size} bytes, not {bytes.Length}.", nameof(bytes));
+    public static ProfileKey New()
+    {
+        using var pair = ECDsa.Create(Curve);
+        return new ProfileKey(pair);
+    }
 
-    public byte[] ToArray() => [.. _bytes];
+    /// <summary>Reads what <see cref="ToArray"/> gave. False if it is anything else.</summary>
+    public static bool TryRead(ReadOnlySpan<byte> stored, [NotNullWhen(true)] out ProfileKey? key)
+    {
+        key = null;
+        using var pair = ECDsa.Create();
+        try
+        {
+            pair.ImportPkcs8PrivateKey(stored, out var length);
+            if (length != stored.Length || pair.ExportParameters(includePrivateParameters: false).Curve.Oid.Value != Curve.Oid.Value)
+            {
+                return false;
+            }
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+        key = new ProfileKey(pair);
+        return true;
+    }
 
-    public bool Matches(ProfileKey other) => CryptographicOperations.FixedTimeEquals(_bytes, other._bytes);
+    /// <summary>The private key, for the player's own files only (PKCS#8). The public one follows from it.</summary>
+    public byte[] ToArray() => [.. _private];
+
+    public bool Matches(ProfileKey other) => _public.AsSpan().SequenceEqual(other._public);
 
     /// <summary>Never the key itself, so that it cannot end up in a log.</summary>
     public override string ToString() => "(secret)";

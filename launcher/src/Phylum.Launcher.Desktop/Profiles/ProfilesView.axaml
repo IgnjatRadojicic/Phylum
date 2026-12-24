@@ -6,7 +6,11 @@
       <Setter Property="Width" Value="260" />
       <Setter Property="MinHeight" Value="44" />
       <Setter Property="MaxLength" Value="20" />
+      <Setter Property="PlaceholderForeground" Value="{StaticResource Quiet}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox.password">
+      <Setter Property="MaxLength" Value="200" />
     </Style>
   </UserControl.Styles>
   <DockPanel Margin="48,44">
@@ -24,7 +28,18 @@
         <Button Classes="plain primary" Content="Create" Command="{Binding CreateCommand}" />
         <Button Classes="plain" Content="Cancel" Command="{Binding CancelCreateCommand}" />
       </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsCreating}">
+      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsUnlocking}">
+        <TextBox Classes="password" Text="{Binding ImportPassword}" PlaceholderText="Password of the file"
+                 AutomationProperties.Name="Password of the file" controls:Focus.When="{Binding IsUnlocking}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding ContinueImportCommand}" />
+            <KeyBinding Gesture="Escape" Command="{Binding CancelImportCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Button Classes="plain primary" Content="Open" Command="{Binding ContinueImportCommand}" />
+        <Button Classes="plain" Content="Cancel" Command="{Binding CancelImportCommand}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsIdle}">
         <Button Classes="plain" Content="New profile" Command="{Binding StartCreateCommand}" />
         <Button Classes="plain" Content="Import" Command="{Binding ImportCommand}" />
       </StackPanel>
@@ -50,9 +65,20 @@
                   <Button Classes="plain primary" Content="Save" Command="{Binding RenameCommand}" />
                   <Button Classes="plain" Content="Cancel" Command="{Binding CancelRenameCommand}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding !IsRenaming}">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsExporting}">
+                  <TextBox Classes="password" Text="{Binding ExportPassword}" PlaceholderText="Password (optional)"
+                           AutomationProperties.Name="Password for the file, optional" controls:Focus.When="{Binding IsExporting}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding ExportCommand}" />
+                      <KeyBinding Gesture="Escape" Command="{Binding CancelExportCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                  <Button Classes="plain primary" Content="Export" Command="{Binding ExportCommand}" />
+                  <Button Classes="plain" Content="Cancel" Command="{Binding CancelExportCommand}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
                   <Button Classes="plain" Content="Rename" Command="{Binding StartRenameCommand}" />
-                  <Button Classes="plain" Content="Export" Command="{Binding ExportCommand}" />
+                  <Button Classes="plain" Content="Export" Command="{Binding StartExportCommand}" />
                   <Button Classes="plain primary" Content="In use" IsHitTestVisible="False" Focusable="False" IsVisible="{Binding IsCurrent}" />
                   <Button Classes="plain" Content="Use" Command="{Binding UseCommand}" IsVisible="{Binding !IsCurrent}" />
                 </StackPanel>

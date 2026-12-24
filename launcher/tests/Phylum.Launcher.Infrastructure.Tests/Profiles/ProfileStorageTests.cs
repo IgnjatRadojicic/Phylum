@@ -105,6 +105,40 @@ public sealed class ProfileStorageTests : IDisposable
         Assert.Contains("hunter2", await File.ReadAllTextAsync(_home.SavePath("someone@example.com")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_file_with_a_password_opens_with_that_one_only()
+    {
+        _home.AddServerSave("someone@example.com", "Oskren");
+        var profile = Assert.Single(await Service.AdoptSavesAsync());
+        using var file = new MemoryStream();
+        await Service.ExportAsync(profile.Id, file, "correct horse");
+        Assert.DoesNotContain("profile.json", Encoding.Latin1.GetString(file.ToArray()), StringComparison.Ordinal);
+
+        Assert.Equal(ProfileError.PasswordNeeded, await ImportAsync(null));
+        Assert.Equal(ProfileError.PasswordNeeded, await ImportAsync(""));
+        Assert.Equal(ProfileError.WrongPassword, await ImportAsync("Correct horse"));
+        Assert.Null(await ImportAsync("correct horse"));
+        Assert.True(profile.Key.Matches((await _other.Get<ProfileService>().GetAsync()).Current!.Key));
+
+        async Task<ProfileError?> ImportAsync(string? password)
+        {
+            file.Position = 0;
+            return (await _other.Get<ProfileService>().ImportAsync(file, password)).Error;
+        }
+    }
+
+    [Fact]
+    public async Task A_locked_file_that_was_changed_does_not_open()
+    {
+        var profile = (await Service.CreateAsync("Mirelle")).Value!;
+        using var file = new MemoryStream();
+        await Service.ExportAsync(profile.Id, file, "correct horse");
+        var content = file.ToArray();
+        content[^1] ^= 1;
+        Assert.Equal(ProfileError.WrongPassword, (await _other.Get<ProfileService>().ImportAsync(new MemoryStream(content), "correct horse")).Error);
+        Assert.Equal(ProfileError.WrongPassword, (await _other.Get<ProfileService>().ImportAsync(new MemoryStream(content[..30]), "correct horse")).Error);
+    }
+
     [Theory]
     [InlineData("<config/>")]
     [InlineData("""<!DOCTYPE user [<!ENTITY x SYSTEM "file:///etc/passwd">]><user><name>&x;</name><account/></user>""")]
@@ -140,7 +174,7 @@ public sealed class ProfileStorageTests : IDisposable
     {
         var file = new MemoryStream();
         var profile = new ExportedProfile(ProfileId.New(), new RandomNameSuggester().Suggest(), ProfileKey.New(), progress);
-        await new ZipProfileFile().WriteAsync(file, profile, CancellationToken.None);
+        await new ZipProfileFile().WriteAsync(file, profile, null, CancellationToken.None);
         file.Position = 0;
         return file;
     }
