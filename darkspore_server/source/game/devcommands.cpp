@@ -6,6 +6,7 @@
 #include "damageevents.h"
 #include "instance.h"
 #include "lua.h"
+#include "modifiersystem.h"
 #include "objectmanager.h"
 #include "testenemyring.h"
 
@@ -69,6 +70,7 @@ namespace Game {
 			{ "kill", "kill [RADIUS]: every enemy, or those that near", &DevCommands::Kill },
 			{ "hurt", "hurt PERCENT [RADIUS]: takes that much of their health from every enemy, or those that near", &DevCommands::Hurt },
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
+			{ "modify", "modify MODIFIER: puts it on the nearest enemy, such as EliteCreateModifier", &DevCommands::Modify },
 			{ "drop", "drop item|crystal|dna [COUNT]: as an enemy of this level would", &DevCommands::Drop },
 			{ "unlock", "unlock: all abilities, crystals and Overdrive, which a new player gets on the first levels", &DevCommands::Unlock },
 			{ "use", "use: goes to the nearest obelisk, switch or item that is not used up, and uses it", &DevCommands::Use },
@@ -225,12 +227,23 @@ namespace Game {
 		const auto count = static_cast<uint32_t>(std::clamp(line.GetNumber(1).value_or(1.f), 1.f, mostSpawned));
 		std::string answer = "spawned";
 		for (const auto& position : TestEnemyRing::Positions(hero->GetPosition(), count)) {
-			const auto place = mGame.GetNavigation().ClosestReachable({ hero->GetPosition(), hero->GetFootprintRadius() }, position);
+			const auto place = mGame.GetNavigation().ClosestReachable({ hero->GetPosition(), hero->GetWalkingRadius() }, position);
 			if (const auto creature = mGame.SpawnCreature(noun, place, hero->GetOrientation())) {
 				answer += std::format(" {}", creature->GetId());
 			}
 		}
 		return answer;
+	}
+
+	std::string DevCommands::Modify(const DevCommandLine& line) {
+		const auto enemies = GetEnemies(std::numeric_limits<float>::max());
+		if (enemies.empty()) {
+			return "no enemy is there";
+		}
+		const auto& at = GetHero()->GetPosition();
+		const auto nearest = *std::ranges::min_element(enemies, {}, [&](const ObjectPtr& enemy) { return glm::distance(enemy->GetPosition(), at); });
+		const bool isOn = mGame.GetModifiers().RequestByGuid(utils::hash_id(std::string(line.GetArgument(0))), nearest->GetId(), {}) != 0;
+		return std::format("{} {} on {}", isOn ? "put" : "could not put", line.GetArgument(0), Describe(*nearest));
 	}
 
 	std::string DevCommands::Drop(const DevCommandLine& line) {

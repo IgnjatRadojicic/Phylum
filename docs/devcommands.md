@@ -27,6 +27,7 @@ the chat, so leave them off on a server that others play on.
 | `kill [RADIUS]` | Kills every enemy, or those within the radius, as a hit would (orbs, hordes and doors follow) |
 | `hurt PERCENT [RADIUS]` | Takes that share of their full health from every enemy, or those within the radius, but never to death. For bosses that change with their health |
 | `spawn NOUN [COUNT]` | Up to 12 creatures around the hero |
+| `modify MODIFIER` | Puts a modifier on the nearest enemy, by its script name. `EliteCreateModifier` makes it an elite |
 | `drop item\|crystal\|dna [COUNT]` | What an enemy of this level could drop, beside the hero |
 | `unlock` | All abilities, crystals and Overdrive, which a new player gets on the first levels |
 | `use` | Goes to the nearest obelisk, switch or item that is not used up, and uses it |
