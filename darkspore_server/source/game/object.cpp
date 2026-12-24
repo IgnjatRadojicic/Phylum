@@ -17,7 +17,6 @@
 #include "instance.h"
 #include "catalyst.h"
 #include "config.h"
-#include "castpayment.h"
 #include "conditionregistry.h"
 #include "difficultytuning.h"
 #include "magicnumbers.h"
@@ -2344,97 +2343,6 @@ namespace Game {
 			player->SyncCharacterData(indexes[i]);
 		}
 		return rest;
-	}
-
-	int32_t Object::CanUseAbility(
-		const AbilityPtr& ability,
-		uint32_t abilityIndex,
-		int32_t rank,
-		const ObjectPtr& target,
-		const glm::vec3& targetPosition
-	) {
-		if (!ability) {
-			return -9984;
-		}
-
-		if (rank > 7) {
-			// Rank cannot be higher than 7?
-			return -9994;
-		}
-
-		if (IsPlayerControlled()) {
-			const auto& player = GetPlayer();
-			if (player) {
-				if (player->IsAbilityLocked(abilityIndex)) {
-					return -9988;
-				}
-
-				if (abilityIndex >= 6) {
-					const auto& character = player->GetCharacter(abilityIndex - 6);
-					if (character.GetHealth() <= 0) {
-						return -9990;
-					}
-				}
-			}
-		}
-
-		const auto descriptors = utils::enum_wrapper { ability->GetDescriptors() };
-		if (descriptors.test(Game::Descriptors::IsBasic)) {
-			if (target && target->GetHealth() <= 0) {
-				return -9989;
-			}
-		} else {
-			if (GetAttributeValue(AttributeType::Silence) != 0) {
-				return -9993;
-			}
-		}
-
-		// Cooldown
-		if (HasCooldown(ability->GetId())) {
-			return -10000;
-		}
-
-		const auto& self = shared_from_this();
-		if (GetMana() < CastPayment(*this, *ability, ability->GetId(), rank).GetCost().mana) {
-			return -9997;
-		}
-		
-		if (!ability->IsInRange(self, target, targetPosition, rank)) {
-			return ability->ShouldPursue();
-		}
-
-		if (ability->IsAbleToHit(self, target, targetPosition, rank)) {
-			//
-		}
-
-		return 0;
-	}
-
-	void Object::RequestAbility(const AbilityPtr& ability, const ObjectPtr& attacker) {
-		// auto value = CanUseAbility(ability);
-		// if (value != 0) {
-		// 	return;
-		// }
-
-		// if (ability->RequiresAgent()) {
-
-		// }
-
-
-	}
-
-	void Object::RequestModifier(const ObjectPtr& attacker) {
-
-	}
-
-	void Object::OnChangeHealth(float healthChange) {
-		// TODO: Add scripting event (lua)
-		SetHealth(GetHealth() + healthChange);
-	}
-
-	void Object::OnChangeMana(float manaChange) {
-		// TODO: Add scripting event (lua)
-		SetMana(GetMana() + manaChange);
 	}
 
 	const HitDescription& Object::GetLastHit() const {

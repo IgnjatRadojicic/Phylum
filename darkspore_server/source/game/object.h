@@ -671,20 +671,6 @@ namespace Game {
 			// The bonus of an attacker that hits harder from behind, or from the side. `direction` is where the hit goes.
 			float BonusFromBehind(const AttributesPtr& attacker, const glm::vec3& direction) const;
 
-			int32_t CanUseAbility(
-				const AbilityPtr& ability,
-				uint32_t abilityIndex,
-				int32_t rank,
-				const ObjectPtr& target,
-				const glm::vec3& targetPosition
-			);
-			
-			void RequestAbility(const AbilityPtr& ability, const ObjectPtr& attacker);
-			void RequestModifier(const ObjectPtr& attacker);
-
-			void OnChangeHealth(float healthChange);
-			void OnChangeMana(float manaChange);
-
 			// The last hit that landed, and nothing for one a script kills outright.
 			const HitDescription& GetLastHit() const;
 

@@ -976,61 +976,6 @@ namespace Game {
 		return static_cast<uint64_t>(std::max(0.f, result.get<float>(0)) * 1000.f);
 	}
 
-	bool Ability::IsInRange(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const {
-		if (!object) {
-			return true;
-		}
-
-		const auto descriptors = utils::enum_wrapper { mDescriptors };
-
-		float range = 0.f;
-		if (range <= 0.f && descriptors.test(Descriptors::IsMelee)) {
-			range = 2.f; // This is the defined range in darkspore
-		}
-
-		if (const auto& attributes = object->GetAttributeData()) {
-			if (descriptors.test(Descriptors::IsMelee, Descriptors::IsBasic)) {
-				range *= 1 + attributes->GetValue(AttributeType::RangeIncrease);
-			}
-			
-			if (descriptors.test(Descriptors::IsAoE)) {
-				range *= 1 + attributes->GetValue(AttributeType::AoeRadius);
-			}
-		}
-
-		if (range <= 0.f) {
-			return true;
-		}
-
-		if (object->IsPlayerControlled()) {
-			//
-		}
-
-		if (target) {
-			// unused currently
-			const auto modifiedSpeed = target->GetModifiedMovementSpeed();
-
-			//
-			auto distance = glm::distance(object->GetPosition(), target->GetPosition());
-			distance -= object->GetFootprintRadius() + target->GetFootprintRadius();
-
-			if (range < distance) {
-				return true;
-			}
-		}
-
-		switch (mInterface) {
-			case InterfaceType::Position:
-			case InterfaceType::TerrainPoint:
-				return false;
-		}
-
-		auto distance = glm::distance(object->GetPosition(), targetPosition);
-		distance -= object->GetFootprintRadius();
-
-		return range < distance;
-	}
-
 	bool Ability::IsAbleToHit(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const {
 		// An ability may have its own answer, called as the client does (0x9dd800): blinks and cages need no sight.
 		if (sol::protected_function method = mSelf["IsAbleToHit"]; method != sol::nil && object) {
