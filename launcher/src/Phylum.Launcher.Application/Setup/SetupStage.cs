@@ -4,4 +4,6 @@ namespace Phylum.Launcher.Application.Setup;
 public enum SetupStage
 {
     FindGame,
+    UnpackGame,
+    PrepareLevels,
 }

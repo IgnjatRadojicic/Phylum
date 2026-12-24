@@ -6,6 +6,7 @@ https://github.com/Resurrection-Capsule/AssetData.Parser at commit `a2fa1444ba7b
 
 Changed by us, so that an update from there does not lose it. Our tests check the layouts against the real game:
 - `AssetParser.Remaining` tells how many bytes of the last asset were not read.
+- `DbpfReader.ReadEntry` gives null for damaged data. It used to give what it had, with zeros for the rest.
 - A `Bool` is one byte. Read as four, it took in the flags beside it.
 - Completed: `AIDefinition`, `ChainLevels`, `Condition`, `cDoorDef`, `cEffectEventData`, `cLabsMarker`, `PlayerClass`.
   New: `PvpLevels`.

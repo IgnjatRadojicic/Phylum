@@ -192,7 +192,7 @@ public sealed class DbpfReader : IDisposable
         => _byKey.TryGetValue(key, out var entry) ? ReadEntry(entry) : null;
     
     /// <summary>
-    /// Read and decompress entry data.
+    /// Read and decompress entry data. Null if it is damaged.
     /// </summary>
     public byte[]? ReadEntry(DbpfEntry entry)
     {
@@ -200,12 +200,13 @@ public sealed class DbpfReader : IDisposable
         {
             _stream.Seek((long)entry.Offset, SeekOrigin.Begin);
             var compressed = _reader.ReadBytes(entry.CompressedSize);
+            if (compressed.Length != entry.CompressedSize)
+                return null;
             
             if (entry.IsCompressed)
             {
                 var decompressed = new byte[entry.MemSize];
-                RefPackDecompress(compressed, decompressed);
-                return decompressed;
+                return RefPackDecompress(compressed, decompressed) == entry.MemSize ? decompressed : null;
             }
             
             return compressed;
@@ -315,20 +316,20 @@ public sealed class DbpfReader : IDisposable
     }
     
     // RefPack decompression
-    private static void RefPackDecompress(byte[] input, byte[] output)
+    private static int RefPackDecompress(byte[] input, byte[] output)
     {
-        if (input.Length < 5) return;
+        if (input.Length < 5) return 0;
         
         int pin = 0;
         byte cType = input[pin++];
         pin++; // skip
         
-        if (cType != 0x10 && cType != 0x50) return;
+        if (cType != 0x10 && cType != 0x50) return 0;
         
         int decompSize = (input[pin] << 16) | (input[pin + 1] << 8) | input[pin + 2];
         pin += 3;
         
-        if (output.Length < decompSize) return;
+        if (output.Length < decompSize) return 0;
         
         int size = 0;
         while (size < decompSize && pin < input.Length)
@@ -390,6 +391,7 @@ public sealed class DbpfReader : IDisposable
                 }
             }
         }
+        return size;
     }
 }
 

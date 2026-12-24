@@ -10,6 +10,6 @@ internal static class Folders
         var data = Environment.GetEnvironmentVariable("PHYLUM_DATA") is { Length: > 0 } chosen
             ? Path.GetFullPath(chosen)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Phylum");
-        return new LauncherFolders(data, Path.Combine(data, "server", "storage", "user"));
+        return new LauncherFolders(data, Path.Combine(data, "server"));
     }
 }
