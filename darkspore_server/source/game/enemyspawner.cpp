@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <optional>
 
 // Game
 namespace {
@@ -77,6 +78,29 @@ namespace {
 		return (type == NpcType::Minion || type == NpcType::Special) && npcClass.GetEliteAffixes().empty();
 	}
 
+	std::optional<SpawnPoints::Kind> SpawnPointKind(uint32_t nounId) {
+		switch (nounId) {
+			case utils::hash_id("SpawnPoint_DirectorWanderer.Noun"): return SpawnPoints::Kind::Wanderer;
+			case utils::hash_id("SpawnPoint_DirectorSpike.Noun"): return SpawnPoints::Kind::Spike;
+			default: return {};
+		}
+	}
+
+	EnemyRoster::Section SectionOf(const Marker& marker) {
+		constexpr auto any = static_cast<uint32_t>(EnemyRoster::Section::Any);
+		return static_cast<EnemyRoster::Section>(std::min(marker.GetSpawnSection().value_or(any), any));
+	}
+
+	// Of the sphere around the noun's origin that holds its box.
+	float SphereRadius(uint32_t nounId) {
+		const auto noun = NounDatabase::Instance().Get(nounId);
+		if (!noun) {
+			return 0.f;
+		}
+		const auto& box = noun->GetBoundingBox();
+		return glm::length(glm::abs(box.center) + box.extent);
+	}
+
 	float ChallengeOf(uint32_t nounId) {
 		const auto data = ClassOf(nounId);
 		return data ? static_cast<float>(data->GetChallengeValue()) : 0.f;
@@ -110,23 +134,16 @@ namespace Game {
 		mSpawned.clear();
 		mListPools.clear();
 		level.ForEachMarker([this](const std::string& markerSet, const MarkerPtr& marker) {
-			switch (marker->GetNoun()) {
-				case utils::hash_id("SpawnPoint_DirectorWanderer.Noun"):
-					mPoints.Add(markerSet, SpawnPoints::Kind::Wanderer, marker->GetPosition());
-					break;
-				case utils::hash_id("SpawnPoint_DirectorSpike.Noun"):
-					mPoints.Add(markerSet, SpawnPoints::Kind::Spike, marker->GetPosition());
-					break;
-				default:
-					break;
+			if (const auto kind = SpawnPointKind(marker->GetNoun())) {
+				mPoints.Add({
+					.position = marker->GetPosition(), .kind = *kind, .section = SectionOf(*marker),
+					.radius = SphereRadius(marker->GetNoun()) * marker->GetScale(), .markerSet = markerSet
+				});
 			}
 		});
-		mPoints.FillSections();
-
-		// Approximate, as Darkspin does: a horde's area is the horde's alone.
 		for (const auto& marker : level.GetMarkers()) {
-			if (const auto& horde = marker->GetSpawnTriggerData(); horde && horde->IsHorde()) {
-				mPoints.RemoveWithin(horde->trigger.AreaAt(marker->GetPosition(), marker->GetRotation().z));
+			if (const auto& spawn = marker->GetSpawnTriggerData(); spawn && (spawn->IsHorde() || spawn->IsBoss())) {
+				mPoints.RemoveSetsTouching(marker->GetPosition(), spawn->trigger.GetClearedRadius());
 			}
 		}
 	}

@@ -45,6 +45,8 @@ namespace Game {
 			const std::optional<TeleporterData>& GetTeleporterData() const;
 			const std::optional<TriggerVolumeData>& GetTriggerVolumeData() const;
 			const std::optional<SpawnTriggerData>& GetSpawnTriggerData() const;
+			// Which part of the level a spawn point is in: 0 to 2, or 3 for any.
+			std::optional<uint32_t> GetSpawnSection() const;
 			const std::vector<EventListenerData>& GetEventListeners() const;
 			// Announced when its object dies. Empty for most.
 			const std::string& GetDeathEvent() const;
@@ -70,6 +72,7 @@ namespace Game {
 			std::optional<TeleporterData> mTeleporterData;
 			std::optional<TriggerVolumeData> mTriggerVolumeData;
 			std::optional<SpawnTriggerData> mSpawnTriggerData;
+			std::optional<uint32_t> mSpawnSection;
 			std::vector<EventListenerData> mEventListeners;
 			std::string mDeathEvent;
 			std::unique_ptr<MarkerInteractableData> mInteractableData;

@@ -46,6 +46,10 @@ namespace Game {
 		return shape == TriggerVolumeShape::Box ? TriggerArea::Box(center, halfSize, forward) : TriggerArea::Sphere(center, radius);
 	}
 
+	float TriggerVolumeData::GetClearedRadius() const {
+		return shape == TriggerVolumeShape::Box ? 2.f * std::hypot(halfSize.x, halfSize.y) : radius;
+	}
+
 	TeleporterData TeleporterData::Read(const pugi::xml_node& node) {
 		return {
 			.destinationMarkerId = node.child("destinationMarkerId").text().as_uint(),

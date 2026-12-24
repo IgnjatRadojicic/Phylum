@@ -12,11 +12,11 @@ Fills a level with enemies as the heroes come to them. `EnemySpawner` runs it, `
 
 ## Kinds
 
-One run uses 3 kinds of minion and 3 of special, which the client shows on the mission screen. Each comes from the level's own config, the planet's or the creature type's (`primaryType`, and `secondaryType` from difficulty 25). Three sections, A to C, each use 2 of the minions and 1 or 2 of the specials. A marker set's name gives the section, or else the nearest wanderer point does.
+One run uses 3 kinds of minion and 3 of special, which the client shows on the mission screen. Each comes from the level's own config, the planet's or the creature type's (`primaryType`, and `secondaryType` from difficulty 25). Three sections, A to C, each use 2 of the minions and 1 or 2 of the specials. Every point says which section it is in (`sectionType`), and a horde is in that of the nearest wanderer point.
 
 ## Points
 
-A point counts once, when a hero comes within 50 (`directorSpawnRadius`).
+A point counts once, when a hero comes within 50 (`directorSpawnRadius`). A spike that touches the area of a horde or of the boss is left out, and with it every point of its marker set (0x9fd490, 0x9fae10).
 
 | Point | Gives |
 | --- | --- |
@@ -108,7 +108,6 @@ The players' texts call them capsules: green for health, blue for power. `OrbDro
 - Spike points within 20 of each other are one fight. The alternatives of one fight have from 1 to 12 points in the data, which would differ far too much otherwise.
 - Agents never come: the client only wants them with two players or more.
 - An elite's affixes are drawn from those the captains have at that difficulty, without the auras. The original took a finished enemy from EA's servers, by the noun's `eliteAssetIds`; only its number of affixes is in the data.
-- Points inside a horde's trigger give nothing, as in Darkspin. Both would come at once otherwise.
 - EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about the waves.
 - A horde's enemies go for the heroes at once.
 - Touching an orb was handled on EA's servers only. That it helps the whole squad and allies nearby is in the game's own tips; how near (20) is Darkspin's. Taking them away after their `lifetime` was done there too.

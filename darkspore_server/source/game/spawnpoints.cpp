@@ -2,8 +2,8 @@
 #include "spawnpoints.h"
 
 #include <algorithm>
-#include <cctype>
-#include <string>
+#include <set>
+#include <utility>
 
 // Game
 namespace {
@@ -12,24 +12,21 @@ namespace {
 }
 
 namespace Game {
-	void SpawnPoints::Add(std::string_view markerSet, Kind kind, const glm::vec3& position) {
-		const auto section = SectionOf(markerSet);
-		mPoints.push_back({ position, kind, section.value_or(EnemyRoster::Section::Any) });
-		if (section && kind == Kind::Wanderer) {
-			mSectionMarks.push_back(mPoints.back());
+	void SpawnPoints::Add(Point point) {
+		if (point.kind == Kind::Wanderer) {
+			mSectionMarks.push_back(point);
 		}
+		mPoints.push_back(std::move(point));
 	}
 
-	void SpawnPoints::FillSections() {
-		for (auto& point : mPoints) {
-			if (point.section == EnemyRoster::Section::Any) {
-				point.section = SectionAt(point.position);
+	void SpawnPoints::RemoveSetsTouching(const glm::vec3& center, float radius) {
+		std::set<std::string> removed;
+		for (const auto& point : mPoints) {
+			if (point.kind == Kind::Spike && glm::distance(point.position, center) < radius + point.radius) {
+				removed.insert(point.markerSet);
 			}
 		}
-	}
-
-	void SpawnPoints::RemoveWithin(const TriggerArea& area) {
-		std::erase_if(mPoints, [&area](const Point& point) { return area.Touches(point.position, 0.f); });
+		std::erase_if(mPoints, [&removed](const Point& point) { return removed.contains(point.markerSet); });
 	}
 
 	EnemyRoster::Section SpawnPoints::SectionAt(const glm::vec3& position) const {
@@ -59,23 +56,5 @@ namespace Game {
 			}
 		}
 		return taken;
-	}
-
-	std::optional<EnemyRoster::Section> SpawnPoints::SectionOf(std::string_view markerSet) {
-		std::string name(markerSet);
-		std::ranges::transform(name, name.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
-
-		// "wandererA", "Wanderers_A" and "SpikeB2c". In "Spike_8c" the letter is an alternative, not a section.
-		for (const std::string_view kind : { "wanderers_", "wanderer", "spike" }) {
-			if (const auto at = name.find(kind); at != std::string::npos && at + kind.size() < name.size()) {
-				switch (name[at + kind.size()]) {
-					case 'a': return EnemyRoster::Section::A;
-					case 'b': return EnemyRoster::Section::B;
-					case 'c': return EnemyRoster::Section::C;
-					default: break;
-				}
-			}
-		}
-		return {};
 	}
 }

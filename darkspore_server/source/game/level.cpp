@@ -109,6 +109,9 @@ namespace Game {
 		if (const auto spawnTrigger = components.child("spawnTrigger")) {
 			mSpawnTriggerData = SpawnTriggerData::Read(spawnTrigger, mNounName);
 		}
+		if (const auto spawnPoint = components.child("spawnPointDef")) {
+			mSpawnSection = spawnPoint.child("sectionType").text().as_uint();
+		}
 		if (const auto listeners = components.child("eventListenerDef")) {
 			mEventListeners = EventListenerData::ReadAll(listeners);
 		}
@@ -129,6 +132,10 @@ namespace Game {
 
 	const std::optional<SpawnTriggerData>& Marker::GetSpawnTriggerData() const {
 		return mSpawnTriggerData;
+	}
+
+	std::optional<uint32_t> Marker::GetSpawnSection() const {
+		return mSpawnSection;
 	}
 
 	const std::vector<EventListenerData>& Marker::GetEventListeners() const {

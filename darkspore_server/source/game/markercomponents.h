@@ -55,6 +55,10 @@ namespace Game {
 		// Its area for a marker there, turned by degrees about the up axis.
 		TriggerArea AreaAt(const glm::vec3& position, float degrees) const;
 
+		// How far around its marker no other enemies are to come, for a horde or a boss (0x9fae10). A box counts
+		// with its full width and length, so this reaches further than the area.
+		float GetClearedRadius() const;
+
 		static TriggerVolumeData Read(const pugi::xml_node& node);
 	};
 

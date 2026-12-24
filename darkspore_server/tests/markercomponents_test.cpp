@@ -22,3 +22,12 @@ TEST_CASE("A spawn trigger is a boss's or a horde's by its marker, whatever it n
 	CHECK(SpawnTriggerData::Read(node, "SpawnPoint_HordeTrigger.Noun").IsHorde());
 	CHECK_FALSE(SpawnTriggerData::Read(node, "Something.Noun").IsBoss());
 }
+
+TEST_CASE("A horde keeps other enemies away by its full width and length") {
+	Game::TriggerVolumeData trigger;
+	trigger.radius = 7.f;
+	CHECK(trigger.GetClearedRadius() == 7.f);
+	trigger.shape = Game::TriggerVolumeShape::Box;
+	trigger.halfSize = { 15.f, 20.f, 100.f };
+	CHECK(trigger.GetClearedRadius() == doctest::Approx(50.f));
+}
