@@ -67,6 +67,18 @@ value, whatever it comes from:
 | `PhysicalDamageIncrease`, the two for hits from behind or the side | 0 at least |
 | `MovementSpeedBuff` | 1 at most from class and gear; what modifiers add has no limit |
 
+## In combat
+
+Everybody has two walking speeds in its class data, one calm and one in combat, and the client picks by the flag
+`mbInCombat` (0x9e49d0). Most enemies are faster in combat (a Zelem melee minion 5 and 6.5), most heroes a little slower (8.25
+and 7.5, or 8 and 6.5). The flag also ends in the hero's victory pose (0x4d9710), and the number beside it,
+`mNumAttackers`, drives the fight music (0x4e64d0).
+
+Only the server set them, so the moment is our reading, the same as Darkspin's for heroes: an enemy is in combat from its
+first reaction to someone until it has nobody left, a hero while an enemy is after it (`AI::IsFighting`, `FightWatch`).
+
+**Script attribute numbers are not `AttributeType` values.** Scripts use the game's original order, which `OriginalAttributes` matches. `AttributeType` leaves out four attributes the client does not see, so numbers from 74 upwards differ. Everything from a script goes through `AttributeFromScript`.
+
 ## Packets
 
 All fields are little endian, after the packet id.

@@ -97,6 +97,7 @@ namespace {
 				CheckRepaired("special-repaired-past-six", 10000, mobNoun, 7, true);
 				CheckShooterMeetsHero(11000);
 				CheckBusyHeroWaits(12000);
+				CheckRunsInAFight(13000);
 				CheckTutorialIsFound();
 			}
 
@@ -300,6 +301,22 @@ namespace {
 				mReport << "THREAT busy-hero-waits" << (swings && isBusy && !walksBusy && walksFree && runsOnArrival ? " good" : " wrong")
 					<< " swings=" << swings << " busy=" << isBusy << " walks_busy=" << walksBusy
 					<< " walks_free=" << walksFree << " runs_on_arrival=" << runsOnArrival << std::endl;
+			}
+
+			// Calm, an enemy walks at one speed of its class; once it fights, at the other.
+			void CheckRunsInAFight(float x) {
+				const auto mob = Spawn(mobTeam, x);
+				Wait(oneThought);
+				const bool wasCalm = !mob->IsInCombat() && mob->GetWalkingSpeed() == mob->GetAttributeValue(Game::AttributeType::NonCombatSpeed);
+				const auto enemy = Spawn(heroTeam, x + 5);
+				Wait(1500);
+				const bool fights = mob->IsInCombat() && mob->GetWalkingSpeed() == mob->GetAttributeValue(Game::AttributeType::CombatSpeed);
+				enemy->SetHealth(0);
+				mGame.OnObjectDeath(enemy);
+				Wait(oneThought);
+				mReport << "THREAT runs-in-a-fight" << (wasCalm && fights && !mob->IsInCombat() ? " good" : " wrong") << " calm=" << wasCalm
+					<< " fights=" << fights << " calm_again=" << !mob->IsInCombat() << " speed=" << mob->GetAttributeValue(Game::AttributeType::NonCombatSpeed)
+					<< "/" << mob->GetAttributeValue(Game::AttributeType::CombatSpeed) << std::endl;
 			}
 
 			// What a repair robot leaves on a fallen one brings it back to life: a minion with the second

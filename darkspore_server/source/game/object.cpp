@@ -239,6 +239,9 @@ namespace Game {
 	}
 
 	void AgentBlackboard::SetNumAttackers(uint32_t attackers) {
+		if (mNumAttackers == attackers) {
+			return;
+		}
 		mNumAttackers = attackers;
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateAgentBlackboardData);
 	}
@@ -257,6 +260,9 @@ namespace Game {
 	}
 
 	void AgentBlackboard::SetInCombat(bool inCombat) {
+		if (mInCombat == inCombat) {
+			return;
+		}
 		mInCombat = inCombat;
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateAgentBlackboardData);
 	}
@@ -443,7 +449,9 @@ namespace Game {
 		}
 
 		Perceive();
-		if (Open(*definition)) {
+		const bool isOpening = Open(*definition);
+		mObject.SetInCombat(IsFighting(*definition));
+		if (isOpening) {
 			return;
 		}
 
@@ -538,6 +546,11 @@ namespace Game {
 		}
 		mAlerted = false;
 		return ability != 0 && Cast(ability, target, target->GetPosition());
+	}
+
+	bool AI::IsFighting(const AIDefinition& definition) {
+		// An enemy that has only just seen someone still walks calmly; a hero's summon has no such moment.
+		return GetBestTarget() && (!KeepsThreat() || Opening(definition).IsFighting());
 	}
 
 	AIOpening& AI::Opening(const AIDefinition& definition) {
@@ -2458,6 +2471,13 @@ namespace Game {
 	void Object::SetInCombat(bool inCombat) {
 		if (HasAgentBlackboardData()) {
 			mAgentBlackboardData->SetInCombat(inCombat);
+		}
+	}
+
+	void Object::SetAttackers(uint32_t attackers) {
+		if (HasAgentBlackboardData()) {
+			mAgentBlackboardData->SetNumAttackers(attackers);
+			mAgentBlackboardData->SetInCombat(attackers > 0);
 		}
 	}
 

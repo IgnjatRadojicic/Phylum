@@ -290,6 +290,7 @@ namespace Game {
 			// that is all it does for now. A hero's summon has no such start here.
 			bool Open(const AIDefinition& definition);
 			AIOpening& Opening(const AIDefinition& definition);
+			bool IsFighting(const AIDefinition& definition);
 
 			// Forgets who died or got away, and notices who came near.
 			void Perceive();
@@ -693,6 +694,8 @@ namespace Game {
 
 			bool IsInCombat() const;
 			void SetInCombat(bool inCombat);
+			// How many enemies are after this hero. With any, it is in combat.
+			void SetAttackers(uint32_t attackers);
 
 			// Gives it the elites' strength and those its class names (nGameObject.MakeElite).
 			void MakeElite();

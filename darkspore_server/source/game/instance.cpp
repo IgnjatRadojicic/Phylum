@@ -12,6 +12,7 @@
 #include "actionevents.h"
 #include "abilityeventdelivery.h"
 #include "passivemodifiers.h"
+#include "fightwatch.h"
 #include "squadoverdrive.h"
 #include "herodeploy.h"
 #include "scripttriggervolumes.h"
@@ -81,6 +82,7 @@ namespace Game {
 		mLua = std::make_unique<Lua>(*this);
 		mModifiers = std::make_unique<ModifierSystem>(*this);
 		mSquadOverdrive = std::make_unique<SquadOverdrive>(*this);
+		mFightWatch = std::make_unique<FightWatch>(*this);
 		mEnemySpawner = std::make_unique<EnemySpawner>(*this);
 		mEncounters = std::make_unique<LevelEncounters>(*this, *mEnemySpawner);
 		mOrbDrops = std::make_unique<OrbDrops>(*this);
@@ -147,6 +149,7 @@ namespace Game {
 		mEncounters.reset();
 		mEnemySpawner.reset();
 		mSquadOverdrive.reset();
+		mFightWatch.reset();
 		mDamageEvents.reset();
 		mActionEvents.reset();
 		mEventDelivery.reset();
@@ -748,6 +751,7 @@ namespace Game {
 			mGravityFields->Update();
 			UpdateInteractionWalks();
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
+			mFightWatch->Update(mPlayers);
 			for (const auto& [_, player] : mPlayers) {
 				mSquadOverdrive->Update(player, delta / 1000.f);
 				SendLabsPlayerUpdate(player);

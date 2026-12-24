@@ -114,6 +114,7 @@ namespace Game {
 	struct ModifierInstance;
 	class DamageEvents;
 	class ActionEvents;
+	class FightWatch;
 	class SquadOverdrive;
 	class AbilityEvent;
 	class Ability;
@@ -400,6 +401,7 @@ namespace Game {
 			std::unique_ptr<DamageEvents> mDamageEvents;
 			std::unique_ptr<ActionEvents> mActionEvents;
 			std::unique_ptr<SquadOverdrive> mSquadOverdrive;
+			std::unique_ptr<FightWatch> mFightWatch;
 			std::unique_ptr<EnemySpawner> mEnemySpawner;
 			std::unique_ptr<LevelEncounters> mEncounters;
 			std::unique_ptr<OrbDrops> mOrbDrops;
