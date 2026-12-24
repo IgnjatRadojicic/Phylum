@@ -1289,7 +1289,7 @@ namespace {
 				-- A tick that returns ends a modifier with no duration (why ticks end in WaitForever);
 				-- the pet burrow's Deactivate deletes the pet.
 				if context.endsWithTick then
-					ModifierEngine.MarkForDelete(context.modifierId)
+					ModifierEngine.End(context.modifierId)
 				end
 			end
 		end
@@ -1560,6 +1560,7 @@ namespace {
 
 		-- Scripts pass the agent and the instance, or only the instance, or nothing for themselves.
 		-- They often look the instance up first, so one that is not running means nothing to end.
+		-- Despite the name it ends at once (0xa65800 calls 0x9e12d0), unless it is ending itself.
 		function nModifier.MarkForDelete(...)
 			local count = select("#", ...)
 			local id
@@ -1569,7 +1570,7 @@ namespace {
 				id = select(count, ...)
 			end
 			if type(id) == "number" and ModifierEngine.GetContext(id) ~= nil then
-				ModifierEngine.MarkForDelete(id)
+				ModifierEngine.End(id)
 			end
 		end
 
@@ -2546,8 +2547,8 @@ namespace Game {
 		modifierEngine["GetRemainingSeconds"] = [this](uint32_t id) {
 			return GetGame().GetModifiers().GetManager().GetRemainingMs(id, GetGame().GetTime()) / 1000.0;
 		};
-		modifierEngine["MarkForDelete"] = [this](uint32_t id) {
-			GetGame().GetModifiers().MarkForDelete(id);
+		modifierEngine["End"] = [this](uint32_t id) {
+			GetGame().GetModifiers().End(id);
 		};
 		modifierEngine["Controls"] = [this](uint32_t id, const Object& agent) {
 			return !agent.HasAgentBlackboardData() || GetGame().GetModifiers().GetManager().GetController(agent.GetId()) == id;

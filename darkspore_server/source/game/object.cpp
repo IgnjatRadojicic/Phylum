@@ -376,6 +376,9 @@ namespace Game {
 		mDied = false;
 
 		if (mObject.GetGame().GetModifiers().GetManager().GetController(mObject.GetId()) != 0) {
+			// Free again, it takes a moment to choose. The Citadel's enemies queue to charge a friend; one that
+			// chose at once began its discharge between two charges, and the second, a stun, always ended it.
+			mNextThink = mObject.GetGame().GetTime() + thinkMilliseconds;
 			return;
 		}
 

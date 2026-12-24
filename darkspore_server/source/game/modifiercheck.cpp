@@ -683,10 +683,7 @@ namespace {
 				const auto id = Request(agent, caster, slow);
 				sol::protected_function mark = mState["nModifier"]["MarkForDelete"];
 				mark(agent->GetId(), id);
-				const bool stillThere = Manager().Get(id) != nullptr;
-				mGame.GetModifiers().Update();
-
-				Report("mark-for-delete-ends-next-update", id != 0 && stillThere && !Manager().Get(id), "");
+				Report("mark-for-delete-ends-at-once", id != 0 && !Manager().Get(id), "");
 			}
 
 			void CheckDestroyedAgentLeavesNothing(uint32_t slow) {

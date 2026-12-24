@@ -22,7 +22,7 @@ A modifier is any effect that sits on an object for a while: a slow, a stun, a d
 4. A new modifier gets its own thread, which runs `activate`, then `tick`. Most ticks call `nThread.WaitForever`.
 5. When its time is up, or something marks it, the thread stops, `deactivate` runs, and any attribute changes it still holds come off.
 
-Scripts only mark a modifier, because one may be ending itself. It ends at the next update.
+`nModifier.MarkForDelete` ends a modifier at once, as in the client (0xa65800 → 0x9e12d0 → 0x9e11f0). Only one that is ending itself waits for the next update.
 
 The functions can be set by name or by their `nAbilityFns` number, and scripts add them after registering, so they are looked up when the modifier runs.
 
@@ -112,6 +112,7 @@ A stun, a fear or a knockback takes a creature over. Read from the client (0x9de
 - **Taking control** ends every modifier marked `deactivateOnInterrupt` that has no higher priority (mostly knockbacks). One marked so is refused while a stronger one controls the agent.
 - **Only the controller's tick can move the agent.** For any other modifier's tick the walks, jumps and `Stop` return false and do nothing, and `WaitForNearGoal` gives up. `WaitForControlOfAgent` then waits for its turn, so a fear goes on after a knockback. Abilities, Activate and Deactivate are not held back.
 - **A controlled creature has no will of its own.** Its AI puts this right after death and before all else (0xa20e70): it leaves its idle, and a cast whose ability has `requiresAgent` ends.
+- **Free again, it chooses after 250 ms**, our usual time between two choices (a judgement call: the client's AI does not choose there). The Citadel's enemies queue to charge a friend, and each charge is a stun. A friend that chose at once began its discharge between two charges, and the second ended it.
 
 - **A controlled hero does not walk.** The client still sends the player's orders, but its hero stands, so the server leaves them out too. It had walked up to 9 away from where the player saw the hero.
 
