@@ -4,13 +4,17 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Settings;
 using Phylum.Launcher.Desktop.Shell;
 using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Linux;
+using Phylum.Launcher.Windows;
 
 namespace Phylum.Launcher.Desktop;
 
@@ -38,17 +42,33 @@ internal sealed partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static ServiceProvider Configure() => new ServiceCollection()
+    private static ServiceProvider Configure() => AddPlatform(new ServiceCollection())
         .AddLogging(logging => logging.AddConsole())
         .AddSingleton(Folders.Find())
         .AddInfrastructure()
         .AddSingleton<ProfileService>()
+        .AddSingleton<GameService>()
+        .AddSingleton<ISetupStep, FindGameStep>()
+        .AddSingleton<SetupService>()
         .AddSingleton<IFilePicker, WindowFilePicker>()
         .AddSingleton<MainViewModel>()
         .AddSingleton<PlayViewModel>()
         .AddSingleton<ProfilesViewModel>()
         .AddSingleton<SettingsViewModel>()
         .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+
+    private static IServiceCollection AddPlatform(IServiceCollection services)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return services.AddWindows();
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            return services.AddLinux();
+        }
+        throw new PlatformNotSupportedException("The launcher runs on Windows and Linux.");
+    }
 
     [LoggerMessage(LogLevel.Error, "Unexpected fault")]
     private static partial void LogFault(ILogger logger, Exception fault);

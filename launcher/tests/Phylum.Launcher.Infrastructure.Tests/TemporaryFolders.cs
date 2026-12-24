@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Infrastructure.Games;
 
-namespace Phylum.Launcher.Infrastructure.Tests.Profiles;
+namespace Phylum.Launcher.Infrastructure.Tests;
 
 /// <summary>A computer's folders, empty at first and gone after the test, with the real classes working on them.</summary>
 internal sealed class TemporaryFolders : IDisposable
@@ -12,11 +14,14 @@ internal sealed class TemporaryFolders : IDisposable
     public TemporaryFolders()
     {
         Folders = new LauncherFolders(Path.Combine(_root, "launcher"), Path.Combine(_root, "server", "user"));
-        _services = new ServiceCollection().AddLogging().AddSingleton(Folders).AddInfrastructure().AddSingleton<ProfileService>()
+        _services = new ServiceCollection().AddLogging().AddSingleton(Folders).AddSingleton<ISteamFolders>(new OneSteam(Steam)).AddInfrastructure()
+            .AddSingleton<ProfileService>().AddSingleton<GameService>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 
     public LauncherFolders Folders { get; }
+
+    public string Steam => Path.Combine(_root, "Steam");
 
     public string ProfilesPath => Path.Combine(Folders.Data, "profiles.json");
 
@@ -40,9 +45,29 @@ internal sealed class TemporaryFolders : IDisposable
             """);
     }
 
+    /// <summary>Puts a game with empty files into a Steam library.</summary>
+    public static string AddGame(string library, string version = "5.3.0.103")
+    {
+        var game = Path.Combine(library, "steamapps", "common", "Darkspore");
+        Directory.CreateDirectory(Path.Combine(game, "DarksporeBin"));
+        Directory.CreateDirectory(Path.Combine(game, "Data"));
+        foreach (var package in (string[])["AssetData_Binary", "Levels", "PreBaked", "ServerData"])
+        {
+            File.WriteAllText(Path.Combine(game, "Data", package + ".package"), "");
+        }
+        File.WriteAllText(Path.Combine(game, "DarksporeBin", "Darkspore.exe"), "");
+        File.WriteAllText(Path.Combine(game, "DarksporeBin", "version_bin.txt"), version + "\r\n");
+        return game;
+    }
+
     public void Dispose()
     {
         _services.Dispose();
         Directory.Delete(_root, recursive: true);
     }
+}
+
+internal sealed class OneSteam(string folder) : ISteamFolders
+{
+    public IEnumerable<string> List() => [folder];
 }

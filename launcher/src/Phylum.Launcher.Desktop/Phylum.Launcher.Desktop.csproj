@@ -18,5 +18,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
+    <ProjectReference Include="../Phylum.Launcher.Linux/Phylum.Launcher.Linux.csproj" />
+    <ProjectReference Include="../Phylum.Launcher.Windows/Phylum.Launcher.Windows.csproj" />
   </ItemGroup>
 </Project>

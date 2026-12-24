@@ -3,6 +3,8 @@
     <Project Path="src/Phylum.Launcher.Domain/Phylum.Launcher.Domain.csproj" />
     <Project Path="src/Phylum.Launcher.Application/Phylum.Launcher.Application.csproj" />
     <Project Path="src/Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
+    <Project Path="src/Phylum.Launcher.Windows/Phylum.Launcher.Windows.csproj" />
+    <Project Path="src/Phylum.Launcher.Linux/Phylum.Launcher.Linux.csproj" />
     <Project Path="src/Phylum.Launcher.Desktop/Phylum.Launcher.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">
