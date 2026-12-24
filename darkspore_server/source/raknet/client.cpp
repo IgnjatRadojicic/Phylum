@@ -127,12 +127,12 @@ namespace RakNet {
 		mPlayer = game.AddPlayer(mUser, mId);
 	}
 
-	const std::optional<PendingBasicAttack>& Client::GetPendingBasicAttack() const {
-		return mPendingBasicAttack;
+	const std::optional<PendingCast>& Client::GetPendingCast() const {
+		return mPendingCast;
 	}
 
-	void Client::SetPendingBasicAttack(std::optional<PendingBasicAttack> pending) {
-		mPendingBasicAttack = std::move(pending);
+	void Client::SetPendingCast(std::optional<PendingCast> pending) {
+		mPendingCast = std::move(pending);
 	}
 
 	PursuitReminder& Client::GetPursuitReminder() {

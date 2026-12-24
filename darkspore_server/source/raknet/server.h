@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <thread>
 #include <mutex>
+#include <optional>
 #include <vector>
 #include <map>
 #include <array>
@@ -170,8 +171,11 @@ namespace RakNet {
 			void UseCharacterAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt = 0);
 			// A player orders its hero to use an obelisk or a switch, or to take an item.
 			void OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId);
-			void RejectPendingBasicAttack(const ClientPtr& client);
-			void UpdatePendingBasicAttacks();
+			void UseSquadAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt = 0);
+			// Answers a cast that was refused (Instance::CastAnswer): it waits for its turn, or the client is told no.
+			void AnswerRefusedCast(const ClientPtr& client, const ActionCommandData& command, std::optional<uint32_t> readyInMs, uint64_t expiresAt);
+			void RejectPendingCast(const ClientPtr& client);
+			void UpdatePendingCasts();
 			// Tells the client to walk its hero there first, and again for a moment (PursuitReminder).
 			void OrderPursuit(const ClientPtr& client, uint8_t sequence, uint32_t objectId);
 			void UpdatePursuitReminders();

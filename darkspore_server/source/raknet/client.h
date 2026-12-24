@@ -42,9 +42,9 @@ enum class GameState : uint32_t {
 
 // RakNet
 namespace RakNet {
-	// A basic attack the client asked for while the swing before it was still going. A held button
-	// asks again before the swing ends; the request waits and is answered when the swing is over.
-	struct PendingBasicAttack {
+	// A cast the client asked for a moment too early: a held button asks again before its swing ends, and an
+	// ability may be pressed in its last second of cooldown. It waits and is answered when the hero is free.
+	struct PendingCast {
 		ActionCommandData command {};
 		uint64_t expiresAt = 0;
 	};
@@ -66,8 +66,8 @@ namespace RakNet {
 			SporeNet::UserPtr GetUser() const;
 			void SetUser(const SporeNet::UserPtr& user);
 
-			const std::optional<PendingBasicAttack>& GetPendingBasicAttack() const;
-			void SetPendingBasicAttack(std::optional<PendingBasicAttack> pending);
+			const std::optional<PendingCast>& GetPendingCast() const;
+			void SetPendingCast(std::optional<PendingCast> pending);
 
 			PursuitReminder& GetPursuitReminder();
 
@@ -91,7 +91,7 @@ namespace RakNet {
 
 			GameState mGameState = GameState::Invalid;
 
-			std::optional<PendingBasicAttack> mPendingBasicAttack;
+			std::optional<PendingCast> mPendingCast;
 			PursuitReminder mPursuitReminder;
 
 			friend class Server;

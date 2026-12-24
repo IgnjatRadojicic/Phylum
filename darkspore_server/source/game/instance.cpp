@@ -1040,7 +1040,9 @@ namespace Game {
 		if (!payment.CanPay()) {
 			mLua->Trace(std::format("REFUSED ability={} object={} mana={:.0f}/{:.0f} cooling={}",
 				abilityId, object->GetId(), object->GetMana(), cost.mana, object->HasCooldown(abilityId)));
-			return { false, 0, object->HasCooldown(abilityId) && object->GetMana() >= cost.mana };
+			const auto left = object->GetCooldownLeft(abilityId);
+			const bool waits = left > 0 && object->GetMana() >= cost.mana;
+			return { false, 0, waits ? std::optional(left) : std::nullopt };
 		}
 
 		// A manual ability pays when its script calls PayCooldownAndMana, at its hit. The reply still
@@ -1052,7 +1054,7 @@ namespace Game {
 			// none running and started a second swing over the first. One swing at a time.
 			if (mLua->HasUnpaidCast(object->GetId(), abilityId)) {
 				mLua->Trace(std::format("REFUSED ability={} object={} busy=unpaid cast", abilityId, object->GetId()));
-				return { false, 0, true };
+				return { false, 0, 0 };
 			}
 			return { true, cost.cooldownMs };
 		}

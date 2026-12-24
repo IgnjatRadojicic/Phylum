@@ -1523,6 +1523,10 @@ namespace Game {
 		return mCooldowns.IsCooling(abilityId, GetGame().GetTime());
 	}
 
+	uint32_t Object::GetCooldownLeft(uint32_t abilityId) const {
+		return mCooldowns.Left(abilityId, GetGame().GetTime());
+	}
+
 	float Object::GetAbilityAttributeValue(const Ability& ability) const {
 		// An ability without its own scaling attribute scales with the caster's primary one.
 		auto scalingAttribute = utils::enum_wrapper { ability.GetScalingAttribute() };

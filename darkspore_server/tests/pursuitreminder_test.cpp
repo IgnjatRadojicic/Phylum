@@ -14,13 +14,13 @@ namespace {
 	}
 }
 
-TEST_CASE("walk-first is said again past the 250 ms in which the client may not listen, and then no more") {
+TEST_CASE("walk-first is said again past the second in which the client may not listen, and then no more") {
 	PursuitReminder reminder;
 	reminder.Start({ 181, 1 }, 1000);
 	CHECK_FALSE(reminder.TakeDue(1050));
-	CHECK(CountRepeats(reminder, 1000, 1250) == 2);
-	CHECK(CountRepeats(reminder, 1260, 1400) == 2);
-	CHECK(CountRepeats(reminder, 1410, 9000) == 0);
+	CHECK(CountRepeats(reminder, 1000, 2000) == 10);
+	CHECK(CountRepeats(reminder, 2010, 2200) == 2);
+	CHECK(CountRepeats(reminder, 2210, 9000) == 0);
 }
 
 TEST_CASE("a repeat names the click and the hero it answers") {

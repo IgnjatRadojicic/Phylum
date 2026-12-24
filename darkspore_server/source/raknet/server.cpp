@@ -189,7 +189,7 @@ namespace RakNet {
 				if (mGame.ServerUpdate()) {
 					run_one();
 				}
-				UpdatePendingBasicAttacks();
+				UpdatePendingCasts();
 				UpdatePursuitReminders();
 
 				if (mGame.Update()) {
@@ -728,8 +728,8 @@ namespace RakNet {
 
 				mGame.MoveObject(object, *locomotionData, Game::Instance::MoveOrigin::Player);
 
-				// A move ends a held attack, and a basic request still waiting is answered.
-				RejectPendingBasicAttack(client);
+				// A move ends a held attack, and a request still waiting is answered.
+				RejectPendingCast(client);
 
 				// A move order is a new action (the client's move-goal setter 0xa148c0 raises it).
 				if (auto events = mGame.GetActionEvents()) {
@@ -761,7 +761,7 @@ namespace RakNet {
 				if (!player->CanSwap(mGame.GetTime()) || !player->CanBringIn(command.value)) {
 					break;
 				}
-				RejectPendingBasicAttack(client);
+				RejectPendingCast(client);
 				player->StartSwapWait(mGame.GetTime());
 				mGame.SwapCharacter(player, command.value);
 				break;
@@ -773,7 +773,7 @@ namespace RakNet {
 					SendActionReject(client, command.data.unk[0], command.data.objectId);
 					break;
 				}
-				RejectPendingBasicAttack(client);
+				RejectPendingCast(client);
 
 				// The client looks the id up as an ability, without a null check (0x4d64d0).
 				AbilityCommandResponse actionResponse {};
@@ -793,50 +793,7 @@ namespace RakNet {
 			// Squad ability
 			case ActionCommand::UseSquadAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);
-
-				//
-				object->SetOrientation(command.data.orientation);
-
-				//
-				CombatData combatData {};
-				combatData.targetId = command.ability.targetId;
-				combatData.cursorPosition = command.ability.cursorPosition;
-				combatData.targetPosition = command.ability.targetPosition;
-
-				auto currentSquadIndex = player->GetCurrentDeckIndex();
-				combatData.abilityId = player->GetAbilityId(0xFF, command.ability.index);
-				combatData.abilityRank = player->GetAbilityRank(currentSquadIndex, command.ability.index);
-
-				combatData.unk[0] = command.ability.rank;
-				combatData.unk[1] = command.ability.unk;
-				combatData.valueFromActionResponse = command.ability.userData;
-
-				// See UseCharacterAbility: an unknown id in the response crashes the client.
-				std::cout << "Squad ability index: " << static_cast<uint32_t>(command.ability.index)
-					<< " ID: 0x" << std::hex << combatData.abilityId << std::dec
-					<< " target: " << combatData.targetId << std::endl;
-
-				const auto index = static_cast<uint8_t>(command.ability.index);
-				if (player->IsAbilityLocked(index) || player->IsSquadAbilityGone(index)) {
-					SendActionReject(client, command.data.unk[0], command.data.objectId);
-					break;
-				}
-				if (combatData.abilityId != 0) {
-					const auto answer = mGame.PayForCast(object, combatData.abilityId, combatData.abilityRank, 2000);
-					if (!answer.allowed) {
-						SendActionReject(client, command.data.unk[0], command.data.objectId);
-						break;
-					}
-					RejectPendingBasicAttack(client);
-					mGame.UseAbility(object, combatData);
-
-					AbilityCommandResponse actionResponse {};
-					actionResponse.abilityId = combatData.abilityId;
-					actionResponse.cooldown = answer.cooldownMs;
-					actionResponse.timeImmobilized = 0;
-					actionResponse.userData = command.ability.userData;
-					SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
-				}
+				UseSquadAbility(client, object, command);
 				break;
 			}
 
@@ -852,7 +809,7 @@ namespace RakNet {
 			case ActionCommand::Cancel: {
 				Read<ActionCommandMovementData>(mInStream, command.movement);
 
-				RejectPendingBasicAttack(client);
+				RejectPendingCast(client);
 				mGame.CancelAction(player, object);
 				break;
 			}
@@ -888,9 +845,16 @@ namespace RakNet {
 #endif
 	}
 
-	// A held basic attack waits this long at most for the swing before it (Darkspin's
-	// ability_basic.go gives a pending repeat its delay plus 2 s; a basic swing is under 1 s).
-	constexpr uint64_t PendingBasicAttackLifetimeMs = 3000;
+	// A cast waits this long at most for the hero to be free (Darkspin's ability_basic.go gives a pending repeat
+	// its delay plus 2 s; a basic swing is under 1 s).
+	constexpr uint64_t PendingCastLifetimeMs = 3000;
+
+	// The ability a hero or squad button stands for. 0 when it has none.
+	static uint32_t AbilityOf(const Game::Player& player, const ActionCommandData& command) {
+		constexpr uint8_t squad = 0xFF;
+		const bool isSquad = command.data.type == ActionCommand::UseSquadAbility;
+		return player.GetAbilityId(isSquad ? squad : static_cast<uint8_t>(player.GetCurrentDeckIndex()), static_cast<uint8_t>(command.ability.index));
+	}
 
 	void Server::UseCharacterAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt) {
 		const auto& player = client->GetPlayer();
@@ -903,7 +867,7 @@ namespace RakNet {
 		combatData.cursorPosition = command.ability.cursorPosition;
 		combatData.targetPosition = command.ability.targetPosition;
 		const uint8_t creatureIndex = static_cast<uint8_t>(player->GetCurrentDeckIndex());
-		combatData.abilityId = player->GetAbilityId(creatureIndex, command.ability.index);
+		combatData.abilityId = AbilityOf(*player, command);
 		combatData.abilityRank = player->GetAbilityRank(creatureIndex, command.ability.index);
 		combatData.unk[0] = command.ability.rank;
 		combatData.unk[1] = command.ability.unk;
@@ -923,7 +887,7 @@ namespace RakNet {
 		}
 
 		if (mGame.PursueBeforeCast(object, combatData)) {
-			RejectPendingBasicAttack(client);
+			RejectPendingCast(client);
 			OrderPursuit(client, command.data.unk[0], object->GetId());
 
 			// The hero walks to its target first, which is a new action too (0xa149c0).
@@ -936,21 +900,12 @@ namespace RakNet {
 		// The reply carries the cooldown, so the cast is paid for before it goes.
 		const auto answer = mGame.PayForCast(object, combatData.abilityId, combatData.abilityRank, 500);
 		if (!answer.allowed) {
-			// The client predicts each request and holds it until it is answered. A held basic attack
-			// asks again before its swing ends; answered "accepted, ends now", the client pulled the
-			// arm back and swung twice. It waits for the swing instead and replaces any older one, as
-			// Darkspin's pending basic does. Any other refusal is rejected and leaves a waiting one.
-			if (answer.waits && command.ability.index == 0) {
-				RejectPendingBasicAttack(client);
-				client->SetPendingBasicAttack(PendingBasicAttack { command, expiresAt ? expiresAt : mGame.GetTime() + PendingBasicAttackLifetimeMs });
-			} else {
-				SendActionReject(client, command.data.unk[0], command.data.objectId);
-			}
+			AnswerRefusedCast(client, command, answer.readyInMs, expiresAt);
 			return;
 		}
 
-		// An accepted action replaces a waiting basic attack.
-		RejectPendingBasicAttack(client);
+		// An accepted action replaces a waiting one.
+		RejectPendingCast(client);
 
 		AbilityCommandResponse actionResponse {};
 		actionResponse.abilityId = combatData.abilityId;
@@ -968,6 +923,63 @@ namespace RakNet {
 		}
 	}
 
+	void Server::UseSquadAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt) {
+		const auto& player = client->GetPlayer();
+		object->SetOrientation(command.data.orientation);
+
+		CombatData combatData {};
+		combatData.targetId = command.ability.targetId;
+		combatData.cursorPosition = command.ability.cursorPosition;
+		combatData.targetPosition = command.ability.targetPosition;
+		combatData.abilityId = AbilityOf(*player, command);
+		combatData.abilityRank = player->GetAbilityRank(player->GetCurrentDeckIndex(), command.ability.index);
+		combatData.unk[0] = command.ability.rank;
+		combatData.unk[1] = command.ability.unk;
+		combatData.valueFromActionResponse = command.ability.userData;
+
+		std::cout << "Squad ability index: " << static_cast<uint32_t>(command.ability.index)
+			<< " ID: 0x" << std::hex << combatData.abilityId << std::dec
+			<< " target: " << combatData.targetId << std::endl;
+
+		// See UseCharacterAbility: an unknown id in the response crashes the client.
+		const auto index = static_cast<uint8_t>(command.ability.index);
+		if (combatData.abilityId == 0 || player->IsAbilityLocked(index) || player->IsSquadAbilityGone(index)) {
+			SendActionReject(client, command.data.unk[0], command.data.objectId);
+			return;
+		}
+
+		const auto answer = mGame.PayForCast(object, combatData.abilityId, combatData.abilityRank, 2000);
+		if (!answer.allowed) {
+			AnswerRefusedCast(client, command, answer.readyInMs, expiresAt);
+			return;
+		}
+		RejectPendingCast(client);
+		mGame.UseAbility(object, combatData);
+
+		AbilityCommandResponse actionResponse {};
+		actionResponse.abilityId = combatData.abilityId;
+		actionResponse.cooldown = answer.cooldownMs;
+		actionResponse.timeImmobilized = 0;
+		actionResponse.userData = command.ability.userData;
+		SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
+	}
+
+	void Server::AnswerRefusedCast(const ClientPtr& client, const ActionCommandData& command, std::optional<uint32_t> readyInMs, uint64_t expiresAt) {
+		// The client sends an ability up to a second early (0x4df1f0), and the original has it wait then (0x9e0660).
+		constexpr uint32_t longestWaitMs = 1000;
+
+		// A held basic attack asks again before its swing ends; answered "accepted, ends now", the client pulled
+		// the arm back and swung twice. It waits however long that is, as Darkspin's pending basic does.
+		const bool isBasicAttack = command.data.type == ActionCommand::UseCharacterAbility && command.ability.index == 0;
+		if (!readyInMs || (!isBasicAttack && *readyInMs > longestWaitMs)) {
+			// This leaves an older one waiting.
+			SendActionReject(client, command.data.unk[0], command.data.objectId);
+			return;
+		}
+		RejectPendingCast(client);
+		client->SetPendingCast(PendingCast { command, expiresAt ? expiresAt : mGame.GetTime() + PendingCastLifetimeMs });
+	}
+
 	void Server::OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId) {
 		using State = Game::Instance::Interaction::State;
 
@@ -980,12 +992,12 @@ namespace RakNet {
 				break;
 
 			case State::Walking:
-				RejectPendingBasicAttack(client);
+				RejectPendingCast(client);
 				OrderPursuit(client, sequence, command.data.objectId);
 				break;
 
 			case State::Using: {
-				RejectPendingBasicAttack(client);
+				RejectPendingCast(client);
 				AbilityCommandResponse answer {};
 				answer.abilityId = interaction.abilityId;
 				answer.timeImmobilized = interaction.holdMs;
@@ -997,19 +1009,19 @@ namespace RakNet {
 		}
 	}
 
-	void Server::RejectPendingBasicAttack(const ClientPtr& client) {
-		const auto& pending = client->GetPendingBasicAttack();
+	void Server::RejectPendingCast(const ClientPtr& client) {
+		const auto& pending = client->GetPendingCast();
 		if (!pending) {
 			return;
 		}
 		// The client still holds that request's prediction, so it is answered, not dropped.
 		SendActionReject(client, pending->command.data.unk[0], pending->command.data.objectId);
-		client->SetPendingBasicAttack(std::nullopt);
+		client->SetPendingCast(std::nullopt);
 	}
 
-	void Server::UpdatePendingBasicAttacks() {
+	void Server::UpdatePendingCasts() {
 		for (const auto& [_, client] : mClients) {
-			const auto& pending = client->GetPendingBasicAttack();
+			const auto& pending = client->GetPendingCast();
 			if (!pending) {
 				continue;
 			}
@@ -1018,19 +1030,22 @@ namespace RakNet {
 			const auto object = player ? player->GetDeployedCharacterObject() : nullptr;
 			if (!object || object->GetId() != pending->command.data.objectId || object->GetHealth() <= 0 ||
 				mGame.GetTime() >= pending->expiresAt) {
-				RejectPendingBasicAttack(client);
+				RejectPendingCast(client);
 				continue;
 			}
 
-			const auto abilityId = player->GetAbilityId(static_cast<uint8_t>(player->GetCurrentDeckIndex()), 0);
-			if (!mGame.IsCastReady(object, abilityId, pending->command.ability.rank)) {
+			if (!mGame.IsCastReady(object, AbilityOf(*player, pending->command), pending->command.ability.rank)) {
 				continue;
 			}
 
 			// A retry that is refused again keeps the first request's expiry.
 			const auto [command, expiresAt] = *pending;
-			client->SetPendingBasicAttack(std::nullopt);
-			UseCharacterAbility(client, object, command, expiresAt);
+			client->SetPendingCast(std::nullopt);
+			if (command.data.type == ActionCommand::UseSquadAbility) {
+				UseSquadAbility(client, object, command, expiresAt);
+			} else {
+				UseCharacterAbility(client, object, command, expiresAt);
+			}
 		}
 	}
 

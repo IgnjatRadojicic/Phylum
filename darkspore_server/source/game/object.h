@@ -516,6 +516,7 @@ namespace Game {
 
 			// Cooldown
 			bool HasCooldown(uint32_t abilityId) const;
+			uint32_t GetCooldownLeft(uint32_t abilityId) const; // Milliseconds
 			CooldownTable& GetCooldowns() { return mCooldowns; }
 
 			// The attribute the ability scales with, as nAbility.GetAbilityAttributeValue gives it.

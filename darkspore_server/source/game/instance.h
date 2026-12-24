@@ -291,11 +291,12 @@ namespace Game {
 			// Abilities / Combat / Etc
 			// The answer to a hero's cast: whether it runs, and the cooldown the reply shows.
 			// An ability with no script costs nothing and shows unscriptedCooldownMs.
-			// waits: refused only until the cast before it ends (its cooldown or its unpaid swing).
+			// readyInMs: refused only until the cast before it ends, which is its cooldown or its unpaid swing. The
+			// latter ends at its hit, so it says 0.
 			struct CastAnswer {
 				bool allowed = false;
 				uint32_t cooldownMs = 0;
-				bool waits = false;
+				std::optional<uint32_t> readyInMs {};
 			};
 			CastAnswer PayForCast(const ObjectPtr& object, uint32_t abilityId, int32_t rank, uint32_t unscriptedCooldownMs);
 

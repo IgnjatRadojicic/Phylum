@@ -9,15 +9,15 @@
 // RakNet
 namespace RakNet {
 	// PursuitReminder
-	// "Walk there first" has to be said again. The client sends a click up to 250 ms before the attack in progress ends
-	// on its own clock (0x4df1f0), and until then it ignores that answer (0x4d64d0, case 8, with nothing at +4). It then
+	// "Walk there first" has to be said again. The client sends a basic attack up to 250 ms, and an ability up to a second,
+	// before the attack in progress ends on its own clock (0x4df1f0), and until then it ignores that answer (0x4d64d0, case 8, with nothing at +4). It then
 	// swings if the target has come in range, and stands frozen for 3 s waiting for the answer it missed. One that
 	// is walking already ignores the repeats.
 	class PursuitReminder {
 		public:
 			static constexpr uint64_t repeatMs = 100;
-			// The 250 ms, and one more repeat for the way to the client.
-			static constexpr uint64_t durationMs = 400;
+			// The second, and a little more for the way to the client.
+			static constexpr uint64_t durationMs = 1200;
 
 			struct Answer {
 				uint8_t sequence = 0;

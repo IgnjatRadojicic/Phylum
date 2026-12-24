@@ -11,6 +11,11 @@ namespace Game {
 		return it != mSpans.end() && it->second.end > now;
 	}
 
+	uint32_t CooldownTable::Left(uint32_t abilityId, uint64_t now) const {
+		const auto span = Get(abilityId);
+		return span && span->end > now ? static_cast<uint32_t>(span->end - now) : 0;
+	}
+
 	std::optional<CooldownSpan> CooldownTable::Get(uint32_t abilityId) const {
 		const auto it = mSpans.find(abilityId);
 		return it != mSpans.end() ? std::optional(it->second) : std::nullopt;

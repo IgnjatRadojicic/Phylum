@@ -71,11 +71,12 @@ Still approximate:
 
 ## A click during a swing
 
-The client sends a click up to 250 ms before the attack in progress ends (0x4df1f0), and plays it once that has ended on
+The client sends a click up to 250 ms before the attack in progress ends, an ability up to a second (0x4df1f0), and plays it once that has ended on
 its own clock. The server's answers to a basic attack:
 
-- **The hero is still busy:** nothing yet; the request waits (`PendingBasicAttack`). This comes before the range, as in
-  the client's own check (0x9e0660).
+- **The hero is still busy:** nothing yet; the request waits (`PendingCast`). This comes before the range, as in
+  the client's own check (0x9e0660). An ability waits too when at most a second is missing, as there. With more
+  missing it is refused.
 - **The target is out of range:** "walk there first" (type 8). The client only takes it while it waits for an answer
   (0x4d64d0). Before that it is ignored, and if the target has come in range meanwhile the hero swings and stands
   frozen for 3 s, waiting. So the answer is repeated for a moment (`PursuitReminder`).

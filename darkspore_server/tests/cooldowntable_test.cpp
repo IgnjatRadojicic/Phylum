@@ -55,3 +55,12 @@ TEST_CASE("scaling keeps that share of what is left of a running cooldown") {
 	CHECK(table.ScaleAll(4000, 2.f).size() == 1);
 	CHECK(table.Get(1)->end == 7000);
 }
+
+TEST_CASE("what is left of a cooldown") {
+	Game::CooldownTable cooldowns;
+	CHECK(cooldowns.Left(7, 1000) == 0);
+	cooldowns.Start(7, 1000, 500);
+	CHECK(cooldowns.Left(7, 1200) == 300);
+	CHECK(cooldowns.Left(7, 1500) == 0);
+	CHECK(cooldowns.Left(7, 9000) == 0);
+}
