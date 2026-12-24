@@ -10,15 +10,9 @@
 // Game
 namespace Game {
 	// AttributeStack
-	uint32_t AttributeStack::Add(uint8_t attribute, float value, AttributeOp op, float currentValue) {
-		// With no changes left the object's value may have moved on, so the old base is out of date.
-		auto [it, inserted] = mEntries.try_emplace(attribute);
-		if (inserted || it->second.changes.empty()) {
-			it->second.base = currentValue;
-		}
-
+	uint32_t AttributeStack::Add(uint8_t attribute, float value, AttributeOp op) {
 		const auto handle = mNextHandle++;
-		it->second.changes.push_back({ handle, value, op });
+		mEntries[attribute].changes.push_back({ handle, value, op });
 		return handle;
 	}
 
@@ -40,9 +34,7 @@ namespace Game {
 	}
 
 	void AttributeStack::SetBase(uint8_t attribute, float value) {
-		if (auto it = mEntries.find(attribute); it != mEntries.end()) {
-			it->second.base = value;
-		}
+		mEntries[attribute].base = value;
 	}
 
 	float AttributeStack::GetBase(uint8_t attribute) const {
@@ -58,8 +50,8 @@ namespace Game {
 
 		float added = 0;
 		float percent = 0;
-		std::optional<float> bestAdd;
-		std::optional<float> bestPercent;
+		float bestAdd = 0;
+		float bestPercent = 0;
 		float limit = std::numeric_limits<float>::max();
 
 		for (const auto& change : it->second.changes) {
@@ -74,15 +66,15 @@ namespace Game {
 					limit = std::min(limit, change.value);
 					break;
 				case AttributeOp::AddBest:
-					bestAdd = std::max(bestAdd.value_or(change.value), change.value);
+					bestAdd = std::max(bestAdd, change.value);
 					break;
 				case AttributeOp::PercentChangeBest:
-					bestPercent = std::max(bestPercent.value_or(change.value), change.value);
+					bestPercent = std::max(bestPercent, change.value);
 					break;
 			}
 		}
 
-		const float value = (it->second.base + added + bestAdd.value_or(0.f)) * (1.f + percent + bestPercent.value_or(0.f));
+		const float value = ((it->second.base + added) * (1.f + percent) + bestAdd) * (1.f + bestPercent);
 		return std::min(value, limit);
 	}
 

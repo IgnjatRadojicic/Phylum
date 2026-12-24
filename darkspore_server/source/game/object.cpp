@@ -9,6 +9,7 @@
 #include "bodysphere.h"
 #include "hitreaction.h"
 #include "victimdamage.h"
+#include "attributelimits.h"
 #include "attributemirror.h"
 #include "facing.h"
 #include "gambitrunner.h"
@@ -1553,10 +1554,11 @@ namespace Game {
 			mAttributes = std::make_unique<Attributes>();
 			mAttributes->SetOwnerObject(shared_from_this());
 		}
-		if (mAttributeStack.Has(idx)) {
-			mAttributeStack.SetBase(idx, value);
-			value = mAttributeStack.Resolve(idx);
-		}
+		// The value by itself is kept apart from its limit: a hero whose gear gives more than allowed still has
+		// some left when a curse takes from it.
+		mAttributeStack.SetBase(idx, value);
+		const bool isOrdinaryEnemy = !IsPlayerControlled() && !IsHeroSummon(*this);
+		value = AttributeLimits::Final(static_cast<AttributeType>(idx), mAttributeStack.Resolve(idx), isOrdinaryEnemy);
 
 		const auto before = mAttributes->GetValue(idx);
 		mAttributes->SetValue(idx, value);
@@ -1649,8 +1651,8 @@ namespace Game {
 		};
 		for (size_t i = 0; i < gear.GetValues().size(); ++i) {
 			if (const float value = gear.GetValues()[i]; value != 0 && !isStat(i, primaries) && !isStat(i, derived)) {
-				const auto attribute = static_cast<uint8_t>(i);
-				SetAttributeValue(attribute, GetAttributeValue(attribute) + value);
+				const auto type = static_cast<AttributeType>(i);
+				SetAttributeValue(type, AttributeLimits::Worn(type, GetUnbuffedAttributeValue(type) + value));
 			}
 		}
 
@@ -1673,7 +1675,7 @@ namespace Game {
 	}
 
 	uint32_t Object::AddAttributeChange(uint8_t idx, float value, AttributeOp op) {
-		const auto handle = mAttributeStack.Add(idx, value, op, GetAttributeValue(idx));
+		const auto handle = mAttributeStack.Add(idx, value, op);
 		SetAttributeValue(idx, mAttributeStack.GetBase(idx));
 		return handle;
 	}
@@ -1687,8 +1689,7 @@ namespace Game {
 			}
 		}
 
-		const auto idx = static_cast<uint8_t>(type);
-		return mAttributeStack.Has(idx) ? mAttributeStack.GetBase(idx) : GetAttributeValue(idx);
+		return mAttributeStack.GetBase(static_cast<uint8_t>(type));
 	}
 
 	void Object::MirrorBaseAttributes(const ObjectPtr& source) {
@@ -1711,8 +1712,7 @@ namespace Game {
 
 	void Object::RemoveAttributeChange(uint32_t handle) {
 		if (const auto idx = mAttributeStack.Remove(handle)) {
-			// Resolve gives the base back once no changes are left.
-			SetAttributeValue(*idx, mAttributeStack.Has(*idx) ? mAttributeStack.GetBase(*idx) : mAttributeStack.Resolve(*idx));
+			SetAttributeValue(*idx, mAttributeStack.GetBase(*idx));
 		}
 	}
 

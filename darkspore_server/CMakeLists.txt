@@ -134,6 +134,7 @@ add_executable(recap_tests
     tests/projectilesweep_test.cpp
     tests/lobarc_test.cpp
     tests/attributestack_test.cpp
+    tests/attributelimits_test.cpp
     tests/markercomponents_test.cpp
     tests/modifiermanager_test.cpp
     tests/controlfatigue_test.cpp
@@ -223,6 +224,7 @@ add_executable(recap_tests
     source/game/projectilesweep.cpp
     source/game/lobarc.cpp
     source/game/attributestack.cpp
+    source/game/attributelimits.cpp
     source/game/modifiermanager.cpp
     source/game/controlfatigue.cpp
     source/game/crowd.cpp

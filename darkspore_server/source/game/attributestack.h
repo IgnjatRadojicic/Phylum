@@ -21,13 +21,12 @@ namespace Game {
 	};
 
 	// AttributeStack
-	// Holds the changes scripts make to one object's attributes and works out the final values.
-	// The game's files name the operations but not their order, so the order is approximate:
-	// (base + adds + best add) * (1 + percents + best percent), then the lowest clamp.
+	// Holds one object's attributes as they are by themselves, and the changes scripts make to them. It works out
+	// the values in the client's order (0x9e2680): ((base + adds) * (1 + percents) + best add) * (1 + best percent),
+	// then the lowest clamp. A best change below 0 does nothing there.
 	class AttributeStack {
 		public:
-			// The current value becomes the base when an attribute has no other changes.
-			uint32_t Add(uint8_t attribute, float value, AttributeOp op, float currentValue);
+			uint32_t Add(uint8_t attribute, float value, AttributeOp op);
 
 			// Returns the attribute that changed, or nothing if the handle is unknown.
 			std::optional<uint8_t> Remove(uint32_t handle);

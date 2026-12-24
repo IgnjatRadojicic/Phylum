@@ -48,10 +48,24 @@ Stacking scripts count for themselves: their handler calls `IncrementStackCount`
 | `kAdd` | 1 | The default |
 | `kPercentChange` | 2 | Stats such as `MaxHealth` |
 | `kClamp` | 3 | A limit, such as the tunnel teleporter's walk speed |
-| `kAddBest` | 4 | Only the best one counts |
-| `kPercentChangeBest` | 5 | Only the best one counts |
+| `kAddBest` | 4 | Only the best one counts, and none below 0 |
+| `kPercentChangeBest` | 5 | Only the best one counts, and none below 0 |
 
-**Script attribute numbers are not `AttributeType` values.** Scripts use the game's original order, which `OriginalAttributes` matches. `AttributeType` leaves out four attributes the client does not see, so numbers from 74 upwards differ. Everything from a script goes through `AttributeFromScript`.
+They are worked out in the client's order (0x9e2680): ((base + adds) × (1 + percents) + best add) × (1 + best percent),
+then the lowest clamp.
+
+**Limits** (`AttributeLimits`; the client's 0x9e2e70, numbers from EA's tuning file 0x3b01d7f6). They hold for the final
+value, whatever it comes from:
+
+| Attribute | Limit |
+| --- | --- |
+| `AttackSpeedScale` | 1.5 at most |
+| `CooldownScale` | 0.5 at most |
+| `ChannelTimeDecrease` | 0.75 at most |
+| `BodyScale` | 0.5 at most, but not for ordinary enemies |
+| `DamageReduction`, `PhysicalDamageReduction` | 1 at most |
+| `PhysicalDamageIncrease`, the two for hits from behind or the side | 0 at least |
+| `MovementSpeedBuff` | 1 at most from class and gear; what modifiers add has no limit |
 
 ## Packets
 
