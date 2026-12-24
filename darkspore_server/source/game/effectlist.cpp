@@ -6,86 +6,40 @@
 // Game
 namespace Game {
 	// EffectList
-	// One effect can be on an object several times (LightningRogueSupport adds an orb effect per orb),
-	// each copy at its own index; removing the effect takes the newest copy.
-	uint8_t EffectList::Add(uint32_t effect) {
-		uint8_t index = GetOpenIndex();
-		if (index != 0) {
-			mIndexesByEffect[effect].push_back(index);
+	std::optional<uint8_t> EffectList::Add(uint32_t effect) {
+		if (effect == 0) {
+			return std::nullopt;
 		}
-		return index;
+
+		const auto free = std::ranges::find(mEffects, 0u);
+		if (free == mEffects.end()) {
+			return std::nullopt;
+		}
+
+		*free = effect;
+		return static_cast<uint8_t>(free - mEffects.begin());
 	}
 
-	uint8_t EffectList::AddOneShot(uint32_t effect) {
-		const uint8_t index = Add(effect);
-		if (index != 0) {
-			mOneShotIndexes.push_back(index);
+	std::optional<uint8_t> EffectList::Remove(uint32_t effect) {
+		if (effect == 0) {
+			return std::nullopt;
 		}
-		return index;
+
+		const auto found = std::ranges::find(mEffects, effect);
+		if (found == mEffects.end()) {
+			return std::nullopt;
+		}
+
+		*found = 0;
+		return static_cast<uint8_t>(found - mEffects.begin());
 	}
 
-	uint8_t EffectList::Remove(uint32_t effect) {
-		auto mapIt = mIndexesByEffect.find(effect);
-		if (mapIt == mIndexesByEffect.end()) {
-			return 0;
-		}
-
-		const uint8_t index = mapIt->second.back();
-		mapIt->second.pop_back();
-		if (mapIt->second.empty()) {
-			mIndexesByEffect.erase(mapIt);
-		}
-		FreeIndex(index);
-		return index;
-	}
-
-	bool EffectList::RemoveByIndex(uint8_t index) {
-		if (std::find(mUsedIndexes.begin(), mUsedIndexes.end(), index) == mUsedIndexes.end()) {
+	bool EffectList::RemoveAt(uint8_t place) {
+		if (place >= PlaceCount || mEffects[place] == 0) {
 			return false;
 		}
 
-		for (auto mapIt = mIndexesByEffect.begin(); mapIt != mIndexesByEffect.end(); ++mapIt) {
-			auto& indexes = mapIt->second;
-			if (const auto it = std::find(indexes.begin(), indexes.end(), index); it != indexes.end()) {
-				indexes.erase(it);
-				if (indexes.empty()) {
-					mIndexesByEffect.erase(mapIt);
-				}
-				break;
-			}
-		}
-		FreeIndex(index);
+		mEffects[place] = 0;
 		return true;
-	}
-
-	void EffectList::FreeIndex(uint8_t index) {
-		if (const auto it = std::find(mUsedIndexes.begin(), mUsedIndexes.end(), index); it != mUsedIndexes.end()) {
-			std::swap(*it, mUsedIndexes.back());
-			mUsedIndexes.pop_back();
-			mOpenIndexes.push_back(index);
-			std::erase(mOneShotIndexes, index);
-		}
-	}
-
-	uint8_t EffectList::GetOpenIndex() {
-		if (mOpenIndexes.empty() && mUsedIndexes.size() == 0xFF && !mOneShotIndexes.empty()) {
-			const uint8_t oldest = mOneShotIndexes.front();
-			RemoveByIndex(oldest);
-		}
-
-		uint8_t index;
-		if (mOpenIndexes.empty()) {
-			if (mUsedIndexes.size() < 0xFF) {
-				mUsedIndexes.push_back(static_cast<uint8_t>(mUsedIndexes.size()) + 1);
-				index = mUsedIndexes.back();
-			} else {
-				index = 0;
-			}
-		} else {
-			index = mOpenIndexes.back();
-			mOpenIndexes.pop_back();
-			mUsedIndexes.push_back(index);
-		}
-		return index;
 	}
 }

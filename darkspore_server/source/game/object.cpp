@@ -1498,37 +1498,19 @@ namespace Game {
 	}
 
 	// Effects
-	uint8_t Object::AddEffect(uint32_t effect) {
-		if (effect == 0) {
-			return 0;
-		}
-
+	std::optional<uint8_t> Object::AddEffect(uint32_t effect) {
 		if (!mEffects) {
 			mEffects = std::make_unique<EffectList>();
 		}
 		return mEffects->Add(effect);
 	}
 
-	uint8_t Object::AddOneShotEffect(uint32_t effect) {
-		if (effect == 0) {
-			return 0;
-		}
-
-		if (!mEffects) {
-			mEffects = std::make_unique<EffectList>();
-		}
-		return mEffects->AddOneShot(effect);
+	std::optional<uint8_t> Object::RemoveEffect(uint32_t effect) {
+		return mEffects ? mEffects->Remove(effect) : std::nullopt;
 	}
 
-	uint8_t Object::RemoveEffect(uint32_t effect) {
-		return mEffects ? mEffects->Remove(effect) : 0;
-	}
-
-	bool Object::RemoveEffectByIndex(uint8_t index) {
-		if (mEffects) {
-			return mEffects->RemoveByIndex(index);
-		}
-		return false;
+	bool Object::RemoveEffectAt(uint8_t place) {
+		return mEffects && mEffects->RemoveAt(place);
 	}
 
 	// Cooldown

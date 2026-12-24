@@ -56,7 +56,7 @@ namespace Game {
 				function object:SetVisible() end
 				function object:SetStealthType() end
 				function object:SetAttributeSnapshot() end
-				function object:AddEffect() return 1 end
+				function object:AddEffect() return 0 end
 				function object:RemoveEffect() end
 				function object:MirrorBaseAttributes() end
 				function object:UseAbility() return true end

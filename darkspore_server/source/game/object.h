@@ -510,10 +510,9 @@ namespace Game {
 			bool IsProjectile() const;
 
 			// Effects
-			uint8_t AddEffect(uint32_t effect);
-			uint8_t AddOneShotEffect(uint32_t effect);
-			uint8_t RemoveEffect(uint32_t effect); // the removed copy's index, 0 when there was none
-			bool RemoveEffectByIndex(uint8_t index);
+			std::optional<uint8_t> AddEffect(uint32_t effect); // its place, see EffectList
+			std::optional<uint8_t> RemoveEffect(uint32_t effect);
+			bool RemoveEffectAt(uint8_t place);
 
 			// Cooldown
 			bool HasCooldown(uint32_t abilityId) const;

@@ -123,6 +123,18 @@ Lightning Tempest's and the laser zone.
   `nAbilityFns.GetWarmupData` is the slot number 5 from GlobalDefinitions.lua; the contract lists it
   as missing by mistake.
 
+## Lasting effects
+
+`nGameObject.AddEffect` puts an effect on an object until it is removed. The client keeps 16 places per object for them
+(object `+0xc8`, 20 bytes each):
+
+- `AddEffect` (`0xa0b410`) takes the first free place and gives its number from 0, or -1 when all are taken. The effect is then not shown.
+- `RemoveEffect` (`0xa01330`) frees the lowest place that holds the effect, `RemoveEffectIndex` (`0xa014d0`) the place asked for.
+  Both let the effect fade out unless the script asks for a hard stop.
+- On the wire (`objectFxIndex`) the places count from 1. The client ignores the removal of a place above 16 (`0x506d90`).
+
+An effect that plays once (`nEvent.Notify`) has place 0 on the wire: none. See `EffectList`.
+
 ## Creatures from scripts
 
 Pets, drones, summons, clones and boss adds come from `nObjectManager.CreateCreature`. It reads its

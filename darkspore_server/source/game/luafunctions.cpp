@@ -104,7 +104,6 @@ namespace {
 
 		const auto& object = objectManager.Get(serverEvent.mObjectId);
 		if (object) {
-			serverEvent.mEffectIndex = object->AddOneShotEffect(serverEvent.mServerEventDef);
 			serverEvent.mSecondaryObjectId = LuaReadEventObject(value, "secondaryObjectId", "secondaryObjectID");
 			serverEvent.mAttackerId = value.get_or<uint32_t>("attackerId", 0);
 
@@ -1182,7 +1181,10 @@ namespace LuaFunction {
 			return std::make_tuple(0.f, false);
 		}
 
-		auto AddEffect(sol::this_state L, sol::object objectValue, sol::object serverEventDef, sol::optional<sol::object> secondaryObjectValue, sol::optional<glm::vec3> targetPointValue) {
+		// Gives the effect's place counted from 0, or -1 when it got none (0xa0b410). The wire counts from 1.
+		constexpr int NoEffectPlace = -1;
+
+		int AddEffect(sol::this_state L, sol::object objectValue, sol::object serverEventDef, sol::optional<sol::object> secondaryObjectValue, sol::optional<glm::vec3> targetPointValue) {
 			auto& game = LuaGetGame(L);
 			const auto& objectManager = game.GetObjectManager();
 
@@ -1197,14 +1199,14 @@ namespace LuaFunction {
 					effect = 0;
 				}
 
-				auto index = object->AddEffect(effect);
-				if (index == 0) {
-					return index;
+				const auto place = object->AddEffect(effect);
+				if (!place) {
+					return NoEffectPlace;
 				}
 
 				Game::ServerEvent serverEvent;
 				serverEvent.mServerEventDef = effect;
-				serverEvent.mEffectIndex = index;
+				serverEvent.mEffectIndex = *place + 1;
 				serverEvent.mForceAttach = true;
 				serverEvent.mObjectId = object->GetId();
 
@@ -1225,10 +1227,20 @@ namespace LuaFunction {
 				game.GetLua().Trace(std::format("EFFECT asset={:#010x} object={} secondary={} lasting", effect,
 					serverEvent.mObjectId, serverEvent.mSecondaryObjectId));
 				game.SendServerEvent(serverEvent);
-				return serverEvent.mEffectIndex;
+				return *place;
 			}
 
-			return static_cast<uint8_t>(0);
+			return NoEffectPlace;
+		}
+
+		// Without a hard stop the effect may fade out, as the game's own removals do (0xa01330, 0xa014d0).
+		void SendEffectRemoval(Game::Instance& game, uint32_t objectId, uint8_t place, bool isHardStop) {
+			Game::ServerEvent serverEvent;
+			serverEvent.mObjectId = objectId;
+			serverEvent.mEffectIndex = place + 1;
+			serverEvent.mRemove = true;
+			serverEvent.mHardStop = isHardStop;
+			game.SendServerEvent(serverEvent);
 		}
 
 		// 1 when an effect was removed, else 0: scripts loop on it to clear stacked copies of an effect
@@ -1246,41 +1258,23 @@ namespace LuaFunction {
 			auto& game = LuaGetGame(L);
 			auto object = LuaGetObject(game.GetObjectManager(), objectValue);
 			if (object) {
-				auto index = object->RemoveEffect(effect);
-				if (index != 0) {
-					Game::ServerEvent serverEvent;
-					serverEvent.mObjectId = object->GetId();
-					serverEvent.mEffectIndex = index;
-					serverEvent.mRemove = true;
-					serverEvent.mHardStop = hardStop.value_or(true);
-					// serverEvent.SetIgnoredPlayerBits(ignoredPlayerBits);
-
-					game.SendServerEvent(serverEvent);
+				if (const auto place = object->RemoveEffect(effect)) {
+					SendEffectRemoval(game, object->GetId(), *place, hardStop.value_or(false));
 					return 1;
 				}
 			}
 			return 0;
 		}
 
-		auto RemoveEffectIndex(sol::this_state L, sol::object objectValue, uint8_t index, sol::optional<bool> hardStop) {
-			if (index == 0) {
+		void RemoveEffectIndex(sol::this_state L, sol::object objectValue, int place, sol::optional<bool> hardStop) {
+			if (place < 0 || place >= Game::EffectList::PlaceCount) {
 				return;
 			}
 
 			auto& game = LuaGetGame(L);
 			auto object = LuaGetObject(game.GetObjectManager(), objectValue);
-			if (object) {
-				auto removed = object->RemoveEffectByIndex(index);
-				if (removed) {
-					Game::ServerEvent serverEvent;
-					serverEvent.mObjectId = object->GetId();
-					serverEvent.mEffectIndex = index;
-					serverEvent.mRemove = true;
-					serverEvent.mHardStop = hardStop.value_or(true);
-					// serverEvent.SetIgnoredPlayerBits(ignoredPlayerBits);
-
-					game.SendServerEvent(serverEvent);
-				}
+			if (object && object->RemoveEffectAt(static_cast<uint8_t>(place))) {
+				SendEffectRemoval(game, object->GetId(), static_cast<uint8_t>(place), hardStop.value_or(false));
 			}
 		}
 
