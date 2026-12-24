@@ -351,15 +351,17 @@ namespace Game {
 		}
 		mManager.Remove(id);
 
-		// Last, as in the client (0x9e11f0 raises it at 0x9e1261 after the modifier has left the
-		// agent), and only when no other modifier of that GUID is left. An agent on its way out
-		// hears nothing: its other modifiers are ending with it.
-		// One marked to end still counts: it sends the event itself when it goes, so two of a GUID
-		// ending in one frame send it once.
-		if (object && !object->IsMarkedForDeletion() && !mManager.HasAny(agent, guid)) {
-			if (auto events = mGame.GetActionEvents()) {
-				events->LostModifierOfType(agent, guid);
-			}
+		// Last, and in this order, as in the client (0x9e11f0). An agent on its way out hears nothing:
+		// its other modifiers are ending with it.
+		auto* events = mGame.GetActionEvents();
+		if (!events || !object || object->IsMarkedForDeletion()) {
+			return;
+		}
+		events->ModifierInstanceRemoved(agent, id);
+		// Only when no other modifier of that GUID is left. One marked to end still counts: it sends the
+		// event itself when it goes, so two of a GUID ending in one frame send it once.
+		if (!mManager.HasAny(agent, guid)) {
+			events->LostModifierOfType(agent, guid);
 		}
 	}
 

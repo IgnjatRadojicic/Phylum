@@ -82,7 +82,8 @@ ends at its next wait, and a modifier whose own thread is running ends at the ne
 ## For enemies (stage 2)
 
 `ModifierInstanceAdded` (512), `ModifierInstanceRemoved` (1024) and `NearbyDamage` (128), used by
-the Nomad, Citadel, NPC affix and Trapper scripts. `CrystalBonus` (16384) waits for stage 5.
+the Nomad, Citadel, NPC affix and Trapper scripts, are sent. GUID 1 of the first two is the modifier's id
+in the client (0x9dfa10); no script reads it on 512, so it is only set on 1024. `CrystalBonus` (16384) waits for stage 5.
 
 ## Stimuli
 

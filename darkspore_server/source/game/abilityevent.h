@@ -22,6 +22,7 @@ namespace Game {
 		NearbyDamage = 128,
 		StartedNewAction = 256,
 		ModifierInstanceAdded = 512,
+		ModifierInstanceRemoved = 1024,
 		LostModifierOfType = 4096,
 		DealtDamage = 8192,
 		CrystalBonus = 16384,

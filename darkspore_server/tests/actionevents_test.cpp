@@ -74,6 +74,17 @@ TEST_CASE("losing the last modifier of a kind tells its agent which kind") {
 	CHECK(sink.sent[0].event.GetGUID(1) == 0xABCD1234);
 }
 
+TEST_CASE("losing a modifier tells its agent which one") {
+	RecordingSink sink;
+	ActionEvents events(sink);
+	events.ModifierInstanceRemoved(7, 0x40000005);
+
+	REQUIRE(sink.sent.size() == 1);
+	CHECK(sink.sent[0].agent == 7);
+	CHECK(sink.sent[0].event.GetType() == AbilityEventType::ModifierInstanceRemoved);
+	CHECK(sink.sent[0].event.GetGUID(1) == 0x40000005);
+}
+
 TEST_CASE("a projectile going through a creature tells the creature, and which projectile") {
 	RecordingSink sink;
 	ActionEvents events(sink);
@@ -94,6 +105,7 @@ TEST_CASE("events with no object reach no one") {
 	events.StartedNewAction(0);
 	events.BreakRoot(0);
 	events.LostModifierOfType(0, 5);
+	events.ModifierInstanceRemoved(0, 5);
 	events.PlayerSwap(0);
 	CHECK(sink.sent.empty());
 }

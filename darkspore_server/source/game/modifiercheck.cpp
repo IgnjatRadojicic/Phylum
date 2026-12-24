@@ -561,6 +561,7 @@ namespace {
 				CheckTeleportBreaksRoot();
 				CheckChannelEndsOnNewAction();
 				CheckLostModifierEndsWatcher(slow);
+				CheckTurtleOpensAgain();
 				CheckSwapEndsFieldMedicBuff();
 				CheckThornsHitsMeleeAttackerBack();
 				CheckMobPassiveStartsOnce();
@@ -1310,6 +1311,25 @@ namespace {
 				Report("lost-modifier-ends-watcher", running && ended && watcher.get_or("heard", 0) == 1,
 					"id=" + std::to_string(id) + " running=" + std::to_string(running) + " ended=" + std::to_string(ended) +
 					" heard=" + std::to_string(watcher.get_or("heard", 0)));
+			}
+
+			// The Nomad turtle takes no debuff in its shell, and must again once the shell is gone (ModifierInstanceRemoved).
+			void CheckTurtleOpensAgain() {
+				auto turtle = Spawn();
+				auto& modifiers = mGame.GetModifiers();
+				Request(turtle, turtle, utils::hash_id("NomadSpecialThreePassiveModifier"));
+				Wait(100);
+				turtle->SetHealth(mobHealth * 0.4f);
+				mGame.SendAbilityEvent(turtle->GetId(), Game::AbilityEvent(Game::AbilityEventType::TookDamage));
+				Wait(100);
+				const auto* shell = modifiers.GetManager().FindFirst(turtle->GetId(), utils::hash_id("NomadSpecialThreeTurtleModifier"));
+				const bool isClosed = shell && turtle->GetAttributeValue(Game::AttributeType::ImmuneToDebuffs) > 0;
+				if (shell) {
+					modifiers.MarkForDelete(shell->id);
+				}
+				Wait(100);
+				const bool isOpen = turtle->GetAttributeValue(Game::AttributeType::ImmuneToDebuffs) == 0;
+				Report("turtle-opens-again", isClosed && isOpen, "closed=" + std::to_string(isClosed) + " open=" + std::to_string(isOpen));
 			}
 
 			// The game's FieldMedicHealthBuff ends when its hero leaves the field (PlayerSwap).
