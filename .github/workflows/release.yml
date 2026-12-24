@@ -15,8 +15,15 @@ permissions:
 jobs:
   server-linux:
     runs-on: ubuntu-24.04
+    env:
+      CPM_SOURCE_CACHE: /tmp/cpm  # Where the build keeps the libraries it downloads
     steps:
       - uses: actions/checkout@v5
+      - name: Reuse the server's libraries  # One comes from the Internet Archive, which is not always there
+        uses: actions/cache@v4
+        with:
+          path: /tmp/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
       - name: Install what the build needs
         run: |
           sudo apt-get update
@@ -39,8 +46,15 @@ jobs:
 
   server-windows:
     runs-on: windows-2022
+    env:
+      CPM_SOURCE_CACHE: D:/cpm  # Short, because Windows has a limit for paths
     steps:
       - uses: actions/checkout@v5
+      - name: Reuse the server's libraries  # One comes from the Internet Archive, which is not always there
+        uses: actions/cache@v4
+        with:
+          path: D:/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: '5.30'
