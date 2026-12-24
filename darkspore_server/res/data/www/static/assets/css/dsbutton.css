@@ -7,71 +7,56 @@
     text-align: center;
     font-size: 16px;
     height: 48px;
-    padding: 17px;
-    background: url("../images/button/button-hover-center.png") repeat-x; /* avoids blink on first hover */
-    background: url("../images/button/button-center.png") repeat-x;
-    background-size: 1px 48px;
+    padding: 0 17px;  /* The game's web view adds the padding to the height */
+    background-color: #1c2b35;
     z-index: 1;
 }
-.dsbutton:hover:not(:active) {
-    background: url("../images/button/button-hover-center.png") repeat-x;
-	color: #fff;
-}
-.dsbutton .left-side {
+/* The button is 26 pixels wider on each side than its box */
+.dsbutton .left-side,
+.dsbutton .right-side {
     position: absolute;
     top: 0;
-    left: -26px;
     height: 48px;
     width: 26px;
     display: block;
-    background: url("../images/button/button-hover-left.png") no-repeat; /* avoids blink on first hover */
-    background: url("../images/button/button-left.png") no-repeat;
-    background-size: 26px 48px;
+    background-color: #1c2b35;
     z-index: 2;
 }
-.dsbutton:hover:not(:active) .left-side {
-    background: url("../images/button/button-hover-left.png") no-repeat;
+.dsbutton .left-side {
+    left: -26px;
+}
+.dsbutton .right-side {
+    right: -26px;
 }
 .dsbutton .text {
     position: absolute;
-    font-family: 'EA Pirulen Rg DS';
+    font-family: 'EA Pirulen Rg DS', 'Michroma';
     top: 13px;
     right: 0;
     left: 0;
     height: 48px;
     z-index: 2;
 }
-.dsbutton .right-side {
-    position: absolute;
-    top: 0;
-    right: -26px;
-    height: 48px;
-    width: 26px;
-    display: block;
-    background: url("../images/button/button-hover-right.png") no-repeat; /* avoids blink on first hover */
-    background: url("../images/button/button-right.png") no-repeat;
-    background-size: 26px 48px;
-    z-index: 2;
-}
-.dsbutton:hover:not(:active) .right-side {
-    background: url("../images/button/button-hover-right.png") no-repeat;
-}
 .dsbutton:hover:not(:active) {
+    background-color: #2f4757;
+    color: #fff;
     -moz-user-select: none;
     -webkit-user-select: none;
     -ms-user-select: none;
     user-select: none;
     cursor: pointer;
 }
+.dsbutton:hover:not(:active) .left-side,
+.dsbutton:hover:not(:active) .right-side {
+    background-color: #2f4757;
+}
 
 .dsbutton[disabled="disabled"] {
     opacity: 0.5;
     color: #b4b7b9 !important;
-    background: url("../images/button/button-center.png") repeat-x !important;
+    background-color: #1c2b35 !important;
 }
-.dsbutton[disabled="disabled"] .left-side {
-    background: url("../images/button/button-left.png") no-repeat !important;
-}
+.dsbutton[disabled="disabled"] .left-side,
 .dsbutton[disabled="disabled"] .right-side {
-    background: url("../images/button/button-right.png") no-repeat !important;
+    background-color: #1c2b35 !important;
 }

@@ -1,10 +1,11 @@
 .dstextfield {
-    width: 288px;
-    background-image: url("../images/TextField.png");
+    width: 286px;
+    border: 1px solid #3a5563;
+    background-color: #282729;
 }
 
 .dstextfield:hover:not(:active) {
-    background-image: url("../images/TextField-hover.png");
+    border-color: #b4b7b9;
 }
 
 .dstextfield input {

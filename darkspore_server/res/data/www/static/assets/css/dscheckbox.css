@@ -18,28 +18,19 @@
 }
 .input-checkbox-container .checkmark {
     position: absolute;
-    height: 16px;
-    width: 16px;
+    height: 8px;
+    width: 8px;
     left: 10px;
     top: 0px;
-    border: none;
+    border: 4px solid #282729;
+    background-color: #282729;
+    outline: 1px solid #3a5563;
 }
-.input-checkbox-container:hover input ~ .checkmark {
-    background-image: url("../images/checkbox/checkbox-hover.png");
-}
-.input-checkbox-container:hover input:checked ~ .checkmark {
-    background-image: url("../images/checkbox/checkbox-hover-checked.png");
+.input-checkbox-container:hover .checkmark {
+    outline-color: #b4b7b9;
 }
 .input-checkbox-container input:checked ~ .checkmark {
-    background-image: url("../images/checkbox/checkbox-idle-checked.png");
-}
-.input-checkbox-container .checkmark {
-    content: "";
-    position: absolute;
-    width: 16px;
-    height: 16px;
-    border: none !important;
-    background-image: url("../images/checkbox/checkbox-idle.png");
+    background-color: #fff;
 }
 .input-checkbox-container label {
     color: #c9c9c9;

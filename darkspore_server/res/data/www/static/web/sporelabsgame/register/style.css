@@ -64,6 +64,17 @@ form > .form-group-button {
     margin-right: 0px;
 }
 
+.avatar {
+    width: 64px;
+    height: 64px;
+    line-height: 64px;
+    font-size: 20px;
+    text-align: center;
+    color: #b4b7b9;
+    background-color: #1c2b35;
+    cursor: pointer;
+}
+
 .form-group #selected-avatar-div {
     margin-left: 27px;
 }

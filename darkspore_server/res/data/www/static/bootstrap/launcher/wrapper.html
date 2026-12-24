@@ -723,15 +723,15 @@
                 var innervar;
                 if (mServerHealth) {
                     innervar = '<div style="color:#FFFFFF;font-family:Arial;font-size:11px;" align="right">'+localizedstringmap['SERVER_GOOD'];
-                    innervar += '<img src="images/icon_light_green.png" style="position: relative;top: 3px; left: 2px;" /></div>';
+                    innervar += '<span style="display:inline-block;width:8px;height:8px;margin-left:6px;background-color:#6fd36f;"></span></div>';
                 }
                 else if (mServerMaintenance) {
                     innervar = '<div style="color:#FFFFFF;font-family:Arial;font-size:11px;" align="right">'+localizedstringmap['SERVER_UNAVAILABLE'];
-                    innervar += '<img src="images/icon_light_yellow.png" style="position: relative;top: 3px; left: 2px;"  /></div>';
+                    innervar += '<span style="display:inline-block;width:8px;height:8px;margin-left:6px;background-color:#e0c040;"></span></div>';
                     mError = true;
                 } else {
                     innervar = '<div style="color:#FFFFFF;font-family:Arial;font-size:11px;" align="right">'+localizedstringmap['SERVER_UNAVAILABLE'];
-                    innervar += '<img src="images/icon_light_red.png" style="position: relative;top: 3px; left: 2px;"  /></div>';
+                    innervar += '<span style="display:inline-block;width:8px;height:8px;margin-left:6px;background-color:#e05a4a;"></span></div>';
                     mError = true;
                 }
 
@@ -937,7 +937,7 @@
                 var container = document.getElementById("Server_condition");
                 var innervar;
                 innervar = '<div style="color:#FFFFFF;font-family:Arial;font-size:11px;" align="right">'+localizedstringmap['CONTACTING'];
-                innervar += '<img src="images/icon_light_yellow.png" style="position: relative;top: 3px; left: 2px;" /></div>';
+                innervar += '<span style="display:inline-block;width:8px;height:8px;margin-left:6px;background-color:#e0c040;"></span></div>';
                 container.innerHTML = innervar;
 
             }
@@ -969,7 +969,7 @@
         <style type="text/css">
 
             body{
-                background: url(images/background.png) no-repeat 0 0;
+                background-color: #0b1116;
                 height: 600;
                 width: 800px;
                 margin: 0;
