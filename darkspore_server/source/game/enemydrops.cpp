@@ -29,10 +29,10 @@ namespace Game {
 		return types;
 	}
 
-	void EnemyDrops::EnemyDied(const Object& enemy) {
-		if (const auto types = TypesFrom(enemy)) {
-			const auto delayMs = enemy.GetNoun()->GetNonPlayerClassData()->GetDropDelay() * 1000.f;
-			mPending.push_back({ enemy.GetId(), enemy.GetLastHit().attacker, types, mGame.GetTime() + static_cast<uint64_t>(delayMs) });
+	void EnemyDrops::EnemyDied(const ObjectPtr& enemy) {
+		if (const auto types = TypesFrom(*enemy)) {
+			const auto delayMs = enemy->GetNoun()->GetNonPlayerClassData()->GetDropDelay() * 1000.f;
+			mPending.push_back({ enemy, enemy->GetLastHit().attacker, types, mGame.GetTime() + static_cast<uint64_t>(delayMs) });
 		}
 	}
 
@@ -46,11 +46,8 @@ namespace Game {
 			due.push_back(drop);
 			return true;
 		});
-		const auto& objects = mGame.GetObjectManager();
 		for (const auto& drop : due) {
-			if (const auto enemy = objects.Get(drop.enemy)) {
-				mGame.DropLoot(enemy, objects.Get(drop.killer), drop.types);
-			}
+			mGame.DropLoot(drop.enemy, mGame.GetObjectManager().Get(drop.killer), drop.types);
 		}
 	}
 }

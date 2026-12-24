@@ -474,7 +474,7 @@ namespace Game {
 		} else {
 			mSquadOverdrive->EnemyDied(*object);
 			mOrbDrops->EnemyDied(*object);
-			mEnemyDrops->EnemyDied(*object);
+			mEnemyDrops->EnemyDied(object);
 			mExperience->EnemyDied(*object);
 		}
 		ReportObjectiveDeath(*object);
