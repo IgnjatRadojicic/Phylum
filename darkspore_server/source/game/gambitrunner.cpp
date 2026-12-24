@@ -121,6 +121,9 @@ namespace Game {
 		if (range <= 0) {
 			return true;
 		}
+		if (target.get() != &mObject && !ability.IsAbleToHit(mObject.shared_from_this(), target, target->GetPosition(), mObject.GetNPCRank())) {
+			return false;
+		}
 
 		// Edge to edge, as nGameObject.GetObjectDistance measures.
 		const float gap = glm::distance(mObject.GetPosition(), target->GetPosition()) - mObject.GetFootprintRadius() - target->GetFootprintRadius();

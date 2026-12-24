@@ -1021,9 +1021,15 @@ namespace Game {
 	}
 
 	bool Ability::IsAbleToHit(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const {
-		sol::protected_function method = mSelf["IsAbleToHit"];
-		if (method != sol::nil) {
-			return method.call<bool>(mSelf, object, target, targetPosition, rank);
+		// An ability may have its own answer, called as the client does (0x9dd800): blinks and cages need no sight.
+		if (sol::protected_function method = mSelf["IsAbleToHit"]; method != sol::nil && object) {
+			const auto result = method(object->GetId(), target ? target->GetId() : 0, targetPosition.x, targetPosition.y, targetPosition.z, rank);
+			if (!result.valid()) {
+				sol::error error = result;
+				mLua.Trace("ERROR sight ability=" + std::to_string(mId) + " " + error.what());
+				return true;
+			}
+			return result.get<bool>(0);
 		}
 		return mLua.GetGame().GetObjectManager().IsInLineOfSight(object, target, targetPosition);
 	}
