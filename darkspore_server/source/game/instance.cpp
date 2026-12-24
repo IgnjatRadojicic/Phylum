@@ -1202,6 +1202,9 @@ namespace Game {
 				SendServerEvent(static_cast<const ServerEventBase&>(serverEvent));
 			}
 		}
+		for (const auto& object : pending) {
+			SendFlight(object);
+		}
 	}
 
 	bool Instance::UseAbility(const ObjectPtr& object, const RakNet::CombatData& combatData) {
@@ -1616,6 +1619,24 @@ namespace Game {
 		return true;
 	}
 
+	// A create that says "thrown" must have its flight right behind it. The client ends a flight it has no data for
+	// at once, at 0,0,0 (0xa30d60): what an obelisk's script dropped between two ticks was never seen.
+	void Instance::SendFlight(const ObjectPtr& object) {
+		if (!object || object->IsMarkedForDeletion() || !object->FliesByItself() || !object->HasLocomotionData()) {
+			return;
+		}
+		constexpr uint16_t needed = Object::Created | Object::UpdateLocomotion;
+		const auto flags = object->GetFlags();
+		const auto& locomotion = object->GetLocomotionData();
+		if ((flags & needed) != needed || !locomotion->HasMarkedChanges()) {
+			return;
+		}
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendLocomotionDataUpdate(client, object, *locomotion);
+		}
+		object->SetFlags(flags & ~Object::UpdateLocomotion);
+	}
+
 	void Instance::StartPassive(const ObjectPtr& object) {
 		if (mLua && mScriptsReady && !object->IsInSquadReserve()) {
 			PassiveModifiers passives(*mLua);
@@ -1698,7 +1719,7 @@ namespace Game {
 					mServer->SendLocomotionMove(client, object, *locomotion);
 				} else {
 					// The client flies a projectile, or anything thrown, itself from its parameters.
-					const bool isFlying = object->IsProjectile() || object->GetMovementType() == MovementType::Lobbed;
+					const bool isFlying = object->FliesByItself();
 					if (!isFlying && (locomotion->GetGoalFlags() & 0x20)) {
 						mServer->SendObjectTeleport(client, object, object->GetPosition(),
 							OrientationFromDirection(locomotion->GetFacing()).value_or(object->GetOrientation()));

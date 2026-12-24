@@ -28,6 +28,7 @@ namespace Game {
 			object->SetPosition(to);
 		}
 		mGame.SendObjectCreate(object);
+		mGame.SendFlight(object);
 		return to;
 	}
 

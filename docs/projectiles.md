@@ -13,6 +13,8 @@ For each shot the client gets:
 3. `LocomotionDataUpdate`, with the projectile or lob parameters
 4. `ObjectDelete`, when the script finishes
 
+The locomotion update must follow the create at once, not at the next tick (`Instance::SendFlight`). The create says "thrown", and the client ends a throw it has no data for in its next picture, at 0,0,0. Items from obelisks were lost that way on fast machines, because their script runs between two ticks.
+
 Sending teleports instead pins the shot at the hero. Every new object starts with goal flag `0x20`, which means teleport, so projectiles skip that rule in `Instance::SendObjectUpdate`.
 
 ## What scripts expect

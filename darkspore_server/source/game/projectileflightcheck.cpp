@@ -6,6 +6,7 @@
 #include "lua.h"
 #include "object.h"
 #include "objectmanager.h"
+#include "rewarddrops.h"
 
 #include "sporenet/user.h"
 
@@ -255,6 +256,25 @@ namespace {
 		}
 	}
 
+	// The client draws several pictures between two ticks, and one that is thrown without a flight is lost in the first.
+	bool HasCreateWithoutFlight(const std::vector<std::string>& packets) {
+		const auto created = std::find(packets.begin(), packets.end(), "ObjectCreate");
+		return created != packets.end() && std::find(created, packets.end(), "LocomotionDataUpdate") == packets.end();
+	}
+
+	// As an obelisk's script drops it: between two ticks.
+	void CheckDropsFlyAtOnce(Game::Instance& game, uint32_t mobNoun, const std::vector<std::string>& packets,
+		const std::function<void()>& clearPackets, std::ostream& report) {
+		const auto source = game.GetObjectManager().Create(mobNoun);
+		source->SetPosition(glm::vec3(0, -4200, 0));
+		for (const auto& [name, type] : { std::pair("item", Game::DropType::Loot), std::pair("crystal", Game::DropType::Catalysts), std::pair("dna", Game::DropType::DNA) }) {
+			clearPackets();
+			game.GetRewardDrops().DropOne(*source, type);
+			const bool isCreated = std::find(packets.begin(), packets.end(), "ObjectCreate") != packets.end();
+			report << "FLIGHT dropped-" << name << "-flies-at-once " << (isCreated && !HasCreateWithoutFlight(packets) ? "good" : "wrong") << "\n";
+		}
+	}
+
 	// The client flies a shot itself, so this order is what makes it visible and moving.
 	void CheckPacketOrder(Game::Instance& game, Game::Lua& lua, const char* abilityName, float lane, uint32_t mobNoun,
 		const std::vector<std::string>& packets, const std::function<void()>& clearPackets, std::ostream& report) {
@@ -274,8 +294,10 @@ namespace {
 
 		const float startingHealth = target->GetHealth();
 		ability->Tick(caster, target, target->GetPosition(), 1);
+		bool isLate = false;
 		for (int ticks = 0; ticks < 300 && target->GetHealth() >= startingHealth; ++ticks) {
 			Wait(game, 20);
+			isLate |= HasCreateWithoutFlight(packets);
 		}
 		Wait(game, 600);
 
@@ -288,8 +310,8 @@ namespace {
 		const size_t deleted = find("ObjectDelete", motion);
 		const auto teleports = std::count(packets.begin(), packets.end(), "ObjectTeleport");
 
-		const bool good = deleted < packets.size() && teleports == 0;
-		report << "FLIGHT packets-" << abilityName << (good ? " good" : " wrong") << " teleports=" << teleports << " sent=";
+		const bool good = deleted < packets.size() && teleports == 0 && !isLate;
+		report << "FLIGHT packets-" << abilityName << (good ? " good" : " wrong") << " teleports=" << teleports << " late=" << isLate << " sent=";
 		for (const auto& packet : packets) {
 			report << packet << " ";
 		}
@@ -466,5 +488,6 @@ namespace Game {
 		const auto clearPackets = [packets] { packets->clear(); };
 		CheckPacketOrder(game, lua, "Fireball", -4000, mobNoun, *packets, clearPackets, report);
 		CheckPacketOrder(game, lua, "FireToss", -4100, mobNoun, *packets, clearPackets, report);
+		CheckDropsFlyAtOnce(game, mobNoun, *packets, clearPackets, report);
 	}
 }

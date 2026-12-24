@@ -509,6 +509,8 @@ namespace Game {
 			std::vector<ObjectPtr> GetCollidingObjectsWith(const CollisionVolume& collisionVolume, const std::vector<NounType>& types) const;
 			bool IsColliding() const;
 			bool IsProjectile() const;
+			// Shot or thrown: the client moves it by itself, from the flight the server told it.
+			bool FliesByItself() const;
 
 			// Effects
 			std::optional<uint8_t> AddEffect(uint32_t effect); // its place, see EffectList

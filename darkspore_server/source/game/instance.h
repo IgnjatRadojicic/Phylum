@@ -358,6 +358,7 @@ namespace Game {
 			void AddEffect();
 
 			bool SendObjectCreate(const ObjectPtr& object);
+			void SendFlight(const ObjectPtr& object);
 
 			// A creature a script asks for (nObjectManager.CreateCreature), shown to every client.
 			ObjectPtr SpawnCreature(uint32_t nounId, const glm::vec3& position, const glm::quat& orientation);

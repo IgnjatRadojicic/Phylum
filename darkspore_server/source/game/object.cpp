@@ -1498,6 +1498,10 @@ namespace Game {
 		return mNoun && mNoun->GetProjectileData();
 	}
 
+	bool Object::FliesByItself() const {
+		return IsProjectile() || mMovementType == MovementType::Lobbed;
+	}
+
 	bool Object::IsColliding() const {
 		if (!mNoun) {
 			return false;
