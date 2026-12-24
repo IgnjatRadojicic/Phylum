@@ -45,6 +45,10 @@ cuts the boxes out of its map instead, so its corners may differ a little.
 
 Creatures are no obstacles to each other here, and shots pass through all of these but breakables.
 
+A place inside an obstacle is moved out by the obstacle's nearest side. A tree can stand on the edge of the
+ground, though, and the ground nearest to a place beyond the edge is then inside it: the other sides are tried
+too (`Navigation::FreeGround`).
+
 ## Bodies that keep each other off
 
 **Not in the server yet: here creatures walk through each other.** In the original each creature is a NavPower

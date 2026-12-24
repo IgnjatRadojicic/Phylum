@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 // Game
 namespace Game {
@@ -42,6 +43,9 @@ namespace Game {
 
 			// The point itself, or the nearest one that keeps the radius away from the box it lies in.
 			glm::vec3 PushOut(const glm::vec3& point, float radius) const;
+
+			// Out of the box the point lies in by each of its sides, the shortest way first. Empty when it lies in none.
+			std::vector<glm::vec3> WaysOut(const glm::vec3& point, float radius) const;
 
 			// The four corners to walk around an obstacle by.
 			std::array<glm::vec3, 4> CornersAround(uint32_t id, float radius) const;

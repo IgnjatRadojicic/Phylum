@@ -111,6 +111,18 @@ TEST_CASE("a knockback stops at an obstacle, and nothing stands inside one") {
 	CHECK(glm::distance(navigation.ClosestReachable(west, { 21, 20, 0 }), glm::vec3(23.05f, 20, 0)) < 0.01f);
 }
 
+TEST_CASE("nobody is sent into a tree at the edge of the ground") {
+	auto navigation = Field();
+	// Half on the ground, half beyond its east edge at 40.
+	navigation.SetObstacle(8, { { 40, 20, 0 }, { -2, -2, 0 }, { 2, 2, 5 }, 0 });
+	const auto isFree = [](const glm::vec3& place) { return place.x < 37.01f || std::abs(place.y - 20) > 2.99f; };
+	for (const auto& behind : { glm::vec3(41.5f, 20, 0), glm::vec3(44, 20.5f, 0), glm::vec3(39, 19, 0) }) {
+		CHECK(isFree(navigation.Closest(behind)));
+		CHECK(isFree(navigation.ClosestReachable(west, behind)));
+		CHECK(isFree(navigation.Route(west, behind).back()));
+	}
+}
+
 TEST_CASE("a way does not end inside an obstacle, however far in") {
 	const auto navigation = Field();
 	CHECK(navigation.Slide(west, { 18.5f, 20, 0 }).x == doctest::Approx(17.f).epsilon(0.01));

@@ -35,7 +35,7 @@ namespace Game {
 			return point;
 		}
 		const auto& layer = radius ? mMesh->LayerFor(*radius) : mMesh->CommonLayer();
-		const auto spot = layer.Nearest(mObstacles.PushOut(point, layer.GetRadius()));
+		const auto spot = FreeGround(layer, point, layer.GetRadius());
 		return spot ? spot->position : point;
 	}
 
@@ -45,7 +45,7 @@ namespace Game {
 		}
 		const auto& layer = mMesh->LayerFor(walker.radius);
 		const auto start = layer.Nearest(walker.position);
-		return start ? layer.Nearest(mObstacles.PushOut(point, walker.radius), NavLayer::anywhere, start->island)->position : walker.position;
+		return start ? FreeGround(layer, point, walker.radius, start->island)->position : walker.position;
 	}
 
 	bool Navigation::IsReachable(const Walker& walker, const glm::vec3& point) const {
@@ -118,11 +118,30 @@ namespace Game {
 			return { to };
 		}
 		const auto& layer = mMesh->LayerFor(walker.radius);
-		const auto route = layer.FindPath(walker.position, mObstacles.PushOut(to, walker.radius));
-		if (route.empty()) {
+		const auto start = layer.Nearest(walker.position);
+		if (!start) {
 			return { walker.position };
 		}
+		const auto route = layer.FindPath(start->position, FreeGround(layer, to, walker.radius, start->island)->position);
 		return mObstacles.IsEmpty() ? route : Detour(layer, walker, route);
+	}
+
+	std::optional<NavLayer::Spot> Navigation::FreeGround(const NavLayer& layer, const glm::vec3& point, float radius, std::optional<uint32_t> island) const {
+		const auto nearest = layer.Nearest(mObstacles.PushOut(point, radius), NavLayer::anywhere, island);
+		if (!nearest) {
+			return nearest;
+		}
+		// Pushed off the edge of the ground, the nearest ground is in the obstacle again: a tree at the
+		// edge held whoever was sent behind it. Then by another of its sides.
+		std::optional<NavLayer::Spot> best;
+		for (const auto& way : mObstacles.WaysOut(nearest->position, radius)) {
+			const auto spot = layer.Nearest(way, NavLayer::anywhere, island);
+			const bool isFree = mObstacles.WaysOut(spot->position, radius).empty();
+			if (isFree && (!best || glm::distance(point, spot->position) < glm::distance(point, best->position))) {
+				best = spot;
+			}
+		}
+		return best ? best : nearest;
 	}
 
 	std::vector<glm::vec3> Navigation::Detour(const NavLayer& layer, const Walker& walker, const std::vector<glm::vec3>& route) const {

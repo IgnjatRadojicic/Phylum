@@ -87,24 +87,29 @@ namespace Game {
 	}
 
 	glm::vec3 Obstacles::PushOut(const glm::vec3& point, float radius) const {
+		const auto ways = WaysOut(point, radius);
+		return ways.empty() ? point : ways.front();
+	}
+
+	std::vector<glm::vec3> Obstacles::WaysOut(const glm::vec3& point, float radius) const {
 		for (const auto& [id, box] : mBoxes) {
-			auto local = ToBox(box, point);
+			const auto local = ToBox(box, point);
 			if (!IsLevelWith(box, point.z, point.z) || Outside(box, local) >= radius) {
 				continue;
 			}
 			const float grow = radius + gap;
-			const std::array<float, 4> ways {
-				local.x - (box.min.x - grow), box.max.x + grow - local.x, local.y - (box.min.y - grow), box.max.y + grow - local.y
+			std::array<glm::vec2, 4> sides {
+				glm::vec2 { box.min.x - grow, local.y }, { box.max.x + grow, local.y }, { local.x, box.min.y - grow }, { local.x, box.max.y + grow }
 			};
-			switch (std::ranges::min_element(ways) - ways.begin()) {
-				case 0: local.x -= ways[0]; break;
-				case 1: local.x += ways[1]; break;
-				case 2: local.y -= ways[2]; break;
-				default: local.y += ways[3]; break;
+			std::ranges::stable_sort(sides, {}, [&local](const glm::vec2& side) { return glm::distance(side, local); });
+
+			std::vector<glm::vec3> ways;
+			for (const auto& side : sides) {
+				ways.push_back(FromBox(box, side, point.z));
 			}
-			return FromBox(box, local, point.z);
+			return ways;
 		}
-		return point;
+		return {};
 	}
 
 	std::array<glm::vec3, 4> Obstacles::CornersAround(uint32_t id, float radius) const {
