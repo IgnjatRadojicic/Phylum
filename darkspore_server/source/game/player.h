@@ -113,6 +113,8 @@ namespace Game {
 			void ChangeOverdrive(const std::function<void(Overdrive&)>& change);
 
 			void Setup();
+			// Sends again who the player is, for those who were not there yet.
+			void Introduce();
 			void TellLocks();
 
 			void GetStatus(uint32_t& status, float& progress) const;

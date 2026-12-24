@@ -24,8 +24,8 @@ namespace Game {
 			void Leave(const PlayerPtr& player);
 			void Update();
 
-			// Whether the next planet is on offer.
-			bool CanFlyOn() const;
+			// Whether the next planet is on offer to this player. Not to one who has taken the rewards.
+			bool CanFlyOn(const Player& player) const;
 
 			// The player takes the rewards home. They get them once, however often the client asks.
 			void Collect(const PlayerPtr& player);

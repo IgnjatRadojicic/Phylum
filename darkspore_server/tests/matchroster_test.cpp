@@ -48,3 +48,17 @@ TEST_CASE("A guest does not become the host") {
 	CHECK_FALSE(roster.IsHost(50));
 	CHECK_FALSE(roster.IsEmpty());
 }
+
+TEST_CASE("Nobody new joins a match that has begun, but its players come back") {
+	MatchRoster roster;
+	roster.Join(70, "127.0.0.1");
+	roster.Join(50, "127.0.0.2");
+	roster.Join(60, "127.0.0.3");
+	roster.Leave(50);
+	CHECK(roster.GetPlaces() == 0b101);
+	roster.Close();
+	CHECK_FALSE(roster.Join(80, "127.0.0.4"));
+	CHECK(roster.Join(60, "127.0.0.9") == 2); // From a new address
+	CHECK(roster.Enter(60, "127.0.0.9") == 2);
+	CHECK(roster.GetPlace(60) == 2);
+}

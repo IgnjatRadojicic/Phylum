@@ -93,6 +93,7 @@ namespace RakNet {
 
 			GameState mGameState = GameState::Invalid;
 
+			uint32_t mSquadId = 0; // The one chosen for the next level
 			std::optional<PendingCast> mPendingCast;
 			PursuitReminder mPursuitReminder;
 			PingQueue mPings;

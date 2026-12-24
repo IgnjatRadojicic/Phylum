@@ -54,9 +54,9 @@ namespace Game {
 		}
 	}
 
-	bool MissionEnd::CanFlyOn() const {
+	bool MissionEnd::CanFlyOn(const Player& player) const {
 		const auto& result = mGame.GetChainData().GetResult();
-		return mIsOver && mPaidPlayers.empty() && result && result->mostPlanets != 0;
+		return mIsOver && !mPaidPlayers.contains(player.GetId()) && result && result->mostPlanets != 0;
 	}
 
 	void MissionEnd::Collect(const PlayerPtr& player) {

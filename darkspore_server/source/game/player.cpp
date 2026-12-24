@@ -215,8 +215,10 @@ namespace Game {
 		if (FeatureLocks::IsOverdriveLockedAfter(accountData.chainProgression)) {
 			mOverdrive.Lock();
 		}
-		TellLocks();
+		Introduce();
+	}
 
+	void Player::Introduce() {
 		mDataBits.set(PlayerDataBits::DataSetup);
 		mDataBits.set(PlayerDataBits::Team);
 		mDataBits.set(PlayerDataBits::PlayerOnlineId);
@@ -224,6 +226,7 @@ namespace Game {
 		mDataBits.set(PlayerDataBits::Level);
 		mDataBits.set(PlayerDataBits::DNA);
 		mDataBits.set(PlayerDataBits::Experience);
+		TellLocks();
 	}
 
 	void Player::GetStatus(uint32_t& status, float& progress) const {

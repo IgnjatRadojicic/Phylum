@@ -10,6 +10,7 @@
 
 #include "utils/functions.h"
 
+#include "game/config.h"
 #include "game/instance.h"
 #include "game/missionend.h"
 #include "game/actionevents.h"
@@ -33,6 +34,9 @@
 #include <tuple>
 #include <utility>
 #include <array>
+#include <bit>
+#include <map>
+#include <ranges>
 
 // TODO: Use broadcast to send packets instead of loops
 
@@ -496,8 +500,15 @@ namespace RakNet {
 
 	void Server::RemoveClient(Packet* packet) {
 		if (packet) {
+			const auto client = GetClient(packet);
 			mClients.erase(packet->systemAddress);
 			mStrangers.erase(packet->systemAddress);
+
+			// The others play on without them. Alone, the level stands still until its player is back or leaves.
+			if (client && client->GetPlayer() && !mClients.empty()) {
+				mGame.GetRoster().Leave(client->GetUser()->get_id());
+				mGame.OnPlayerLeft(client->GetUser()->get_id());
+			}
 		}
 	}
 
@@ -645,10 +656,16 @@ namespace RakNet {
 		gameStateData.state = static_cast<uint32_t>(GameState::Spaceship);
 		gameStateData.type = mGame.GetGameType();
 
-		// TODO: wait for party
 		SendHelloPlayer(client);
-		SendPartyMergeComplete(client);
-		// SendDebugPing(client);
+
+		// The client makes its record of another player from this. A hero that comes first crashes it (Darkspin).
+		for (const auto& [_, other] : mClients) {
+			if (other != client) {
+				SendPlayerJoined(client, other->mId);
+				SendPlayerJoined(other, client->mId);
+			}
+		}
+		ReachStep(client, Game::PartySteps::Step::Connected);
 	}
 
 	void Server::OnPlayerStatusUpdate(const ClientPtr& client) {
@@ -675,19 +692,15 @@ namespace RakNet {
 			case 0x04: {
 				// The campaign waits for the player to choose a squad; the tutorial has no such page.
 				if (mGame.IsTutorial()) {
-					PrepareGameStart(client, 0, client->GetUser()->get_account().defaultDeckPveId);
+					ChooseSquad(client, client->GetUser()->get_account().defaultDeckPveId);
 				}
 				break;
 			}
 
 			case 0x08: {
-				auto& gameStateData = client->GetGameStateData();
-				gameStateData.state = static_cast<uint32_t>(GameState::Dungeon);
-				gameStateData.type = mGame.GetGameType();
-
-				SendGameStart(client);
-				client->GetPings().Ask(PingQueue::Question::LevelLoaded);
-				SendDebugPing(client);
+				if (client->GetGameState() == GameState::PreDungeon) {
+					ReachStep(client, Game::PartySteps::Step::LevelLoaded);
+				}
 				break;
 			}
 
@@ -697,8 +710,7 @@ namespace RakNet {
 			}
 		}
 
-		SendLabsPlayerUpdate(client, player);
-		player->ResetUpdateBits();
+		mGame.SendLabsPlayerUpdate(player);
 	}
 
 	void Server::OnActionCommandMsgs(const ClientPtr& client) {
@@ -1119,13 +1131,10 @@ namespace RakNet {
 				uint32_t squadId;
 				Read<uint32_t>(mInStream, squadId);
 
-				if (mGame.GetChainData().GetResult()) {
-					if (!mGame.GetMissionEnd().CanFlyOn()) {
-						break;
-					}
-					mGame.FlyOn();
+				if (mGame.GetChainData().GetResult() && !mGame.GetMissionEnd().CanFlyOn(*client->GetPlayer())) {
+					break;
 				}
-				PrepareGameStart(client, unknown, squadId);
+				ChooseSquad(client, squadId);
 				break;
 			}
 
@@ -1312,49 +1321,111 @@ namespace RakNet {
 					break;
 				}
 
-				// Other stuff
-				cAIDirector director;
-				director.mBossId = 0;
-				director.mbBossSpawned = false;
-
-				SendDirectorState(client, director);
-
-				SendQuickGame(client);
-				// SendChainGame(client, 2);
-
-				mGame.OnPlayerStart(player);
-				mGame.SwapCharacter(player, player->IsHeroOpen(1) ? 1 : 0);
+				ReachStep(client, Game::PartySteps::Step::InLevel);
 				break;
 			}
 		}
 	}
 
-	void Server::PrepareGameStart(const ClientPtr& client, uint8_t unknown, uint32_t squadId) {
-		const auto& player = client->GetPlayer();
-		if (!player) {
-			std::cout << "Could not prepare the game: no player" << std::endl;
-			return;
-		}
-
+	void Server::ChooseSquad(const ClientPtr& client, uint32_t squadId) {
 		const auto& user = client->GetUser();
-		if (!user) {
-			std::cout << "Could not prepare the game: no user" << std::endl;
-			return;
-		}
-
-		const auto lock = user->Lock();
-		const auto& squad = user->GetSquadById(squadId);
-		if (!squad) {
+		if (!user || !user->GetSquadById(squadId)) {
 			std::cout << "Could not prepare the game: no squad " << squadId << std::endl;
 			return;
 		}
+		client->mSquadId = squadId;
+		ReachStep(client, Game::PartySteps::Step::SquadChosen);
+	}
 
-		auto& gameStateData = client->GetGameStateData();
-		gameStateData.state = static_cast<uint32_t>(GameState::PreDungeon);
+	void Server::ReachStep(const ClientPtr& client, Game::PartySteps::Step step) {
+		mPartySteps.Reach(step, client->GetId());
+		TakeSteps();
+	}
 
-		player->SetSquad(squad);
+	void Server::TakeSteps() {
+		using Step = Game::PartySteps::Step;
+		const auto places = mGame.GetRoster().GetPlaces();
+		const bool isComplete = !mGame.GetRoster().IsOpen() || std::popcount(places) >= static_cast<int>(Game::Config::GetU32(Game::CONFIG_TEST_PARTY_SIZE));
+		if (isComplete && mPartySteps.TakeComplete(Step::Connected, places)) {
+			MergeParty();
+		}
+		if (mPartySteps.TakeComplete(Step::SquadChosen, places)) {
+			PrepareLevel();
+		}
+		if (mPartySteps.TakeComplete(Step::LevelLoaded, places)) {
+			StartLevel();
+		}
+		if (mPartySteps.TakeComplete(Step::InLevel, places)) {
+			EnterLevel();
+		}
+	}
 
-		SendGamePrepareForStart(client);
+	void Server::MergeParty() {
+		mGame.GetRoster().Close();
+		if (mClients.size() > 1) {
+			// What was sent before the last of them came, that one has missed.
+			for (const auto& [_, player] : mGame.GetPlayers()) {
+				player->Introduce();
+				mGame.SendLabsPlayerUpdate(player);
+			}
+		}
+		for (const auto& [_, client] : mClients) {
+			SendPartyMergeComplete(client);
+		}
+	}
+
+	void Server::PrepareLevel() {
+		if (mGame.GetChainData().GetResult()) {
+			mGame.FlyOn();
+		}
+		for (const auto& [_, client] : mClients) {
+			const auto& user = client->GetUser();
+			const auto lock = user->Lock();
+			client->GetGameStateData().state = static_cast<uint32_t>(GameState::PreDungeon);
+			client->GetPlayer()->SetSquad(user->GetSquadById(client->mSquadId));
+		}
+		for (const auto& [_, client] : mClients) {
+			SendGamePrepareForStart(client);
+		}
+	}
+
+	void Server::StartLevel() {
+		for (const auto& [_, client] : mClients) {
+			auto& gameStateData = client->GetGameStateData();
+			gameStateData.state = static_cast<uint32_t>(GameState::Dungeon);
+			gameStateData.type = mGame.GetGameType();
+
+			SendGameStart(client);
+			client->GetPings().Ask(PingQueue::Question::LevelLoaded);
+			SendDebugPing(client);
+		}
+	}
+
+	void Server::EnterLevel() {
+		cAIDirector director;
+		director.mBossId = 0;
+		director.mbBossSpawned = false;
+		for (const auto& [_, client] : mClients) {
+			SendDirectorState(client, director);
+			SendQuickGame(client);
+		}
+
+		mGame.OnPartyStart();
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			mGame.SwapCharacter(player, player->IsHeroOpen(1) ? 1 : 0);
+		}
+	}
+
+	void Server::OnPlayerLeft(const Game::PlayerPtr& player) {
+		for (const auto& client : std::views::values(std::map(mClients))) {
+			if (client->GetPlayer() == player) {
+				Disconnect(client);
+			} else {
+				SendPlayerDeparted(client, player->GetId());
+			}
+		}
+		mPartySteps.Forget(player->GetId());
+		TakeSteps();
 	}
 
 	void Server::SendHelloPlayer(const ClientPtr& client) {
@@ -1410,20 +1481,20 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendPlayerJoined(const ClientPtr& client) {
+	void Server::SendPlayerJoined(const ClientPtr& client, uint8_t place) {
 		// Packet size: 0x01
 		BitStream outStream(8);
 		outStream.Write(PacketID::PlayerJoined);
-		outStream.Write<uint8_t>(client->mId);
+		outStream.Write<uint8_t>(place);
 
 		Send(outStream, client);
 	}
 
-	void Server::SendPlayerDeparted(const ClientPtr& client) {
+	void Server::SendPlayerDeparted(const ClientPtr& client, uint8_t place) {
 		// Packet size: 0x01
 		BitStream outStream(8);
 		outStream.Write(PacketID::PlayerDeparted);
-		outStream.Write<uint8_t>(client->mId);
+		outStream.Write<uint8_t>(place);
 
 		Send(outStream, client);
 	}

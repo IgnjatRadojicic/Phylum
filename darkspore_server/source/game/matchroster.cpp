@@ -11,7 +11,7 @@ namespace Game {
 		auto place = Find(userId);
 		if (!place) {
 			const auto free = std::ranges::find_if(mMembers, [](const auto& member) { return !member; });
-			if (free == mMembers.end()) {
+			if (!mIsOpen || free == mMembers.end()) {
 				return std::nullopt;
 			}
 			place = static_cast<uint8_t>(free - mMembers.begin());
@@ -60,6 +60,32 @@ namespace Game {
 			}
 		}
 		return users;
+	}
+
+	uint8_t MatchRoster::GetPlaces() const {
+		const std::scoped_lock lock(mMutex);
+		uint8_t places = 0;
+		for (uint8_t place = 0; place < mostPlayers; ++place) {
+			if (mMembers[place]) {
+				places |= 1 << place;
+			}
+		}
+		return places;
+	}
+
+	std::optional<uint8_t> MatchRoster::GetPlace(int64_t userId) const {
+		const std::scoped_lock lock(mMutex);
+		return Find(userId);
+	}
+
+	void MatchRoster::Close() {
+		const std::scoped_lock lock(mMutex);
+		mIsOpen = false;
+	}
+
+	bool MatchRoster::IsOpen() const {
+		const std::scoped_lock lock(mMutex);
+		return mIsOpen;
 	}
 
 	std::optional<uint8_t> MatchRoster::Find(int64_t userId) const {

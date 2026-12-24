@@ -29,6 +29,7 @@
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <bit>
 #include <iostream>
 #include <sstream>
 #include <array>
@@ -585,8 +586,8 @@ namespace Game {
 		SendAnimationState(victim, HitReaction(facing, direction, hit.amount / victim->GetMaxHealth()), true);
 	}
 
-	void Instance::OnPlayerStart(const PlayerPtr& player) {
-		std::cout << "Player Start" << std::endl;
+	void Instance::OnPartyStart() {
+		std::cout << "Party start, players: " << mPlayers.size() << std::endl;
 
 		// Done here rather than at start, because this blocks the thread that talks to the
 		// client and should not happen while the client is loading the level.
@@ -613,15 +614,18 @@ namespace Game {
 
 			StartObjectives();
 
-			SpawnTestEnemies(player);
+			for (const auto& [_, player] : mPlayers) {
+				SpawnTestEnemies(player);
+			}
 		}
 
 		// mLua->LoadFile("data/serverdata/lua/player_start.lua");
 
-		const auto& client = mServer->GetClient(player->GetId());
-		if (client) {
+		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectivesInitForLevel(client);
+		}
 
+		for (const auto& [_, player] : mPlayers) {
 			// Before they are created, which starts the passive of a hero in the world: a parked Sage grew
 			// saplings that followed it, and a parked Char's passive kept hitting the mob beside the spawn.
 			for (uint32_t i = 0; i < 3; ++i) {
@@ -629,44 +633,66 @@ namespace Game {
 					hero->SetInSquadReserve(i != player->GetCurrentDeckIndex());
 				}
 			}
-
 			PlaceAtStart(*player);
+		}
 
-			// Create all existing objects, oldest first. From a copy: creating one starts its passive, which
-			// may spawn more (a drone), and those are sent on their own.
-			const auto& active = mObjectManager->GetActiveObjects();
-			std::vector<ObjectPtr> existing(active.begin(), active.end());
-			std::ranges::sort(existing, {}, &Object::GetId);
-			for (const auto& object : existing) {
-				// Create object in client
-				SendObjectCreate(object);
-				if (mLua) {
-					const auto& at = object->GetPosition();
-					mLua->Trace(std::format("SPAWN object={} noun={} at={:.1f},{:.1f},{:.1f}", object->GetId(),
-						object->GetNoun() ? object->GetNoun()->GetName() : "-", at.x, at.y, at.z));
-					TraceFootprint(object);
-				}
-
-				// Apply effects
-
-			}
+		// Create all existing objects, oldest first. From a copy: creating one starts its passive, which
+		// may spawn more (a drone), and those are sent on their own.
+		const auto& active = mObjectManager->GetActiveObjects();
+		std::vector<ObjectPtr> existing(active.begin(), active.end());
+		std::ranges::sort(existing, {}, &Object::GetId);
+		for (const auto& object : existing) {
+			SendObjectCreate(object);
+			const auto& at = object->GetPosition();
+			mLua->Trace(std::format("SPAWN object={} noun={} at={:.1f},{:.1f},{:.1f}", object->GetId(),
+				object->GetNoun() ? object->GetNoun()->GetName() : "-", at.x, at.y, at.z));
+			TraceFootprint(object);
 		}
 
 		// Force send character objects so the client can find them when swapping.
+		for (const auto& [_, player] : mPlayers) {
+			for (uint32_t i = 0; i < 3; ++i) {
+				const auto& characterObject = player->GetCharacterObject(i);
+				if (!characterObject) {
+					continue;
+				}
+
+				// Only the deployed hero is in the world; the others wait hidden until a swap brings them
+				// in (Darkspin does the same). Shown, they stood at the spawn with name labels and could
+				// be clicked as a cast's target.
+				characterObject->SetInSquadReserve(i != player->GetCurrentDeckIndex());
+
+				characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
+
+				SendObjectUpdate(characterObject);
+			}
+		}
+	}
+
+	void Instance::OnPlayerLeft(int64_t id) {
+		const auto player = GetPlayer(id);
+		if (!player) {
+			return;
+		}
+		mLua->Trace(std::format("LEFT player={}", player->GetId()));
+
+		mSquadOverdrive->HeroGone(player);
 		for (uint32_t i = 0; i < 3; ++i) {
-			const auto& characterObject = player->GetCharacterObject(i);
-			if (!characterObject) {
+			const auto hero = player->GetCharacterObject(i);
+			if (!hero) {
 				continue;
 			}
+			CancelAction(player, hero);
+			EndSummons(*hero);
+			GetModifiers().EndAll(hero->GetId());
+			hero->MarkForDeletion();
+		}
+		player->LeaveWorld();
+		mPlayers.erase(id);
+		mServer->OnPlayerLeft(player);
 
-			// Only the deployed hero is in the world; the others wait hidden until a swap brings them
-			// in (Darkspin does the same). Shown, they stood at the spawn with name labels and could
-			// be clicked as a cast's target.
-			characterObject->SetInSquadReserve(i != player->GetCurrentDeckIndex());
-
-			characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
-
-			SendObjectUpdate(characterObject);
+		if (mGameStarted && !mPlayers.empty() && !IsAnyHeroAlive()) {
+			FailMission();
 		}
 	}
 
@@ -688,7 +714,7 @@ namespace Game {
 		auto names = mLevel.GetObjectives();
 		std::erase_if(names, [this](const std::string& name) { return !HasWhatItNeeds(name); });
 		names = Objectives::Choose(std::move(names), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
-		mObjectives.Start(mLua->GetObjectiveScripts().Get(names), mPlayers.size());
+		mObjectives.Start(mLua->GetObjectiveScripts().Get(names), std::bit_width(mRoster.GetPlaces()));
 		for (const auto& name : names) {
 			mLua->Trace("OBJECTIVE " + name);
 		}
@@ -1303,6 +1329,17 @@ namespace Game {
 		ReportDamage(hit);
 	}
 
+	void Instance::EndSummons(const Object& hero) {
+		for (const auto& summon : mObjectManager->GetObjectsOfOwner(hero.GetId())) {
+			const auto modifier = summon->GetSpawnModifier();
+			if (modifier && GetModifiers().IsRunning(modifier)) {
+				GetModifiers().MarkForDelete(modifier);
+			} else {
+				summon->MarkForDeletion();
+			}
+		}
+	}
+
 	void Instance::SwapCharacter(const PlayerPtr& player, uint32_t creatureIndex) {
 		if (!player) {
 			return;
@@ -1332,14 +1369,7 @@ namespace Game {
 			// Darkspin's stopFireTempestActive does: its Deactivate plays PlasmaTempestPetBeamOut, which
 			// deletes the pet. Deleting only the pet left the 300 s modifier on the hero, so the next
 			// cast stacked onto it and summoned nothing.
-			for (const auto& summon : mObjectManager->GetObjectsOfOwner(outgoing->GetId())) {
-				const auto modifier = summon->GetSpawnModifier();
-				if (modifier && GetModifiers().IsRunning(modifier)) {
-					GetModifiers().MarkForDelete(modifier);
-				} else {
-					summon->MarkForDeletion();
-				}
-			}
+			EndSummons(*outgoing);
 
 			// Everything on it ends now, its passive too, while the client still shows it: ended on the
 			// next update, the Deactivates' effect removals reached a hidden hero, and on its return

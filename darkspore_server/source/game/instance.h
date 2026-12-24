@@ -160,6 +160,7 @@ namespace Game {
 			const std::map<int64_t, PlayerPtr>& GetPlayers() const;
 			// Who may play here. GetPlayers has those who are in the level.
 			MatchRoster& GetRoster() { return mRoster; }
+			const MatchRoster& GetRoster() const { return mRoster; }
 
 			uint32_t GetId() const;
 			uint64_t GetTime() const;
@@ -248,7 +249,10 @@ namespace Game {
 			bool IsAnyHeroAlive() const;
 			void FailMission();
 
-			void OnPlayerStart(const PlayerPtr& player);
+			// Everybody has loaded the level: it is filled, and their heroes with it.
+			void OnPartyStart();
+			// Takes a player's heroes out of the level, and tells the others.
+			void OnPlayerLeft(int64_t id);
 
 			uint32_t AddTask(uint32_t delay, std::function<void(uint32_t)> task);
 			void CancelTask(uint32_t id);
@@ -389,6 +393,8 @@ namespace Game {
 			// Objectives
 			void StartObjectives();
 			void PlaceAtStart(const Player& player);
+			// What a hero has summoned goes with it.
+			void EndSummons(const Object& hero);
 			bool HasWhatItNeeds(const std::string& objective) const;
 			void ReportObjectiveDeath(const Object& victim);
 			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;

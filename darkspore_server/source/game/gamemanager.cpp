@@ -1,6 +1,7 @@
 
 // Include
 #include "gamemanager.h"
+#include "config.h"
 #include "raknet/server.h"
 
 #include <utility>
@@ -54,6 +55,18 @@ namespace Game {
 
 	InstancePtr GameManager::GetNewestGame() {
 		return sGames.empty() ? nullptr : sGames.rbegin()->second;
+	}
+
+	InstancePtr GameManager::GetWaitingGame() {
+		if (Config::GetU32(CONFIG_TEST_PARTY_SIZE) < 2) {
+			return nullptr;
+		}
+		for (const auto& [_, game] : sGames) {
+			if (game->GetRoster().IsOpen() && !game->GetRoster().IsEmpty()) {
+				return game;
+			}
+		}
+		return nullptr;
 	}
 
 	Matchmaking& GameManager::StartMatchmaking() {

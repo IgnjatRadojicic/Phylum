@@ -5,6 +5,10 @@
 // Include
 #include "predefined.h"
 #include "blaze/component.h"
+#include "blaze/functions.h"
+
+#include <functional>
+#include <vector>
 
 // Blaze
 namespace Blaze {
@@ -27,10 +31,10 @@ namespace Blaze {
 			static void NotifyMatchmakingAsyncStatus(Request& request, uint32_t id);
 			static void NotifyGameCreated(Request& request, uint32_t gameId);
 			static void NotifyGameRemoved(Request& request, uint32_t gameId, DestroyGameReason reason);
-			static void NotifyGameSetup(Request& request, ReplicatedGameData& gameData, std::vector<ReplicatedGamePlayer>& gamePlayers);
+			static void NotifyGameSetup(Request& request, ReplicatedGameData& gameData, std::vector<ReplicatedGamePlayer>& gamePlayers, DatalessSetup setup = DatalessSetup::CreateGame);
 			static void NotifyPlayerJoining(Request& request, const ReplicatedGamePlayer& gamePlayer);
 			static void NotifyPlayerJoinCompleted(Request& request, uint32_t gameId, uint32_t personaId);
-			static void NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason);
+			static void NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason, const std::vector<int64_t>& others = {});
 			static void NotifyPlatformHostInitialized(Request& request, uint64_t gameId);
 			static void NotifyGameStateChange(Request& request, uint64_t gameId, GameState gameState);
 			// From anywhere, not as part of an answer.
@@ -55,6 +59,13 @@ namespace Blaze {
 			static void RemovePlayer(Request& request);
 			// Takes a player out of a match, which ends with its last one.
 			static void LeaveGame(int64_t userId, uint32_t gameId);
+			// Brings the asking player into a match, and tells everybody in it.
+			static void Join(Request& request, const Game::InstancePtr& game);
+			static ReplicatedGamePlayer DescribePlayer(Request& request, const Game::Instance& game, const SporeNet::User& user);
+
+			// Who else is in that match. Nobody, if the asking player is not in it.
+			static std::vector<int64_t> GetOthers(const Request& request, uint32_t gameId);
+			static void NotifyUsers(const std::vector<int64_t>& users, uint16_t command, const std::function<void(TDF::Packet&)>& write);
 			static void StartMatchmaking(Request& request);
 			static void CancelMatchmaking(Request& request);
 			static void FinalizeGameCreation(Request& request);

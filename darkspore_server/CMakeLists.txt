@@ -216,7 +216,9 @@ add_executable(recap_tests
     tests/elites_test.cpp
     tests/spawnpoints_test.cpp
     tests/matchroster_test.cpp
+    tests/partysteps_test.cpp
     source/game/matchroster.cpp
+    source/game/partysteps.cpp
     source/game/scriptsource.cpp
     source/game/playerlevels.cpp
     source/game/itemstats.cpp

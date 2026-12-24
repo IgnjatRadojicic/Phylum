@@ -12,6 +12,7 @@
 #include "game/catalyst.h"
 #include "game/modifiermanager.h"
 #include "game/objectives.h"
+#include "game/partysteps.h"
 
 #include "blaze/types.h"
 
@@ -141,6 +142,9 @@ namespace RakNet {
 
 			Game::Instance& GetGame();
 
+			// Their heroes are gone already.
+			void OnPlayerLeft(const Game::PlayerPtr& player);
+
 			// Every client in the level answers once it has read all that was sent before.
 			void AskForReaders();
 			bool IsWaitingForReaders() const;
@@ -187,14 +191,22 @@ namespace RakNet {
 			void OnLootDropMessage(const ClientPtr& client);
 			void OnDebugPing(const ClientPtr& client);
 
-			void PrepareGameStart(const ClientPtr& client, uint8_t unknown, uint32_t squadId);
+			void ChooseSquad(const ClientPtr& client, uint32_t squadId);
+
+			// A player is ready to go on. The match does once everybody is (PartySteps).
+			void ReachStep(const ClientPtr& client, Game::PartySteps::Step step);
+			void TakeSteps();
+			void MergeParty();
+			void PrepareLevel();
+			void StartLevel();
+			void EnterLevel();
 
 			// Packet commands
 			void SendHelloPlayer(const ClientPtr& client);
 			void SendReconnectPlayer(const ClientPtr& client, GameState gameState);
 			void SendConnected(const ClientPtr& client);
-			void SendPlayerJoined(const ClientPtr& client);
-			void SendPlayerDeparted(const ClientPtr& client);
+			void SendPlayerJoined(const ClientPtr& client, uint8_t place);
+			void SendPlayerDeparted(const ClientPtr& client, uint8_t place);
 			void SendPlayerStatusUpdate(const ClientPtr& client, uint8_t playerState);
 			void SendGameState(const ClientPtr& client, const GameStateData& data);
 			void SendGameState();
@@ -276,6 +288,7 @@ namespace RakNet {
 			// Connected, but have not shown yet that they belong here. They are told nothing of the match.
 			std::map<SystemAddress, ClientPtr> mStrangers;
 			PacketObserver mPacketObserver;
+			Game::PartySteps mPartySteps;
 
 			// Thread
 			std::thread mThread;

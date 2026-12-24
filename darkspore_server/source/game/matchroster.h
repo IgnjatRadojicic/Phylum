@@ -19,8 +19,8 @@ namespace Game {
 		public:
 			static constexpr uint8_t mostPlayers = 4;
 
-			// The player's place, which stays the same until they leave. Nothing when the match is full. The address is
-			// the one they are signed in from. The first to join is the host.
+			// The player's place, which stays the same until they leave. Nothing when the match is full or closed. The
+			// address is the one they are signed in from. The first to join is the host.
 			std::optional<uint8_t> Join(int64_t userId, const std::string& address);
 			void Leave(int64_t userId);
 
@@ -33,6 +33,13 @@ namespace Game {
 			bool IsHost(int64_t userId) const;
 			bool IsEmpty() const;
 			std::vector<int64_t> GetUsers() const;
+			// The taken places, one bit each.
+			uint8_t GetPlaces() const;
+			std::optional<uint8_t> GetPlace(int64_t userId) const;
+
+			// The match goes on with those it has. Only they may still join, as after a lost connection.
+			void Close();
+			bool IsOpen() const;
 
 		private:
 			struct Member {
@@ -46,6 +53,7 @@ namespace Game {
 			mutable std::mutex mMutex;
 			std::array<std::optional<Member>, mostPlayers> mMembers;
 			std::optional<int64_t> mHost;
+			bool mIsOpen = true;
 	};
 }
 

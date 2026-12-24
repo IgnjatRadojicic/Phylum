@@ -13,6 +13,7 @@
 #include "sporenet/user.h"
 #include "utils/functions.h"
 
+#include <functional>
 #include <iostream>
 
 #ifdef GetObject
@@ -694,7 +695,7 @@ namespace Blaze {
 		request.notify(packet, Id, PacketID::NotifyGameRemoved);
 	}
 
-	void GameManagerComponent::NotifyGameSetup(Request& request, ReplicatedGameData& gameData, std::vector<ReplicatedGamePlayer>& gamePlayers) {
+	void GameManagerComponent::NotifyGameSetup(Request& request, ReplicatedGameData& gameData, std::vector<ReplicatedGamePlayer>& gamePlayers, DatalessSetup setup) {
 		const auto& user = request.get_user();
 		if (!user) {
 			return;
@@ -724,7 +725,7 @@ namespace Blaze {
 		packet.push_union("REAS", NetworkAddressMember::XboxClientAddress);
 		{
 			packet.push_struct("VALU");
-			packet.put_integer("DCTX", DatalessSetup::CreateGame);
+			packet.put_integer("DCTX", setup);
 			// packet.put_integer("ERR", 0);
 			packet.pop();
 		}
@@ -879,22 +880,52 @@ namespace Blaze {
 		request.notify(packet, Id, PacketID::NotifyPlayerJoining);
 	}
 
-	void GameManagerComponent::NotifyPlayerJoinCompleted(Request& request, uint32_t gameId, uint32_t personaId) {
-		TDF::Packet packet;
-		packet.put_integer("GID", gameId);
-		packet.put_integer("PID", personaId);
-
-		request.notify(packet, Id, PacketID::NotifyPlayerJoinCompleted);
+	std::vector<int64_t> GameManagerComponent::GetOthers(const Request& request, uint32_t gameId) {
+		const auto& user = request.get_user();
+		const auto game = Game::GameManager::GetGame(gameId);
+		if (!user || !game || !game->GetRoster().Has(user->get_id())) {
+			return {};
+		}
+		auto users = game->GetRoster().GetUsers();
+		std::erase(users, user->get_id());
+		return users;
 	}
 
-	void GameManagerComponent::NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason) {
-		TDF::Packet packet;
-		packet.put_integer("CNTX", 0);
-		packet.put_integer("GID", gameId);
-		packet.put_integer("PID", personaId);
-		packet.put_integer("REAS", reason);
+	void GameManagerComponent::NotifyUsers(const std::vector<int64_t>& users, uint16_t command, const std::function<void(TDF::Packet&)>& write) {
+		if (users.empty()) {
+			return;
+		}
+		const auto packet = std::make_shared<TDF::Packet>();
+		write(*packet);
+		for (const auto userId : users) {
+			OnlineClients::Instance().Notify(userId, packet, Id, command);
+		}
+	}
 
+	void GameManagerComponent::NotifyPlayerJoinCompleted(Request& request, uint32_t gameId, uint32_t personaId) {
+		const auto write = [&](TDF::Packet& packet) {
+			packet.put_integer("GID", gameId);
+			packet.put_integer("PID", personaId);
+		};
+
+		TDF::Packet packet;
+		write(packet);
+		request.notify(packet, Id, PacketID::NotifyPlayerJoinCompleted);
+		NotifyUsers(GetOthers(request, gameId), PacketID::NotifyPlayerJoinCompleted, write);
+	}
+
+	void GameManagerComponent::NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason, const std::vector<int64_t>& others) {
+		const auto write = [&](TDF::Packet& packet) {
+			packet.put_integer("CNTX", 0);
+			packet.put_integer("GID", gameId);
+			packet.put_integer("PID", personaId);
+			packet.put_integer("REAS", reason);
+		};
+
+		TDF::Packet packet;
+		write(packet);
 		request.notify(packet, Id, PacketID::NotifyPlayerRemoved);
+		NotifyUsers(others, PacketID::NotifyPlayerRemoved, write);
 	}
 
 	void GameManagerComponent::NotifyPlatformHostInitialized(Request& request, uint64_t gameId) {
@@ -945,12 +976,16 @@ namespace Blaze {
 	}
 
 	void GameManagerComponent::NotifyGamePlayerStateChange(Request& request, uint32_t gameId, uint32_t personaId, PlayerState playerState) {
-		TDF::Packet packet;
-		packet.put_integer("GID", gameId);
-		packet.put_integer("PID", personaId);
-		packet.put_integer("STAT", playerState);
+		const auto write = [&](TDF::Packet& packet) {
+			packet.put_integer("GID", gameId);
+			packet.put_integer("PID", personaId);
+			packet.put_integer("STAT", playerState);
+		};
 
+		TDF::Packet packet;
+		write(packet);
 		request.notify(packet, Id, PacketID::NotifyGamePlayerStateChange);
+		NotifyUsers(GetOthers(request, gameId), PacketID::NotifyGamePlayerStateChange, write);
 	}
 
 	void GameManagerComponent::NotifyCreateDynamicDedicatedServerGame(Request& request, GameManager::CreateGameRequest& gameData) {
@@ -1015,14 +1050,14 @@ namespace Blaze {
 	}
 
 	void GameManagerComponent::JoinGame(Request& request) {
+		Join(request, Game::GameManager::GetGame(request["GID"].GetUint()));
+	}
+
+	void GameManagerComponent::Join(Request& request, const Game::InstancePtr& game) {
 		const auto& user = request.get_user();
 		if (!user) {
 			return;
 		}
-
-		uint32_t gameId = request["GID"].GetUint();
-
-		const auto& game = Game::GameManager::GetGame(gameId);
 		if (!game) {
 			// Without an answer the client waits, and then tells the player that the network connection was lost.
 			request.reply(ErrorCode::GAMEMANAGER_ERR_INVALID_GAME_ID);
@@ -1033,39 +1068,57 @@ namespace Blaze {
 			LeaveGame(user->get_id(), previous->GetId());
 		}
 
-		const auto place = game->GetRoster().Join(user->get_id(), request.get_client().get_address());
-		if (!place) {
+		auto& roster = game->GetRoster();
+		const bool isNew = !roster.Has(user->get_id());
+		if (!roster.Join(user->get_id(), request.get_client().get_address())) {
 			request.reply(ErrorCode::GAMEMANAGER_ERR_GAME_FULL);
 			return;
 		}
 
 		user->set_game(game);
 
-		const auto& gameInfo = game->GetInfo();
-		const auto& client = request.get_client();
-
-		ReplicatedGamePlayer player;
-		player.gameId = gameId;
-		player.localization = client.data().lang;
-		player.name = user->get_name();
-		player.id = user->get_id();
-		player.hostNetwork = gameInfo.hostNetwork;
-		player.slot = *place;
-		player.slotType = Slot::Public;
-		player.state = PlayerState::Connected;
-		player.tIndex = 0xFFFF;
-		player.time = utils::get_unix_time();
-		player.uid = client.get_id();
-
 		TDF::Packet packet;
-		WriteJoinGame(packet, gameId);
+		WriteJoinGame(packet, game->GetId());
 
 		request.reply(packet);
 
 		// Notifications
-		// PlaygroupsComponent::NotifyJoinPlaygroup(request);
+		// The whole list, once. Told of the same players again one by one, a guest's client tears its game down (Darkspin).
+		std::vector<ReplicatedGamePlayer> players;
+		for (const auto userId : roster.GetUsers()) {
+			if (const auto member = SporeNet::Get().GetUserManager().GetUserById(userId)) {
+				players.push_back(DescribePlayer(request, *game, *member));
+			}
+		}
+		NotifyGameSetup(request, game->GetInfo(), players, DatalessSetup::JoinGame);
 
-		NotifyPlayerJoining(request, player);
+		if (isNew) {
+			const auto player = DescribePlayer(request, *game, *user);
+			NotifyUsers(GetOthers(request, game->GetId()), PacketID::NotifyPlayerJoining, [&](TDF::Packet& joining) {
+				joining.put_integer("GID", player.gameId);
+				joining.push_struct("PDAT");
+				player.Write(joining);
+				joining.pop();
+			});
+		}
+	}
+
+	ReplicatedGamePlayer GameManagerComponent::DescribePlayer(Request& request, const Game::Instance& game, const SporeNet::User& user) {
+		ReplicatedGamePlayer player;
+		player.gameId = game.GetId();
+		player.localization = request.get_client().data().lang;
+		player.name = user.get_name();
+		player.id = user.get_id();
+		// No address: the games talk to the server only, never to each other.
+		player.hostNetwork = {};
+		player.hostNetwork.inip.port = game.GetInfo().hostNetwork.exip.port;
+		player.slot = game.GetRoster().GetPlace(user.get_id()).value_or(0);
+		player.slotType = Slot::Public;
+		player.state = PlayerState::Connecting;
+		player.tIndex = 0xFFFF;
+		player.time = utils::get_unix_time();
+		player.uid = static_cast<uint32_t>(user.get_id());
+		return player;
 	}
 
 	void GameManagerComponent::RemovePlayer(Request& request) {
@@ -1080,13 +1133,14 @@ namespace Blaze {
 			request.reply(ErrorCode::GAMEMANAGER_ERR_PERMISSION_DENIED);
 			return;
 		}
+		const auto others = game && game->GetRoster().Has(personaId) ? GetOthers(request, gameId) : std::vector<int64_t>();
 		LeaveGame(personaId, gameId);
 
 		//
 		request.reply();
 
 		// Notifications
-		NotifyPlayerRemoved(request, gameId, personaId, reason);
+		NotifyPlayerRemoved(request, gameId, personaId, reason, others);
 	}
 
 	void GameManagerComponent::LeaveGame(int64_t userId, uint32_t gameId) {
@@ -1105,7 +1159,7 @@ namespace Blaze {
 			Game::GameManager::RemoveGame(gameId);
 		} else {
 			// The others play on, so this waits for the level's own thread.
-			game->AddServerTask([game, userId] { game->RemovePlayer(userId); });
+			game->AddServerTask([game, userId] { game->OnPlayerLeft(userId); });
 		}
 	}
 
@@ -1145,7 +1199,9 @@ namespace Blaze {
 		}
 
 		uint32_t gameId = game->GetId();
-		Game::GameManager::StartGame(gameId);
+		if (game->GetRoster().IsHost(user->get_id())) {
+			Game::GameManager::StartGame(gameId);
+		}
 
 		TDF::Packet packet;
 		WriteJoinGame(packet, gameId);
@@ -1192,6 +1248,11 @@ namespace Blaze {
 		// port, and the client would join it again instead of the new one.
 		if (const auto previous = user->get_game()) {
 			LeaveGame(user->get_id(), previous->GetId());
+		}
+
+		if (const auto waiting = Game::GameManager::GetWaitingGame()) {
+			Join(request, waiting);
+			return;
 		}
 
 		const auto& game = Game::GameManager::CreateGame();
