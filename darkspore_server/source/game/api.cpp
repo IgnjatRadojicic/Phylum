@@ -546,6 +546,9 @@ namespace Game {
 		// Png
 		router->add("/template_png/([a-zA-Z0-9_.]+)", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {
 			responseWithFileInStorage(session, response, Config::Get(CONFIG_WWW_STATIC_PATH));
+			if (response.result() == boost::beast::http::status::not_found) {
+				std::cout << "API: no hero picture '" << session.get_request().uri.resource() << "' (scripts/hero_pictures.py). A new player's game waits for it at the login." << std::endl;
+			}
 		});
 
 		router->add("/creature_png/([a-zA-Z0-9_.]+)", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {

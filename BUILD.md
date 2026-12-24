@@ -65,7 +65,7 @@ Needs no Visual Studio install. From PowerShell, in `scripts/windows`:
    ```powershell
    .\build.ps1 -GameBin "C:\Program Files (x86)\Steam\steamapps\common\Darkspore\DarksporeBin"
    ```
-4. Once the first launch has extracted the game's server data, and again whenever it is rebuilt, mend that data. The extraction leaves out what creatures do in a fight, the levels' walking maps, their walls and more. Do it after an update too. This needs Python 3:
+4. Once the first launch has extracted the game's server data, and again whenever it is rebuilt, mend that data. The extraction leaves out what creatures do in a fight, the levels' walking maps, their walls, the heroes' pictures and more. Do it after an update too. This needs Python 3:
    ```powershell
    python ..\game_data.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```

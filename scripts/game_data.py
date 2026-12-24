@@ -17,6 +17,7 @@ STEPS = {
     "wall_shapes.py": "the walls and ground that shots stop at",
     "challenge_values.py": "what each enemy costs in a horde, and its rank",
     "elite_nouns.py": "enemies that were cut off",
+    "hero_pictures.py": "the heroes' pictures, which a new player's game waits for at the login",
 }
 
 

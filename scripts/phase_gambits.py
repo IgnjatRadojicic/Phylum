@@ -16,6 +16,7 @@ Run again after the installer has rebuilt serverdata:
   python scripts/phase_gambits.py --game "<Darkspore folder>" [--package P] [--phases DIR]
 """
 import argparse
+import mmap
 import os
 import struct
 import sys
@@ -80,8 +81,8 @@ def payloads_of(package, wanted):
 
 def assets_of(package, wanted):
     """Yields (group, instance, payload) for every asset of the wanted type in a DBPF 3 package."""
-    with open(package, "rb") as handle:
-        data = handle.read()
+    with open(package, "rb") as handle:  # Mapped, as the largest package has 1.5 GB
+        data = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
     if data[:4] != b"DBPF":
         raise ValueError("not a DBPF package")
     count = struct.unpack_from("<I", data, 0x24)[0]

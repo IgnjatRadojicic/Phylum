@@ -68,7 +68,7 @@ The first milestone is the campaign played alone from start to finish. Multiplay
    ```powershell
    python ..\game_data.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```
-   The extraction loses part of the game's data. Without this step pets and turrets do nothing, some enemies stand still, and shots fly through walls and the ground.
+   The extraction loses part of the game's data. Without this step a new player's game never gets past the login, pets and turrets do nothing, some enemies stand still, and shots fly through walls and the ground.
 7. Start the launcher again and register a local account. Use a throwaway name, email and password, because the game's protocols are not secure.
 
 ### Two things to set up
@@ -91,6 +91,7 @@ Your accounts are in `Server\storage` and stay as they are.
 | The launcher fails with error 267 | Start it from inside `DarksporeBin` (step 4) |
 | **Singleplayer** stays grey, or the game finds no server | Wait for the first extraction to end, then compare the two ports above |
 | Enemies or pets stand still, or shots go through walls | Run `game_data.py` (step 6). The server's window names the missing file, such as "no walls for" |
+| A new player's game never gets past the login, and the server's window says "no hero picture" | Run `game_data.py` (step 6), then start the game again |
 | A new hero has only one or two abilities | That is the original's start. They open during 1-1 to 2-1 |
 | A hero is white for a moment | The game paints it again after an edit. In the editor's building view heroes are always unpainted |
 

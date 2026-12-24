@@ -17,6 +17,5 @@ if [ -n "$(ls -A modules)" ]; then
 fi
 
 # Check for existing directories
-[ -d res/template_png ] && cp -r res/template_png build/storage/
 [ -d res/static ] && cp -r res/static build/storage/www/
 
