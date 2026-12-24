@@ -147,6 +147,10 @@ namespace Game {
 		return mHasCollision;
 	}
 
+	bool Marker::IsVisible() const {
+		return mVisible;
+	}
+
 	const glm::vec3& Marker::GetPosition() const {
 		return mPosition;
 	}

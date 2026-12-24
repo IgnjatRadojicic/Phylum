@@ -1553,16 +1553,30 @@ namespace Game {
 			value = mAttributeStack.Resolve(idx);
 		}
 
+		const auto before = mAttributes->GetValue(idx);
 		mAttributes->SetValue(idx, value);
 		SetFlags(GetFlags() | Flags::UpdateAttributes);
-		KeepWithinMaximum(static_cast<AttributeType>(idx));
+		FollowMaximum(static_cast<AttributeType>(idx), before);
+		if (idx == static_cast<uint8_t>(AttributeType::BodyScale)) {
+			// The client only shows the size it is sent; the original set it here too (0x9e3300).
+			SetScale(mMarkerScale + GetAttributeValue(idx));
+		}
 
 		if (!mStatShareBases.empty()) {
 			RefreshStatShares(static_cast<AttributeType>(idx));
 		}
 	}
 
-	void Object::KeepWithinMaximum(AttributeType changed) {
+	void Object::FollowMaximum(AttributeType changed, float before) {
+		// A hero stays as healthy as it was, by its share of the maximum (0x9e33a0, 0x9c2d80).
+		if (IsPlayerControlled() && before > 0) {
+			if (changed == AttributeType::MaxHealth) {
+				SetHealth(GetHealth() / before * GetMaxHealth());
+			} else if (changed == AttributeType::MaxMana) {
+				SetMana(GetMana() / before * GetMaxMana());
+			}
+			return;
+		}
 		if (changed == AttributeType::MaxHealth && GetHealth() > GetMaxHealth()) {
 			SetHealth(GetMaxHealth());
 		} else if (changed == AttributeType::MaxMana && GetMana() > GetMaxMana()) {
@@ -1839,6 +1853,11 @@ namespace Game {
 
 	float Object::GetScale() const {
 		return mScale;
+	}
+
+	void Object::SetMarkerScale(float scale) {
+		mMarkerScale = scale;
+		SetScale(mMarkerScale + GetAttributeValue(AttributeType::BodyScale));
 	}
 
 	void Object::SetScale(float scale) {

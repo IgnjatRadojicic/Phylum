@@ -78,8 +78,10 @@ namespace Game {
 			object->SetOrientation(marker->GetRotation());
 			object->SetMarkerId(marker->GetId());
 
-			object->SetScale(marker->GetScale());
+			object->SetMarkerScale(marker->GetScale());
 			object->SetHasCollision(marker->HasCollision());
+			// The designers' barriers block the way without being seen.
+			object->SetVisible(marker->IsVisible());
 
 			const auto& markerInteractableData = marker->GetInteractableData();
 			if (markerInteractableData) {

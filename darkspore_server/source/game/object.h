@@ -588,6 +588,8 @@ namespace Game {
 			void SetMarkerId(uint32_t markerId);
 
 			float GetScale() const;
+			// Its own size, which BodyScale adds to.
+			void SetMarkerScale(float scale);
 			void SetScale(float scale);
 
 			uint8_t GetTeam() const;
@@ -714,8 +716,8 @@ namespace Game {
 			void SetFlags(uint16_t flags);
 
 			void RefreshStatShares(AttributeType primary);
-			// Health and power never stay above a maximum that fell.
-			void KeepWithinMaximum(AttributeType changed);
+			// Health and power follow a maximum that changed: a hero keeps its share, others are only cut off.
+			void FollowMaximum(AttributeType changed, float before);
 
 		protected:
 			ObjectManager& mManager;

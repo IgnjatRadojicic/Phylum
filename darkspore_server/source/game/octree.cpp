@@ -12,7 +12,8 @@
 // Game
 namespace Game {
 	// OctTree
-	OctTree::OctTree() : mRegion(glm::vec3(-2500), glm::vec3(2500)) {}
+	// Wide enough for every level: 1-4 reaches y 7151. A power of two halves cleanly down to the smallest node.
+	OctTree::OctTree() : mRegion(glm::vec3(-8192), glm::vec3(8192)) {}
 	OctTree::OctTree(const BoundingBox& region, OctTree* parent, std::vector<ObjectPtr> objects) :
 		mRegion(region), mObjects(std::move(objects)), mParentNode(parent), mBuilt(true), mReady(true) {}
 
@@ -232,8 +233,9 @@ namespace Game {
 			if (mParentNode) {
 				return mParentNode->Insert(object);
 			} else {
-				std::cout << std::format("Object outside of root region. (x: {}, y: {}, z: {})", mRegion.center.x, mRegion.center.y, mRegion.center.z) << std::endl;
-				return false;
+				// Kept here, where every search looks: dropped, it could not be hit, counted or noticed.
+				mObjects.push_back(object);
+				return true;
 			}
 		}
 

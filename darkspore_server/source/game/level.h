@@ -64,6 +64,7 @@ namespace Game {
 			float GetScale() const;
 
 			bool HasCollision() const;
+			bool IsVisible() const;
 
 		private:
 			std::optional<TeleporterData> mTeleporterData;
