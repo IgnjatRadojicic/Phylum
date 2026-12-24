@@ -105,11 +105,11 @@ namespace Game {
 	}
 
 	float GambitRunner::ReachDistance(const GambitCast& cast) const {
-		// Centre to centre, a little inside the range, so the agent is in reach where it stops.
-		constexpr float margin = 0.1f;
+		// Centre to centre, inside the range by as much as the client's follow goes (0xfcf3f0).
+		constexpr float partOfRange = 0.9f;
 		const float range = Range(cast);
 		const float radii = mObject.GetFootprintRadius() + (cast.target ? cast.target->GetFootprintRadius() : 0.f);
-		return std::max(range - margin, 0.f) + radii;
+		return range * partOfRange + radii;
 	}
 
 	bool GambitRunner::CanReach(const Ability& ability, const ObjectPtr& target) const {

@@ -1,3 +1,4 @@
+
 // Include
 #include "approachside.h"
 
@@ -5,16 +6,34 @@
 
 // Game
 namespace Game {
-	float ApproachSide(uint32_t agent, uint32_t attempt, float stopDistance) {
-		constexpr float spread = 1.f;
-		constexpr float fullTurnWithin = 4.f; // As close as those that bite stop
-		constexpr uint32_t attempts = 8; // Its own, straight, and three to either side
+	namespace {
+		constexpr float besideWithin = 4.f; // As close as those that bite stop
 
-		const auto turn = attempt % attempts;
-		if (turn == 0) {
-			return (static_cast<float>(agent % 4) - 1.5f) * spread * fullTurnWithin / std::max(stopDistance, fullTurnWithin);
+		float ChooseSide(uint32_t agent, uint32_t attempt) {
+			constexpr float spread = 1.f;
+			constexpr uint32_t attempts = 8; // Its own, straight, and three to either side
+
+			const auto turn = attempt % attempts;
+			if (turn == 0) {
+				return (static_cast<float>(agent % 4) - 1.5f) * spread;
+			}
+			const auto step = static_cast<float>(turn / 2) * spread;
+			return turn % 2 == 0 ? step : -step;
 		}
-		const auto step = static_cast<float>(turn / 2) * spread;
-		return turn % 2 == 0 ? step : -step;
+	}
+
+	Approach ChooseApproach(uint32_t agent, uint32_t attempt, float stopDistance, float distanceNow) {
+		constexpr float nearer = 0.6f;
+
+		if (stopDistance <= besideWithin) {
+			return { ChooseSide(agent, attempt), stopDistance };
+		}
+		if (distanceNow > stopDistance) {
+			return { 0.f, stopDistance };
+		}
+		if (const float distance = distanceNow * nearer; distance > besideWithin) {
+			return { 0.f, distance };
+		}
+		return { ChooseSide(agent, attempt), besideWithin };
 	}
 }

@@ -1,3 +1,4 @@
+
 #ifndef _GAME_APPROACHSIDE_HEADER
 #define _GAME_APPROACHSIDE_HEADER
 
@@ -6,12 +7,19 @@
 
 // Game
 namespace Game {
-	// Which side of its target an agent walks up to, as an angle in radians from where it comes from.
-	// Each agent first takes its own, turned by its id, or two coming from one way stood inside each
-	// other. The further off it stops, the smaller that turn: a shooter that stops 13 off walked into a
-	// corner of the room to shoot from its side. Where that one cannot be reached (a wall, a machine), the next tries go straight at the
-	// target and then around it. After the last it starts over.
-	float ApproachSide(uint32_t agent, uint32_t attempt, float stopDistance);
+	// Where an agent walks to attack: the angle in radians from where it comes from, and how far from its target.
+	struct Approach {
+		float angle = 0;
+		float distance = 0;
+	};
+
+	// One that bites goes to a side of its own, turned by its id, or two coming from one way stood inside each
+	// other. Where that one cannot be reached (a wall, a machine), the next tries go straight at the target and
+	// then around it. After the last it starts over.
+	// One that shoots goes straight at its target until it is in reach, as the client's follow does (0xa149c0). If
+	// it is in reach and something is in the way, it goes nearer. Never further off: sent to the edge of its range
+	// from there, the tutorial's Quadra walked away from a hero that came at it.
+	Approach ChooseApproach(uint32_t agent, uint32_t attempt, float stopDistance, float distanceNow);
 }
 
 #endif

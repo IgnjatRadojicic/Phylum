@@ -29,6 +29,7 @@
 #include "utils/log.h"
 
 #include <algorithm>
+#include <utility>
 #include <optional>
 
 // difficulty tuning
@@ -460,10 +461,14 @@ namespace Game {
 			Pursue(*cast, runner.ReachDistance(*cast));
 			return;
 		}
-		mPursuedId = 0;
-		// Still on its way there.
+		const bool wasPursuing = std::exchange(mPursuedId, 0) != 0;
 		if (const auto& locomotion = mObject.GetLocomotionData(); locomotion && locomotion->GetWalkDistanceLeft() > 0) {
-			return;
+			if (!cast || !wasPursuing) {
+				return;
+			}
+			// In reach before it got where it was going: its target came to meet it. It attacks now, as the client's
+			// follow ends in reach. Walking on, it was hit for seconds before it answered.
+			locomotion->Stop();
 		}
 
 		// Paid as a player's cast is (cooldown and mana; a manual ability pays in its script), or the
@@ -709,8 +714,8 @@ namespace Game {
 		// A walk to a point beside the target, not a follow: the client walks a follow straight at the
 		// target, and the turn before the bite (sent at the server's spot) then walked the pet back to
 		// the side spot and broke the bite.
-		const float angle = ApproachSide(mObject.GetId(), mPursuitAttempt, distance);
-		const glm::vec3 side = glm::angleAxis(angle, glm::vec3(0.f, 0.f, 1.f)) * glm::normalize(away);
+		const auto approach = ChooseApproach(mObject.GetId(), mPursuitAttempt, distance, glm::length(away));
+		const glm::vec3 side = glm::angleAxis(approach.angle, glm::vec3(0.f, 0.f, 1.f)) * glm::normalize(away);
 
 		// The idle's exit stops the agent, so it goes before the walk, not after. That stop is not
 		// sent: the client still walked the follow, and a stop at the server's guess of where it was
@@ -719,7 +724,7 @@ namespace Game {
 			const MoveHold hold(mObject.GetGame(), mObject.GetId());
 			mBehavior.Exit();
 		}
-		locomotion->SetGoalPosition(target + side * distance);
+		locomotion->SetGoalPosition(target + side * approach.distance);
 		mPursuedId = cast.target->GetId();
 		mPursuedAt = target;
 		mObject.GetGame().MoveObject(mObject.shared_from_this(), *locomotion);

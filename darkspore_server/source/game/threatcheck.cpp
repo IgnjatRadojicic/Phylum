@@ -93,6 +93,7 @@ namespace {
 				CheckRepaired("minion-repaired-twice", 8000, "ZelemBasicRepair.Noun", 2, true);
 				CheckRepaired("special-repaired-twice", 9000, mobNoun, 2, false);
 				CheckRepaired("special-repaired-past-six", 10000, mobNoun, 7, true);
+				CheckShooterMeetsHero(11000);
 				CheckTutorialIsFound();
 			}
 
@@ -239,6 +240,36 @@ namespace {
 				mGame.GetModifiers().EndAll(mob->GetId());
 				Wait(oneThought);
 				expectCast("goes-on-after-the-stun", true);
+			}
+
+			// A hero that runs at a Quadra still on its way is shot as soon as it is in range. It walked on, away from
+			// the hero, and was hit for seconds before it fired.
+			void CheckShooterMeetsHero(float x) {
+				const auto hero = Spawn(heroTeam, x);
+				const auto mob = Spawn(mobTeam, x + 24, "TutorialSpecialOne.Noun");
+				const auto burst = utils::hash_id("BurstShot");
+				const auto fires = [&] { return !mGame.GetLua().GetRunningCasts().Of(mob->GetId()).empty(); };
+				const auto getGap = [&] {
+					return glm::distance(hero->GetPosition(), mob->GetPosition()) - hero->GetFootprintRadius() - mob->GetFootprintRadius();
+				};
+				Hit(mob, hero, 10);
+				for (int i = 0; i < 200 && mob->GetLocomotionData()->GetWalkDistanceLeft() <= 0; ++i) {
+					Wait(20);
+				}
+				const bool isWalking = mob->GetLocomotionData()->GetWalkDistanceLeft() > 0;
+
+				const float range = mGame.GetLua().GetAbility(burst)->GetRange(mob->GetNPCRank());
+				int inRangeMs = 0;
+				bool walksAway = false;
+				for (int i = 0; i < 200 && !fires(); ++i) {
+					const auto before = getGap();
+					Wait(20);
+					walksAway = walksAway || getGap() > before + 0.01f;
+					inRangeMs += getGap() <= range ? 20 : 0;
+					hero->SetPosition(hero->GetPosition() + glm::vec3(0.12f, 0, 0));
+				}
+				mReport << "THREAT shooter-fires-once-in-range" << (isWalking && fires() && !walksAway && inRangeMs <= oneThought ? " good" : " wrong")
+					<< " walking=" << isWalking << " fires=" << fires() << " walks_away=" << walksAway << " in_range_ms=" << inRangeMs << std::endl;
 			}
 
 			// What a repair robot leaves on a fallen one brings it back to life: a minion with the second
