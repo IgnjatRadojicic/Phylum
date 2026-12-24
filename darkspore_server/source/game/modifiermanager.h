@@ -3,6 +3,8 @@
 #define _GAME_MODIFIERMANAGER_HEADER
 
 // Include
+#include "controlfatigue.h"
+
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -42,6 +44,7 @@ namespace Game {
 		int32_t priority = 0;
 		bool requiresAgent = false; // Wants to control the agent
 		bool endsOnInterrupt = false; // Makes way for one that takes control
+		std::optional<ControlKind> control; // Wears off when a player's hero repeats it
 	};
 
 	// ModifierInstance

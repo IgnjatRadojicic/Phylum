@@ -25,4 +25,11 @@ namespace Game {
 		event.mFlags = CombatEventFlags::Resurrected;
 		return event;
 	}
+
+	CombatEvent CombatEvent::Immune(uint32_t target) {
+		CombatEvent event;
+		event.mTargetId = target;
+		event.mFlags = CombatEventFlags::Immune;
+		return event;
+	}
 }

@@ -43,6 +43,7 @@ namespace Game {
 			// below as healing. The number it draws is the whole one, which counts only what the bar gained.
 			static CombatEvent Healed(uint32_t target, uint32_t source, float amount, bool isCritical, float healthBefore, float healthAfter);
 			static CombatEvent Revived(uint32_t target, uint32_t source);
+			static CombatEvent Immune(uint32_t target);
 
 			void WriteReflection(RakNet::BitStream& stream) const;
 

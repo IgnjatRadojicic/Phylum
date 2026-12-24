@@ -16,7 +16,7 @@ A modifier is any effect that sits on an object for a while: a slow, a stun, a d
 
 ## A modifier's life
 
-1. A script calls `nModifier.RequestModifier(agent, initiator, id, snapshot, rank, ...)`. Anything after the rank comes back through `GetFloatProperty`, numbered from zero.
+1. A script calls `nModifier.RequestModifier(agent, initiator, id, snapshot, rank, ...)`. Anything after the rank comes back through `GetFloatProperty`, numbered from zero. Most scripts leave the rank out: it is then the rank of the ability or modifier that asks (0xa65600, field +0x30, the one `GetRank` reads).
 2. `CanUseModifier(agent, initiator, rank)` can refuse it. So can the server, if the agent is being deleted, or if resistance cuts a timed modifier to zero.
 3. The activation type decides what happens, as the table below shows.
 4. A new modifier gets its own thread, which runs `activate`, then `tick`. Most ticks call `nThread.WaitForever`.
@@ -88,7 +88,8 @@ Bound means the modifier blocks actions, not only movement.
 - Refusing a fully resisted modifier is our choice, and the scripts do not show what EA's server did. A script with no duration still lasts until something removes it.
 - Durations too long for the packet stop at the largest signed 32 bit value, about 24.8 days, because we do not know if the client reads the field as signed. Cinematic modifiers use 100000000 seconds to mean forever, and what the client shows for that has not been checked.
 - Child threads started with `CreateThreadForObject` end with their modifier. Ones started with plain `nThread.Create` do not, and no modifier script does that.
-- Durations follow the client's order, which darkspin recovered. Which object supplies each attribute is chosen: the caster for `BuffDuration`, the target for the others. `DebuffDurationIncrease` is not used, and the client's diminishing returns are not done.
+- Durations follow the client's order, which darkspin recovered. Which object supplies each attribute is chosen: the caster for `BuffDuration`, the target for the others.
+- **Controls wear off** (`ControlFatigue`). When a player's hero holds the same target again within 15 s of the last control that landed, the second lasts half its time, the third a quarter, and a fourth is refused with "Immune" above the target. Stun, fear, banish, sleep and shock count together; root, silence and taunt count together; a slow never counts. What enemies do to heroes does not wear off (0x9de030, 0x9de090, 0x9de170, 0x9e04e0).
 - `TookDamage` and `DealtDamage` reach scripts (`DamageEvents`). Their data slots are read from how 134 script call sites use them, not from the engine: GUID 1 the other side, Float 2 the amount, Int 3 the descriptors, Int 4 the damage type, Int 5 the damage source, GUID 6 the modifier that did it, GUID 7 the ability. GUID 2, which one script reads for `DealtDamage`, is unknown and stays 0. Hits from scripts leave GUID 6 and 7 at 0, because `TakeDamage` is not told who dealt them.
 - A hit dealt while damage events are handled raises none of its own, so two thorns effects cannot hit each other back forever. The game's own rule is unknown.
 - `UsedAbility`, `NearbyDeath` and `Dodged` reach scripts too (`ActionEvents`, `DamageEvents`), with slots read from their scripts:

@@ -106,6 +106,7 @@ namespace Game {
 			Instance& mGame;
 
 			ModifierManager mManager;
+			ControlFatigue mControlFatigue;
 			std::unordered_map<uint32_t, Run> mRuns;
 			// Ids inside Finish, so a deactivate script cannot end its own modifier a second time.
 			std::unordered_set<uint32_t> mFinishing;

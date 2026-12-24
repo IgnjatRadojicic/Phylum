@@ -2512,6 +2512,10 @@ namespace Game {
 				}
 			}
 
+			if (settings.get<bool>("isDebuff")) {
+				spec.control = ControlKindOf(static_cast<uint32_t>(context.get<double>("debuffDescriptors")));
+			}
+
 			ModifierDurationRules rules;
 			rules.isBuff = settings["isBuff"];
 			rules.isDebuff = settings["isDebuff"];
