@@ -2,6 +2,7 @@
 // Include
 #include "experience.h"
 
+#include "aicontrol.h"
 #include "attributes.h"
 #include "instance.h"
 #include "lua.h"
@@ -25,7 +26,7 @@ namespace Game {
 	void Experience::EnemyDied(const Object& enemy) {
 		const auto& noun = enemy.GetNoun();
 		const auto data = noun ? noun->GetNonPlayerClassData() : nullptr;
-		if (!data || !noun->IsCreature() || !enemy.IsWorthExperience() || enemy.GetPlayerIndex() != 0xFF || enemy.GetOwnerObject()) {
+		if (!data || !noun->IsCreature() || !enemy.IsWorthExperience() || enemy.GetPlayerIndex() != 0xFF || IsHeroSummon(enemy)) {
 			return;
 		}
 

@@ -7,6 +7,8 @@ puts the things into the world and hands them out. Orbs are in [director.md](dir
 
 What a thing is worth is its challenge value; an elite counts 30 more. An enemy's `dropType` says which kinds it can
 give, and one that names none can give all. Copies and the resurrected give nothing (`MarkCantDropLoot`).
+An enemy's summons do: the data of a boss's minions, turrets and Gravity Wells says orbs, and only the Shadow Boss marks
+its copies as giving neither loot nor experience. A hero's own summons give nothing.
 
 | | Tries | Chance of each | From |
 |---|---|---|---|

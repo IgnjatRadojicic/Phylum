@@ -2,6 +2,7 @@
 #include "threatcheck.h"
 
 #include "damageevents.h"
+#include "enemydrops.h"
 #include "instance.h"
 #include "modifiersystem.h"
 #include "object.h"
@@ -15,6 +16,7 @@
 #include <fstream>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace {
 	// Notices at 15 units and hears an ally at 17.
@@ -98,6 +100,7 @@ namespace {
 				CheckShooterMeetsHero(11000);
 				CheckBusyHeroWaits(12000);
 				CheckRunsInAFight(13000);
+				CheckSummonsDrop(14000);
 				CheckTutorialIsFound();
 			}
 
@@ -317,6 +320,19 @@ namespace {
 				mReport << "THREAT runs-in-a-fight" << (wasCalm && fights && !mob->IsInCombat() ? " good" : " wrong") << " calm=" << wasCalm
 					<< " fights=" << fights << " calm_again=" << !mob->IsInCombat() << " speed=" << mob->GetAttributeValue(Game::AttributeType::NonCombatSpeed)
 					<< "/" << mob->GetAttributeValue(Game::AttributeType::CombatSpeed) << std::endl;
+			}
+
+			// An enemy's summons leave orbs, as their data says, and a hero's own leave nothing.
+			void CheckSummonsDrop(float x) {
+				const auto dropsOfWellFrom = [&](const Game::ObjectPtr& owner) {
+					const auto well = Spawn(owner->GetTeam(), x, "ZelemGravityOrb.Noun");
+					well->SetOwnerObject(owner);
+					return Game::EnemyDrops::TypesFrom(*well);
+				};
+				const auto fromEnemy = dropsOfWellFrom(Spawn(mobTeam, x));
+				const auto fromHero = dropsOfWellFrom(Spawn(heroTeam, x + 500, "PC_EL_Rogue.Noun"));
+				const bool good = fromEnemy == std::to_underlying(Game::DropType::Orbs) && fromHero == 0;
+				mReport << "THREAT summons-drop" << (good ? " good" : " wrong") << " enemy=" << fromEnemy << " hero=" << fromHero << std::endl;
 			}
 
 			// What a repair robot leaves on a fallen one brings it back to life: a minion with the second

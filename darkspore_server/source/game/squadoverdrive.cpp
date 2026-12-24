@@ -2,6 +2,7 @@
 // Include
 #include "squadoverdrive.h"
 
+#include "aicontrol.h"
 #include "instance.h"
 #include "lua.h"
 #include "noun.h"
@@ -73,7 +74,7 @@ namespace Game {
 	}
 
 	void SquadOverdrive::EnemyDied(const Object& enemy) {
-		if (!enemy.HasCombatantData() || enemy.IsPlayerControlled() || enemy.GetOwnerObject()) {
+		if (!enemy.HasCombatantData() || enemy.IsPlayerControlled() || IsHeroSummon(enemy)) {
 			return;
 		}
 		const float energy = EnergyFor(enemy.GetNpcType());

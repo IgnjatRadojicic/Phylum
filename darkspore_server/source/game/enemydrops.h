@@ -17,6 +17,9 @@ namespace Game {
 		public:
 			explicit EnemyDrops(Instance& game);
 
+			// DropTypes put together, 0 for one that gives nothing.
+			static uint32_t TypesFrom(const Object& enemy);
+
 			void EnemyDied(const Object& enemy);
 			void Update();
 
