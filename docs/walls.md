@@ -29,7 +29,7 @@ a file still works, but nothing stops a shot there, not even the ground: run the
 | A thrown shot | 0xa30d60 | each step until it first comes down |
 | `nPhysics.DistanceToTerrain` | 0xa09830 | a line, for beams |
 | `nPhysics.IsInLineOfSight` | 0xa09710, 0x9e4c10 | from the creature's middle to the same height above the target. Whatever it touches at the start does not count |
-| An enemy before each cast | 0x9e0660, 0x9dd800 | the sight test, unless the ability's script has its own `IsAbleToHit` (blinks and cages do). Without a view it walks to another side of its target |
+| An enemy before each cast | 0x9e0660, 0x9dd800 | the sight test, unless the ability's script has its own `IsAbleToHit` (blinks and cages do). Without a view it goes nearer with each try, then around its target (ours: where the original sent it is not in the client) |
 
 A shot whose parameters say `mIgnoreGroundCollide` flies through everything. The rolling grenade does not ask
 either, in the original too.

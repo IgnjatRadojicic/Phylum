@@ -55,3 +55,17 @@ TEST_CASE("one that shoots never walks away from its target") {
 	// Up close and still something in the way: around it, like one that bites.
 	CHECK(ChooseApproach(40, 0, shooting, 4.5f).angle != ChooseApproach(40, 1, shooting, 4.5f).angle);
 }
+
+TEST_CASE("one that shoots does not stay at a spot it cannot shoot from") {
+	// A wall between them, and it stands a hair outside of the edge of its range.
+	constexpr float atTheEdge = shooting + 0.01f;
+	float last = ChooseApproach(65, 0, shooting, atTheEdge).distance;
+	for (uint32_t attempt = 1; attempt < 3; ++attempt) {
+		const auto approach = ChooseApproach(65, attempt, shooting, atTheEdge);
+		CHECK(approach.angle == 0.f);
+		CHECK(approach.distance < last - 1.f);
+		last = approach.distance;
+	}
+	// Nearer did not help: around it.
+	CHECK(ChooseApproach(65, 3, shooting, atTheEdge).angle != ChooseApproach(65, 4, shooting, atTheEdge).angle);
+}

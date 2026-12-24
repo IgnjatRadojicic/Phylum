@@ -17,8 +17,9 @@ namespace Game {
 	// other. Where that one cannot be reached (a wall, a machine), the next tries go straight at the target and
 	// then around it. After the last it starts over.
 	// One that shoots goes straight at its target until it is in reach, as the client's follow does (0xa149c0). If
-	// it is in reach and something is in the way, it goes nearer. Never further off: sent to the edge of its range
-	// from there, the tutorial's Quadra walked away from a hero that came at it.
+	// it is in reach and something is in the way, or it stands at the edge of its range and still cannot shoot, it goes
+	// nearer with each try, and then around it. Never further off: sent to the edge of its range from there, the
+	// tutorial's Quadra walked away from a hero that came at it.
 	Approach ChooseApproach(uint32_t agent, uint32_t attempt, float stopDistance, float distanceNow);
 }
 

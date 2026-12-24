@@ -3,6 +3,7 @@
 #include "approachside.h"
 
 #include <algorithm>
+#include <cmath>
 
 // Game
 namespace Game {
@@ -28,10 +29,11 @@ namespace Game {
 		if (stopDistance <= besideWithin) {
 			return { ChooseSide(agent, attempt), stopDistance };
 		}
-		if (distanceNow > stopDistance) {
+		if (attempt == 0 && distanceNow > stopDistance) {
 			return { 0.f, stopDistance };
 		}
-		if (const float distance = distanceNow * nearer; distance > besideWithin) {
+		const auto steps = static_cast<float>(std::max(attempt, 1u));
+		if (const float distance = std::min(distanceNow, stopDistance) * std::pow(nearer, steps); distance > besideWithin) {
 			return { 0.f, distance };
 		}
 		return { ChooseSide(agent, attempt), besideWithin };
