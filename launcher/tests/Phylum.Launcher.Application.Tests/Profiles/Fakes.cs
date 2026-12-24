@@ -1,0 +1,61 @@
+using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Profiles;
+
+namespace Phylum.Launcher.Application.Tests.Profiles;
+
+/// <summary>Hands out a fresh roster each time, as a file would, so that a forgotten save shows.</summary>
+internal sealed class MemoryProfileStore : IProfileStore
+{
+    private Profile[] _profiles = [];
+    private ProfileId? _current;
+
+    public bool Fails { get; set; }
+
+    public Task<ProfileRoster> LoadAsync(CancellationToken cancellation) => Task.FromResult(new ProfileRoster(_profiles, _current));
+
+    public Task SaveAsync(ProfileRoster roster, CancellationToken cancellation)
+    {
+        if (Fails)
+        {
+            throw new IOException("The disk is full.");
+        }
+        (_profiles, _current) = ([.. roster.Profiles], roster.Current?.Id);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class MemorySaveStore : ISaveStore
+{
+    public Dictionary<SaveKey, (string Player, byte[] Content)> Saves { get; } = [];
+
+    public Task<IReadOnlyList<SaveSummary>> ListAsync(CancellationToken cancellation) =>
+        Task.FromResult<IReadOnlyList<SaveSummary>>([.. Saves.Select(s => new SaveSummary(s.Key, s.Value.Player))]);
+
+    public Task<byte[]?> ReadAsync(SaveKey save, CancellationToken cancellation) =>
+        Task.FromResult(Saves.TryGetValue(save, out var found) ? found.Content : null);
+
+    public Task WriteAsync(SaveKey save, byte[] content, CancellationToken cancellation)
+    {
+        Saves[save] = ("", content);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Remembers what was written instead of making a file of it.</summary>
+internal sealed class MemoryProfileFile : IProfileFile
+{
+    public ExportedProfile? Content { get; set; }
+
+    public Task WriteAsync(Stream target, ExportedProfile profile, CancellationToken cancellation)
+    {
+        Content = profile;
+        return Task.CompletedTask;
+    }
+
+    public Task<ExportedProfile?> ReadAsync(Stream source, CancellationToken cancellation) => Task.FromResult(Content);
+}
+
+internal sealed class FixedName(string name) : INameSuggester
+{
+    public ProfileName Suggest() => ProfileName.TryCreate(name, out var valid) ? valid : throw new ArgumentException(name);
+}

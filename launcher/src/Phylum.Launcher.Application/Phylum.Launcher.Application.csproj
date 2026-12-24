@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Phylum.Launcher.Domain/Phylum.Launcher.Domain.csproj" />
+  </ItemGroup>
+</Project>

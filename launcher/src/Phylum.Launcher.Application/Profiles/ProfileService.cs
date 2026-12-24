@@ -1,0 +1,124 @@
+using Phylum.Launcher.Application.Common;
+using Phylum.Launcher.Domain.Profiles;
+
+namespace Phylum.Launcher.Application.Profiles;
+
+/// <summary>Everything a player can do with profiles. Each call loads, changes and stores the roster.</summary>
+public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IProfileFile file, INameSuggester names)
+{
+    public Task<ProfileRoster> GetAsync(CancellationToken cancellation = default) => profiles.LoadAsync(cancellation);
+
+    public async Task<ProfileName> SuggestNameAsync(CancellationToken cancellation = default) =>
+        (await profiles.LoadAsync(cancellation)).FreeName(names.Suggest());
+
+    /// <summary>Makes a new profile and puts it in use.</summary>
+    public async Task<Result<Profile, ProfileError>> CreateAsync(string? name, CancellationToken cancellation = default)
+    {
+        if (!ProfileName.TryCreate(name, out var valid))
+        {
+            return ProfileError.InvalidName;
+        }
+        var roster = await profiles.LoadAsync(cancellation);
+        if (roster.IsTaken(valid))
+        {
+            return ProfileError.NameTaken;
+        }
+        var profile = Profile.Create(valid);
+        roster.Add(profile);
+        roster.Use(profile.Id);
+        await profiles.SaveAsync(roster, cancellation);
+        return profile;
+    }
+
+    public async Task<Result<Profile, ProfileError>> RenameAsync(ProfileId id, string? name, CancellationToken cancellation = default)
+    {
+        if (!ProfileName.TryCreate(name, out var valid))
+        {
+            return ProfileError.InvalidName;
+        }
+        var roster = await profiles.LoadAsync(cancellation);
+        if (roster.Find(id) is not { } profile)
+        {
+            return ProfileError.NotFound;
+        }
+        if (roster.IsTaken(valid) && !profile.Name.Equals(valid))
+        {
+            return ProfileError.NameTaken;
+        }
+        var renamed = roster.Rename(id, valid);
+        await profiles.SaveAsync(roster, cancellation);
+        return renamed;
+    }
+
+    public async Task<Result<Profile, ProfileError>> UseAsync(ProfileId id, CancellationToken cancellation = default)
+    {
+        var roster = await profiles.LoadAsync(cancellation);
+        if (roster.Find(id) is null)
+        {
+            return ProfileError.NotFound;
+        }
+        var profile = roster.Use(id);
+        await profiles.SaveAsync(roster, cancellation);
+        return profile;
+    }
+
+    /// <summary>Writes the profile with its key and progress. Whoever has this file can play as this profile.</summary>
+    public async Task<Result<Profile, ProfileError>> ExportAsync(ProfileId id, Stream target, CancellationToken cancellation = default)
+    {
+        var roster = await profiles.LoadAsync(cancellation);
+        if (roster.Find(id) is not { } profile)
+        {
+            return ProfileError.NotFound;
+        }
+        var progress = await saves.ReadAsync(profile.Save, cancellation);
+        await file.WriteAsync(target, new ExportedProfile(profile.Id, profile.Name, profile.Key, progress), cancellation);
+        return profile;
+    }
+
+    /// <summary>Adds a profile from another computer. It never replaces one that is here, nor its progress.</summary>
+    public async Task<Result<Profile, ProfileError>> ImportAsync(Stream source, CancellationToken cancellation = default)
+    {
+        if (await file.ReadAsync(source, cancellation) is not { } exported)
+        {
+            return ProfileError.UnreadableFile;
+        }
+        var roster = await profiles.LoadAsync(cancellation);
+        var save = SaveKey.For(exported.Id);
+        if (roster.Find(exported.Id) is not null || roster.HasSave(save))
+        {
+            return ProfileError.AlreadyHere;
+        }
+        var profile = new Profile(exported.Id, roster.FreeName(exported.Name), exported.Key, save);
+        roster.Add(profile);
+        // The progress first: if storing the roster then fails, importing again puts it right
+        if (exported.Progress is not null)
+        {
+            await saves.WriteAsync(save, exported.Progress, cancellation);
+        }
+        await profiles.SaveAsync(roster, cancellation);
+        return profile;
+    }
+
+    /// <summary>Gives every save from before the launcher a profile, and returns the new ones.</summary>
+    public async Task<IReadOnlyList<Profile>> AdoptSavesAsync(CancellationToken cancellation = default)
+    {
+        var roster = await profiles.LoadAsync(cancellation);
+        var adopted = new List<Profile>();
+        foreach (var save in await saves.ListAsync(cancellation))
+        {
+            if (roster.HasSave(save.Key))
+            {
+                continue;
+            }
+            var name = ProfileName.TryCreate(save.PlayerName, out var valid) ? valid : names.Suggest();
+            var profile = Profile.Adopt(roster.FreeName(name), save.Key);
+            roster.Add(profile);
+            adopted.Add(profile);
+        }
+        if (adopted.Count > 0)
+        {
+            await profiles.SaveAsync(roster, cancellation);
+        }
+        return adopted;
+    }
+}
