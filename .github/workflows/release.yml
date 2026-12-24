@@ -16,7 +16,7 @@ jobs:
   server-linux:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install what the build needs
         run: |
           sudo apt-get update
@@ -25,9 +25,11 @@ jobs:
         working-directory: darkspore_server
         env:
           LDFLAGS: -Wl,--copy-dt-needed-entries
+          CC: gcc-13  # Newer ones refuse the server's Lua library, sol2
+          CXX: g++-13
         run: |
           cmake . -B build -DCMAKE_INSTALL_PREFIX=./dist -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations -Wno-narrowing"
-          cmake --build build --parallel
+          cmake --build build --target recap_server --parallel 4  # Without a number it starts all at once and runs out of memory
           cmake -DCOMPONENT=recap_server -Pbuild/cmake_install.cmake
       - uses: actions/upload-artifact@v4
         with:
@@ -38,7 +40,7 @@ jobs:
   server-windows:
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: '5.30'
@@ -48,7 +50,7 @@ jobs:
         run: |
           cmake . -B build -G "Visual Studio 17 2022" -DCMAKE_INSTALL_PREFIX=./dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build build --config Release --parallel
+          cmake --build build --config Release --target recap_server --parallel 4
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           cmake -DCOMPONENT=recap_server -P build/cmake_install.cmake
       - uses: actions/upload-artifact@v4
@@ -62,11 +64,13 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write  # For the draft release
+      id-token: write  # These two for the proof of where the files come from
+      attestations: write
     env:
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -92,9 +96,20 @@ jobs:
           chmod +x servers/server-linux/recap_server
           bash launcher/pack.sh linux "$VERSION" servers/server-linux/recap_server hook release
           bash launcher/pack.sh win "$VERSION" servers/server-windows/recap_server.exe hook release
+      # Anybody can check it: gh attestation verify FILE --repo IgnjatRadojicic/Phylum
+      - name: Prove that the files were built here, from this code
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/*Setup.exe
+            release/*.AppImage
+            release/*.zip
       - name: Make the draft release
         working-directory: launcher
         run: |
           for system in linux win; do
             dotnet vpk "[$system]" upload github --repoUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --token "$GH_TOKEN" --outputDir ../release --tag "v$VERSION" --releaseName "Phylum $VERSION" --targetCommitish "$GITHUB_SHA" --merge
           done
+          cd ../release
+          sha256sum *Setup.exe *.AppImage *.zip > checksums.txt
+          gh release upload "v$VERSION" checksums.txt --repo "$GITHUB_REPOSITORY"
