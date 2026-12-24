@@ -89,7 +89,8 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
         }
     }
 
-    private async Task RefreshAsync()
+    /// <summary>Reads everything again, such as the progress after a game.</summary>
+    public async Task RefreshAsync()
     {
         var roster = await service.GetAsync();
         var progress = await service.GetProgressAsync();

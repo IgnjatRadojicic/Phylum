@@ -24,6 +24,7 @@ internal sealed partial class MainViewModel : ObservableObject
         _profiles = profiles;
         _setup = setup;
         Settings = settings;
+        Play = play;
         Pages = [play, multiplayer, profiles, settings];
         CurrentPage = play;
     }
@@ -31,6 +32,8 @@ internal sealed partial class MainViewModel : ObservableObject
     public IReadOnlyList<IPage> Pages { get; }
 
     public SettingsViewModel Settings { get; }
+
+    public PlayViewModel Play { get; }
 
     public string Version { get; } = $"Version {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 

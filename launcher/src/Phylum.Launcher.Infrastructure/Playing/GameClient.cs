@@ -1,0 +1,103 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text;
+using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Domain.Games;
+using Phylum.Launcher.Domain.Profiles;
+
+namespace Phylum.Launcher.Infrastructure.Playing;
+
+/// <summary>Starts the game through our own <c>PhylumStart.exe</c>, and answers the hook in it (client_hook).</summary>
+internal sealed partial class GameClient(LauncherFolders folders, IPlatformPrograms platform, ILogger<GameClient> logger) : IGameClient
+{
+    private readonly string _starter = Path.Combine(folders.Programs, "game", "PhylumStart.exe");
+
+    public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
+    {
+        if (!File.Exists(_starter))
+        {
+            LogMissing(_starter);
+            return PlayError.ProgramsMissing;
+        }
+        var start = platform.WindowsProgram(_starter, Path.Combine(game.Folder, "DarksporeBin", "Darkspore.exe"), Path.Combine(folders.Data, "wine"));
+        if (start is null)
+        {
+            return PlayError.ProtonMissing;
+        }
+        start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
+        start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        start.Environment["PHYLUM_PORTS"] = FormattableString.Invariant($"80={ports.Web},42127={ports.Redirector}");
+        using var process = Launch(start);
+        if (process is null)
+        {
+            return PlayError.GameDidNotStart;
+        }
+        var isReady = false;
+        var isOther = false;
+        // Proton puts both outputs into the second one
+        var reading = Task.WhenAll(ListenAsync(process.StandardOutput), ListenAsync(process.StandardError));
+        await process.WaitForExitAsync();
+        // What was said last is still under way. But a program of Wine's that stays on may hold the output open
+        await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(2)));
+        return isOther ? PlayError.OtherGameVersion : isReady ? null : PlayError.GameDidNotStart;
+
+        async Task ListenAsync(StreamReader output)
+        {
+            while (await output.ReadLineAsync() is { } line)
+            {
+                switch (line.Trim())
+                {
+                    case "phylum ready":
+                        isReady = true;
+                        started();
+                        break;
+                    case "phylum other-game":
+                        isOther = true;
+                        break;
+                    case "phylum ticket?":
+                        await AnswerAsync(process, $"{account.Value} {(await newTicket()).Value}\n");
+                        break;
+                    default:
+                        LogOutput(line);
+                        break;
+                }
+            }
+        }
+    }
+
+    private static async Task AnswerAsync(Process process, string answer)
+    {
+        try
+        {
+            await process.StandardInput.WriteAsync(answer);
+            await process.StandardInput.FlushAsync();
+        }
+        catch (IOException)
+        {
+            // The game was closed while it signed in
+        }
+    }
+
+    private Process? Launch(ProcessStartInfo start)
+    {
+        try
+        {
+            return Process.Start(start);
+        }
+        catch (Win32Exception fault)
+        {
+            LogCannotStart(fault);
+            return null;
+        }
+    }
+
+    [LoggerMessage(LogLevel.Error, "Our helper for the game is not at {Path}")]
+    private partial void LogMissing(string path);
+
+    [LoggerMessage(LogLevel.Error, "The game cannot be started")]
+    private partial void LogCannotStart(Exception fault);
+
+    [LoggerMessage(LogLevel.Information, "Game: {Line}")]
+    private partial void LogOutput(string line);
+}

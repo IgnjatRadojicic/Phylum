@@ -1,11 +1,10 @@
-using System.Text.RegularExpressions;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Domain.Games;
 
 namespace Phylum.Launcher.Infrastructure.Games;
 
 /// <summary>Looks for the game in every library of every Steam on this computer.</summary>
-internal sealed partial class SteamGameFolders(ISteamFolders steam) : IGameFolders
+internal sealed class SteamGameFolders(SteamLibraries libraries) : IGameFolders
 {
     private const string VersionFile = "DarksporeBin/version_bin.txt";
 
@@ -20,21 +19,9 @@ internal sealed partial class SteamGameFolders(ISteamFolders steam) : IGameFolde
         "Data/ServerData.package",
     ];
 
-    public async Task<IReadOnlyList<string>> SuggestAsync(CancellationToken cancellation)
-    {
-        var libraries = new List<string>();
-        foreach (var folder in steam.List())
-        {
-            libraries.Add(folder);
-            var list = Path.Combine(folder, "steamapps", "libraryfolders.vdf");
-            if (File.Exists(list))
-            {
-                libraries.AddRange(LibrariesIn(await File.ReadAllTextAsync(list, cancellation)));
-            }
-        }
-        // The demo and the full game both install into this folder
-        return [.. libraries.Select(library => Path.Combine(library, "steamapps", "common", "Darkspore")).Distinct()];
-    }
+    /// <summary>The demo and the full game both install into this folder.</summary>
+    public Task<IReadOnlyList<string>> SuggestAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<string>>(
+        [.. libraries.List().Select(library => Path.Combine(library.Path, "steamapps", "common", "Darkspore")).Distinct()]);
 
     public async Task<GameInstallation?> ReadAsync(string folder, CancellationToken cancellation)
     {
@@ -46,12 +33,4 @@ internal sealed partial class SteamGameFolders(ISteamFolders steam) : IGameFolde
         var version = (await File.ReadAllTextAsync(Path.Combine(path, VersionFile), cancellation)).Trim();
         return version.Length > 0 ? new GameInstallation(path, version) : null;
     }
-
-    private static IEnumerable<string> LibrariesIn(string list) =>
-        LibraryPath().Matches(list).Select(match => match.Groups[1].Value.Replace(@"\\", @"\", StringComparison.Ordinal));
-
-    [GeneratedRegex("""
-        "path"\s+"([^"]+)"
-        """)]
-    private static partial Regex LibraryPath();
 }

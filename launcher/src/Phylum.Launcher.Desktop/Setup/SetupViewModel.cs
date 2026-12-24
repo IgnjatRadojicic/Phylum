@@ -16,6 +16,11 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     [NotifyCanExecuteChangedFor(nameof(ChooseGameCommand))]
     public partial bool IsRunning { get; private set; }
 
+    /// <summary>While the game runs, its data must stay as it is.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ChooseGameCommand))]
+    public partial bool IsLocked { get; set; }
+
     /// <summary>What is being done right now, for the line below the bar.</summary>
     [ObservableProperty]
     public partial string? Doing { get; private set; }
@@ -76,7 +81,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     }
 
     // Another game in the middle of unpacking would mix the two
-    private bool CanChooseGame() => !IsRunning;
+    private bool CanChooseGame() => !IsRunning && !IsLocked;
 
     private void Show(SetupProgress progress)
     {

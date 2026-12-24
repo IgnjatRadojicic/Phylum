@@ -2,6 +2,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Infrastructure.Games;
+using Phylum.Launcher.Infrastructure.Playing;
+using Phylum.Launcher.Infrastructure.Tests.Playing;
 
 namespace Phylum.Launcher.Infrastructure.Tests;
 
@@ -13,13 +15,15 @@ internal sealed class TemporaryFolders : IDisposable
 
     public TemporaryFolders()
     {
-        Folders = new LauncherFolders(Path.Combine(_root, "launcher"), Path.Combine(_root, "server"));
+        Folders = new LauncherFolders(Path.Combine(_root, "launcher"), Path.Combine(_root, "server"), Path.Combine(_root, "programs"));
         _services = new ServiceCollection().AddLogging().AddSingleton(Folders).AddSingleton<ISteamFolders>(new OneSteam(Steam)).AddInfrastructure()
-            .AddSingleton<ProfileService>().AddSingleton<GameService>()
+            .AddSingleton<IPlatformPrograms>(Programs).AddSingleton<ProfileService>().AddSingleton<GameService>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 
     public LauncherFolders Folders { get; }
+
+    public ScriptPrograms Programs { get; } = new();
 
     public string Steam => Path.Combine(_root, "Steam");
 

@@ -13,7 +13,7 @@
 
 namespace {
 
-// The login screen of the one Darkspore.exe there is, version 5.3.0.127.
+// The login screen of the Darkspore.exe that Steam has, version 5.3.0.103.
 constexpr uintptr_t OnConnectedEntry = 0xfdf9a4;  // The screen's table of functions, the one for "the server is there"
 constexpr uintptr_t OnConnected = 0x514530;
 constexpr uintptr_t LoginPressed = 0x5148b0;      // What the form's button does. SignIn() below does the same

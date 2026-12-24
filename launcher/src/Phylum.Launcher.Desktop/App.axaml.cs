@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Games;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Desktop.Multiplayer;
@@ -50,6 +51,7 @@ internal sealed partial class App : Avalonia.Application
         .AddInfrastructure()
         .AddSingleton<ProfileService>()
         .AddSingleton<GameService>()
+        .AddSingleton<PlayService>()
         .AddSingleton<ISetupStep, FindGameStep>()
         .AddSingleton<SetupService>()
         .AddSingleton<IFilePicker, WindowFilePicker>()
