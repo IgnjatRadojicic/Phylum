@@ -12,7 +12,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022  # The newest image has no Visual Studio 2022
     defaults:
       run:
         shell: msys2 {0}
@@ -50,7 +50,7 @@ jobs:
         run: |
           cd darkspore_server/build
           export PATH=/c/Users/runneradmin/nasm:$PATH
-          cmake --build . --config Release
+          cmake --build . --config Release --parallel 4
           cmake -DCOMPONENT=recap_server -Pcmake_install.cmake
 
       - name: Adding needed files
@@ -63,4 +63,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: recap-server-windows-x64
-          path: ${{runner.workspace}}/recap_server/darkspore_server/dist
+          path: darkspore_server/dist

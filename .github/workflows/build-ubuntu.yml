@@ -12,7 +12,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
@@ -28,6 +28,9 @@ jobs:
         run: echo "LDFLAGS=-Wl,--copy-dt-needed-entries" >> $GITHUB_ENV
 
       - name: Configure
+        env:
+          CC: gcc-13  # Newer ones refuse the server's Lua library, sol2
+          CXX: g++-13
         run: |
           cd darkspore_server
           cmake . -B build -DCMAKE_INSTALL_PREFIX=./AppDir/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations -Wno-narrowing"
@@ -35,7 +38,7 @@ jobs:
       - name: Build
         run: |
           cd darkspore_server
-          cmake --build build
+          cmake --build build --parallel 4
           cmake -DCOMPONENT=recap_server -Pbuild/cmake_install.cmake
 
       - uses: actions/upload-artifact@v4
