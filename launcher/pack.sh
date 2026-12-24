@@ -8,7 +8,8 @@ system="$1" version="$2" server="$(realpath "$3")" hook="$(realpath "$4")" outpu
 cd "$(dirname "$0")"
 case "$system" in
   linux) program=Phylum server_name=recap_server icon=src/Phylum.Launcher.Desktop/Assets/phylum-logo.png ;;
-  win) program=Phylum.exe server_name=recap_server.exe icon=src/Phylum.Launcher.Desktop/Assets/phylum.ico ;;
+  # The server needs Microsoft's C++ runtime. The installer gets it from Microsoft if it is missing
+  win) program=Phylum.exe server_name=recap_server.exe icon=src/Phylum.Launcher.Desktop/Assets/phylum.ico needs=(--framework vcredist143-x64) ;;
   *) echo "Unknown system: $system" >&2; exit 1 ;;
 esac
 files="$(mktemp -d)"
@@ -27,4 +28,4 @@ cp "$hook/PhylumStart.exe" "$hook/PhylumHook.dll" "$files/game/"
 # The launcher keeps the players' progress in %LocalAppData%\Phylum
 dotnet tool restore > /dev/null
 dotnet vpk "[$system]" pack --packId PhylumLauncher --packTitle Phylum --packAuthors Phylum --packVersion "$version" \
-  --packDir "$files" --mainExe "$program" --icon "$icon" --outputDir "$output"
+  --packDir "$files" --mainExe "$program" --icon "$icon" --outputDir "$output" "${needs[@]}"
