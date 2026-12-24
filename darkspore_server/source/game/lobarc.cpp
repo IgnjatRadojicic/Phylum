@@ -68,6 +68,15 @@ namespace Game {
 		}
 	}
 
+	void LobArc::StopAtNextLanding(float seconds) {
+		float landing = mDuration;
+		for (float bounce = mDuration; landing < seconds && landing < mTotalDuration;) {
+			bounce *= mBounceRestitution;
+			landing += bounce;
+		}
+		mTotalDuration = std::min(landing, mTotalDuration);
+	}
+
 	glm::vec3 LobArc::GetPositionAt(float seconds) const {
 		if (seconds >= mDuration) {
 			// Bouncing carries it on along the ground past where it first landed.

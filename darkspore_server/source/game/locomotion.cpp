@@ -1125,14 +1125,39 @@ LAB_009ef634:
 		return !mLobArc || mHasCollided || mLobSeconds >= mLobArc->mTotalDuration;
 	}
 
+	std::optional<glm::vec3> Locomotion::TouchCreature(const glm::vec3& from, const glm::vec3& to) {
+		// One thrown at the ground that bounces on regardless need not look.
+		if (mLobParameters.mGroundCollisionOnly && !mLobParameters.mStopBounceOnCreatures) {
+			return std::nullopt;
+		}
+		for (const auto& hit : SweepCreatures(from, to)) {
+			if (!PassesThrough(hit.id)) {
+				return hit.position;
+			}
+		}
+		return std::nullopt;
+	}
+
 	// The client flies its own copy, so this position is only for where the shot lands.
 	void Locomotion::FlyLob(float deltaTime) {
 		if (!mLobArc) {
 			return;
 		}
 
+		const float before = mLobSeconds;
 		mLobSeconds += deltaTime;
 		const auto next = mLobArc->GetPositionAt(mLobSeconds);
+		if (const auto touched = TouchCreature(mObject->GetPosition(), next)) {
+			if (!mLobParameters.mGroundCollisionOnly) {
+				mObject->SetPositionSimulated(*touched);
+				mHasCollidedWithCreature = true;
+				mHasCollided = true;
+				return;
+			}
+			if (mLobParameters.mStopBounceOnCreatures) {
+				mLobArc->StopAtNextLanding(before);
+			}
+		}
 		// Approximate: only until it first comes down. Near its landing the ground is no obstacle.
 		if (mLobSeconds < mLobArc->mDuration && !mProjectileParameters.mIgnoreGroundCollide) {
 			const auto wall = TouchLevel(mObject->GetPosition(), next);

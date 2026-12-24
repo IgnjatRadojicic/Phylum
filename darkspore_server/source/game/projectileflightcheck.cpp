@@ -25,9 +25,10 @@ namespace {
 	// Follows the loop the game's own projectile script uses: wait, take a hit, and go on with
 	// the range left if the shot pierces.
 	constexpr const char* fireShot = R"lua(
-		function FlightCheckLob(agent, projectile, x, y, z, height, flightTime, landing)
+		function FlightCheckLob(agent, projectile, x, y, z, height, flightTime, landing, ...)
+			local rest = { ... }
 			nThread.Create(projectile, function()
-				landing.x, landing.y, landing.z = nThread.WaitForLobbedProjectile(agent, projectile, x, y, z, height, flightTime)
+				landing.x, landing.y, landing.z = nThread.WaitForLobbedProjectile(agent, projectile, x, y, z, height, flightTime, 0, unpack(rest))
 				landing.done = true
 			end)
 		end
@@ -203,6 +204,55 @@ namespace {
 		}
 		report << "FLIGHT every-miss-ends " << (ended.size() == shotCount ? "good" : "wrong")
 			<< " ended=" << ended.size() << " of=" << shotCount << "\n";
+	}
+
+	// Thrown 12 far, 4 high, past or into a mob. Which of them meet it, and how far they bounce, is the client's rule
+	// (0xa091c0, 0xa30d60).
+	void CheckThrows(Game::Instance& game, Game::Lua& lua, uint32_t mobNoun, uint32_t projectileNoun, std::ostream& report) {
+		struct Throw {
+			const char* name;
+			float mobAt;
+			std::vector<sol::object> rest;
+			float leastX;
+			float mostX;
+		};
+		sol::state_view state(lua.GetState());
+		const auto say = [&state](auto value) { return sol::make_object(state, value); };
+		const std::vector<sol::object> bouncing { say(true), say(4), say(0.4f), say(true) };
+		const std::vector<Throw> throws {
+			{ "throw-stops-at-a-mob", 10, {}, 7, 11.5f },
+			{ "throw-at-the-ground-passes-a-mob", 10, { say(true) }, 12, 12 },
+			{ "throw-bounces-once-less-than-told", 60, bouncing, 19.4f, 19.6f },
+			{ "throw-stops-bouncing-at-a-mob", 14, bouncing, 16.7f, 16.9f },
+			{ "throw-that-met-a-mob-does-not-bounce", 10, bouncing, 12, 12 }
+		};
+
+		auto& objects = game.GetObjectManager();
+		float lane = -6000;
+		for (const auto& thrown : throws) {
+			lane -= laneSpacing;
+			const auto spawn = [&](uint32_t noun, float x, uint8_t team) {
+				auto object = objects.Create(noun);
+				object->SetPosition(glm::vec3(x, lane, 0));
+				object->SetTeam(team);
+				return object;
+			};
+			const auto thrower = spawn(mobNoun, 0, shooterTeam);
+			const auto shell = spawn(projectileNoun, 0, shooterTeam);
+			shell->SetOwnerObject(thrower);
+			spawn(mobNoun, thrown.mobAt, enemyTeam);
+
+			sol::table landing = state.create_table();
+			sol::protected_function lob = state["FlightCheckLob"];
+			const auto started = lob(thrower->GetId(), shell->GetId(), 12, lane, 0, 4, 1, landing, sol::as_args(thrown.rest));
+			for (int ticks = 0; started.valid() && ticks < maximumTicks && !landing.get_or("done", false); ++ticks) {
+				objects.Update(tickSeconds);
+				lua.Update();
+			}
+			const float x = landing.get_or("x", -1.f);
+			const bool good = x > thrown.leastX - 0.01f && x < thrown.mostX + 0.01f;
+			report << "FLIGHT " << thrown.name << (good ? " good" : " wrong") << " landedX=" << x << "\n";
+		}
 	}
 
 	// The client flies a shot itself, so this order is what makes it visible and moving.
@@ -403,6 +453,7 @@ namespace Game {
 			report << "\n";
 		}
 
+		CheckThrows(game, lua, mobNoun, projectileNoun, report);
 		CheckMissesEnd(game, lua, mobNoun, projectileNoun, report);
 		CheckThreadsAreReleased(game, lua, mobNoun, report);
 

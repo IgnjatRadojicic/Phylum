@@ -267,6 +267,8 @@ namespace Game {
 			// Whether there is a target to follow.
 			bool SteerToTarget(float deltaTime);
 			void FlyLob(float deltaTime);
+			// Where a thrown shot meets a creature on this stretch, if it minds creatures at all (0xa2f990).
+			std::optional<glm::vec3> TouchCreature(const glm::vec3& from, const glm::vec3& to);
 
 			void Projectile(float value, bool followsTarget = false);
 			void OrbitOwner(float deltaTime);

@@ -1869,11 +1869,12 @@ namespace {
 			return hitId, hasHit, position.x, position.y, position.z, remaining
 		end
 
-		-- Scripts read where the shot landed as three numbers
+		-- Scripts read where the shot landed as three numbers. What they leave out is as in the client (0xa091c0),
+		-- where the first landing counts as a bounce: 4 are 3 more.
 		nThread.EngineWaitForLobbedProjectile = nThread.WaitForLobbedProjectile
 		function nThread.WaitForLobbedProjectile(agent, projectile, x, y, z, height, flightTime, speed, groundOnly, bounces, restitution, stopOnCreatures)
 			local landed = nThread.EngineWaitForLobbedProjectile(projectile, vector(x, y, z), height or 0, flightTime or 0, speed or 0,
-				groundOnly ~= false, bounces or 0, restitution or 0, stopOnCreatures == true)
+				groundOnly == true, math.max((bounces or 0) - 1, 0), restitution or 0.5, stopOnCreatures == true)
 			if landed then
 				return landed.x, landed.y, landed.z
 			end

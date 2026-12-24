@@ -2246,14 +2246,14 @@ namespace Game {
 				projectile->GetLocomotionData()->StartLob(*arc, mGame.GetTime(), groundCollisionOnly, stopBounceOnCreatures);
 			}
 
-			thread->set_resume_condition([&objectManager, id = projectile->GetId(), landing = arc ? arc->GetLanding() : destination](lua_State* L, sol::variadic_results& results) {
+			thread->set_resume_condition([&objectManager, id = projectile->GetId(), landing = arc ? arc->GetLanding() : destination, isThrown = arc.has_value()](lua_State* L, sol::variadic_results& results) {
 				const Game::ObjectPtr& object = objectManager.Get(id);
 				if (object && !object->GetLocomotionData()->HasLobFinished()) {
 					return false;
 				}
 
-				const bool metWall = object && object->GetLocomotionData()->HasCollided();
-				results.push_back({ L, sol::in_place, metWall ? object->GetPosition() : landing });
+				// A wall or a creature can have ended the flight before its landing.
+				results.push_back({ L, sol::in_place, object && isThrown ? object->GetPosition() : landing });
 				return true;
 			});
 

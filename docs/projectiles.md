@@ -75,12 +75,21 @@ Andromeda's `RepulsionWave` turns enemy shots back and gives them to its own sid
 `SetTeam`, and `ForceClientUpdate`. The shot's hits follow from its new team. SRS-42's `MissileTempestSupport` shoots
 them down with `TriggerFalseCollision` (0xa03700): the shot ends where it is, as if it had met the ground.
 
+## Thrown shots
+
+`WaitForLobbedProjectile` as the client reads it (0xa091c0) and flies it (0xa30d60):
+
+- Without "strikes ground only" the throw ends at the first creature it meets that its noun can hit (0xa2f990).
+  With it, it flies over everyone.
+- The first landing counts as a bounce, so a script's 4 are 3 more. Without a restitution it is 0.5. Each bounce goes
+  on the same way for that share of the last distance and time. Only `Trapper_Grenade` bounces.
+- With "stop bounce on creatures" a throw that met one lies still the next time it comes down (`LobArc::StopAtNextLanding`).
+
 ## Approximate or missing
 
 - The server does not fly the homing delay (only Zelem's ranged attack sets one) or the weave (client 0xa2e770).
   The client does: the weave is SRS-42's rockets, and the server sends how far and which way (`PackWeave`).
-- Bounces are approximate on the server: each keeps its ground speed and is shorter by the restitution. Only `Trapper_Grenade` bounces.
-- A lob never hits a creature in flight, and bounces do not stop on creatures on the server, whatever the script asks.
+- The client changes the length of each bounce by up to a tenth at random (0xa30d60). The server cannot know that and leaves it out.
 - The fourth result of a lob is not sent. In the toss template it only reaches `ProjectileLanded`, which is empty there.
 - The smallest mob radius (0.5) and the script tick time (0.05 seconds) are chosen values.
 - Velocity reaches the client in an `ObjectUpdate` just after `ObjectCreate`. Darkspin puts it in the create packet, which would mean reordering the launch, since the effect needs the object to exist first.

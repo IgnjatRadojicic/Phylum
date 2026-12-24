@@ -113,6 +113,19 @@ TEST_CASE("bounces take longer and carry on past the destination") {
 	CHECK(arc->GetPositionAt(100).x == doctest::Approx(17.5f));
 }
 
+TEST_CASE("told to stop, a lob comes down once more and lies still") {
+	const auto stopped = [](float seconds) {
+		auto arc = LobArc::Build(start, { 10, 0, 0 }, 4, 1, 0);
+		arc->AddBounces(2, 0.5f);
+		arc->StopAtNextLanding(seconds);
+		return arc->GetLanding().x;
+	};
+	CHECK(stopped(0.3f) == doctest::Approx(10));
+	CHECK(stopped(1.2f) == doctest::Approx(15));
+	CHECK(stopped(1.6f) == doctest::Approx(17.5f));
+	CHECK(stopped(9) == doctest::Approx(17.5f));
+}
+
 TEST_CASE("the first arc is the same with or without bounces") {
 	auto arc = LobArc::Build(start, { 10, 0, 0 }, 4, 1, 0);
 

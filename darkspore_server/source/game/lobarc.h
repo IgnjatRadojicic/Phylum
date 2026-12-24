@@ -19,8 +19,11 @@ namespace Game {
 			// there is no ground to cover or no way to work out the time.
 			static std::optional<LobArc> Build(const glm::vec3& start, const glm::vec3& destination, float height, float flightTime, float speed);
 
-			// Approximate: each bounce keeps its ground speed and is shorter by the restitution.
+			// Each bounce goes on the same way for the restitution's share of the last distance and time (0xa30d60).
+			// The client adds up to a tenth at random, which only it knows.
 			void AddBounces(int32_t count, float restitution);
+			// It lies still the next time it comes down.
+			void StopAtNextLanding(float seconds);
 
 			glm::vec3 GetPositionAt(float seconds) const;
 			glm::vec3 GetLanding() const;
