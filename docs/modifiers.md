@@ -24,6 +24,11 @@ A modifier is any effect that sits on an object for a while: a slow, a stun, a d
 
 `nModifier.MarkForDelete` ends a modifier at once, as in the client (0xa65800 → 0x9e12d0 → 0x9e11f0). Only one that is ending itself waits for the next update.
 
+Modifiers are numbered from 0x40000001, far above every object. The game's `RandomTeleport` ends with
+`nGameObject.MarkForDelete(nModifier.GetModifierInstanceID())`, a modifier's number given to the function that deletes
+objects. In the client such a number finds nothing: it holds a slot and a serial (0x7b7cc0), and two kinds hardly ever share both.
+When both of ours counted from 1, each of these teleports deleted the object with the same number, security teleporters included.
+
 The functions can be set by name or by their `nAbilityFns` number, and scripts add them after registering, so they are looked up when the modifier runs.
 
 | Activation type | A second request |

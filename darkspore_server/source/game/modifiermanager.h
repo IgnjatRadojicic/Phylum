@@ -129,8 +129,12 @@ namespace Game {
 			uint32_t Create(const ModifierSpec& spec, uint32_t agent, uint32_t initiator, uint64_t now);
 
 		private:
+			// Far above any object's id. The game's RandomTeleport hands its own id to the function that
+			// deletes objects, which must find nothing, as in the client.
+			static constexpr uint32_t FirstId = 0x40000001;
+
 			std::map<uint32_t, ModifierInstance> mInstances;
-			uint32_t mNextId = 1;
+			uint32_t mNextId = FirstId;
 	};
 }
 

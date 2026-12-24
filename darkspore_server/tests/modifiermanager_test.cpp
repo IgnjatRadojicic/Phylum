@@ -31,6 +31,11 @@ TEST_CASE("a first request always creates a modifier") {
 	}
 }
 
+TEST_CASE("a modifier's id is never an object's") {
+	ModifierManager manager;
+	CHECK(manager.Request(Spec(ActivationType::Default), agent, casterA, start).id > 0x40000000);
+}
+
 TEST_CASE("default modifiers run side by side") {
 	ModifierManager manager;
 	const auto first = manager.Request(Spec(ActivationType::Default), agent, casterA, start);
