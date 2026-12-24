@@ -1,4 +1,5 @@
 using Phylum.Launcher.Application.Common;
+using Phylum.Launcher.Domain.Campaign;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Application.Profiles;
@@ -7,6 +8,10 @@ namespace Phylum.Launcher.Application.Profiles;
 public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IProfileFile file, INameSuggester names)
 {
     public Task<ProfileRoster> GetAsync(CancellationToken cancellation = default) => profiles.LoadAsync(cancellation);
+
+    /// <summary>How far each save has come. Profiles that were never played are not in it.</summary>
+    public async Task<IReadOnlyDictionary<SaveKey, CampaignProgress>> GetProgressAsync(CancellationToken cancellation = default) =>
+        (await saves.ListAsync(cancellation)).ToDictionary(s => s.Key, s => s.Progress);
 
     public async Task<ProfileName> SuggestNameAsync(CancellationToken cancellation = default) =>
         (await profiles.LoadAsync(cancellation)).FreeName(names.Suggest());

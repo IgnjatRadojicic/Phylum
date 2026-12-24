@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="using:Phylum.Launcher.Desktop.Shell" xmlns:play="using:Phylum.Launcher.Desktop.Play"
+        xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles" xmlns:settings="using:Phylum.Launcher.Desktop.Settings"
+        x:Class="Phylum.Launcher.Desktop.Shell.MainWindow" x:DataType="shell:MainViewModel"
+        Title="Phylum" Icon="avares://Phylum/Assets/phylum-logo.png" Width="1200" Height="720" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Ground}" Foreground="{StaticResource Ink}"
+        FontFamily="{StaticResource Text}" FontSize="16">
+  <Window.DataTemplates>
+    <DataTemplate DataType="play:PlayViewModel"><play:PlayView /></DataTemplate>
+    <DataTemplate DataType="profiles:ProfilesViewModel"><profiles:ProfilesView /></DataTemplate>
+    <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
+  </Window.DataTemplates>
+  <Grid ColumnDefinitions="200,*">
+    <DockPanel Background="{StaticResource Side}">
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="24">
+        <Image Source="avares://Phylum/Assets/phylum-logo.png" Width="64" Height="65" RenderOptions.BitmapInterpolationMode="HighQuality" />
+        <TextBlock Classes="quiet" Text="{Binding Version}" FontSize="14" Width="60" VerticalAlignment="Center" />
+      </StackPanel>
+      <ListBox Classes="menu" Margin="0,24,0,0" ItemsSource="{Binding Pages}" SelectedItem="{Binding CurrentPage}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="shell:IPage"><TextBlock Text="{Binding Title}" VerticalAlignment="Center" /></DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Top" Background="#3A1F14" Padding="24,12"
+              IsVisible="{Binding Fault, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <Button Classes="plain" DockPanel.Dock="Right" Content="Close" Command="{Binding DismissCommand}" />
+          <TextBlock Text="{Binding Fault}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <ContentControl Content="{Binding CurrentPage}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </DockPanel>
+  </Grid>
+</Window>

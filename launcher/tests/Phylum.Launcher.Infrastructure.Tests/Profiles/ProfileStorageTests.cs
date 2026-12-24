@@ -77,6 +77,7 @@ public sealed class ProfileStorageTests : IDisposable
         await File.WriteAllTextAsync(_home.SavePath("other"), "<config/>");
         var profile = Assert.Single(await Service.AdoptSavesAsync());
         Assert.Equal(("Oskren", "someone@example.com"), (profile.Name.Value, profile.Save.Value));
+        Assert.Equal("2-4", (await Service.GetProgressAsync())[profile.Save].NextLevel);
     }
 
     [Fact]

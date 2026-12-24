@@ -1,4 +1,5 @@
 using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Campaign;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Application.Tests.Profiles;
@@ -29,7 +30,7 @@ internal sealed class MemorySaveStore : ISaveStore
     public Dictionary<SaveKey, (string Player, byte[] Content)> Saves { get; } = [];
 
     public Task<IReadOnlyList<SaveSummary>> ListAsync(CancellationToken cancellation) =>
-        Task.FromResult<IReadOnlyList<SaveSummary>>([.. Saves.Select(s => new SaveSummary(s.Key, s.Value.Player))]);
+        Task.FromResult<IReadOnlyList<SaveSummary>>([.. Saves.Select(s => new SaveSummary(s.Key, s.Value.Player, new CampaignProgress(false, 0)))]);
 
     public Task<byte[]?> ReadAsync(SaveKey save, CancellationToken cancellation) =>
         Task.FromResult(Saves.TryGetValue(save, out var found) ? found.Content : null);

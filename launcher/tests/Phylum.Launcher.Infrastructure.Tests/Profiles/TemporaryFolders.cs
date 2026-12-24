@@ -33,6 +33,7 @@ internal sealed class TemporaryFolders : IDisposable
             	<name>{player}</name>
             	<password>{password}</password>
             	<account>
+            		<tutorial_completed>Y</tutorial_completed>
             		<chain_progression>7</chain_progression>
             	</account>
             </user>

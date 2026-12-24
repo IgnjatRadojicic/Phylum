@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             x:Class="Phylum.Launcher.Desktop.Profiles.ProfilesView" x:DataType="profiles:ProfilesViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBox">
+      <Setter Property="Width" Value="260" />
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="MaxLength" Value="20" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.problem"><Setter Property="Foreground" Value="{StaticResource Warning}" /></Style>
+  </UserControl.Styles>
+  <DockPanel Margin="48,44">
+    <TextBlock Classes="title" DockPanel.Dock="Top" Text="Profiles" Margin="0,0,0,24" />
+    <StackPanel DockPanel.Dock="Bottom" Spacing="16" Margin="0,20,0,0">
+      <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Message}"
+                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsCreating}">
+        <TextBox Text="{Binding NewName}" AutomationProperties.Name="Name of the new profile" controls:Focus.When="{Binding IsCreating}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding CreateCommand}" />
+            <KeyBinding Gesture="Escape" Command="{Binding CancelCreateCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+        <Button Classes="plain primary" Content="Create" Command="{Binding CreateCommand}" />
+        <Button Classes="plain" Content="Cancel" Command="{Binding CancelCreateCommand}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding !IsCreating}">
+        <Button Classes="plain" Content="New profile" Command="{Binding StartCreateCommand}" />
+        <Button Classes="plain" Content="Import" Command="{Binding ImportCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,20,0">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="profiles:ProfileItemViewModel">
+            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,18">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22">
+                <controls:CellAvatar Width="84" Height="84" Seed="{Binding Id}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" IsVisible="{Binding !IsRenaming}">
+                  <TextBlock Classes="strong" FontSize="20" Text="{Binding Name}" />
+                  <TextBlock Classes="quiet" Text="{Binding Progress}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsRenaming}">
+                  <TextBox Text="{Binding NewName}" AutomationProperties.Name="New name" controls:Focus.When="{Binding IsRenaming}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding RenameCommand}" />
+                      <KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                  <Button Classes="plain primary" Content="Save" Command="{Binding RenameCommand}" />
+                  <Button Classes="plain" Content="Cancel" Command="{Binding CancelRenameCommand}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding !IsRenaming}">
+                  <Button Classes="plain" Content="Rename" Command="{Binding StartRenameCommand}" />
+                  <Button Classes="plain" Content="Export" Command="{Binding ExportCommand}" />
+                  <Button Classes="plain primary" Content="In use" IsHitTestVisible="False" Focusable="False" IsVisible="{Binding IsCurrent}" />
+                  <Button Classes="plain" Content="Use" Command="{Binding UseCommand}" IsVisible="{Binding !IsCurrent}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

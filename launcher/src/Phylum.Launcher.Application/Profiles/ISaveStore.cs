@@ -1,3 +1,4 @@
+using Phylum.Launcher.Domain.Campaign;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Application.Profiles;
@@ -14,4 +15,4 @@ public interface ISaveStore
 }
 
 /// <param name="PlayerName">The name inside the save, as the player once typed it.</param>
-public sealed record SaveSummary(SaveKey Key, string PlayerName);
+public sealed record SaveSummary(SaveKey Key, string PlayerName, CampaignProgress Progress);

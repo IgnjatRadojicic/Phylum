@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Phylum.Launcher.Domain.Campaign;
 
 namespace Phylum.Launcher.Infrastructure.Profiles;
 
@@ -26,6 +27,14 @@ internal static class ServerSave
     }
 
     public static string PlayerName(XElement user) => user.Element("name")?.Value ?? "";
+
+    public static CampaignProgress Progress(XElement user)
+    {
+        var account = user.Element("account");
+        return new CampaignProgress(
+            account?.Element("tutorial_completed")?.Value == "Y",
+            int.TryParse(account?.Element("chain_progression")?.Value, out var levels) ? Math.Max(levels, 0) : 0);
+    }
 
     /// <summary>The same save with an empty password: it opens an account, and players use one password in many places.</summary>
     public static byte[] WithoutPassword(XElement user)

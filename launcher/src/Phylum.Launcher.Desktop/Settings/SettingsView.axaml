@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="using:Phylum.Launcher.Desktop.Settings"
+             x:Class="Phylum.Launcher.Desktop.Settings.SettingsView" x:DataType="settings:SettingsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.row">
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,20" />
+    </Style>
+  </UserControl.Styles>
+  <DockPanel Margin="48,44">
+    <TextBlock Classes="title" DockPanel.Dock="Top" Text="Settings" Margin="0,0,0,24" />
+    <TextBlock Classes="quiet" DockPanel.Dock="Bottom" FontSize="14"
+               Text="Phylum is a fan project and is not affiliated with EA or Maxis." />
+    <ScrollViewer>
+      <StackPanel>
+        <Border Classes="row">
+          <DockPanel>
+            <CheckBox DockPanel.Dock="Right" Content="Animate" IsChecked="{Binding IsAnimated}" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" FontSize="17" Text="Background" />
+              <TextBlock Classes="quiet" Text="Lets the cells on the Play page drift" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Classes="row">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="strong" FontSize="17" Text="Launcher data" />
+            <SelectableTextBlock Text="{Binding DataFolder}" Foreground="{StaticResource Quiet}" FontSize="15" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <Border Classes="row">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="strong" FontSize="17" Text="Game folder, updates and log packing" />
+            <TextBlock Classes="quiet" Text="Not built yet" />
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

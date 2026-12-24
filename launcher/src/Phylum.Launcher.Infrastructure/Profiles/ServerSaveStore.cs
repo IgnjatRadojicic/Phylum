@@ -25,7 +25,7 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<S
             if (SaveKey.TryCreate(Path.GetFileNameWithoutExtension(path), out var key)
                 && ServerSave.Read(await File.ReadAllBytesAsync(path, cancellation)) is { } user)
             {
-                found.Add(new SaveSummary(key, ServerSave.PlayerName(user)));
+                found.Add(new SaveSummary(key, ServerSave.PlayerName(user), ServerSave.Progress(user)));
             }
             else
             {
