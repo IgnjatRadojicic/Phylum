@@ -9,6 +9,7 @@
 #include "herogear.h"
 #include "attributestack.h"
 #include "aiopening.h"
+#include "aiphases.h"
 #include "stimuli.h"
 #include "threatlist.h"
 #include "behaviorrunner.h"
@@ -308,7 +309,10 @@ namespace Game {
 			bool KeepsThreat() const;
 			void Hate(const Object& target, float amount);
 
+			// Goes on to its AI's next phase once a condition for that holds.
+			void ChangePhase(const AIDefinition& definition);
 			const Phase* CurrentPhase(const AIDefinition& definition) const;
+			AIPhases& Phases(const AIDefinition& definition) const;
 			// A turret has no locomotion to turn it, so it turns itself to its target.
 			void TurnToward(const ObjectPtr& target);
 
@@ -342,6 +346,8 @@ namespace Game {
 			uint8_t mGambit = 0;
 
 			std::optional<AIOpening> mOpening;
+			// Made at its first use, since the AI definition is not known before.
+			mutable std::optional<AIPhases> mPhases;
 			ThreatList mThreat;
 			Stimuli mStimuli;
 			// An ally's alarm brought it into the fight, which it joins at this time.

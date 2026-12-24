@@ -12,7 +12,7 @@ from phase_gambits import DEFAULT_GAME
 
 STEPS = {
     "phase_gambits.py": "what creatures do in a fight",
-    "aggro_types.py": "who fights at all",
+    "ai_definitions.py": "who fights at all, and how a boss changes when he is hurt",
     "nav_maps.py": "the walking map of each level",
     "wall_shapes.py": "the walls and ground that shots stop at",
     "challenge_values.py": "what each enemy costs in a horde, and its rank",

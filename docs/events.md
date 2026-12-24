@@ -96,6 +96,24 @@ The client has no code that raises them, so who hears of a death (anyone within 
 long (10 s, as the client keeps the aggro stimuli) are estimates. It is over once the NPC has acted, as the client
 does with the ones it answers (0xa64780).
 
+## Phases of an enemy's AI
+
+An AI definition is a graph of phases and conditions, and each names the nodes it leads to. `AIPhases` walks it. Of the
+game's 232 definitions only two have more than one phase: the Verdanth boss and a test copy of him.
+
+| Node | What | Leads to |
+|---|---|---|
+| 0 | `VerdanthBoss.Phase`, the start: spawn, slam, cone, melee | 2, 4, 5 |
+| 1 | `ConsumingPhase.Phase`: `Consume` | 3 |
+| 2, 4, 5 | 75, 50 and 25 percent of his health, each once | 1 |
+| 3 | `Always.Condition` | 0 |
+
+`Consume` calls six to ten spawns, which walk to him, and he heals for each one he eats; it lasts until none is left.
+What the graph means is in the game's files, but EA's server ran it. **Assumed:** it looks before each choice of an
+ability and never during a cast. Darkspin reads the graph and does not run it.
+
+The installer garbles these two definitions, so `scripts/ai_definitions.py` writes them from the game's binary.
+
 ## Map events for using an object (not sent)
 
 An interactable's marker can name three events: `startInteractEvent`, raised when a use begins (0x9e0f89),

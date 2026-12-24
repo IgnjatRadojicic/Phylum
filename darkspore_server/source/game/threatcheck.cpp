@@ -8,6 +8,7 @@
 #include "object.h"
 #include "objectmanager.h"
 #include "octree.h"
+#include "passivemodifiers.h"
 
 #include "utils/functions.h"
 
@@ -101,6 +102,7 @@ namespace {
 				CheckBusyHeroWaits(12000);
 				CheckRunsInAFight(13000);
 				CheckSummonsDrop(14000);
+				CheckBossDevours(15000);
 				CheckTutorialIsFound();
 			}
 
@@ -333,6 +335,28 @@ namespace {
 				const auto fromHero = dropsOfWellFrom(Spawn(heroTeam, x + 500, "PC_EL_Rogue.Noun"));
 				const bool good = fromEnemy == std::to_underlying(Game::DropType::Orbs) && fromHero == 0;
 				mReport << "THREAT summons-drop" << (good ? " good" : " wrong") << " enemy=" << fromEnemy << " hero=" << fromHero << std::endl;
+			}
+
+			// The Verdanth boss cannot be pushed, and at 75 percent of his health calls his spawns to devour them,
+			// when no stun holds him either.
+			// His data came garbled from the installer, and he had one phase, no passive and no opening.
+			void CheckBossDevours(float x) {
+				const auto hero = Spawn(heroTeam, x);
+				const auto boss = Spawn(mobTeam, x + 10, "VerdanthBoss.Noun");
+				const auto isDevouring = [&] { return boss->GetAttributeValue(Game::AttributeType::ImmuneToStunned) > 0; };
+				Game::PassiveModifiers(mGame.GetLua()).Start(boss); // As a level does once he is placed
+				Hit(boss, hero, 10);
+				boss->GetAI()->SkipOpening();
+				Wait(oneThought);
+				const bool isSteady = boss->GetAttributeValue(Game::AttributeType::ImmuneToKnockback) > 0;
+				const bool startsEarly = isDevouring();
+
+				boss->SetHealth(boss->GetMaxHealth() * 0.74f);
+				for (int i = 0; i < 500 && !isDevouring(); ++i) {
+					Wait(20);
+				}
+				mReport << "THREAT boss-devours" << (isSteady && !startsEarly && isDevouring() ? " good" : " wrong")
+					<< " steady=" << isSteady << " early=" << startsEarly << " devours=" << isDevouring() << std::endl;
 			}
 
 			// What a repair robot leaves on a fallen one brings it back to life: a minion with the second

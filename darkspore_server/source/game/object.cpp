@@ -18,6 +18,7 @@
 #include "catalyst.h"
 #include "config.h"
 #include "castpayment.h"
+#include "conditionregistry.h"
 #include "difficultytuning.h"
 #include "magicnumbers.h"
 #include "modifiersystem.h"
@@ -455,6 +456,7 @@ namespace Game {
 			return;
 		}
 
+		ChangePhase(*definition);
 		const auto* phase = CurrentPhase(*definition);
 		if (!phase) {
 			RunIdle(*definition);
@@ -756,15 +758,42 @@ namespace Game {
 		mBehavior.Exit();
 	}
 
-	const Phase* AI::CurrentPhase(const AIDefinition& definition) const {
-		// Every hero summon has one node. Mobs with several (behind AI_MOBS) start from the first;
-		// the nodes' own conditions are not run yet.
-		for (const auto& node : definition.GetNodes()) {
-			if (const auto& phase = node.GetPhaseData()) {
-				return phase.get();
-			}
+	void AI::ChangePhase(const AIDefinition& definition) {
+		auto& phases = Phases(definition);
+		const auto before = phases.Current();
+		auto& game = mObject.GetGame();
+		phases.Advance([&](size_t index) {
+			const auto& condition = *definition.GetNodes()[index].GetConditionData();
+			return game.GetLua().GetConditions().Evaluate(condition.GetScript(), condition.GetProperties(), mObject.GetId()).passed;
+		});
+		if (phases.Current() != before) {
+			mGambit = 0;
+			game.GetLua().Trace(std::format("PHASE object={} node={}", mObject.GetId(), *phases.Current()));
 		}
-		return nullptr;
+	}
+
+	const Phase* AI::CurrentPhase(const AIDefinition& definition) const {
+		const auto node = Phases(definition).Current();
+		return node ? definition.GetNodes()[*node].GetPhaseData().get() : nullptr;
+	}
+
+	AIPhases& AI::Phases(const AIDefinition& definition) const {
+		if (!mPhases) {
+			std::vector<AIPhases::Node> nodes;
+			for (const auto& node : definition.GetNodes()) {
+				const auto& phase = node.GetPhaseData();
+				const auto& condition = node.GetConditionData();
+				// A condition whose file is missing leads nowhere, as holding always would be the wrong guess.
+				nodes.push_back({
+					.outputs = phase || condition ? node.GetOutputs() : std::vector<int32_t> {},
+					.isPhase = phase != nullptr,
+					.isStart = phase && phase->IsStartNode(),
+					.activatesOnce = condition && condition->ActivatesOnce()
+				});
+			}
+			mPhases.emplace(std::move(nodes));
+		}
+		return *mPhases;
 	}
 
 	std::vector<uint32_t> AI::GetAggroList() const {

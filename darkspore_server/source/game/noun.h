@@ -420,11 +420,24 @@ namespace Game {
 	};
 
 	// Condition
+	// What leads from one phase of an AI definition to the next. Without a script it always holds.
 	class Condition {
 		public:
+			void Read(pugi::xml_node node);
+
+			uint32_t GetScript() const;
+			const AIProperties& GetProperties() const;
+			bool ActivatesOnce() const;
 
 		private:
-			std::string mCondition;
+			AIProperties mProperties;
+
+			uint32_t mId = 0;
+			uint32_t mScript = 0;
+
+			bool mActivatesOnce = false;
+
+			friend class NounDatabase;
 	};
 
 	// AINode
@@ -434,6 +447,8 @@ namespace Game {
 
 			const std::shared_ptr<Phase>& GetPhaseData() const;
 			const std::shared_ptr<Condition>& GetConditionData() const;
+			// The nodes it leads to; below 0 is none.
+			const std::vector<int32_t>& GetOutputs() const;
 
 		private:
 			std::vector<int32_t> mOutput;
@@ -771,6 +786,7 @@ namespace Game {
 			std::shared_ptr<AIDefinition> GetAIDefinition(uint32_t id) const;
 			std::shared_ptr<CharacterAnimation> GetCharacterAnimation(uint32_t id) const;
 			std::shared_ptr<Phase> GetPhase(uint32_t id) const;
+			std::shared_ptr<Condition> GetCondition(uint32_t id) const;
 
 		private:
 			bool LoadNouns();
@@ -781,6 +797,7 @@ namespace Game {
 			bool LoadAIDefinitions();
 			bool LoadCharacterAnimations();
 			bool LoadPhases();
+			bool LoadConditions();
 
 		private:
 			std::unordered_map<uint32_t, NounPtr> mNouns;
@@ -791,6 +808,7 @@ namespace Game {
 			std::unordered_map<uint32_t, std::shared_ptr<AIDefinition>> mAIDefinitions;
 			std::unordered_map<uint32_t, std::shared_ptr<CharacterAnimation>> mCharacterAnimations;
 			std::unordered_map<uint32_t, std::shared_ptr<Phase>> mPhases;
+			std::unordered_map<uint32_t, std::shared_ptr<Condition>> mConditions;
 
 			bool mLoaded = false;
 	};

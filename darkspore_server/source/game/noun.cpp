@@ -501,6 +501,27 @@ namespace Game {
 		return mIsStartNode;
 	}
 
+	// Condition
+	void Condition::Read(pugi::xml_node node) {
+		mProperties = ReadAIProperties(node.child("conditionProps").child("cAssetPropertyList").child("mpAssetProperties"));
+		if (const auto& script = utils::xml_get_text_node(node, "condition"); !script.empty()) {
+			mScript = utils::hash_id(script);
+		}
+		mActivatesOnce = utils::xml_get_text_node<bool>(node, "activateOnce");
+	}
+
+	uint32_t Condition::GetScript() const {
+		return mScript;
+	}
+
+	const AIProperties& Condition::GetProperties() const {
+		return mProperties;
+	}
+
+	bool Condition::ActivatesOnce() const {
+		return mActivatesOnce;
+	}
+
 	// AINode
 	void AINode::Read(pugi::xml_node node) {
 		const auto& database = NounDatabase::Instance();
@@ -512,12 +533,10 @@ namespace Game {
 			mPhase = database.GetPhase(utils::hash_id(phaseName));
 		}
 
-		/*
 		auto conditionName = utils::xml_get_text_node(node, "mpConditionData");
 		if (!conditionName.empty()) {
 			mCondition = database.GetCondition(utils::hash_id(conditionName));
 		}
-		*/
 
 		mX = utils::xml_get_text_node<int32_t>(node, "nodeX");
 		mY = utils::xml_get_text_node<int32_t>(node, "nodeY");
@@ -529,6 +548,10 @@ namespace Game {
 
 	const std::shared_ptr<Condition>& AINode::GetConditionData() const {
 		return mCondition;
+	}
+
+	const std::vector<int32_t>& AINode::GetOutputs() const {
+		return mOutput;
 	}
 
 	// AIDefinition
@@ -1051,6 +1074,7 @@ namespace Game {
 	bool NounDatabase::Load() {
 		mLoaded = true;
 		if (!LoadPhases()) { return false; }
+		if (!LoadConditions()) { return false; }
 		if (!LoadCharacterAnimations()) { return false; }
 		if (!LoadAIDefinitions()) { return false; }
 		if (!LoadClassAttributes()) { return false; }
@@ -1124,6 +1148,13 @@ namespace Game {
 
 	std::shared_ptr<Phase> NounDatabase::GetPhase(uint32_t id) const {
 		if (auto it = mPhases.find(id); it != mPhases.end()) {
+			return it->second;
+		}
+		return nullptr;
+	}
+
+	std::shared_ptr<Condition> NounDatabase::GetCondition(uint32_t id) const {
+		if (auto it = mConditions.find(id); it != mConditions.end()) {
 			return it->second;
 		}
 		return nullptr;
@@ -1432,6 +1463,38 @@ namespace Game {
 			std::cout << " done. (loaded: " << mCharacterAnimations.size() << ", failed: " << failed << ")" << std::endl;
 			return true;
 		}
+	}
+
+	bool NounDatabase::LoadConditions() {
+		std::cout << "Loading conditions...";
+
+		size_t failed = 0;
+
+		const auto& dataPath = "data/serverdata/condition/";
+		if (!std::filesystem::exists(dataPath)) {
+			std::cout << "Cannot open directory: " << dataPath << std::endl;
+			return false;
+		}
+
+		for (const auto& entry : std::filesystem::directory_iterator(dataPath)) {
+			const auto& path = entry.path();
+			if (!entry.is_regular_file() || path.extension() != ".xml") {
+				continue;
+			}
+			pugi::xml_document document;
+			if (!document.load_file(path.c_str())) {
+				std::cout << "NounDatabase: Could not load '" << path << "'." << std::endl;
+				failed++;
+				continue;
+			}
+			auto data = std::make_shared<Condition>();
+			data->Read(document.child("condition"));
+			data->mId = GameFile::GetAssetId(path.stem().string());
+			mConditions.try_emplace(data->mId, data);
+		}
+
+		std::cout << " done. (loaded: " << mConditions.size() << ", failed: " << failed << ")" << std::endl;
+		return true;
 	}
 
 	bool NounDatabase::LoadPhases() {

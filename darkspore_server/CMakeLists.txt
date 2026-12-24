@@ -199,6 +199,7 @@ add_executable(recap_tests
     tests/simstep_test.cpp
     tests/levellayout_test.cpp
     tests/aiopening_test.cpp
+    tests/aiphases_test.cpp
     tests/nearbyspot_test.cpp
     tests/stimuli_test.cpp
     tests/threatlist_test.cpp
@@ -271,6 +272,7 @@ add_executable(recap_tests
     source/game/featurelocks.cpp
     source/game/levellayout.cpp
     source/game/aiopening.cpp
+    source/game/aiphases.cpp
     source/game/nearbyspot.cpp
     source/game/stimuli.cpp
     source/game/threatlist.cpp
