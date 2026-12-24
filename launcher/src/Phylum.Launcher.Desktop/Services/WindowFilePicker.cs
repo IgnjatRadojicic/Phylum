@@ -25,6 +25,12 @@ internal sealed class WindowFilePicker : IFilePicker
         return file is null ? null : await file.OpenWriteAsync();
     }
 
+    public async Task<string?> ChooseGameFolderAsync()
+    {
+        var folders = await Storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose the Darkspore folder" });
+        return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+    }
+
     private static IStorageProvider Storage =>
         (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.StorageProvider
         ?? throw new InvalidOperationException("There is no window to ask in.");

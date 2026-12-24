@@ -24,6 +24,16 @@
           </DockPanel>
         </Border>
         <Border Classes="row">
+          <DockPanel>
+            <Button Classes="plain" DockPanel.Dock="Right" Content="Choose" Margin="24,0,0,0" Command="{Binding Setup.ChooseGameCommand}" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" FontSize="17" Text="Darkspore" />
+              <SelectableTextBlock Text="{Binding Setup.Game, TargetNullValue='Not found yet'}" Foreground="{StaticResource Quiet}" FontSize="15" TextWrapping="Wrap" />
+              <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" Foreground="{StaticResource Warning}" IsVisible="{Binding Setup.Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Classes="row">
           <StackPanel Spacing="4">
             <TextBlock Classes="strong" FontSize="17" Text="Launcher data" />
             <SelectableTextBlock Text="{Binding DataFolder}" Foreground="{StaticResource Quiet}" FontSize="15" TextWrapping="Wrap" />
@@ -31,7 +41,7 @@
         </Border>
         <Border Classes="row">
           <StackPanel Spacing="4">
-            <TextBlock Classes="strong" FontSize="17" Text="Game folder, updates and log packing" />
+            <TextBlock Classes="strong" FontSize="17" Text="Updates and log packing" />
             <TextBlock Classes="quiet" Text="Not built yet" />
           </StackPanel>
         </Border>

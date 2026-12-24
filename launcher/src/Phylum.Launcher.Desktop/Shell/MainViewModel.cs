@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Settings;
+using Phylum.Launcher.Desktop.Setup;
 
 namespace Phylum.Launcher.Desktop.Shell;
 
@@ -15,10 +16,12 @@ internal interface IPage
 internal sealed partial class MainViewModel : ObservableObject
 {
     private readonly ProfilesViewModel _profiles;
+    private readonly SetupViewModel _setup;
 
-    public MainViewModel(PlayViewModel play, ProfilesViewModel profiles, SettingsViewModel settings)
+    public MainViewModel(PlayViewModel play, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup)
     {
         _profiles = profiles;
+        _setup = setup;
         Settings = settings;
         Pages = [play, profiles, settings];
         CurrentPage = play;
@@ -37,7 +40,11 @@ internal sealed partial class MainViewModel : ObservableObject
     public partial string? Fault { get; set; }
 
     [RelayCommand]
-    private Task Load() => _profiles.LoadAsync();
+    private async Task Load()
+    {
+        await _profiles.LoadAsync();
+        await _setup.RunAsync();
+    }
 
     [RelayCommand]
     private void Dismiss() => Fault = null;

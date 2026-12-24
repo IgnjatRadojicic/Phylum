@@ -11,6 +11,7 @@ using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Settings;
+using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
 using Phylum.Launcher.Infrastructure;
 using Phylum.Launcher.Linux;
@@ -55,6 +56,7 @@ internal sealed partial class App : Avalonia.Application
         .AddSingleton<PlayViewModel>()
         .AddSingleton<ProfilesViewModel>()
         .AddSingleton<SettingsViewModel>()
+        .AddSingleton<SetupViewModel>()
         .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
     private static IServiceCollection AddPlatform(IServiceCollection services)
