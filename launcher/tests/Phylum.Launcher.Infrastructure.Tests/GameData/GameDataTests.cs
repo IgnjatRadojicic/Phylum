@@ -26,11 +26,15 @@ public sealed class GameDataTests : IDisposable
 
         Assert.Equal(1029, Files("*.lua").Length);
         Assert.Equal(4971, Files("*.Noun.xml").Length);
+        Assert.Equal(60, Files("*.bfx").Length);
+        Assert.Equal(60, Files("*.walls").Length);
+        Assert.Equal(100, Directory.GetFiles(Path.Combine(_folders.Folders.Server, "data", "www", "static", "template_png")).Length);
+        Assert.True(File.Exists(In("markerset", "nocturna_2_AI _1.Markerset.xml")), "Names with a space are cut.");
         Assert.False(Directory.Exists(_folders.Folders.ServerData + ".unfinished"));
 
-        // An enemy with its own values, and a hero with the abilities where the server looks for them
+        // The hero's abilities are where the server looks for them
         Assert.Equal("LightningRogueBasic", Read("playerclass", "PC_EL_Rogue_v2.playerClass.xml").Element("specialAbility1")!.Value);
-        Assert.Equal("LightningRoguePassive", Read("playerclass", "PC_EL_Rogue_v2.playerClass.xml").Elements("sharedAbilityOffset").Last().Value);
+        Assert.Equal("LightningRoguePassive", Read("playerclass", "PC_EL_Rogue_v2.playerClass.xml").Elements("sharedAbilityOffset").Single(field => !field.HasElements).Value);
     }
 
     [Fact]

@@ -21,7 +21,8 @@ public static class InfrastructureServices
         .AddSingleton<INameSuggester, RandomNameSuggester>()
         .AddSingleton<ISettingsStore, JsonSettingsStore>()
         .AddSingleton<IGameFolders, SteamGameFolders>()
-        .AddGameDataStep<GameDataUnpacker>();
+        .AddGameDataStep<GameDataUnpacker>()
+        .AddGameDataStep<LevelDataWriter>();
 
     private static IServiceCollection AddGameDataStep<TWriter>(this IServiceCollection services) where TWriter : IGameDataWriter =>
         services.AddSingleton<ISetupStep>(provider =>

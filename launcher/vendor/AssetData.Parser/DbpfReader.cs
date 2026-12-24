@@ -445,14 +445,15 @@ internal sealed class NameRegistry
             string name;
             uint hash;
 
-            if (parts.Length >= 2)
+            // "name 0x1234", or a name alone. Some names have a space in them, such as "nocturna_2_AI _1".
+            if (parts.Length == 2 && (parts[1].StartsWith("0x", StringComparison.OrdinalIgnoreCase) || parts[1][0] is '#' or '$'))
             {
                 name = parts[0];
                 hash = ParseHash(parts[1]);
             }
             else
             {
-                var raw = parts[0];
+                var raw = trimmed;
                 var stripped = (raw.StartsWith("$") || raw.StartsWith("%")) ? raw[1..] : raw;
                 name = stripped;
                 hash = DbpfReader.FnvHash(stripped);
