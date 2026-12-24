@@ -4,10 +4,11 @@ Goal: play the Darkspore campaign alone from start to finish, with working comba
 
 The result should play recognisably like the original. It cannot be exact, because EA's server code is gone. Where the game's files hold a rule, we use it. Where they do not, we reconstruct it from the client and from videos, and mark it as approximate.
 
-Multiplayer, PvP and public hosting are out of scope.
+The campaign alone comes first (stages 1 to 6). After it come a launcher, playing with friends, and community servers (stages 7 to 12).
 
 ## How we work
 
+- Copy the original one to one, its odd sides included. Something that looks wrong but is what EA's files or client do stays as it is.
 - Run the game's own scripts and data. Do not rewrite game rules that the files already contain.
 - `scriptapi.cpp` only translates. Real behaviour goes in C++, in small classes with one job.
 - Every change passes `verify.ps1`, which runs the build, unit tests, script check, flight tests and script contract check.
@@ -129,12 +130,58 @@ Every detail that is left in the single player game, not only the balance.
 
 **Around the game**
 - [ ] "Network connection was lost" in the chat after login
-- [ ] Single player without the login screen (with the launcher)
 - [ ] Decide whether the full 5.3.0.127 game is needed
-- [ ] Remove the remaining upstream game data from this repository
+- [x] Remove the hero pictures and the two large game lists from this repository
+- [ ] Look at the game data still in `res/data` (`creature_templates.json`, pictures and a font of the login pages)
 - [ ] Update the setup guide for a first-time player
 
 Done when: someone else can follow the README and finish the campaign.
+
+## Stage 7: Launcher
+
+An Avalonia app (.NET) for Windows and Linux. Its structure, main libraries and login design are agreed on before the code, and it is reviewed in small pieces.
+
+- [ ] Find the game, or show how to get it. Never host it or link to copies
+- [ ] Finish the setup by itself: extract the game's data and run what `game_data.py` does
+- [ ] Main screen with Play, Friends and Servers, in a plain layout first
+- [ ] Profiles with a name, a hidden id and a secret key, to export and import. Existing saves carry over
+- [ ] Single player without the login screen: the launcher signs the game in, and the server listens on this computer only
+- [ ] Linux: find an installed Wine or Proton
+- [ ] No EA art, logos or fonts, and a "not affiliated with EA or Maxis" note
+
+Done when: a new player installs it, picks a name and plays, without a command line.
+
+## Stage 8: Two players
+
+The test that decides whether the stages after it are worth building.
+
+- [ ] Two players finish 1-1 together
+
+## Stage 9: Open to friends
+
+- [ ] An invite code with the host's address, at home first, then over the internet
+- [ ] The host accepts, declines and removes people
+- [ ] Friends bring their own heroes and keep what they earn
+
+## Stage 10: Community servers
+
+- [ ] Each server has its own accounts and progress
+- [ ] Sign-in with OAuth 2.1 through an existing library, and a one-time ticket for the game, which cannot carry a token
+- [ ] Hash passwords, which are plain text today
+- [ ] Setup in one go: game folder, server name, admin, who may join
+- [ ] Fewer open ports, with a test from outside
+
+## Stage 11: Public server list
+
+- [ ] A small central service: opt-in list, free addresses, connection test, admin page for reports
+- [ ] It never handles game traffic, accounts or progress, and everything else works without it
+- [ ] Privacy: collect little, delete on a schedule, let players download and delete their data
+
+## Stage 12: Later
+
+- [ ] Bots as teammates (any time after stage 8)
+- [ ] Plugins: settings first, then script add-ons with strict limits
+- [ ] PvP
 
 ## Risks
 
