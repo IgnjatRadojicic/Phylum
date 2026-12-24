@@ -119,3 +119,26 @@ TEST_CASE("the intended target does not win over a mob clearly in front of it") 
 	REQUIRE(hits.size() == 2);
 	CHECK(hits[0].id == 10);
 }
+
+TEST_CASE("a turned box is hit where it stands, not where it would lie straight") {
+	// A thin wall along x, and the same one turned a quarter to lie along y.
+	SweepTarget wall { 7, { 5, 0, 0 }, { -3, -0.25f, 0 }, { 3, 0.25f, 2 } };
+	const ProjectileSweep beside({ 0, 2, 1 }, { 10, 2, 1 }, glm::vec3(0.25f), noTarget);
+	CHECK(beside.Find({ wall }).empty());
+
+	wall.orientation = glm::angleAxis(glm::radians(90.f), glm::vec3(0, 0, 1));
+	const auto hits = beside.Find({ wall });
+	REQUIRE(hits.size() == 1);
+	CHECK(hits[0].position.x == doctest::Approx(4.5f));
+	CHECK(hits[0].position.y == doctest::Approx(2.f));
+}
+
+TEST_CASE("a box that is not in the middle of its object turns round the object") {
+	// The plasma pipe of level 4-1: 0.9 by 2.1, all but a little of it on one side.
+	SweepTarget pipe { 48, { 0, 0, 0 }, { -0.4f, -2, 0 }, { 0.5f, 0.1f, 2.5f } };
+	const ProjectileSweep behind({ -5, 1, 1 }, { 5, 1, 1 }, glm::vec3(0.25f), noTarget);
+	CHECK(behind.Find({ pipe }).empty());
+
+	pipe.orientation = glm::angleAxis(glm::radians(180.f), glm::vec3(0, 0, 1));
+	CHECK(behind.Find({ pipe }).size() == 1);
+}

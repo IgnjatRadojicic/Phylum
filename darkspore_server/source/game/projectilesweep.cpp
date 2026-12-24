@@ -24,9 +24,10 @@ namespace Game {
 
 		std::vector<SweepHit> hits;
 		for (const auto& target : targets) {
-			const glm::vec3 minimum = target.position + target.minimum - mHalfExtent;
-			const glm::vec3 maximum = target.position + target.maximum + mHalfExtent;
-			const auto entry = FindBoxEntry(mFrom, path, minimum, maximum);
+			// Seen from the target, so its box lies straight.
+			const auto toTarget = glm::conjugate(target.orientation);
+			const auto entry = FindBoxEntry(toTarget * (mFrom - target.position), toTarget * path,
+				target.minimum - mHalfExtent, target.maximum + mHalfExtent);
 			if (entry) {
 				hits.push_back({ target.id, *entry * pathLength, mFrom + path * *entry });
 			}

@@ -148,6 +148,27 @@ namespace Game {
 	constexpr float smallestTargetRadius = 0.5f;
 	constexpr float largestTargetRadius = 15.f;
 
+	namespace {
+		SweepTarget DescribeCreature(const Object& object) {
+			// The centre point is halfway up the mob, so it gives the height of the box.
+			const float width = std::max(object.GetFootprintRadius(), smallestTargetRadius);
+			const float height = (object.GetCenterPoint().z - object.GetPosition().z) * 2;
+			return { object.GetId(), object.GetPosition(), glm::vec3(-width, -width, 0), glm::vec3(width, width, height > 0 ? height : width * 2) };
+		}
+
+		// Its own box, turned as it stands. As wide as its footprint, a pipe of 0.9 by 2.1 stopped shots in a
+		// square of 4.1. A wreck stops them too until its death script takes its body off: the client's hit test
+		// (0xa2f7f0) does not ask whether a thing is destroyed.
+		SweepTarget DescribeScenery(const Object& object) {
+			const auto& noun = object.GetNoun();
+			if (!noun || std::get<float>(Noun::GetExtents(noun->GetPresetExtents())) != 0) {
+				return DescribeCreature(object);
+			}
+			const auto& box = noun->GetBoundingBox();
+			return { object.GetId(), object.GetPosition(), box.GetMin() * object.GetScale(), box.GetMax() * object.GetScale(), object.GetOrientation() };
+		}
+	}
+
 	std::vector<SweepHit> ObjectManager::SweepObjects(const glm::vec3& from, const glm::vec3& to, const glm::vec3& halfExtent,
 		const std::vector<NounType>& types, uint32_t intendedId, const std::function<bool(const ObjectPtr&)>& canHit) const {
 		const BoundingSphere area((from + to) * 0.5f, glm::length(to - from) * 0.5f + glm::length(halfExtent) + largestTargetRadius);
@@ -158,10 +179,7 @@ namespace Game {
 				continue;
 			}
 
-			// The centre point is halfway up the mob, so it gives the height of the box.
-			const float width = std::max(object->GetFootprintRadius(), smallestTargetRadius);
-			const float height = (object->GetCenterPoint().z - object->GetPosition().z) * 2;
-			targets.push_back({ object->GetId(), object->GetPosition(), glm::vec3(-width, -width, 0), glm::vec3(width, width, height > 0 ? height : width * 2) });
+			targets.push_back(object->GetType() == NounType::DestructibleOrnament ? DescribeScenery(*object) : DescribeCreature(*object));
 		}
 
 		return ProjectileSweep(from, to, halfExtent, intendedId).Find(targets);

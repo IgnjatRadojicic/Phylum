@@ -4,6 +4,7 @@
 
 // Include
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <cstdint>
 #include <vector>
@@ -11,12 +12,13 @@
 // Game
 namespace Game {
 	// SweepTarget
-	// A box around a mob. The minimum and maximum are relative to its position.
+	// A box around what a shot can hit. The minimum and maximum are relative to its position, and turn with it.
 	struct SweepTarget {
 		uint32_t id = 0;
 		glm::vec3 position {};
 		glm::vec3 minimum {};
 		glm::vec3 maximum {};
+		glm::quat orientation = glm::identity<glm::quat>();
 	};
 
 	// SweepHit
