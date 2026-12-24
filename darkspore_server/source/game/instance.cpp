@@ -1003,7 +1003,8 @@ namespace Game {
 			}
 			// Anything a player doesn't steer walks to the corners it is given (SendWalkCorner), the first
 			// now. Without it the client walked a pet to the goal it had never been given (0,0,0).
-			if (!held && !object->IsPlayerControlled()) {
+			// That goes for another player's hero, too.
+			if (!held && !serverMovesHero) {
 				SendWalkCorner(object);
 			}
 			// Sent; the update must not send the whole locomotion block on top of it.
@@ -1015,11 +1016,31 @@ namespace Game {
 		// The client walks every creature but the player's own hero to its partial goal each tick
 		// (0x9ea4e5). This update sets it apart from the goal, which ObjectPlayerMove does not.
 		const auto& locomotion = *object->GetLocomotionData();
+		if (object->IsPlayerControlled()) {
+			for (const auto& [_, client] : mServer->GetClients()) {
+				if (!IsOwnHero(client, *object)) {
+					mServer->SendLocomotionMove(client, object, locomotion);
+				}
+			}
+			return;
+		}
 		const auto& corner = locomotion.GetPartialGoalPosition();
 		mLua->Trace(std::format("CORNER object={} at={:.1f},{:.1f},{:.1f}", object->GetId(), corner.x, corner.y, corner.z));
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendLocomotionMove(client, object, locomotion);
 		}
+	}
+
+	void Instance::SendHeroPlace(const ObjectPtr& hero) {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			if (!IsOwnHero(client, *hero)) {
+				mServer->SendLocomotionDataUnreliableUpdate(client, hero, hero->GetPosition());
+			}
+		}
+	}
+
+	bool Instance::IsOwnHero(const RakNet::ClientPtr& client, const Object& object) {
+		return object.IsPlayerControlled() && client->GetPlayer() && client->GetPlayer() == object.GetPlayer();
 	}
 
 	const Navigation& Instance::GetNavigation() const {
@@ -1054,7 +1075,7 @@ namespace Game {
 
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectJump(client, object, arc.GetDestination(), facing, speed, minHeight, maxHeight, rangeToHitMaxHeight);
-			if (!object->IsPlayerControlled()) {
+			if (!IsOwnHero(client, *object)) {
 				// A jump leaves the client's partial goal alone (0xa15240), so on landing it would walk
 				// the creature back to where it last stood.
 				mServer->SendLocomotionDataUnreliableUpdate(client, object, arc.GetDestination());

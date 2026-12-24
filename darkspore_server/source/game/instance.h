@@ -267,6 +267,10 @@ namespace Game {
 			void MoveObject(const ObjectPtr& object, const Locomotion& locomotionData, MoveOrigin origin = MoveOrigin::Server);
 			// Tells the clients the next corner (the partial goal) of an object's walk.
 			void SendWalkCorner(const ObjectPtr& object);
+			// The other games hold a hero where its own game says it stopped, instead of walking it on.
+			void SendHeroPlace(const ObjectPtr& hero);
+			// Whether that game moves the object by itself. It has to be told of everything else.
+			static bool IsOwnHero(const RakNet::ClientPtr& client, const Object& object);
 			// Where creatures can stand and walk in this level.
 			const Navigation& GetNavigation() const;
 			const LevelGeometry& GetGeometry() const;

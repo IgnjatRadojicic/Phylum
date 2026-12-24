@@ -743,6 +743,7 @@ namespace RakNet {
 					glm::distance(object->GetPosition(), command.data.position)));
 			}
 			object->SetPositionSimulated(command.data.position);
+			mGame.SendHeroPlace(object);
 		}
 #if 0
 		std::cout << "------------------------" << std::endl;
