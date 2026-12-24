@@ -14,7 +14,6 @@ namespace Game {
 
 		public:
 			OctTree();
-			OctTree(const BoundingBox& boundingBox);
 
 			void Update();
 			void BuildTree();
@@ -26,6 +25,10 @@ namespace Game {
 			std::vector<ObjectPtr> GetObjectsInRadius(const BoundingSphere& region, const std::vector<NounType>& types) const;
 
 		protected:
+			// A child starts out built: building it on its first update as well put new nodes over the ones
+			// made since, and every object in those was lost to all searches.
+			OctTree(const BoundingBox& region, OctTree* parent, std::vector<ObjectPtr> objects);
+
 			void GetObjectsInRegion(std::vector<ObjectPtr>& objects, const BoundingBox& region, const std::vector<NounType>& types) const;
 			void GetObjectsInRadius(std::vector<ObjectPtr>& objects, const BoundingSphere& region, const std::vector<NounType>& types, float largestBody) const;
 

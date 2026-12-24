@@ -6,9 +6,11 @@
 #include "modifiersystem.h"
 #include "object.h"
 #include "objectmanager.h"
+#include "octree.h"
 
 #include "utils/functions.h"
 
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <string>
@@ -22,6 +24,58 @@ namespace {
 
 	// An AI thinks every 250 ms.
 	constexpr int oneThought = 400;
+
+	// What the tutorial starts with, in the order it is made.
+	struct Placed {
+		const char* noun;
+		glm::vec3 position;
+	};
+	const std::vector<Placed> tutorialObjects {
+		{ "PC_EL_Rogue.Noun", { 0.0f, 0.0f, 0.0f } },
+		{ "PC_LF_Mage.Noun", { 0.0f, 0.0f, 0.0f } },
+		{ "PC_TE_Tank2.Noun", { 0.0f, 0.0f, 0.0f } },
+		{ "prefab_boss_obelisk.Noun", { 191.9f, 22.7f, 29.8f } },
+		{ "prefab_health_obelisk.Noun", { -353.9f, -192.5f, 10.1f } },
+		{ "prefab_health_obelisk.Noun", { -340.4f, -248.9f, 10.1f } },
+		{ "BossSecurityTeleporter.Noun", { 260.8f, 232.8f, 20.2f } },
+		{ "prefab_boss_obelisk.Noun", { 313.7f, 152.1f, 25.1f } },
+		{ "prefab_boss_obelisk.Noun", { 289.4f, 252.7f, 20.1f } },
+		{ "TutorialSpecialOne.Noun", { 268.7f, 231.5f, 20.4f } },
+		{ "TutorialBasicPoison.Noun", { 266.8f, 238.1f, 20.1f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 218.5f, -137.1f, 9.6f } },
+		{ "TutorialBasicRanged.Noun", { 302.0f, 144.4f, 25.1f } },
+		{ "TutorialBasicRanged.Noun", { 296.9f, 149.3f, 25.1f } },
+		{ "TutorialBasicDiseased.Noun", { 86.1f, -76.2f, 15.0f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 233.2f, -116.1f, 9.9f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 94.8f, -67.1f, 15.0f } },
+		{ "TutorialBasicDiseased.Noun", { 156.3f, 20.5f, 25.1f } },
+		{ "TutorialBasicPoison.Noun", { 146.2f, 20.4f, 25.1f } },
+		{ "TutorialBasicRanged.Noun", { 288.8f, 149.4f, 25.1f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 89.6f, -83.3f, 15.0f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 177.6f, -93.5f, 15.0f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 197.7f, -162.1f, 0.2f } },
+		{ "TutorialBasicPoison.Noun", { 266.9f, 228.8f, 20.1f } },
+		{ "TutorialBasicRanged.Noun", { 268.0f, 235.4f, 19.9f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 92.2f, -75.9f, 15.0f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 176.3f, -86.0f, 15.0f } },
+		{ "TutorialSpecialOne.Noun", { 294.8f, 142.8f, 25.1f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 227.8f, -121.5f, 9.9f } },
+		{ "TutorialBasicPoison.Noun", { 138.7f, 25.1f, 25.1f } },
+		{ "TutorialBasicRanged.Noun", { 264.0f, 226.9f, 20.1f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 183.7f, -83.0f, 15.0f } },
+		{ "TutorialBasicDiseased.Noun", { 88.8f, -67.4f, 15.0f } },
+		{ "TutorialBasicPoisonNoOrbs.Noun", { 170.9f, -79.9f, 15.0f } },
+		{ "TutorialBasicRanged.Noun", { 268.9f, 108.6f, 25.1f } },
+		{ "TutorialSpecialOne_Intro.Noun", { 259.3f, 81.4f, 25.1f } },
+		{ "ManaOrbPlaced.Noun", { 97.5f, 6.2f, 21.1f } },
+		{ "ManaOrbPlaced.Noun", { 300.2f, 215.8f, 20.8f } },
+		{ "HealthOrbPlaced.Noun", { 304.3f, 201.3f, 22.7f } },
+		{ "HealthOrbPlaced.Noun", { 297.7f, 174.7f, 25.6f } },
+		{ "ManaOrbPlaced.Noun", { 302.4f, 188.1f, 24.3f } },
+		{ "HealthOrbPlaced.Noun", { 86.1f, -11.4f, 20.4f } },
+		{ "HealthOrbPlaced.Noun", { 73.0f, -30.7f, 20.4f } },
+		{ "ManaOrbPlaced.Noun", { 120.1f, 13.8f, 25.6f } },
+	};
 
 	class Checks {
 		public:
@@ -39,6 +93,7 @@ namespace {
 				CheckRepaired("minion-repaired-twice", 8000, "ZelemBasicRepair.Noun", 2, true);
 				CheckRepaired("special-repaired-twice", 9000, mobNoun, 2, false);
 				CheckRepaired("special-repaired-past-six", 10000, mobNoun, 7, true);
+				CheckTutorialIsFound();
 			}
 
 		private:
@@ -73,6 +128,39 @@ namespace {
 				const auto target = mob->GetAI()->GetBestTarget();
 				mReport << "THREAT " << name << (target == expected ? " good" : " wrong")
 					<< " target=" << (target ? target->GetId() : 0) << " expected=" << (expected ? expected->GetId() : 0) << std::endl;
+			}
+
+			// Everything the tutorial starts with is found where it stands, however much of it was there on the
+			// first step. The five enemies by the red teleporter were not: it stayed open, and no area attack
+			// touched them.
+			void CheckTutorialIsFound() {
+				std::vector<Game::ObjectPtr> objects;
+				for (const auto& [noun, position] : tutorialObjects) {
+					objects.push_back(Spawn(mobTeam, 0, noun));
+					objects.back()->SetPosition(position);
+				}
+				size_t lost = 0;
+				for (size_t first = 0; first <= objects.size(); ++first) {
+					lost += CountLost(objects, first);
+				}
+				mReport << "THREAT tutorial-is-found" << (lost == 0 ? " good" : " wrong") << " lost=" << lost << std::endl;
+			}
+
+			static size_t CountLost(const std::vector<Game::ObjectPtr>& objects, size_t first) {
+				Game::OctTree tree;
+				for (size_t i = 0; i < objects.size(); ++i) {
+					if (i == first) {
+						tree.Update();
+					}
+					objects[i]->SetDirty(true);
+					tree.Enqueue(objects[i]);
+				}
+				tree.Update();
+				tree.Update();
+				return std::ranges::count_if(objects, [&](const Game::ObjectPtr& object) {
+					const auto found = tree.GetObjectsInRadius(Game::BoundingSphere(object->GetPosition(), 1), {});
+					return std::ranges::find(found, object) == found.end();
+				});
 			}
 
 			void CheckCallsAllies(float x) {

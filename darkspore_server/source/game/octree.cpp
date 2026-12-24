@@ -13,7 +13,8 @@
 namespace Game {
 	// OctTree
 	OctTree::OctTree() : mRegion(glm::vec3(-2500), glm::vec3(2500)) {}
-	OctTree::OctTree(const BoundingBox& boundingBox) : mRegion(boundingBox) {}
+	OctTree::OctTree(const BoundingBox& region, OctTree* parent, std::vector<ObjectPtr> objects) :
+		mRegion(region), mObjects(std::move(objects)), mParentNode(parent), mBuilt(true), mReady(true) {}
 
 	void OctTree::Update() {
 		if (!mReady) {
@@ -377,11 +378,7 @@ namespace Game {
 			return nullptr;
 		}
 
-		auto tree = new OctTree(region);
-		tree->mParentNode = this;
-		tree->mObjects = objectList;
-
-		return tree;
+		return new OctTree(region, this, objectList);
 	}
 
 	OctTree* OctTree::CreateNode(const BoundingBox& region, const ObjectPtr& object) {
@@ -389,10 +386,6 @@ namespace Game {
 			return nullptr;
 		}
 
-		auto tree = new OctTree(region);
-		tree->mParentNode = this;
-		tree->mObjects.push_back(object);
-
-		return tree;
+		return new OctTree(region, this, { object });
 	}
 }

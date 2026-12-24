@@ -54,7 +54,7 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 
 Many levels lie in parts that no walk joins. Three kinds of marker take a hero across:
 
-- **Security teleporters** (zelems, and the way to every boss). They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20.
+- **Security teleporters** (zelems, and the way to every boss). They work by their own passive, `SecurityTeleporterPassive`, and are shut while an enemy is within 20. An enemy that still waits unseen does not count (`InvisibleToSecurityTeleporters`, from `nBehavior_Invisible`).
 - **Tunnels** (`TunnelTeleporter_OnEnter`, 0xa1c820) on 1-3, 3-2, 4-1, 4-2, 4-4, 5-3 and 6-2. The hero walks in at one cave and out at another, by `TunnelTeleporterModifier`. It is told the exit, the entrance, and how both are turned, in radians.
 - **Plain teleporters** (`Teleporter_OnEnter`, 0xa1c740) on 6-3 and 6-4, by `TeleporterModifier`, which is told only where to.
 
