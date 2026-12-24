@@ -68,13 +68,31 @@ The first milestone is the campaign played alone from start to finish. Multiplay
    ```powershell
    python ..\game_data.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```
-   The extraction loses part of the game's data. Without this step pets and turrets do nothing, some enemies stand still, and the server does not know where the ground is.
+   The extraction loses part of the game's data. Without this step pets and turrets do nothing, some enemies stand still, and shots fly through walls and the ground.
 7. Start the launcher again and register a local account. Use a throwaway name, email and password, because the game's protocols are not secure.
 
 ### Two things to set up
 
 - **Web port:** `SERVER_HTTP_PORT` in `Server\config.xml` must match `port` in `RecapHooks.toml`. This server defaults to 8081, and the ReCap release expects 80. Change either one so that they match.
-- **A new account** begins with the film on the ship and the tutorial, as in the original. To have every hero, item slot and level open at once instead, set `TEST_EVERYTHING_UNLOCKED` to `true` in `Server\config.xml` before you register.
+- **A new account** begins with the film on the ship, the tutorial and the ship's own lessons, as in the original. Your first levels then open your other abilities one by one. To have every hero, item slot and level open at once instead, set `TEST_EVERYTHING_UNLOCKED` to `true` in `Server\config.xml` before you register.
+
+### Updating
+
+1. Close the game, the launcher and the server.
+2. Get the new version (`git pull`) and run the `build.ps1` line from step 3 again. It keeps the old server as `recap_server.previous.exe`.
+3. Run the `game_data.py` line from step 6 again. New versions often take more out of the game's files, and running it twice does no harm.
+
+Your accounts are in `Server\storage` and stay as they are.
+
+### If something is wrong
+
+| What you see | What to do |
+| --- | --- |
+| The launcher fails with error 267 | Start it from inside `DarksporeBin` (step 4) |
+| **Singleplayer** stays grey, or the game finds no server | Wait for the first extraction to end, then compare the two ports above |
+| Enemies or pets stand still, or shots go through walls | Run `game_data.py` (step 6). The server's window names the missing file, such as "no walls for" |
+| A new hero has only one or two abilities | That is the original's start. They open during 1-1 to 2-1 |
+| A hero is white for a moment | The game paints it again after an edit. In the editor's building view heroes are always unpainted |
 
 ## Known issues
 

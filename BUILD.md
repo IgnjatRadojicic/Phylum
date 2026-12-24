@@ -42,7 +42,7 @@ Set `TEST_LAYOUT_SEED` to a number to get the same layout of a level every time 
 
 Set `TEST_START_AT` to a position, such as `-177 -86 0`, to start the level at the ground nearest to it instead of at its start.
 
-Set `TEST_EVERYTHING_UNLOCKED` to `true` before you register to get an account with every hero, part and upgrade. Without it a new player starts as after the tutorial: level 3, 100 DNA, Blitz, Sage and one hero to choose.
+Set `TEST_EVERYTHING_UNLOCKED` to `true` before you register to get an account with every hero, part and upgrade. Without it a new player starts with the tutorial, and after it has level 3, 100 DNA, Blitz, Sage and one more hero to choose.
 
 `build.ps1` builds and runs the unit tests in `darkspore_server/tests`, and stops if one fails.
 
@@ -65,7 +65,7 @@ Needs no Visual Studio install. From PowerShell, in `scripts/windows`:
    ```powershell
    .\build.ps1 -GameBin "C:\Program Files (x86)\Steam\steamapps\common\Darkspore\DarksporeBin"
    ```
-4. Once the first launch has extracted the game's server data, and again whenever it is rebuilt, mend that data. The extraction leaves out what creatures do in a fight, the levels' walking maps and more. This needs Python 3:
+4. Once the first launch has extracted the game's server data, and again whenever it is rebuilt, mend that data. The extraction leaves out what creatures do in a fight, the levels' walking maps, their walls and more. Do it after an update too. This needs Python 3:
    ```powershell
    python ..\game_data.py --game "C:\Program Files (x86)\Steam\steamapps\common\Darkspore"
    ```
