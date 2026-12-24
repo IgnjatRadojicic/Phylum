@@ -4,8 +4,8 @@
 password (`PASS`), and there are two ways in:
 
 - **A password.** The one in the account's save. An empty one is refused, also when the save has none.
-- **A ticket.** The launcher makes it and has our DLL type it into the password field. An account without a password can
-  only be opened this way.
+- **A ticket.** The launcher makes it, and our DLL hands it to the game's own login in place of the password. An
+  account without a password can only be opened this way.
 
 ## The launcher's pipe
 
