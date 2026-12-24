@@ -23,6 +23,24 @@ public sealed class GameFolderTests : IDisposable
         Assert.Equal(game, await Service.GetAsync());
     }
 
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(68, true)]  // Installed, with a note that does not matter here
+    [InlineData(1026, false)]  // Downloading
+    public async Task Leaves_a_game_alone_that_Steam_is_still_downloading(int state, bool isFound)
+    {
+        TemporaryFolders.AddGame(_home.Steam);
+        await File.WriteAllTextAsync(Path.Combine(_home.Steam, "steamapps", "appmanifest_99890.acf"), $$"""
+            "AppState"
+            {
+            	"appid"		"99890"
+            	"StateFlags"		"{{state}}"
+            }
+            """);
+
+        Assert.Equal(isFound, (await Service.FindAsync()).IsSuccess);
+    }
+
     [Fact]
     public async Task Finds_the_game_in_another_library()
     {

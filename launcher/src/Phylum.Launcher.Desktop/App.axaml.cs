@@ -55,6 +55,7 @@ internal sealed partial class App : Avalonia.Application
         .AddSingleton<ISetupStep, FindGameStep>()
         .AddSingleton<SetupService>()
         .AddSingleton<IFilePicker, WindowFilePicker>()
+        .AddSingleton<ILinkOpener, WindowLinkOpener>()
         .AddSingleton<MainViewModel>()
         .AddSingleton<PlayViewModel>()
         .AddSingleton<MultiplayerViewModel>()
