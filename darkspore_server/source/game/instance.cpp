@@ -625,6 +625,8 @@ namespace Game {
 				}
 			}
 
+			PlaceAtStart(*player);
+
 			// Create all existing objects, oldest first. From a copy: creating one starts its passive, which
 			// may spawn more (a drone), and those are sent on their own.
 			const auto& active = mObjectManager->GetActiveObjects();
@@ -645,14 +647,6 @@ namespace Game {
 			}
 		}
 
-		// Create creatures
-		glm::vec3 spawnpoint;
-		if (!mPlayerSpawnpoints.empty()) {
-			// The tutorial has one for everybody. Without one a hero stood at 0, 0, 0, and its first step led
-			// to the nearest ground, halfway through the level.
-			spawnpoint = mPlayerSpawnpoints[player->GetId() % mPlayerSpawnpoints.size()];
-		}
-
 		// Force send character objects so the client can find them when swapping.
 		for (uint32_t i = 0; i < 3; ++i) {
 			const auto& characterObject = player->GetCharacterObject(i);
@@ -660,7 +654,6 @@ namespace Game {
 				continue;
 			}
 
-			characterObject->SetPosition(spawnpoint);
 			// Only the deployed hero is in the world; the others wait hidden until a swap brings them
 			// in (Darkspin does the same). Shown, they stood at the spawn with name labels and could
 			// be clicked as a cast's target.
@@ -669,6 +662,20 @@ namespace Game {
 			characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
 
 			SendObjectUpdate(characterObject);
+		}
+	}
+
+	void Instance::PlaceAtStart(const Player& player) {
+		if (mPlayerSpawnpoints.empty()) {
+			return;
+		}
+		// The tutorial has one for everybody. Without one a hero stood at 0, 0, 0, and its first step led
+		// to the nearest ground, halfway through the level.
+		const auto& start = mPlayerSpawnpoints[player.GetId() % mPlayerSpawnpoints.size()];
+		for (uint32_t i = 0; i < 3; ++i) {
+			if (const auto& hero = player.GetCharacterObject(i)) {
+				hero->SetPosition(start);
+			}
 		}
 	}
 

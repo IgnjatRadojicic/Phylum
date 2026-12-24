@@ -371,6 +371,7 @@ namespace Game {
 		private:
 			// Objectives
 			void StartObjectives();
+			void PlaceAtStart(const Player& player);
 			bool HasWhatItNeeds(const std::string& objective) const;
 			void ReportObjectiveDeath(const Object& victim);
 			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;

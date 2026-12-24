@@ -409,16 +409,6 @@ namespace RakNet {
 				break;
 			}
 
-			case ID_SND_RECEIPT_ACKED: {
-				// Packet was successfully accepted.
-				break;
-			}
-
-			case ID_SND_RECEIPT_LOSS: {
-				// Packet was dropped. Add code to resend?
-				break;
-			}
-
 			default: {
 				std::cout << "Unhandled RakNet packet: " << (int)packetType << std::endl;
 				break;
@@ -536,6 +526,10 @@ namespace RakNet {
 		mPacketObserver = std::move(observer);
 	}
 
+	// Everything is news that is told once: an object made, moved or gone. Lost, it stayed wrong for good: a hero
+	// whose starting place got lost in the rush of a first load stood at 0, 0, 0, in the middle of the tutorial.
+	constexpr PacketReliability delivery = RELIABLE_ORDERED;
+
 	void Server::Send(BitStream& stream, const ClientPtr& client) {
 		if (mPacketObserver) {
 			stream.ResetReadPointer();
@@ -546,7 +540,7 @@ namespace RakNet {
 			return;
 		}
 
-		mSelf->Send(&stream, HIGH_PRIORITY, UNRELIABLE_WITH_ACK_RECEIPT, 0, client->mSystemAddress, false);
+		mSelf->Send(&stream, HIGH_PRIORITY, delivery, 0, client->mSystemAddress, false);
 #if 1 // if logging
 		stream.ResetReadPointer();
 
@@ -566,7 +560,7 @@ namespace RakNet {
 	}
 
 	void Server::SendBroadcast(BitStream& stream) {
-		mSelf->Send(&stream, HIGH_PRIORITY, UNRELIABLE_WITH_ACK_RECEIPT, 0, UNASSIGNED_SYSTEM_ADDRESS, true);
+		mSelf->Send(&stream, HIGH_PRIORITY, delivery, 0, UNASSIGNED_SYSTEM_ADDRESS, true);
 	}
 
 	void Server::OnNewIncomingConnection(Packet* packet) {
