@@ -120,9 +120,10 @@ namespace Game {
 		using SporeNet::PartRarity;
 
 		const bool isUnique = rarity >= PartRarity::Unique;
-		const auto type = PickType(difficulty);
+		// The tutorial (0) has the types of 1-1.
+		const auto type = PickType(std::max(difficulty, 1u));
 		// Weapons are of any science, and so is everything on 1-1.
-		const bool isAnyScience = type == weaponType || difficulty == 1;
+		const bool isAnyScience = type == weaponType || difficulty <= 1;
 		const std::vector<std::string> science { isAnyScience ? "" : sciences[mRandom(sciences.size())] };
 
 		const auto* part = PickOne(mTables.parts, [&](const ItemPiece& piece) {

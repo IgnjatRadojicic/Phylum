@@ -65,7 +65,7 @@ TEST_CASE("A found item's level goes by the planet and its rarity, and a boss gi
 	CHECK(ItemLevel::Of(4, PartRarity::Uncommon) == 14);
 	CHECK(ItemLevel::Of(72, PartRarity::Epic) == 194);
 	CHECK(ItemLevel::Of(72, PartRarity::Epic, 0, true) == 200);
-	CHECK(ItemLevel::Of(0, PartRarity::Epic) == 0);
+	CHECK(ItemLevel::Of(0, PartRarity::Basic) == 5); // The tutorial
 }
 
 TEST_CASE("Crystals are drawn by weight from those of the level") {
@@ -94,6 +94,17 @@ TEST_CASE("Feet wait for the third world, and a basic item needs a basic suffix"
 	// The type is the first choice, the last of all types.
 	const ItemRoller lastType(tables, [](size_t count) { return count >= 5 && count != 5 ? count - 1 : size_t { 0 }; });
 	CHECK_FALSE(lastType.Roll(72, 12, PartRarity::Uncommon)); // Hands, which this table lacks
+}
+
+TEST_CASE("The tutorial's obelisks give items of any science, as 1-1 does") {
+	const auto piece = [](uint16_t id, std::string type) {
+		return ItemPiece { .id = id, .minLevel = 5, .maxLevel = 1000, .isBasic = true, .partTypes = { std::move(type) }, .scienceTypes = { "cyber" } };
+	};
+	const ItemTables tables { .parts = { piece(1, "defense"), piece(2, "weapon") }, .prefixes = {}, .suffixes = { piece(3, "defense") } };
+	const ItemRoller first(tables, [](size_t) { return 0; });
+	const auto item = first.Roll(0, ItemLevel::Of(0, PartRarity::Basic), PartRarity::Basic);
+	REQUIRE(item);
+	CHECK(item->part == 1);
 }
 
 TEST_CASE("The grid opens slot by slot, and a crystal counts for each full line it is in") {

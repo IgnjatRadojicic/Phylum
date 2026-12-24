@@ -16,6 +16,10 @@ namespace Game {
 		public:
 			static constexpr uint32_t planetsPerWorld = 4;
 
+			// Approximate: the client's sum gives 4 at most for the tutorial's plain items, but no part starts below 5.
+			// 58 parts start there, under the 6 of 1-1, and so does the claw the tutorial gives.
+			static constexpr uint32_t tutorialLevel = 5;
+
 			static uint32_t World(uint32_t difficulty);
 
 			// The planet of its world, from 1.

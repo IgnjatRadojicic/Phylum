@@ -24,7 +24,7 @@ namespace Game {
 		constexpr int32_t bonus = 6; // lastMinorLevelBonus
 		constexpr uint32_t mostMorePlanets = 3;
 		if (difficulty == 0) {
-			return 0;
+			return tutorialLevel;
 		}
 
 		const bool isUnique = rarity >= SporeNet::PartRarity::Unique;

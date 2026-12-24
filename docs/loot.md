@@ -11,7 +11,7 @@ give, and one that names none can give all. Copies and the resurrected give noth
 | | Tries | Chance of each | From |
 |---|---|---|---|
 | Crystal | One a player; a boss has two half of the time | 0.15 % for each point of worth, in whole percents | 1-4 |
-| Item | One; a boss 3 to 5 a player; a captain or chest one a player | 0.45 % a point and player | 1-1 |
+| Item | One; a boss 3 to 5 a player; a captain or chest one a player | 0.45 % a point and player | The tutorial |
 | DNA | One | 25 % | 1-1 |
 
 The finder's `CrystalFind`, `LootFind` and `DNADropped` raise these; the finder is whoever dealt the last hit.
@@ -25,6 +25,9 @@ The finder's `CrystalFind`, `LootFind` and `DNADropped` raise these; the finder 
 - **Which:** first the type of part, each as likely (feet from 3-1, hands from 5-1), then the science, then any
   part that fits the level, then its suffix and prefixes. A basic item needs a suffix marked basic. When no piece fits
   there is no item, as in the client.
+- **The tutorial:** its obelisks and enemies drop items of level 5, with the types of 1-1 and of any science.
+  Approximate: the client's sum gives 4 there at most for a plain item, and no part starts below 5. The game's own
+  words ask for them: "Obelisks contain items that can be equipped in the Editor".
 - **Taking one:** a click runs the game's own `PickUpLoot` ability. The item is in the account at once.
 
 ## DNA
