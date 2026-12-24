@@ -19,11 +19,16 @@ namespace Game {
 			void SetSpeed(float speed);
 			void Advance(float seconds);
 			void Clear();
+			// On from here to the corner it was walking to: it had to step off its line.
+			void SetAside(const glm::vec3& place);
+			// It walks no further than this place.
+			void EndAt(const glm::vec3& place);
 
 			// Ground distance still to walk.
 			float GetDistanceLeft() const;
 			bool IsWalking() const;
 			glm::vec3 GetPosition() const;
+			glm::vec3 GetGoal() const;
 			// The way it goes now, with a length of 1. No length when it stands.
 			glm::vec3 GetDirection() const;
 

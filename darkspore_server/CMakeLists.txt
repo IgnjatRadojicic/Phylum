@@ -137,6 +137,7 @@ add_executable(recap_tests
     tests/markercomponents_test.cpp
     tests/modifiermanager_test.cpp
     tests/controlfatigue_test.cpp
+    tests/crowd_test.cpp
     tests/combatevent_test.cpp
     tests/damageevents_test.cpp
     tests/actionevents_test.cpp
@@ -222,6 +223,7 @@ add_executable(recap_tests
     source/game/attributestack.cpp
     source/game/modifiermanager.cpp
     source/game/controlfatigue.cpp
+    source/game/crowd.cpp
     source/game/abilityevent.cpp
     source/game/combatevent.cpp
     source/game/damageevents.cpp

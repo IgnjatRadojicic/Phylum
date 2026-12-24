@@ -32,6 +32,21 @@ namespace Game {
 		mWalked = mDistances.empty() ? 0.f : mDistances.back();
 	}
 
+	void WalkTimer::SetAside(const glm::vec3& place) {
+		if (!IsWalking()) {
+			return;
+		}
+		const size_t next = GetNextCorner();
+		const size_t taken = mTaken;
+		const std::vector<glm::vec3> ahead(mCorners.begin() + next, mCorners.end());
+		Start(place, ahead, mSpeed);
+		mTaken = taken >= next ? taken - next + 1 : 0;
+	}
+
+	void WalkTimer::EndAt(const glm::vec3& place) {
+		Start(place, {}, mSpeed);
+	}
+
 	float WalkTimer::GetDistanceLeft() const {
 		return mDistances.empty() ? 0.f : mDistances.back() - mWalked;
 	}
@@ -47,6 +62,10 @@ namespace Game {
 		const size_t next = GetNextCorner();
 		const float leg = mDistances[next] - mDistances[next - 1];
 		return glm::mix(mCorners[next - 1], mCorners[next], (mWalked - mDistances[next - 1]) / leg);
+	}
+
+	glm::vec3 WalkTimer::GetGoal() const {
+		return mCorners.empty() ? glm::vec3(0) : mCorners.back();
 	}
 
 	glm::vec3 WalkTimer::GetDirection() const {

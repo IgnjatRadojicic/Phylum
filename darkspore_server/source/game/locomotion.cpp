@@ -187,15 +187,7 @@ namespace Game {
 			}
 		}
 		if (mWalk.IsWalking()) {
-			if (const float speed = mObject->GetWalkingSpeed(); speed > 0) {
-				mWalk.SetSpeed(speed * GravityField::WalkingScale(mExternalForce, mWalk.GetDirection()));
-			}
-			mWalk.Advance(deltaTime);
-			mObject->SetPositionSimulated(mWalk.GetPosition());
-			if (const auto corner = mWalk.TakeNextCorner(); corner && !mObject->IsPlayerControlled()) {
-				mPartialGoalPosition = *corner;
-				mObject->GetGame().SendWalkCorner(mObject);
-			}
+			WalkOn(deltaTime);
 		}
 
 		switch (mObject->GetMovementType()) {
@@ -868,6 +860,96 @@ LAB_009ef634:
 			EndWalk();
 		}
 		return ended;
+	}
+
+	void Locomotion::RerouteWalk() {
+		if (!mWalk.IsWalking()) {
+			return;
+		}
+		const bool isPlayerWalk = mPlayerWalk;
+		StartWalk(mObject->GetGame().GetNavigation().Route({ mObject->GetPosition(), mObject->GetFootprintRadius() }, mWalk.GetGoal()));
+		mPlayerWalk = isPlayerWalk && mWalk.IsWalking();
+		if (!mObject->IsPlayerControlled()) {
+			mObject->GetGame().SendWalkCorner(mObject);
+		}
+	}
+
+	void Locomotion::WalkOn(float deltaTime) {
+		if (const float speed = mObject->GetWalkingSpeed(); speed > 0) {
+			mWalk.SetSpeed(speed * GravityField::WalkingScale(mExternalForce, mWalk.GetDirection()));
+		}
+		const auto from = mObject->GetPosition();
+		mWalk.Advance(deltaTime);
+		// A hero goes where its own client says.
+		if (!mObject->IsPlayerControlled()) {
+			KeepOffOthers(from, deltaTime);
+		}
+		mObject->SetPositionSimulated(mWalk.GetPosition());
+		if (const auto corner = mWalk.TakeNextCorner(); corner && !mObject->IsPlayerControlled()) {
+			mPartialGoalPosition = *corner;
+			mObject->GetGame().SendWalkCorner(mObject);
+		}
+	}
+
+	void Locomotion::KeepOffOthers(const glm::vec3& from, float deltaTime) {
+		// Our own rule, so that nobody is stuck for good: after this long it goes through the others for a second,
+		// or ends its walk when it is nearly there and the place is taken.
+		constexpr float patience = 3.f;
+		constexpr float passing = 1.f;
+		constexpr float nearlyThere = 6.f;
+
+		if (mPassingSeconds > 0) {
+			mPassingSeconds -= deltaTime;
+			return;
+		}
+
+		const auto to = mWalk.GetPosition();
+		const float radius = mObject->GetFootprintRadius();
+		const auto step = GetCrowd().Step(from, to, radius);
+		if (step == glm::vec2(to)) {
+			mHeldSeconds = 0;
+			return;
+		}
+
+		const auto place = mObject->GetGame().GetNavigation().Slide({ from, radius }, glm::vec3(step, to.z));
+		const bool isHeld = glm::distance(glm::vec2(place), glm::vec2(from)) < glm::distance(glm::vec2(to), glm::vec2(from)) * 0.5f;
+		mHeldSeconds = isHeld ? mHeldSeconds + deltaTime : 0;
+		if (mHeldSeconds < patience) {
+			mWalk.SetAside(place);
+			return;
+		}
+
+		mHeldSeconds = 0;
+		if (mWalk.GetDistanceLeft() < nearlyThere) {
+			mWalk.EndAt(place);
+		} else {
+			mWalk.SetAside(place);
+			mPassingSeconds = passing;
+			RerouteWalk();
+		}
+	}
+
+	Crowd Locomotion::GetCrowd() const {
+		// Wider than any two creatures and a step.
+		constexpr glm::vec3 reach(8.f, 8.f, 3.f);
+
+		std::vector<Crowd::Body> bodies;
+		if (!mObject->HasCollision() || !mObject->HasNavCollision()) {
+			return Crowd(std::move(bodies));
+		}
+		const auto owner = mObject->GetOwnerObject();
+		const bool isHerosPet = owner && owner->IsPlayerControlled();
+		const auto& position = mObject->GetPosition();
+		for (const auto& other : mObject->GetGame().GetObjectManager().GetObjectsInRegion(BoundingBox(position - reach, position + reach), { NounType::Creature })) {
+			if (other == mObject || !other->HasCollision() || !other->HasNavCollision() || other->IsInSquadReserve()) {
+				continue;
+			}
+			if (isHerosPet && other->GetTeam() == mObject->GetTeam()) {
+				continue;
+			}
+			bodies.push_back({ glm::vec2(other->GetPosition()), other->GetFootprintRadius() });
+		}
+		return Crowd(std::move(bodies));
 	}
 
 	float Locomotion::GetWalkDistanceLeft() const {

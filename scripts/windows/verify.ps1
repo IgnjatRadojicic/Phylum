@@ -50,12 +50,12 @@ try {
 
 $report = Get-Content (Join-Path $server 'script-report.txt') -Raw
 $combat = Get-Content (Join-Path $server 'script-combat.txt') -Raw
-$flight = Get-Content (Join-Path $server 'script-flight.txt')
+$flight = Get-Content (Join-Path $server 'script-flight.txt'), (Join-Path $server 'script-walk.txt')
 if ($report -match 'Game ability scripts: (\d+) registered') { $registered = $Matches[1] }
 if ($combat -match 'Abilities passed: (\d+ of \d+)') { $passed = $Matches[1] }
 $good = @($flight -match ' good').Count
 $wrong = @($flight -match ' wrong')
-Write-Host "Scripts registered $registered, abilities passed $passed, flight tests $good good, $($wrong.Count) wrong"
+Write-Host "Scripts registered $registered, abilities passed $passed, flight and walk tests $good good, $($wrong.Count) wrong"
 $wrong | ForEach-Object { Write-Host $_ }
 
 $modifier = Get-Content (Join-Path $server 'script-modifier.txt')

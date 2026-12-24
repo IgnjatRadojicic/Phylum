@@ -43,7 +43,7 @@ does not know the boxes, so the way through a gate can bend at a corner inside i
 inside a box therefore counts as blocked (`Obstacles::FirstContact`). The client
 cuts the boxes out of its map instead, so its corners may differ a little.
 
-Creatures are no obstacles to each other here, and shots pass through all of these but breakables.
+Creatures are kept off each other in another way (below), and shots pass through all of these but breakables.
 
 A place inside an obstacle is moved out by the obstacle's nearest side. A tree can stand on the edge of the
 ground, though, and the ground nearest to a place beyond the edge is then inside it: the other sides are tried
@@ -51,7 +51,7 @@ too (`Navigation::FreeGround`).
 
 ## Bodies that keep each other off
 
-**Not in the server yet: here creatures walk through each other.** In the original each creature is a NavPower
+In the original each creature is a NavPower
 *mover*, and the movers push each other away in the library's own step (0xa36060, called by the walk 0x9ea1a0).
 The mover is made at 0x9e7620:
 
@@ -72,7 +72,18 @@ Who keeps off whom (0x9e6370), as `m_repulsorIdentityFlags` and `m_repulsorBlock
 | A hero's pet | other teams |
 | One without collision (object + 0x284) | nobody, and it keeps nobody off |
 
-How the library turns the pushes into steps has not been read.
+How the library turns the pushes into steps has not been read. The client shows the outcome: a crowd stands with
+2.1 to 2.3 between neighbours, which is the sum of their radii, and jams at the foot of a ramp. The server gets
+there in its own way (`Crowd`, `Locomotion::KeepOffOthers`):
+
+- A step that would bring two bodies closer than their radii is turned aside, up to a right angle, or not made. Those
+  that touch already may part. A hero is not held on the server: it goes where its own client says.
+- Our own rule, so that nobody is stuck for good: after 3 seconds without getting on, an enemy goes through the
+  others for a second, or ends its walk if it is within 6 of the goal.
+- Standing creatures are not pushed. The client does that, so a group made on one spot is drawn apart.
+
+A new obstacle, such as the fence of a horde, gives every walk under way a new route (`Instance::UpdateObstacle`).
+Without that, whoever was on the way through a gate as it shut went on through it.
 
 Scripts change who takes part: `nGameObject.SetNavCollision(id, false)` for a charge, which nobody pushes aside (+0x284, `DisableRepulsion` on the wire), and `nPhysics.RemovePhysicsForObject` and `AddPhysicsForObject` for whether an object is in the way at all (+0x60, `HasCollision`). The death scripts call the latter, so a wreck whose script does not stays solid. A client that is told a hero has no collision removes the body it walks with, so a revived hero has to get it back.
 

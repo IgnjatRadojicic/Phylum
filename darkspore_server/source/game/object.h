@@ -608,6 +608,7 @@ namespace Game {
 			void SetHasCollision(bool collision);
 			// Whether creatures that walk keep off each other here (0xa03cc0). A charge does not.
 			void SetNavCollision(bool collides);
+			bool HasNavCollision() const { return !mDisableRepulsion; }
 
 			bool IsVisible() const;
 			void SetVisible(bool visible);

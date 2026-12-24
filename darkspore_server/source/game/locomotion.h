@@ -8,6 +8,7 @@
 #include "lobarc.h"
 #include "projectilepasslist.h"
 #include "projectilesweep.h"
+#include "crowd.h"
 #include "walktimer.h"
 
 #include <glm/glm.hpp>
@@ -241,6 +242,8 @@ namespace Game {
 			// reports where the hero really is. EndPlayerWalk tells whether there was such a walk.
 			void StartPlayerWalk(const std::vector<glm::vec3>& corners);
 			bool EndPlayerWalk();
+			// A new way to the same place, as something now stands in the old one.
+			void RerouteWalk();
 			float GetWalkDistanceLeft() const;
 
 			void WriteTo(RakNet::BitStream& stream) const;
@@ -264,6 +267,11 @@ namespace Game {
 			// Where the shot meets a wall or the ground on a stretch of its way.
 			std::optional<glm::vec3> TouchLevel(const glm::vec3& from, const glm::vec3& to) const;
 			std::optional<glm::vec3> FindFlightEnd(const glm::vec3& position, const glm::vec3& step, bool followsTarget) const;
+			void WalkOn(float deltaTime);
+			// Leads the step just made around the others, or holds it (docs/navigation.md).
+			void KeepOffOthers(const glm::vec3& from, float deltaTime);
+			// Whoever this one keeps off, near enough to matter now (0x9e6370).
+			Crowd GetCrowd() const;
 			// Whether there is a target to follow.
 			bool SteerToTarget(float deltaTime);
 			void FlyLob(float deltaTime);
@@ -316,6 +324,9 @@ namespace Game {
 			std::optional<JumpArc> mJumpArc;
 			float mJumpSeconds = 0;
 			WalkTimer mWalk;
+			// How long others have held up the walk, and how long it goes through them after that.
+			float mHeldSeconds = 0;
+			float mPassingSeconds = 0;
 			bool mPlayerWalk = false;
 
 			std::deque<SweepHit> mPendingHits;

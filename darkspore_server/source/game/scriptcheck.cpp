@@ -9,6 +9,7 @@
 #include "lua.h"
 #include "modifiercheck.h"
 #include "threatcheck.h"
+#include "walkcheck.h"
 #include "projectileflightcheck.h"
 
 #include <fstream>
@@ -334,6 +335,7 @@ namespace Game {
 		const auto runs = [&](const char* name) { return part.empty() || part == name; };
 		if (runs("flight")) {
 			ProjectileFlightCheck::Run(*game, lua, "script-flight.txt");
+			WalkCheck::Run(*game, "script-walk.txt");
 		}
 		if (runs("modifiers")) {
 			ModifierCheck::Run(*game, lua, "script-modifier.txt");

@@ -801,6 +801,12 @@ namespace Game {
 		mNavigation.SetObstacle(object.GetId(), {
 			object.GetPosition(), box.GetMin() * object.GetScale(), box.GetMax() * object.GetScale(), std::atan2(forward.y, forward.x)
 		});
+		// Walks under way were planned without it: enemies went on through a horde's fence that had just shut.
+		for (const auto& walker : mObjectManager->GetActiveObjects()) {
+			if (walker->HasLocomotionData()) {
+				walker->GetLocomotionData()->RerouteWalk();
+			}
+		}
 	}
 
 	void Instance::SpawnTestEnemies(const PlayerPtr& player) {
