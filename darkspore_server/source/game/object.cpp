@@ -488,6 +488,9 @@ namespace Game {
 		if (definition->FaceTarget() && cast->ability->FacesTarget() && cast->target && cast->target.get() != &mObject) {
 			TurnToward(cast->target);
 		}
+		// The client walks every creature by itself (0x9ea1a0), and bodies or a corner cut short can leave
+		// it steps away. An attack shall come from where the creature is seen, and be answered there.
+		game.SendPlace(mObject.shared_from_this());
 		if (cast->target && cast->target.get() != &mObject) {
 			game.TraceReach(mObject.shared_from_this(), cast->target, cast->ability->GetId(), runner.Range(*cast));
 		}

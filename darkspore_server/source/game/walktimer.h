@@ -44,9 +44,10 @@ namespace Game {
 			size_t mTaken = 0;
 	};
 
-	// The walk that ends `stop` before its last corner, as the client stops a walk at its stop
-	// distance. Empty when the start is within that distance already.
-	std::vector<glm::vec3> StopShort(const glm::vec3& from, std::vector<glm::vec3> corners, float stop);
+	// The walk that ends within `stop` of the goal, as the client stops a walk at its stop distance.
+	// A way can end short of the goal by itself, at the edge of an obelisk, and that counts towards the
+	// distance. Empty when the start is within the distance already.
+	std::vector<glm::vec3> StopShort(const glm::vec3& from, std::vector<glm::vec3> corners, const glm::vec3& goal, float stop);
 }
 
 #endif

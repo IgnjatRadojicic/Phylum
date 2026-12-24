@@ -36,7 +36,8 @@ namespace Game {
 			bool IsEmpty() const;
 
 			// The first obstacle in the way of a straight walk. One that the walk starts or ends closer to
-			// than the walker's radius is only in the way where it is come closer to still.
+			// than the walker's radius is only in the way where it is come closer to still. One that the walk
+			// ends inside is always in the way, one that it starts inside never.
 			std::optional<Contact> FirstContact(const glm::vec3& from, const glm::vec3& to, float radius) const;
 
 			// The point itself, or the nearest one that keeps the radius away from the box it lies in.

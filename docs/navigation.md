@@ -38,10 +38,41 @@ is fixed, has physics and no locomotion, and the object's collision is on (`Noun
 blocking when it breaks.
 
 `Obstacles` keeps them as upright boxes. A route that meets one goes round it by the corners of the
-boxes in its way (`Navigation::Detour`), or ends in front of it when there is no way round. The client
+boxes in its way (`Navigation::Detour`), or ends in front of it when there is no way round. The map
+does not know the boxes, so the way through a gate can bend at a corner inside it; a leg that ends
+inside a box therefore counts as blocked (`Obstacles::FirstContact`). The client
 cuts the boxes out of its map instead, so its corners may differ a little.
 
 Creatures are no obstacles to each other here, and shots pass through all of these but breakables.
+
+## Bodies that keep each other off
+
+**Not in the server yet: here creatures walk through each other.** In the original each creature is a NavPower
+*mover*, and the movers push each other away in the library's own step (0xa36060, called by the walk 0x9ea1a0).
+The mover is made at 0x9e7620:
+
+| Setting | Value |
+|---|---|
+| `m_radius` | the creature's radius (0x9d70e0) |
+| `m_outerCushion`, `m_outerCushionAcc` | 0.25, and a push of 5 |
+| `m_innerCushion`, `m_innerCushionAcc` | 0.1, and a push of 10 |
+| `m_bulk` | 1 for all, so nobody weighs more |
+| Acceleration | the noun's own, or 30 |
+
+Who keeps off whom (0x9e6370), as `m_repulsorIdentityFlags` and `m_repulsorBlockageFlags`:
+
+| Creature | Is kept off by |
+|---|---|
+| An enemy | everyone: other enemies, heroes, pets |
+| A hero | other teams, but not allies and no pets |
+| A hero's pet | other teams |
+| One without collision (object + 0x284) | nobody, and it keeps nobody off |
+
+How the library turns the pushes into steps has not been read.
+
+Scripts change who takes part: `nGameObject.SetNavCollision(id, false)` for a charge, which nobody pushes aside (+0x284, `DisableRepulsion` on the wire), and `nPhysics.RemovePhysicsForObject` and `AddPhysicsForObject` for whether an object is in the way at all (+0x60, `HasCollision`). The death scripts call the latter, so a wreck whose script does not stays solid. A client that is told a hero has no collision removes the body it walks with, so a revived hero has to get it back.
+
+Being invisible takes no body away (0x9bc9d0 and 0xa188d0 look at `HasCollision` alone). A hero swapped out therefore loses its collision as well (`Object::SetInSquadReserve`): with it, enemies stood still behind a hero nobody could see. The original goes further: `UndeployPlayerObject` (0x9be400) keeps the hero's health and power with the player and deletes the object.
 
 ## Walks
 
@@ -49,7 +80,8 @@ The client walks every creature except the player's own hero to its *partial goa
 (0x9ea1a0). It takes how far the partial goal lies from the goal off the stop distance. So the server:
 
 1. finds the route (A* over the polygons, then pulled tight round the corners),
-2. ends it short by the stop distance,
+2. ends it within the stop distance of the goal. A way to an obelisk ends at its edge already, since it
+   is an obstacle, and that part counts towards the distance (`StopShort`),
 3. sends the first corner as the partial goal, and each next one 0.1 s before the corner in front of
    it is reached, so the creature does not stop there (`WalkTimer::TakeNextCorner`),
 4. moves its own copy along the route at the same speed, slows and hastes included.

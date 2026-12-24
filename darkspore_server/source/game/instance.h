@@ -265,6 +265,8 @@ namespace Game {
 			// Breaks its roots, stops it and puts it there.
 			void TeleportObject(const ObjectPtr& object, const glm::vec3& position);
 			void SendTeleport(const ObjectPtr& object);
+			// Where an object is and which way it faces, for a client whose own walk may have gone astray.
+			void SendPlace(const ObjectPtr& object);
 			// The hero's cast of the object's own ability, when it can be used.
 			void UpdateInteractionWalks();
 			// How much nearer the caster has to come, or less than 0 within range.

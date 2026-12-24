@@ -56,7 +56,10 @@ namespace Game {
 			}
 			const auto start = ToBox(box, from);
 			const auto end = ToBox(box, to);
-			const float grow = std::min({ radius, Outside(box, start), Outside(box, end) }) - gap * 0.5f;
+			// Closing in on the box is only allowed as far as the end stands clear of it. One inside is no
+			// place to stop: a corner of the map that lies in a shut gate would lead through it.
+			const float clearance = Outside(box, end) < 0 ? radius : Outside(box, end);
+			const float grow = std::min({ radius, Outside(box, start), clearance }) - gap * 0.5f;
 			// Something already inside the box walks out of it freely.
 			if (Outside(box, start) < 0) {
 				continue;

@@ -824,6 +824,7 @@ LAB_009ef634:
 		if (!mJumpArc) {
 			return nullptr;
 		}
+		mPartialGoalPosition = mJumpArc->GetDestination();
 
 		const glm::vec3 flatFacing(facing.x, facing.y, 0.f);
 		if (glm::length(flatFacing) > 0.0001f) {

@@ -52,12 +52,20 @@ TEST_CASE("height does not lengthen a walk") {
 
 TEST_CASE("a walk that stops short ends its stop distance before the goal, round corners too") {
 	using Corners = std::vector<glm::vec3>;
-	CHECK(StopShort({ 0, 0, 0 }, { { 10, 0, 0 } }, 3.f) == Corners { { 7, 0, 0 } });
-	CHECK(StopShort({ 0, 0, 0 }, { { 10, 0, 0 }, { 10, 2, 0 } }, 3.f) == Corners { { 9, 0, 0 } });
+	CHECK(StopShort({ 0, 0, 0 }, { { 10, 0, 0 } }, { 10, 0, 0 }, 3.f) == Corners { { 7, 0, 0 } });
+	CHECK(StopShort({ 0, 0, 0 }, { { 10, 0, 0 }, { 10, 2, 0 } }, { 10, 2, 0 }, 3.f) == Corners { { 9, 0, 0 } });
 
 	// Already within the distance it stays put; no distance walks all the way.
-	CHECK(StopShort({ 1, 1, 0 }, { { 2, 1, 0 } }, 3.f).empty());
-	CHECK(StopShort({ 0, 0, 0 }, { { 4, 3, 0 } }, 0.f) == Corners { { 4, 3, 0 } });
+	CHECK(StopShort({ 1, 1, 0 }, { { 2, 1, 0 } }, { 2, 1, 0 }, 3.f).empty());
+	CHECK(StopShort({ 0, 0, 0 }, { { 4, 3, 0 } }, { 4, 3, 0 }, 0.f) == Corners { { 4, 3, 0 } });
+}
+
+TEST_CASE("a way that ends at the edge of its goal is not cut short by the whole stop distance") {
+	using Corners = std::vector<glm::vec3>;
+	// An obelisk at 12 keeps the way 2 off its middle: 1 more makes the 3.
+	CHECK(StopShort({ 0, 0, 0 }, { { 10, 0, 0 } }, { 12, 0, 0 }, 3.f) == Corners { { 9, 0, 0 } });
+	// A way that ends farther off than the distance is walked to its end.
+	CHECK(StopShort({ 0, 0, 0 }, { { 10, 0, 0 } }, { 15, 0, 0 }, 3.f) == Corners { { 10, 0, 0 } });
 }
 
 TEST_CASE("a walk goes round its corners") {

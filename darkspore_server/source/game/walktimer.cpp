@@ -77,7 +77,10 @@ namespace Game {
 		return mCorners[next];
 	}
 
-	std::vector<glm::vec3> StopShort(const glm::vec3& from, std::vector<glm::vec3> corners, float stop) {
+	std::vector<glm::vec3> StopShort(const glm::vec3& from, std::vector<glm::vec3> corners, const glm::vec3& goal, float stop) {
+		if (!corners.empty()) {
+			stop -= glm::distance(corners.back(), goal);
+		}
 		while (stop > 0 && !corners.empty()) {
 			const auto before = corners.size() > 1 ? corners[corners.size() - 2] : from;
 			const auto leg = corners.back() - before;

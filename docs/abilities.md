@@ -204,6 +204,10 @@ move itself, and moves its own copy of the object along the arc each tick withou
 positions. Both return true when the move starts. `WaitForJumpComplete` waits until it lands, and a
 teleport or a stop ends a jump early.
 
+The client walks every creature but the player's own hero to its partial goal, and a jump does not change that
+goal. So the server sends the landing place as the new one along with the jump (`LocomotionDataUnreliableUpdate`,
+0x539810, which sets both the goal and the partial goal). Without it a creature walks back after it lands.
+
 Approximate:
 - The height: it grows from the lowest to the highest as the distance reaches the range to the
   highest, on a parabola. The client's curve is not known; it only matters for where the server

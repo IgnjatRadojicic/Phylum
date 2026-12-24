@@ -874,6 +874,13 @@ namespace Game {
 			const auto& position = object->GetPosition();
 			mLua->Trace(std::format("TELEPORT object={} at={:.1f},{:.1f},{:.1f}", object->GetId(), position.x, position.y, position.z));
 		}
+		SendPlace(object);
+	}
+
+	void Instance::SendPlace(const ObjectPtr& object) {
+		if (!object || !mServer) {
+			return;
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectTeleport(client, object, object->GetPosition(), object->GetOrientation());
 		}
@@ -935,9 +942,8 @@ namespace Game {
 				walk->StartPlayerWalk(mNavigation.Route(walker, locomotionData.GetGoalPosition()));
 			} else {
 				// The client takes how far the partial goal lies from the goal off the stop distance (0x9ea1a0).
-				const auto partialGoal = locomotionData.GetPartialGoalPosition();
-				const float stop = locomotionData.GetDesiredStopDistance() - glm::distance(partialGoal, locomotionData.GetGoalPosition());
-				walk->StartWalk(StopShort(walker.position, mNavigation.Route(walker, partialGoal), stop));
+				walk->StartWalk(StopShort(walker.position, mNavigation.Route(walker, locomotionData.GetPartialGoalPosition()),
+					locomotionData.GetGoalPosition(), locomotionData.GetDesiredStopDistance()));
 			}
 			for (const auto& [_, client] : mServer->GetClients()) {
 				if (held) {
@@ -1002,6 +1008,11 @@ namespace Game {
 
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectJump(client, object, arc.GetDestination(), facing, speed, minHeight, maxHeight, rangeToHitMaxHeight);
+			if (!object->IsPlayerControlled()) {
+				// A jump leaves the client's partial goal alone (0xa15240), so on landing it would walk
+				// the creature back to where it last stood.
+				mServer->SendLocomotionDataUnreliableUpdate(client, object, arc.GetDestination());
+			}
 		}
 	}
 

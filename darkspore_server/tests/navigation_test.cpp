@@ -111,6 +111,30 @@ TEST_CASE("a knockback stops at an obstacle, and nothing stands inside one") {
 	CHECK(glm::distance(navigation.ClosestReachable(west, { 21, 20, 0 }), glm::vec3(23.05f, 20, 0)) < 0.01f);
 }
 
+TEST_CASE("a way does not end inside an obstacle, however far in") {
+	const auto navigation = Field();
+	CHECK(navigation.Slide(west, { 18.5f, 20, 0 }).x == doctest::Approx(17.f).epsilon(0.01));
+	CHECK(navigation.Slide(west, { 20, 20, 0 }).x == doctest::Approx(17.f).epsilon(0.01));
+}
+
+TEST_CASE("a shut gate holds where the way bends inside it") {
+	// Three rooms in an L: from 0, 0 east to 20, then north to 20, 20. The way bends round 10, 10.
+	std::vector<NavLayer> layers;
+	layers.emplace_back(std::vector<NavLayer::Polygon> {
+		{ { { 0, 0, 0 }, NavLayer::none }, { { 10, 0, 0 }, 1 }, { { 10, 10, 0 }, NavLayer::none }, { { 0, 10, 0 }, NavLayer::none } },
+		{ { { 10, 0, 0 }, NavLayer::none }, { { 20, 0, 0 }, NavLayer::none }, { { 20, 10, 0 }, 2 }, { { 10, 10, 0 }, 0 } },
+		{ { { 10, 10, 0 }, 1 }, { { 20, 10, 0 }, NavLayer::none }, { { 20, 20, 0 }, NavLayer::none }, { { 10, 20, 0 }, NavLayer::none } }
+	}, 1.f);
+	Navigation navigation(NavMesh(std::move(layers)));
+	const Navigation::Walker inside { { 2, 5, 0 }, 1 };
+	const glm::vec3 beyond { 12, 19, 0 };
+	REQUIRE(navigation.Route(inside, beyond).back() == beyond);
+
+	navigation.SetObstacle(7, { { 15, 10, 0 }, { -6, -1, 0 }, { 6, 1, 5 }, 0 });
+	CHECK(navigation.Route(inside, beyond).back().y < 9);
+	CHECK_FALSE(navigation.IsReachable(inside, beyond));
+}
+
 TEST_CASE("one that already stands close to an obstacle can walk away or along it") {
 	const auto navigation = Field();
 	const Navigation::Walker close { { 17.5f, 20, 0 }, 1 };
