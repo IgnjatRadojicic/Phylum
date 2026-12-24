@@ -32,6 +32,7 @@
 #include "devcommands.h"
 #include "enemyspawner.h"
 #include "gravityfields.h"
+#include "newcomers.h"
 #include "levelencounters.h"
 #include "missionend.h"
 #include "missionstats.h"
@@ -414,6 +415,7 @@ namespace Game {
 			Objectives mObjectives;
 			std::unique_ptr<MissionEnd> mMissionEnd;
 			std::unique_ptr<GravityFields> mGravityFields;
+			std::unique_ptr<Newcomers> mNewcomers;
 			MissionStats mMissionStats;
 			bool mIsLevelCleared = false;
 			RecentDamage mRecentDamage;

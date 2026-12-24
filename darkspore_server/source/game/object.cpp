@@ -1410,6 +1410,14 @@ namespace Game {
 	}
 
 	float Object::GetFootprintRadius() const {
+		return GetPlainFootprint() * GetScale();
+	}
+
+	float Object::GetWalkingRadius() const {
+		return GetPlainFootprint() * mMarkerScale;
+	}
+
+	float Object::GetPlainFootprint() const {
 		float result = 0;
 		if (mNoun) {
 			const auto& [extent, scale] = Noun::GetExtents(mNoun->GetPresetExtents());
@@ -1426,8 +1434,7 @@ namespace Game {
 				result = glm::sqrt(glm::dot(extent.x, extent.x) * 2) * 0.5f;
 			}
 		}
-
-		return result * GetScale();
+		return result;
 	}
 
 	float Object::GetBodyRadius() const {
@@ -1906,6 +1913,10 @@ namespace Game {
 		return mScale;
 	}
 
+	float Object::GetMarkerScale() const {
+		return mMarkerScale;
+	}
+
 	void Object::SetMarkerScale(float scale) {
 		mMarkerScale = scale;
 		SetScale(mMarkerScale + GetAttributeValue(AttributeType::BodyScale));
@@ -1914,6 +1925,13 @@ namespace Game {
 	void Object::SetScale(float scale) {
 		mScale = scale;
 		mDataBits.set(ObjectDataBits::Scale);
+	}
+
+	void Object::HoldGrowth(bool isHeld) {
+		mIsGrowthHeld = isHeld;
+		if (!isHeld && mScale != mMarkerScale) {
+			mDataBits.set(ObjectDataBits::Scale);
+		}
 	}
 
 	uint8_t Object::GetTeam() const {
@@ -2643,7 +2661,7 @@ namespace Game {
 			if (mDataBits.test(5)) { reflector.write<5>(mAngularVelocity); }
 			if (mDataBits.test(6)) { reflector.write<6>(GetPosition()); }
 			if (mDataBits.test(7)) { reflector.write<7>(mOrientation); }
-			if (mDataBits.test(8)) { reflector.write<8>(mScale); }
+			if (mDataBits.test(8)) { reflector.write<8>(mIsGrowthHeld ? mMarkerScale : mScale); }
 			if (mDataBits.test(9)) { reflector.write<9>(mMarkerScale); }
 			if (mDataBits.test(10)) { reflector.write<10>(mLastAnimationState); }
 			if (mDataBits.test(11)) { reflector.write<11>(mLastAnimationPlayTime); }

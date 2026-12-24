@@ -138,4 +138,8 @@ namespace RakNet {
 	PursuitReminder& Client::GetPursuitReminder() {
 		return mPursuitReminder;
 	}
+
+	PingQueue& Client::GetPings() {
+		return mPings;
+	}
 }

@@ -62,6 +62,17 @@ namespace {
 				Remove({ walker, beside });
 			}
 
+			// An elite grows after it was made, and must not end up on the walking map of the giants.
+			void GrownWalksAsBefore() {
+				const auto mob = Spawn({ 5000, 200, 0 });
+				const float walking = mob->GetWalkingRadius();
+				const float footprint = mob->GetFootprintRadius();
+				mob->SetAttributeValue(Game::AttributeType::BodyScale, 0.5f);
+				Report("grown-walks-as-before", mob->GetWalkingRadius() == walking && mob->GetFootprintRadius() > footprint);
+				mReport << " walking=" << mob->GetWalkingRadius() << " footprint=" << mob->GetFootprintRadius() << "\n";
+				Remove({ mob });
+			}
+
 		private:
 			Game::ObjectPtr Spawn(const glm::vec3& position) {
 				const auto mob = mGame.GetObjectManager().Create(utils::hash_id("ZelemBasicHybrid.Noun"));
@@ -109,5 +120,6 @@ namespace Game {
 		Checks checks(game, report);
 		checks.CrowdKeepsApart();
 		checks.WhoStandsAsideIsPassed();
+		checks.GrownWalksAsBefore();
 	}
 }

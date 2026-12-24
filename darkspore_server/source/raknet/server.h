@@ -141,6 +141,10 @@ namespace RakNet {
 
 			Game::Instance& GetGame();
 
+			// Every client in the level answers once it has read all that was sent before.
+			void AskForReaders();
+			bool IsWaitingForReaders() const;
+
 		private:
 			void ParseRakNetPackets(Packet* packet, uint8_t packetType);
 			void ParseSporeNetPackets(Packet* packet, uint8_t packetType);

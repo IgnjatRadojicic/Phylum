@@ -2346,14 +2346,14 @@ namespace Game {
 
 		// The ground (Navigation), for the nLocomotion functions of the same kind. The walker is an object.
 		const auto walker = [](const Object& object) {
-			return Navigation::Walker { object.GetPosition(), object.GetFootprintRadius() };
+			return Navigation::Walker { object.GetPosition(), object.GetWalkingRadius() };
 		};
 		const auto coordinates = [](const glm::vec3& point) { return std::make_tuple(point.x, point.y, point.z); };
 		locomotion["ClosestGround"] = [this, coordinates](float x, float y, float z) {
 			return coordinates(mGame.GetNavigation().Closest({ x, y, z }));
 		};
 		locomotion["ClosestGroundFor"] = [this, coordinates](const Object& object, float x, float y, float z) {
-			return coordinates(mGame.GetNavigation().Closest({ x, y, z }, object.GetFootprintRadius()));
+			return coordinates(mGame.GetNavigation().Closest({ x, y, z }, object.GetWalkingRadius()));
 		};
 		locomotion["ClosestReachable"] = [this, walker, coordinates](const Object& object, float x, float y, float z) {
 			return coordinates(mGame.GetNavigation().ClosestReachable(walker(object), { x, y, z }));
@@ -2574,7 +2574,7 @@ namespace Game {
 			// As often as the client tries (0xa0dbe0).
 			constexpr int mostTries = 20;
 
-			const Navigation::Walker walker { center.GetPosition(), center.GetFootprintRadius() };
+			const Navigation::Walker walker { center.GetPosition(), center.GetWalkingRadius() };
 			auto spot = walker.position;
 			for (int i = 0; i < mostTries; ++i) {
 				const float first = utils::random::get(0.f, 1.f);

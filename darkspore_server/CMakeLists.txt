@@ -181,6 +181,7 @@ add_executable(recap_tests
     tests/devcommandline_test.cpp
     tests/castpursuit_test.cpp
     tests/pursuitreminder_test.cpp
+    tests/pingqueue_test.cpp
     tests/attributemirror_test.cpp
     tests/facing_test.cpp
     tests/aiproperty_test.cpp
@@ -255,6 +256,7 @@ add_executable(recap_tests
     source/game/devcommandline.cpp
     source/game/castpursuit.cpp
     source/raknet/pursuitreminder.cpp
+    source/raknet/pingqueue.cpp
     source/game/attributemirror.cpp
     source/game/facing.cpp
     source/game/aiproperty.cpp

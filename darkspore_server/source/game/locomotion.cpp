@@ -808,7 +808,7 @@ LAB_009ef634:
 		const auto& start = mObject->GetPosition();
 		const float length = glm::length(direction);
 		const auto aim = length > 0 ? start + direction * (distance / length) : start;
-		const auto landing = mObject->GetGame().GetNavigation().Slide({ start, mObject->GetFootprintRadius() }, aim);
+		const auto landing = mObject->GetGame().GetNavigation().Slide({ start, mObject->GetWalkingRadius() }, aim);
 
 		mWalk.Clear();
 		mJumpArc = JumpArc::Build(start, landing - start, glm::distance(landing, start), speed, minJumpHeight, maxJumpHeight, rangeToHitMaxJumpHeight);
@@ -867,7 +867,7 @@ LAB_009ef634:
 			return;
 		}
 		const bool isPlayerWalk = mPlayerWalk;
-		StartWalk(mObject->GetGame().GetNavigation().Route({ mObject->GetPosition(), mObject->GetFootprintRadius() }, mWalk.GetGoal()));
+		StartWalk(mObject->GetGame().GetNavigation().Route({ mObject->GetPosition(), mObject->GetWalkingRadius() }, mWalk.GetGoal()));
 		mPlayerWalk = isPlayerWalk && mWalk.IsWalking();
 		if (!mObject->IsPlayerControlled()) {
 			mObject->GetGame().SendWalkCorner(mObject);
@@ -904,7 +904,7 @@ LAB_009ef634:
 		}
 
 		const auto to = mWalk.GetPosition();
-		const float radius = mObject->GetFootprintRadius();
+		const float radius = mObject->GetWalkingRadius();
 		const auto step = GetCrowd().Step(from, to, radius);
 		if (step == glm::vec2(to)) {
 			mHeldSeconds = 0;
@@ -947,7 +947,7 @@ LAB_009ef634:
 			if (isHerosPet && other->GetTeam() == mObject->GetTeam()) {
 				continue;
 			}
-			bodies.push_back({ glm::vec2(other->GetPosition()), other->GetFootprintRadius() });
+			bodies.push_back({ glm::vec2(other->GetPosition()), other->GetWalkingRadius() });
 		}
 		return Crowd(std::move(bodies));
 	}

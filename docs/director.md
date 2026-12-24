@@ -34,6 +34,7 @@ A spike is big, half as big or skipped by the last two and by whether the squad 
 - **When.** Each enemy that comes rolls once. The chance is in `EliteNPCGlobals`, by difficulty: a minion's goes from 0.2% on 2-1 to 15% on 18-4, a special's from 2% on 4-1 to 35%. Below difficulty 5 (minions) and 13 (specials) there are none.
 - **Instead of a special.** From 4-1 on, 2% of the specials do not come and an elite minion does (`eliteReplaceSpecialChance`).
 - **What it is.** `EliteCreateModifier` makes it bigger and stronger: a minion has 400% more health and 150% more damage, a special 75% and 50%. On top come one to four affixes, such as Swift or Spiky, as many as the table says.
+- **Where it walks.** Where it could before it grew (see `navigation.md`).
 
 ## Hordes
 

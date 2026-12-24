@@ -656,6 +656,7 @@ namespace RakNet {
 				gameStateData.type = mGame.GetGameType();
 
 				SendGameStart(client);
+				client->GetPings().Ask(PingQueue::Question::LevelLoaded);
 				SendDebugPing(client);
 				break;
 			}
@@ -1272,8 +1273,9 @@ namespace RakNet {
 			}
 
 			case GameState::Dungeon: {
-				// mGame.OnPlayerStart(player);
-				// SendChainGame(client, 2);
+				if (client->GetPings().TakeAnswer() != PingQueue::Question::LevelLoaded) {
+					break;
+				}
 
 				// Other stuff
 				cAIDirector director;
@@ -1547,7 +1549,8 @@ namespace RakNet {
 		createData.rotYDegrees = euler.y;
 		createData.rotZDegrees = euler.z;
 		createData.assetId = object->GetAssetId();
-		createData.scale = object->GetScale();
+		// The size it is made with; what it has grown since is in the object itself (see Newcomers).
+		createData.scale = object->GetMarkerScale();
 		createData.team = object->GetTeam();
 		createData.hasCollision = object->HasCollision();
 		createData.playerControlled = object->IsPlayerControlled();
@@ -2549,6 +2552,22 @@ namespace RakNet {
 		Write<uint64_t>(outStream, utils::get_unix_time());
 
 		Send(outStream, client);
+	}
+
+	void Server::AskForReaders() {
+		for (const auto& [_, client] : mClients) {
+			if (client->GetGameState() == GameState::Dungeon) {
+				client->GetPings().Ask(PingQueue::Question::CreaturesRead);
+				SendDebugPing(client);
+			}
+		}
+	}
+
+	bool Server::IsWaitingForReaders() const {
+		return std::ranges::any_of(mClients, [](const auto& entry) {
+			const auto& client = entry.second;
+			return client->GetGameState() == GameState::Dungeon && client->GetPings().IsWaitingFor(PingQueue::Question::CreaturesRead);
+		});
 	}
 
 	void Server::SendTestPacket(const ClientPtr& client, MessageID id, const std::vector<uint8_t>& data) {

@@ -3,6 +3,7 @@
 #define _RAKNET_CLIENT_HEADER
 
 // Include
+#include "pingqueue.h"
 #include "predefined.h"
 #include "pursuitreminder.h"
 #include "types.h"
@@ -70,6 +71,7 @@ namespace RakNet {
 			void SetPendingCast(std::optional<PendingCast> pending);
 
 			PursuitReminder& GetPursuitReminder();
+			PingQueue& GetPings();
 
 		private:
 			// Client To Server
@@ -93,6 +95,7 @@ namespace RakNet {
 
 			std::optional<PendingCast> mPendingCast;
 			PursuitReminder mPursuitReminder;
+			PingQueue mPings;
 
 			friend class Server;
 	};

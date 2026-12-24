@@ -499,6 +499,10 @@ namespace Game {
 
 			float GetFootprintRadius() const;
 
+			// How wide it is for the walking map and in a crowd: as it was made. The client settles this once, with
+			// the creature's mover (0x9e7620), so an elite or a hero that grows still walks where it could before.
+			float GetWalkingRadius() const;
+
 			// Its element from its class, numbered as the scripts' nDamageTypes. 0 without a class.
 			uint32_t GetCreatureType() const;
 			// The radius of a round body that fits the noun's size: half its width, where the
@@ -598,8 +602,11 @@ namespace Game {
 
 			float GetScale() const;
 			// Its own size, which BodyScale adds to.
+			float GetMarkerScale() const;
 			void SetMarkerScale(float scale);
 			void SetScale(float scale);
+			// Whether clients are told only the size it was made with for now (Newcomers).
+			void HoldGrowth(bool isHeld);
 
 			uint8_t GetTeam() const;
 			void SetTeam(uint8_t team);
@@ -736,6 +743,9 @@ namespace Game {
 			void FollowMaximum(AttributeType changed, float before);
 
 		protected:
+			// The width of its class, before any size of its own.
+			float GetPlainFootprint() const;
+
 			ObjectManager& mManager;
 
 			// TODO: add some better way for handling the abilities
@@ -795,6 +805,7 @@ namespace Game {
 
 			float mScale = 1;
 			float mMarkerScale = 1;
+			bool mIsGrowthHeld = false;
 			float mLifetimeLeft = 0; // 0 for an object that stays
 
 			uint8_t mTeam = 0;

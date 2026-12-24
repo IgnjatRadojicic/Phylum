@@ -75,7 +75,7 @@ namespace Game {
 
 	bool SelfCheck::IsOffTheGround(const Object& creature) const {
 		const auto& position = creature.GetPosition();
-		const auto offset = mGame.GetNavigation().Closest(position, creature.GetFootprintRadius()) - position;
+		const auto offset = mGame.GetNavigation().Closest(position, creature.GetWalkingRadius()) - position;
 		return glm::length(glm::vec2(offset)) > furthestAside || std::abs(offset.z) > furthestUpOrDown;
 	}
 

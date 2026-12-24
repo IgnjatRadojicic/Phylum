@@ -95,6 +95,7 @@ namespace Game {
 		mExperience = std::make_unique<Experience>(*this);
 		mMissionEnd = std::make_unique<MissionEnd>(*this);
 		mGravityFields = std::make_unique<GravityFields>(*this);
+		mNewcomers = std::make_unique<Newcomers>(*this);
 		mTriggerVolumes = std::make_unique<ScriptTriggerVolumes>([this](const sol::main_function& callback, uint32_t volume, uint32_t objectId) {
 			mLua->CallCoroutine<void>(nullptr, sol::function(callback), volume, objectId);
 		});
@@ -138,6 +139,7 @@ namespace Game {
 			player->LeaveWorld();
 		}
 		mObjectives.Start({}, 0);
+		mNewcomers.reset();
 		mGravityFields.reset();
 		mMissionEnd.reset();
 		mExperience.reset();
@@ -749,6 +751,7 @@ namespace Game {
 				SendPendingCreates();
 			}
 			mGravityFields->Update();
+			mNewcomers->Update();
 			UpdateInteractionWalks();
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
 			mFightWatch->Update(mPlayers);
@@ -843,7 +846,7 @@ namespace Game {
 		const auto positions = TestEnemyRing::Positions(mPlayerSpawnpoints[player->GetId()], count);
 		for (size_t i = 0; i < positions.size(); ++i) {
 			if (const auto& object = mObjectManager->Create(enemyNouns[i % enemyNouns.size()])) {
-				object->SetPosition(mNavigation.ClosestReachable({ mPlayerSpawnpoints[player->GetId()], object->GetFootprintRadius() }, positions[i]));
+				object->SetPosition(mNavigation.ClosestReachable({ mPlayerSpawnpoints[player->GetId()], object->GetWalkingRadius() }, positions[i]));
 			}
 		}
 	}
@@ -954,7 +957,7 @@ namespace Game {
 			}
 		} else {
 			const auto& walk = object->GetLocomotionData();
-			const Navigation::Walker walker { object->GetPosition(), object->GetFootprintRadius() };
+			const Navigation::Walker walker { object->GetPosition(), object->GetWalkingRadius() };
 			if (origin == MoveOrigin::Player) {
 				walk->StartPlayerWalk(mNavigation.Route(walker, locomotionData.GetGoalPosition()));
 			} else {
@@ -1605,6 +1608,9 @@ namespace Game {
 			return true;
 		}
 
+		if (object->IsCreature()) {
+			mNewcomers->Add(object);
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectCreate(client, object);
 		}

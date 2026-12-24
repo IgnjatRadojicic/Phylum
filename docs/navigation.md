@@ -13,6 +13,16 @@ MIT); it was checked on 1-1, where 611 of 630 spawn and obelisk markers lie on t
 - A map has layers, one for each size of creature. A layer is a set of convex polygons that know
   their neighbours (`NavLayer`). `NavMesh` reads the file and picks the narrowest layer a creature
   fits on, by its footprint radius.
+- The layer is settled once, when the creature is made (its mover, 0x9e7620; read back at 0x9e6720), so
+  the size that counts is the one it was made with (`Object::GetWalkingRadius`). An elite grows after that.
+  Most levels have layers up to 1.77 and then only one of 3.89 for giants, which covers little of the
+  ground: a creation packet with the grown size made the client put an elite of 1.94 on the nearest giants'
+  ground, up to a level away, while the server had it beside the hero.
+- The client makes the mover at the end of the step in which it read of the creature (0x9bcb80 in 0x9bf1b0),
+  by the size it has then. So the server sends the size it was made with, asks each client with a ping, and
+  tells what it has grown once all have answered (`Newcomers`, `PingQueue`). That is ours: how EA's server
+  timed it is not known, and the client answers a ping with its own clock only.
+- In the Arena (game type 3) the client never uses a layer above 2.5 (0x9e6160). We have no Arena yet.
 - Polygons that hang together make an island. 1-1 has five, joined only by teleporters.
 - The map knows walkable ground only: no doors or breakables (see Obstacles), and not how high a wall is.
 - A level without a map still works: every point counts as good ground, as before.
@@ -57,7 +67,7 @@ The mover is made at 0x9e7620:
 
 | Setting | Value |
 |---|---|
-| `m_radius` | the creature's radius (0x9d70e0) |
+| `m_radius` | the creature's radius when it was made (0x9d70e0) |
 | `m_outerCushion`, `m_outerCushionAcc` | 0.25, and a push of 5 |
 | `m_innerCushion`, `m_innerCushionAcc` | 0.1, and a push of 10 |
 | `m_bulk` | 1 for all, so nobody weighs more |
