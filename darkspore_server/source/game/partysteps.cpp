@@ -4,10 +4,14 @@
 
 // Game
 namespace Game {
-	void PartySteps::Reach(Step step, uint8_t place, uint64_t now) {
+	bool PartySteps::Reach(Step step, uint8_t place, uint64_t now) {
+		if (step != mAwaited && !(step == Step::SquadChosen && mAwaited == Step::Connected)) {
+			return false;
+		}
 		auto& [places, countdown] = mReached[static_cast<size_t>(step)];
 		places |= 1 << place;
 		countdown.Start(now);
+		return true;
 	}
 
 	void PartySteps::Forget(uint8_t place) {
@@ -21,11 +25,13 @@ namespace Game {
 
 	bool PartySteps::TakeComplete(Step step, uint8_t neededPlaces) {
 		auto& [places, countdown] = mReached[static_cast<size_t>(step)];
-		if (neededPlaces == 0 || (places & neededPlaces) != neededPlaces) {
+		if (step != mAwaited || neededPlaces == 0 || (places & neededPlaces) != neededPlaces) {
 			return false;
 		}
 		places = 0;
 		countdown.Stop();
+		// After the level the squad for the next one is chosen
+		mAwaited = step == Step::InLevel ? Step::SquadChosen : static_cast<Step>(static_cast<uint8_t>(step) + 1);
 		return true;
 	}
 

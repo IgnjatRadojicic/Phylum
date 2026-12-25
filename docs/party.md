@@ -96,8 +96,8 @@ a player must never be on their own: they would not see what they wrote.
 
 A guest can run a changed game, so nothing it sends is taken on trust:
 
-- **Steps** (`Server::ReachStep`) count only when the match is at them. A squad chosen in the middle of a level would start the
-  two minutes for everybody else.
+- **Steps** (`PartySteps::Reach`) count only when the match is at them, but a squad may be chosen while a friend still
+  connects. A squad chosen in the middle of a level would start the two minutes for everybody else.
 - **A second connection of the same player** counts as one who comes back while others play. The first one is lost.
 - **The level's port** takes connections only from where the players are signed in, and hangs up after ten seconds on one
   that does not say who it is.

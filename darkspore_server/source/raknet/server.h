@@ -208,7 +208,6 @@ namespace RakNet {
 			void ChooseSquad(const ClientPtr& client, uint32_t squadId);
 
 			// A player is ready to go on. The match does once everybody is (PartySteps).
-			// Does nothing for a step that the match is not at.
 			void ReachStep(const ClientPtr& client, Game::PartySteps::Step step);
 			void TakeSteps();
 			void MergeParty();
@@ -310,7 +309,6 @@ namespace RakNet {
 			std::map<SystemAddress, ClientPtr> mClients;
 			// Connected, but have not shown yet that they belong here. They are told nothing of the match.
 			std::map<SystemAddress, ClientPtr> mStrangers;
-			Game::PartySteps::Step mAwaitedStep = Game::PartySteps::Step::Connected;
 			// Come back to a running level and still load it. What is sent to all is not for them yet: they would hear of
 			// objects that they do not have.
 			std::map<SystemAddress, ClientPtr> mReturning;

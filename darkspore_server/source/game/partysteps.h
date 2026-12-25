@@ -27,13 +27,18 @@ namespace Game {
 				Count
 			};
 
-			void Reach(Step step, uint8_t place, uint64_t now);
+			// Not counted, and false, for a step the match is not at: a changed game could send any. The squad may be chosen
+			// while others still connect: that game does not send it again.
+			bool Reach(Step step, uint8_t place, uint64_t now);
 			// Someone who left is not waited for, and has to begin again.
 			void Forget(uint8_t place);
 
 			// True once everybody needed has reached it, and then not again until they all do so once more, as on the
-			// next planet. Never for nobody.
+			// next planet. Never for nobody, and only for the step the match is at. The next step is awaited then.
 			bool TakeComplete(Step step, uint8_t neededPlaces);
+
+			// Whether all have connected, and the match goes on.
+			bool HasBegun() const { return mAwaited != Step::Connected; }
 
 			// Whether one of these has reached it, and waits for the others.
 			bool HasAnyReached(Step step, uint8_t places) const;
@@ -51,6 +56,7 @@ namespace Game {
 			};
 
 			std::array<Progress, static_cast<size_t>(Step::Count)> mReached {};
+			Step mAwaited = Step::Connected;
 	};
 }
 

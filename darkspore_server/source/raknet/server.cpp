@@ -213,6 +213,7 @@ namespace RakNet {
 				}
 				DismissStrangers();
 				LeaveLateBehind();
+				TakeSteps(); // Somebody may have left whom the others waited for
 				UpdatePendingCasts();
 				UpdatePursuitReminders();
 
@@ -669,7 +670,7 @@ namespace RakNet {
 
 		// While others play, a second connection of the same player is one who comes back: the first counts as lost.
 		const bool isWithOthers = std::ranges::any_of(std::views::values(mClients), [&](const auto& other) { return other->GetUser() != user; });
-		if (isWithOthers && mAwaitedStep != Game::PartySteps::Step::Connected) {
+		if (isWithOthers && mPartySteps.HasBegun()) {
 			if (mGame.GetPlayer(user->get_id())) {
 				mGame.OnConnectionLost(user->get_id());
 			}
@@ -1499,12 +1500,11 @@ namespace RakNet {
 	}
 
 	void Server::ReachStep(const ClientPtr& client, Game::PartySteps::Step step) {
-		if (step != mAwaitedStep) {
+		if (mPartySteps.Reach(step, client->GetId(), utils::get_milliseconds())) {
+			TakeSteps();
+		} else {
 			mGame.GetLua().Trace(std::format("STEP {} of player={} is not awaited", static_cast<int>(step), client->GetId()));
-			return;
 		}
-		mPartySteps.Reach(step, client->GetId(), utils::get_milliseconds());
-		TakeSteps();
 	}
 
 	void Server::TakeSteps() {
@@ -1512,19 +1512,15 @@ namespace RakNet {
 		const auto places = mGame.GetRoster().GetPlaces();
 		const bool isComplete = !mGame.GetRoster().IsOpen() || std::popcount(places) >= static_cast<int>(Game::Config::GetU32(Game::CONFIG_TEST_PARTY_SIZE));
 		if (isComplete && mPartySteps.TakeComplete(Step::Connected, places)) {
-			mAwaitedStep = Step::SquadChosen;
 			MergeParty();
 		}
 		if (mPartySteps.TakeComplete(Step::SquadChosen, places)) {
-			mAwaitedStep = Step::LevelLoaded;
 			PrepareLevel();
 		}
 		if (mPartySteps.TakeComplete(Step::LevelLoaded, places)) {
-			mAwaitedStep = Step::InLevel;
 			StartLevel();
 		}
 		if (mPartySteps.TakeComplete(Step::InLevel, places)) {
-			mAwaitedStep = Step::SquadChosen;
 			EnterLevel();
 		}
 	}
@@ -1565,7 +1561,6 @@ namespace RakNet {
 			Blaze::GameManagerComponent::SendHome(userId, mGame.GetId());
 			mGame.OnPlayerLeft(userId);
 		}
-		TakeSteps();
 	}
 
 	void Server::MergeParty() {
