@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:play="using:Phylum.Launcher.Desktop.Play" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles"
              xmlns:setup="using:Phylum.Launcher.Desktop.Setup"
              x:Class="Phylum.Launcher.Desktop.Play.PlayView" x:DataType="play:PlayViewModel">
   <UserControl.Styles>
@@ -25,7 +26,7 @@
       <Grid ColumnDefinitions="*,480" ColumnSpacing="24">
         <StackPanel Orientation="Horizontal" Spacing="14" DataContext="{Binding Profiles.Current}"
                     IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
-          <controls:CellAvatar Width="56" Height="56" Seed="{Binding Id}" />
+          <profiles:ProfileImage Width="56" Height="56" />
           <StackPanel VerticalAlignment="Center">
             <TextBlock Classes="strong" Text="{Binding Name}" />
             <TextBlock Classes="quiet" Text="{Binding Progress}" />

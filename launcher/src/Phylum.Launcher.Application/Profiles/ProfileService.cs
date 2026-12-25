@@ -55,6 +55,19 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         return renamed;
     }
 
+    /// <param name="picture">Null to go back to none.</param>
+    public async Task<Result<Profile, ProfileError>> ChoosePictureAsync(ProfileId id, ProfilePicture? picture, CancellationToken cancellation = default)
+    {
+        var roster = await profiles.LoadAsync(cancellation);
+        if (roster.Find(id) is null)
+        {
+            return ProfileError.NotFound;
+        }
+        var profile = roster.ChoosePicture(id, picture);
+        await profiles.SaveAsync(roster, cancellation);
+        return profile;
+    }
+
     public async Task<Result<Profile, ProfileError>> UseAsync(ProfileId id, CancellationToken cancellation = default)
     {
         var roster = await profiles.LoadAsync(cancellation);
@@ -91,7 +104,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
             return ProfileError.NotFound;
         }
         var progress = await saves.ReadAsync(profile.Save, cancellation);
-        await file.WriteAsync(target, new ExportedProfile(profile.Id, profile.Name, profile.Key, progress), password, cancellation);
+        await file.WriteAsync(target, new ExportedProfile(profile.Id, profile.Name, profile.Key, progress, profile.Picture), password, cancellation);
         return profile;
     }
 
@@ -110,7 +123,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         {
             return ProfileError.AlreadyHere;
         }
-        var profile = new Profile(exported.Id, roster.FreeName(exported.Name), exported.Key, save);
+        var profile = new Profile(exported.Id, roster.FreeName(exported.Name), exported.Key, save, exported.Picture);
         roster.Add(profile);
         // The progress first: if storing the roster then fails, the save still finds its way back (AdoptSavesAsync)
         if (exported.Progress is not null)
@@ -133,7 +146,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
                 continue;
             }
             var name = ProfileName.TryCreate(save.PlayerName, out var valid) ? valid : names.Suggest();
-            var profile = Profile.Adopt(roster.FreeName(name), save.Key);
+            var profile = Profile.Adopt(roster.FreeName(name), save.Key, save.Picture);
             roster.Add(profile);
             adopted.Add(profile);
         }

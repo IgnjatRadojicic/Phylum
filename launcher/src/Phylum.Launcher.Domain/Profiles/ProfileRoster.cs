@@ -55,19 +55,14 @@ public sealed class ProfileRoster
 
     public Profile Rename(ProfileId id, ProfileName name)
     {
-        var index = IndexOf(id);
         if (_profiles.Exists(p => p.Id != id && p.Name.Equals(name)))
         {
             throw new InvalidOperationException($"The name '{name}' is in use.");
         }
-        var renamed = _profiles[index] with { Name = name };
-        _profiles[index] = renamed;
-        if (Current?.Id == id)
-        {
-            Current = renamed;
-        }
-        return renamed;
+        return Change(id, profile => profile with { Name = name });
     }
+
+    public Profile ChoosePicture(ProfileId id, ProfilePicture? picture) => Change(id, profile => profile with { Picture = picture });
 
     /// <summary>If it was the one in use, the first of the others is.</summary>
     public void Remove(ProfileId id)
@@ -80,6 +75,18 @@ public sealed class ProfileRoster
     }
 
     public Profile Use(ProfileId id) => Current = _profiles[IndexOf(id)];
+
+    private Profile Change(ProfileId id, Func<Profile, Profile> change)
+    {
+        var index = IndexOf(id);
+        var changed = change(_profiles[index]);
+        _profiles[index] = changed;
+        if (Current?.Id == id)
+        {
+            Current = changed;
+        }
+        return changed;
+    }
 
     private int IndexOf(ProfileId id)
     {

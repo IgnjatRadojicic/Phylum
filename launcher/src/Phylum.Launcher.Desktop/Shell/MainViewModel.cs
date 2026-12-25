@@ -29,6 +29,13 @@ internal sealed partial class MainViewModel : ObservableObject
         Updates = updates;
         Pages = [play, multiplayer, profiles, settings];
         CurrentPage = play;
+        setup.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(SetupViewModel.Game))
+            {
+                profiles.LoadPicturesCommand.Execute(null);  // The setup is through, and has written them
+            }
+        };
     }
 
     public IReadOnlyList<IPage> Pages { get; }
@@ -54,6 +61,7 @@ internal sealed partial class MainViewModel : ObservableObject
         var checking = Updates.CheckAsync();
         await Settings.LoadAsync();
         await _profiles.LoadAsync();
+        await _profiles.LoadPicturesAsync();
         await _setup.RunAsync();
         await checking;
     }
