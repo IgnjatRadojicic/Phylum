@@ -220,6 +220,7 @@ add_executable(recap_tests
     tests/spawnpoints_test.cpp
     tests/matchroster_test.cpp
     tests/arenascore_test.cpp
+    tests/arenateams_test.cpp
     tests/countdown_test.cpp
     tests/parties_test.cpp
     tests/tdf_test.cpp
@@ -227,6 +228,7 @@ add_executable(recap_tests
     tests/partystrength_test.cpp
     source/game/matchroster.cpp
     source/game/arenascore.cpp
+    source/game/arenateams.cpp
     source/game/countdown.cpp
     source/game/partysteps.cpp
     source/game/partystrength.cpp
