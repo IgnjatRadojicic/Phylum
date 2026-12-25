@@ -51,6 +51,7 @@ namespace Game {
 
 			void game_account_auth(HTTP::Session& session, HTTP::Response& response);
 			void game_account_getAccount(HTTP::Session& session, HTTP::Response& response);
+			void account_profile(HTTP::Session& session, HTTP::Response& response);
 			void game_account_logout(HTTP::Session& session, HTTP::Response& response);
 			void game_account_unlock(HTTP::Session& session, HTTP::Response& response);
 			void game_account_setSettings(HTTP::Session& session, HTTP::Response& response);

@@ -383,6 +383,7 @@ namespace SporeNet {
 
 			mContacts.Read(docUser);
 			mFeed.Read(docUser);
+			mStats.Read(docUser);
 			mParts.Read(docUser);
 			mParts.ForgetSold();
 		}
@@ -416,6 +417,7 @@ namespace SporeNet {
 
 			mContacts.Write(docUser);
 			mFeed.Write(docUser);
+			mStats.Write(docUser);
 			mParts.Write(docUser);
 		}
 

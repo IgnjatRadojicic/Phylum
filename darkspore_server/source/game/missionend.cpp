@@ -111,6 +111,7 @@ namespace Game {
 		if (mResultsAt && mGame.GetTime() >= *mResultsAt) {
 			mResultsAt.reset();
 			mIsOver = true;
+			mGame.KeepPlayerStats(); // Before the players are saved
 			mWasShared = mGame.GetPlayers().size() > 1;
 			mGame.ForgetAbsentPlayers();
 			if (mGame.IsTutorial()) {

@@ -265,6 +265,8 @@ namespace Game {
 			EnemySpawner& GetEnemySpawner();
 			const EnemySpawner& GetEnemySpawner() const;
 			const MissionStats& GetMissionStats() const { return mMissionStats; }
+			// Adds what the players did since the last time to their own statistics. Saved with the player's next save.
+			void KeepPlayerStats();
 			void ReportFoundDNA(const Player& player, uint32_t amount);
 			Experience& GetExperience();
 			// Its death animation, by the hit that killed it.
@@ -467,6 +469,7 @@ namespace Game {
 			std::unique_ptr<Newcomers> mNewcomers;
 			std::map<int64_t, Bot> mBots; // By the player whose heroes it plays
 			MissionStats mMissionStats;
+			uint64_t mStatsKeptAt = 0;
 			bool mIsLevelCleared = false;
 			RecentDamage mRecentDamage;
 			CastPursuit mCastPursuit;

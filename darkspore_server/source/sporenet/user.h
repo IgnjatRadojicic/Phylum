@@ -9,6 +9,7 @@
 #include "contacts.h"
 #include "creature.h"
 #include "part.h"
+#include "playerstats.h"
 #include "squad.h"
 #include "room.h"
 #include "signintickets.h"
@@ -86,6 +87,9 @@ namespace SporeNet {
 
 			auto& get_feed() { return mFeed; }
 			const auto& get_feed() const { return mFeed; }
+
+			auto& get_stats() { return mStats; }
+			const auto& get_stats() const { return mStats; }
 
 			auto& get_parts() { return mParts; }
 			const auto& get_parts() const { return mParts; }
@@ -182,6 +186,7 @@ namespace SporeNet {
 
 			Creatures mCreatures;
 			Feed mFeed;
+			PlayerStats mStats;
 			Parts mParts;
 
 			std::string mUsername;
