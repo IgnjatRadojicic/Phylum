@@ -10,17 +10,36 @@ using Phylum.Launcher.Desktop.Updates;
 
 namespace Phylum.Launcher.Desktop.Play;
 
-internal sealed partial class PlayViewModel(
-    PlayService service, ProfileService profileService, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates)
-    : ObservableObject, IPage
+internal sealed partial class PlayViewModel : ObservableObject, IPage
 {
+    private readonly PlayService _service;
+    private readonly ProfileService _profileService;
+    private readonly UpdatesViewModel _updates;
+
+    public PlayViewModel(PlayService service, ProfileService profileService, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates)
+    {
+        _service = service;
+        _profileService = profileService;
+        _updates = updates;
+        Profiles = profiles;
+        Settings = settings;
+        Setup = setup;
+        profiles.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ProfilesViewModel.Current))
+            {
+                PlayCommand.NotifyCanExecuteChanged();
+            }
+        };
+    }
+
     public string Title => "Singleplayer";
 
-    public ProfilesViewModel Profiles { get; } = profiles;
+    public ProfilesViewModel Profiles { get; }
 
-    public SettingsViewModel Settings { get; } = settings;
+    public SettingsViewModel Settings { get; }
 
-    public SetupViewModel Setup { get; } = setup;
+    public SetupViewModel Setup { get; }
 
     /// <summary>What is going on, or what went wrong the last time.</summary>
     [ObservableProperty]
@@ -30,19 +49,19 @@ internal sealed partial class PlayViewModel(
     public partial bool IsProblem { get; private set; }
 
     /// <summary>Runs until the game is closed and everything is saved. The command cannot be used again before that.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasProfile))]
     private async Task Play()
     {
-        if ((await profileService.GetAsync()).Current is not { } profile)
+        if ((await _profileService.GetAsync()).Current is not { } profile)
         {
             return;
         }
         IsProblem = false;
-        Setup.IsLocked = Profiles.IsLocked = updates.IsLocked = true;
+        Setup.IsLocked = Profiles.IsLocked = _updates.IsLocked = true;
         try
         {
             // Progress hands the reports to this thread in their order
-            var error = await service.PlayAsync(profile, new Progress<PlayStage>(stage => Notice = Describe(stage)));
+            var error = await _service.PlayAsync(profile, new Progress<PlayStage>(stage => Notice = Describe(stage)));
             IsProblem = error is not null;
             Notice = error is { } reason ? Explain(reason) : null;
         }
@@ -53,10 +72,13 @@ internal sealed partial class PlayViewModel(
         }
         finally
         {
-            Setup.IsLocked = Profiles.IsLocked = updates.IsLocked = false;
+            Setup.IsLocked = Profiles.IsLocked = _updates.IsLocked = false;
         }
         await Profiles.RefreshAsync();
     }
+
+    // There is none while the launcher still starts
+    private bool HasProfile() => Profiles.Current is not null;
 
     private static string Describe(PlayStage stage) => stage switch
     {

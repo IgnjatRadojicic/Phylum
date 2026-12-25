@@ -20,7 +20,8 @@ internal static class ServerConfig
         ("SERVER_PSS_PORT", 8443),
         ("SERVER_TICK_PORT", 8999),
         ("SERVER_TELEMETRY_PORT", 9988),
-        ("SERVER_QOS_PORT", 3659),
+        // Usually 3659, but the game wants its levels there. On Windows it does not notice that the port is taken
+        ("SERVER_QOS_PORT", 3660),
         (Web, 8081),  // The game wants port 80, but on Linux that one is for administrators. Our hook leads it here
         ("SERVER_HTTP_TELEMETRY_PORT", 8080),
         ("SERVER_HTTP_QOS_PORT", 17502),

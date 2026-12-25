@@ -35,6 +35,17 @@ public sealed class GameClientTests : IDisposable
     }
 
     [ShellFact]
+    public async Task Hears_the_game_ask_in_the_middle_of_a_line()
+    {
+        // On Windows the game's own output comes in blocks, and the hook's question lands between two of them
+        Assert.Null(await RunAsync("""
+            printf 'Searching for font: "Pir'; printf '\nphylum ready\n'; printf 'ulen Rg"\nMovie res'; printf '\nphylum ticket?\n'; read -r answer
+            """));
+        Assert.Equal(1, _starts);
+        Assert.Single(_tickets);
+    }
+
+    [ShellFact]
     public async Task Tells_an_unknown_game_from_one_that_does_not_start()
     {
         Assert.Equal(PlayError.OtherGameVersion, await RunAsync("echo phylum other-game; exit 120"));

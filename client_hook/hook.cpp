@@ -5,6 +5,7 @@
 // The launcher is at the other end of the standard input and output. Lines to it:
 //   phylum ready | phylum other-game | phylum ticket?
 // and the answer to the last one is "<account> <ticket>".
+// The game writes there as well, in blocks that end in the middle of a line. So ours begin with a line end of their own.
 #include <winsock2.h>
 #include <windows.h>
 #include <cstdint>
@@ -112,7 +113,7 @@ struct Answer {
 
 DWORD WINAPI AskLauncher(void* into) {
 	auto* answer = static_cast<Answer*>(into);
-	Tell("phylum ticket?\n");
+	Tell("\nphylum ticket?\n");
 	const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
 	size_t length = 0;
 	for (char letter; length < sizeof answer->text - 1;) {
@@ -196,7 +197,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
 	if (reason != DLL_PROCESS_ATTACH) return TRUE;
 	DisableThreadLibraryCalls(self);
 	if (!IsTheKnownGame()) {
-		Tell("phylum other-game\n");
+		Tell("\nphylum other-game\n");
 		return FALSE;
 	}
 	ReadPorts();
@@ -204,6 +205,6 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
 		&& ReplaceSocketFunction(4, &OurConnect, realConnect)
 		&& AcceptOurCertificate()
 		&& Replace(reinterpret_cast<void*>(OnConnectedEntry), reinterpret_cast<const void*>(&OurOnConnected));
-	Tell(ready ? "phylum ready\n" : "phylum other-game\n");
+	Tell(ready ? "\nphylum ready\n" : "\nphylum other-game\n");
 	return ready;
 }
