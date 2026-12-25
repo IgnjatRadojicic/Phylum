@@ -37,12 +37,14 @@ namespace Game {
 			void StartOverdrive(const ObjectPtr& hero, uint64_t now);
 			// A person's game ends the walk by itself when it casts.
 			void Stand(const ObjectPtr& hero);
+			bool IsHeld(const Object& hero, uint64_t now) const;
 
 		private:
 			Instance& mGame;
 			PlayerPtr mPlayer;
 			BotBrain mBrain;
 			uint64_t mFreeAt = 0; // When the script of its last cast lets go of the hero
+			uint32_t mHeldBy = 0; // The ability that holds the hero until its script is over
 			std::optional<BotBrain::Threat> mThreat;
 			std::optional<glm::vec3> mGoal;
 			std::optional<uint64_t> mLostSince; // Its leader is out of reach

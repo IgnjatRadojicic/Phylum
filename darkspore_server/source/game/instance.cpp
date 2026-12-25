@@ -579,9 +579,12 @@ namespace Game {
 		if (mBots.empty()) {
 			return;
 		}
-		const auto lands = mGameTime + ability.GetHoldTime(attacker.GetId(), rank);
+		const auto hold = ability.GetHoldTime(attacker.GetId(), rank);
+		if (!hold) {
+			return; // Nobody can tell when it lands
+		}
 		for (auto& [_, bot] : mBots) {
-			bot.Warn(attacker, target, place, lands);
+			bot.Warn(attacker, target, place, mGameTime + *hold);
 		}
 	}
 

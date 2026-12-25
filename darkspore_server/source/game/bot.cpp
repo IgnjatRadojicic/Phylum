@@ -131,7 +131,7 @@ namespace Game {
 		BotBrain::View view;
 		view.now = now;
 		view.self = Describe(*hero);
-		view.canAct = now >= mFreeAt && mGame.GetModifiers().GetManager().GetController(hero->GetId()) == 0;
+		view.canAct = !IsHeld(*hero, now) && mGame.GetModifiers().GetManager().GetController(hero->GetId()) == 0;
 		view.canSwap = mPlayer->CanSwap(now);
 		view.canOverdrive = mPlayer->GetOverdrive().CanStart();
 		view.onField = mPlayer->GetCurrentDeckIndex();
@@ -199,6 +199,10 @@ namespace Game {
 		}
 	}
 
+	bool Bot::IsHeld(const Object& hero, uint64_t now) const {
+		return now < mFreeAt || (mHeldBy != 0 && mGame.GetLua().HasCastOf(hero.GetId(), mHeldBy));
+	}
+
 	void Bot::Stand(const ObjectPtr& hero) {
 		mGoal.reset();
 		if (const auto& locomotion = hero->GetLocomotionData(); locomotion && locomotion->EndPlayerWalk()) {
@@ -227,7 +231,9 @@ namespace Game {
 		Stand(hero);
 		mGame.UseAbility(hero, cast);
 		if (const auto ability = mGame.GetLua().GetAbility(cast.abilityId)) {
-			mFreeAt = now + ability->GetHoldTime(hero->GetId(), cast.abilityRank);
+			const auto hold = ability->GetHoldTime(hero->GetId(), cast.abilityRank);
+			mFreeAt = now + hold.value_or(0);
+			mHeldBy = hold ? 0 : cast.abilityId;
 		}
 	}
 
@@ -245,6 +251,7 @@ namespace Game {
 		}
 		mGoal.reset();
 		mFreeAt = 0;
+		mHeldBy = 0;
 		mPlayer->StartSwapWait(now);
 		mGame.SwapCharacter(mPlayer, index);
 	}

@@ -20,6 +20,7 @@
 #include <sol/sol.hpp>
 
 #include <map>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
 #include <functional>
@@ -286,6 +287,7 @@ namespace Game {
 			// Whether the agent is still in a cast of this ability that its script has not paid for
 			// yet (nAbility.PayCooldownAndMana, which a manual ability calls at its hit).
 			bool HasUnpaidCast(uint32_t agent, uint32_t abilityId) const;
+			bool HasCastOf(uint32_t agent, uint32_t abilityId) const;
 			// One whose script says finishOnDeath, as the abilities enemies have for their death do.
 			bool HasCastOutlivingAgent(uint32_t agent) const;
 			// One whose script says requiresAgent, which ends when a modifier takes the agent over.
@@ -306,6 +308,7 @@ namespace Game {
 
 		private:
 			bool HasCastWith(uint32_t agent, const char* flag) const;
+			bool HasCastWhere(uint32_t agent, const std::function<bool(const sol::table& context, const sol::table& ability)>& isIt) const;
 
 			// luafunctions.cpp
 			void PreloadLibraries();
@@ -414,8 +417,9 @@ namespace Game {
 			float GetRange(int32_t rank) const;
 			// How long the script holds its caster, in ms.
 			uint64_t GetReleaseTime(int32_t rank) const;
-			// The same for the cast that this one has just begun, which may be one strike out of several.
-			uint64_t GetHoldTime(uint32_t casterId, int32_t rank) const;
+			// The same for the cast that this one has just begun, which may be one strike out of several. Nothing when it holds
+			// until the script is over.
+			std::optional<uint64_t> GetHoldTime(uint32_t casterId, int32_t rank) const;
 
 			bool IsAbleToHit(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const;
 
