@@ -56,6 +56,16 @@ TEST_CASE("The first squad is always open") {
 	CHECK_FALSE(Squad(2).IsLocked(2));
 }
 
+TEST_CASE("The squad for PvP is the first of its own kind") {
+	const Squad squad(Squad::pvpId);
+	CHECK(squad.IsForPvp());
+	CHECK_FALSE(Squad(3).IsForPvp());
+	CHECK(squad.GetSlot() == 1);
+	CHECK(Squad(3).GetSlot() == 3);
+	CHECK(squad.IsLocked(0));
+	CHECK_FALSE(squad.IsLocked(1));
+}
+
 TEST_CASE("A squad keeps its empty places") {
 	Squad squad(2);
 	squad.SetCreatureId(0, 6);

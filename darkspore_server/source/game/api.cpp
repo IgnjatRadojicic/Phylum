@@ -1810,11 +1810,15 @@ version = 1
 		}
 
 		const auto& request = session.get_request();
-		std::vector<uint32_t> heroIds;
-		for (const auto& id : utils::explode_string(request.uri.parameter("pve_creatures"), ',')) {
-			heroIds.push_back(utils::to_number<uint32_t>(id));
-		}
-		user->SetSquads(heroIds, request.uri.parameter<uint32_t>("pve_active_slot"));
+		const auto readHeroes = [&request](const char* field) {
+			std::vector<uint32_t> heroIds;
+			for (const auto& id : utils::explode_string(request.uri.parameter(field), ',')) {
+				heroIds.push_back(utils::to_number<uint32_t>(id));
+			}
+			return heroIds;
+		};
+		user->SetSquads(readHeroes("pve_creatures"), request.uri.parameter<uint32_t>("pve_active_slot"));
+		user->SetPvpSquad(readHeroes("pvp_creatures"));
 		user->Save();
 
 		auto [document, docResponse] = create_xml_response();

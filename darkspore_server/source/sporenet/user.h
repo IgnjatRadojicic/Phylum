@@ -120,6 +120,8 @@ namespace SporeNet {
 			const std::vector<SquadPtr>& GetSquads() const;
 
 			SquadPtr GetSquadById(uint32_t id) const;
+			// As the ship's editor sends it. A hero the player does not have leaves its place empty.
+			void SetPvpSquad(std::span<const uint32_t> heroIds);
 
 			void ResetSquads();
 
@@ -157,6 +159,9 @@ namespace SporeNet {
 			void WriteAccountAPI(pugi::xml_node& node) const;
 			void WriteCreaturesAPI(pugi::xml_node& node) const;
 			void WriteSquadsAPI(pugi::xml_node& node) const;
+
+		private:
+			void AddPvpSquad();
 
 		private:
 			mutable std::recursive_mutex mMutex;
