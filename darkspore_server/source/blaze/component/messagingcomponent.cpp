@@ -193,7 +193,11 @@ namespace Blaze {
 		const auto& user = request.get_user();
 		const auto targetId = static_cast<int64_t>(std::get<2>(message.target));
 		if (const auto bot = SporeNet::Get().GetUserManager().GetUserById(targetId); bot && bot->IsBot()) {
-			return message.type == partyInvite ? InviteBot(*user, *bot, message) : ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+			switch (message.type) {
+				case partyInvite: return InviteBot(*user, *bot, message);
+				case chat: return AnswerAsBot(*user, bot, message);
+				default: return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+			}
 		}
 		if (targetId == user->get_id() || !OnlineClients::Instance().IsOnline(targetId)) {
 			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
@@ -236,6 +240,32 @@ namespace Blaze {
 			joined.type = inviteStatus;
 			Deliver(senderId, *bot, joined);
 		});
+		return ErrorCode::NONE;
+	}
+
+	ErrorCode MessagingComponent::AnswerAsBot(const SporeNet::User& sender, const SporeNet::UserPtr& bot, const ClientMessage& message) {
+		const auto senderId = sender.get_id();
+		const auto party = Parties::Instance().GetOf(senderId);
+		if (!party || !party->Find(bot->get_id())) {
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
+		Deliver(senderId, sender, message); // The client shows its own whispers only when it gets them back
+
+		const auto text = message.attributes.find(textAttribute);
+		const bool isSentAway = text != message.attributes.end() && utils::string_iequals(std::string_view(text->second), std::string_view("leave"));
+		ClientMessage answer;
+		answer.target = message.target;
+		answer.type = chat;
+		if (bot->IsInMatch()) {
+			answer.attributes[textAttribute] = "I stay until this match is over.";
+		} else if (!isSentAway || party->leaderId != senderId) {
+			answer.attributes[textAttribute] = "I go when the party's leader tells me: leave";
+		} else {
+			// Ours: the game offers to remove only members who have lost their connection (its movie `party`).
+			answer.attributes[textAttribute] = "See you!";
+			OnlineClients::Instance().Run(senderId, [bot] { PlaygroupsComponent::Leave(bot->get_id(), PlaygroupsComponent::LeaveReason::Left); });
+		}
+		Deliver(senderId, *bot, answer);
 		return ErrorCode::NONE;
 	}
 

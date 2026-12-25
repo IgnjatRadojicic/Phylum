@@ -225,6 +225,18 @@ TEST_CASE("the modifier with the highest priority controls the agent, then the l
 	CHECK(manager.GetController(agent) == fear);
 }
 
+TEST_CASE("one that lets its agent go stays on without controlling it") {
+	ModifierManager manager;
+	const auto fear = manager.Request(Controlling(1, 750), agent, casterA, start).id;
+	const auto knockback = manager.Request(Controlling(2, 850), agent, casterA, start + 1).id;
+	CHECK(manager.GetController(agent) == knockback);
+	manager.LetGo(knockback);
+	CHECK(manager.GetController(agent) == fear);
+	CHECK(manager.Get(knockback) != nullptr);
+	manager.LetGo(fear);
+	CHECK(manager.GetController(agent) == 0);
+}
+
 TEST_CASE("one that does not want the agent never controls it") {
 	ModifierManager manager;
 	auto slow = Controlling(1, 950);

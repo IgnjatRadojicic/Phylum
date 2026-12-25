@@ -24,6 +24,8 @@ class Application {
 	static std::string sCheckPart;
 		static bool sCheckHeroes;
 		static std::string sHeroFilter;
+		// Which share of the matches of --check-bots this server plays, as in 0/8.
+		static std::optional<std::pair<size_t, size_t>> sBotShare;
 		static std::string darksporeInstallPath;
 		static std::string darksporeInstallVersion;
 		

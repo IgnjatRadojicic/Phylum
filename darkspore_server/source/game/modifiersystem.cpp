@@ -197,6 +197,10 @@ namespace Game {
 		SendUpdated(id, true);
 	}
 
+	void ModifierSystem::LetGo(uint32_t id) {
+		mManager.LetGo(id);
+	}
+
 	void ModifierSystem::SetStackCount(uint32_t id, uint32_t count) {
 		mManager.SetStackCount(id, count);
 		SendUpdated(id, false);

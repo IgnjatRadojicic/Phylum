@@ -36,6 +36,8 @@ namespace Blaze {
 			static bool HandleInvite(int64_t senderId, int64_t targetId, const ClientMessage& message);
 			// A bot always comes.
 			static ErrorCode InviteBot(const SporeNet::User& sender, const SporeNet::User& bot, const ClientMessage& message);
+			// A bot that is told to leave does, if the one who says it leads the party.
+			static ErrorCode AnswerAsBot(const SporeNet::User& sender, const SporeNet::UserPtr& bot, const ClientMessage& message);
 			// Whether this user does not want to hear from the sender.
 			static bool IsIgnored(int64_t userId, int64_t senderId);
 			static void Deliver(int64_t userId, const SporeNet::User& sender, const ClientMessage& message);

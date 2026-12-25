@@ -12,6 +12,7 @@
 #include "http/uri.h"
 #include "qos/port.h"
 
+#include "game/botsweep.h"
 #include "game/config.h"
 #include "game/gamemanager.h"
 #include "game/instance.h"
@@ -26,6 +27,7 @@
 #include <boost/system/system_error.hpp>
 
 #include <iostream>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <filesystem>
@@ -48,6 +50,7 @@ bool Application::sCheckScripts = false;
 std::string Application::sCheckPart;
 bool Application::sCheckHeroes = false;
 std::string Application::sHeroFilter;
+std::optional<std::pair<size_t, size_t>> Application::sBotShare;
 
 std::string Application::darksporeInstallPath = "../..";
 std::string Application::darksporeInstallVersion = "5.3.0.127";
@@ -79,6 +82,12 @@ Application& Application::InitApp(int argc, char* argv[]) {
                 if (i + 1 < argc && strncmp(argv[i + 1], "--", 2) != 0) {
                     sHeroFilter = argv[++i];
                 }
+            } else if (strcmp(argv[i], "--check-bots") == 0) {
+                size_t share = 0, of = 1;
+                if (i + 1 < argc && std::sscanf(argv[i + 1], "%zu/%zu", &share, &of) == 2) {
+                    i++;
+                }
+                sBotShare.emplace(share, std::max<size_t>(of, 1));
             } else if (strcmp(argv[i], "--darkspore-path") == 0) {
                 i++;
                 darksporeInstallPath = std::string(argv[i]);
@@ -157,6 +166,14 @@ bool Application::OnInit() {
 
 	// SporeNet
 	mSporeNet = std::make_unique<SporeNet::Instance>();
+
+	if (sBotShare) {
+		(void)Game::NounDatabase::Instance();
+		Game::GlobalLua::Instance().Initialize();
+		Game::BotSweep::WriteReport("script-bots.txt", sBotShare->first, sBotShare->second);
+		Game::GlobalLua::Instance().Shutdown();
+		exit(0);
+	}
 
 	// Game
 	mGameAPI = std::make_unique<Game::API>(darksporeInstallVersion);

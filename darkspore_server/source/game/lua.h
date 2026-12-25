@@ -415,6 +415,8 @@ namespace Game {
 			AbilityCostData GetCostData(const ObjectPtr& object, int32_t rank) const;
 			// The script's range at this rank, 0 when it has none.
 			float GetRange(int32_t rank) const;
+			// How far away it still hits: some shots fly less far than their range, as the Field Medic's (30 of 35).
+			float GetReach(int32_t rank) const;
 			// How long the script holds its caster, in ms.
 			uint64_t GetReleaseTime(int32_t rank) const;
 			// The same for the cast that this one has just begun, which may be one strike out of several. Nothing when it holds

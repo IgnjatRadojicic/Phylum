@@ -56,6 +56,7 @@ namespace Game {
 		uint32_t initiator = 0;
 		uint32_t stackCount = 1;
 		bool markedForDelete = false;
+		bool hasLetGo = false; // Stays on, but controls its agent no longer
 	};
 
 	// ModifierDecision
@@ -112,6 +113,8 @@ namespace Game {
 			std::vector<uint32_t> GetFinished(uint64_t now) const;
 
 			void ResetDuration(uint32_t id, uint64_t now);
+			// It stays on, but the agent acts for itself again (nAbility.ReleaseAgent, 0xa65360).
+			void LetGo(uint32_t id);
 			void SetStackCount(uint32_t id, uint32_t count);
 
 			const ModifierInstance* Get(uint32_t id) const;

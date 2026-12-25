@@ -178,7 +178,7 @@ namespace Game {
 			}
 			const auto rank = static_cast<int32_t>(mPlayer->GetAbilityRank(deployed, place));
 			const auto cooldown = CastPayment(*hero, *ability, id, rank).GetCost().cooldownMs;
-			buttons.push_back({ place, UseOf(*ability), ability->GetRange(rank), mGame.IsCastReady(hero, id, rank), cooldown });
+			buttons.push_back({ place, UseOf(*ability), ability->GetReach(rank), mGame.IsCastReady(hero, id, rank), cooldown });
 		}
 		return buttons;
 	}

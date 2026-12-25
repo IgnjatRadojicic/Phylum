@@ -1,0 +1,21 @@
+#ifndef _GAME_BOT_SWEEP_HEADER
+#define _GAME_BOT_SWEEP_HEADER
+
+// Include
+#include <cstddef>
+#include <filesystem>
+
+// Game
+namespace Game {
+	// BotSweep
+	// Lets hard bots play every hero against each other on a PvP map, without any client, and writes what each hero did: how often
+	// it cast, how often it hit, and the longest time it stood there doing nothing although it could have (--check-bots). It
+	// runs in real time, some 15 seconds for each two heroes, so several servers can share the work.
+	class BotSweep {
+		public:
+			// This server takes the matches number `share`, `share + of`, `share + 2 * of` and so on.
+			static void WriteReport(const std::filesystem::path& reportPath, size_t share, size_t of);
+	};
+}
+
+#endif

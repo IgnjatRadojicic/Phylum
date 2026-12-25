@@ -964,6 +964,16 @@ namespace Game {
 		return result.get<float>(0);
 	}
 
+	float Ability::GetReach(int32_t rank) const {
+		const float range = GetRange(rank);
+		const sol::object distance = mSelf["distance"];
+		const bool isShot = (static_cast<uint32_t>(GetDescriptors()) & static_cast<uint32_t>(Descriptors::IsProjectile)) != 0;
+		if (!isShot || !distance.is<float>() || distance.as<float>() <= 0) {
+			return range;
+		}
+		return std::min(range, distance.as<float>());
+	}
+
 	uint64_t Ability::GetReleaseTime(int32_t rank) const {
 		sol::state_view state(mLua.GetState());
 		sol::protected_function read = state["AbilityApi"]["ReleaseTime"];

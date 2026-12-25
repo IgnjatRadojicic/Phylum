@@ -560,6 +560,9 @@ namespace {
 		function nAbility.ReleaseAgent(_)
 			nThread.ReleaseAgent()
 			local cast = currentCast()
+			if cast and cast.modifierId then
+				ModifierEngine.LetGo(cast.modifierId)
+			end
 			local id = agentOf(cast)
 			if id and boundBy[id] == cast then
 				boundBy[id] = nil
@@ -2596,6 +2599,9 @@ namespace Game {
 		};
 		modifierEngine["End"] = [this](uint32_t id) {
 			GetGame().GetModifiers().End(id);
+		};
+		modifierEngine["LetGo"] = [this](uint32_t id) {
+			GetGame().GetModifiers().LetGo(id);
 		};
 		modifierEngine["Controls"] = [this](uint32_t id, const Object& agent) {
 			return !agent.HasAgentBlackboardData() || GetGame().GetModifiers().GetManager().GetController(agent.GetId()) == id;
