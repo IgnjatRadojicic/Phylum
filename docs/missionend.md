@@ -17,7 +17,7 @@ What happens from the boss's death until the player is back on the ship.
 everybody, also to those on the ship, and so does an item: each gets their own copy, whoever picks it up (our own rule).
 A crystal goes to who takes it, since it takes up a place in their grid. The results come for all at once, when everybody
 is back or has no living hero, or two minutes after the first one returned: then the server brings the rest in. It tells them
-in the chat every ten seconds from 90 on, and more often at the end. The client has nothing for those who wait: they look at the place they left from.
+in the chat every ten seconds from 90 on, and more often at the end. Those who wait are told the same time. The client has nothing for those who wait: they look at the place they left from.
 How the original did this is not known. Each going alone is Darkspin's way; the two minutes are ours (`Countdown`, also used for
 those who keep a party waiting before a level).
 

@@ -86,6 +86,17 @@ namespace Game {
 		}
 		if (isEverybodyBack) {
 			mResultsAt = mBeamedOutAt + beamOutTime;
+		} else if (warning) {
+			TellTheWaiting(*warning);
+		}
+	}
+
+	void MissionEnd::TellTheWaiting(uint32_t seconds) const {
+		// Their client goes on showing the level, with a button that does nothing any more.
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (mReturned.contains(player->GetId())) {
+				mGame.Say(player->GetUser()->get_id(), std::format("Waiting for the others to return to the ship, {} seconds at most.", seconds));
+			}
 		}
 	}
 

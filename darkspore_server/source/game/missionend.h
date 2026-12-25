@@ -45,6 +45,8 @@ namespace Game {
 			bool IsBack(const Player& player) const;
 			// Ends the level once nobody is left in it.
 			void AwaitTheOthers();
+			// The seconds left, for those who have returned and see nothing happen.
+			void TellTheWaiting(uint32_t seconds) const;
 			void ShowResults();
 			void EndTutorial();
 			uint32_t MostPlanets() const;
