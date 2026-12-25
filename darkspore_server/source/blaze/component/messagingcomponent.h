@@ -23,16 +23,19 @@ namespace Blaze {
 			bool ParsePacket(Request& request) override;
 
 		public:
-			// Responses
-			static void OnSendMessageResponse(Request& request);
-
-			// Notifications
-			static void NotifyMessage(Request& request, const ClientMessage& clientMessage);
 			// Something the server says to a player in the chat of their match. From any thread.
 			static void Say(int64_t userId, uint32_t gameId, const std::string& text);
 
 		private:
 			static void OnSendMessage(Request& request);
+			// Each brings the message to those it is for, or says what is wrong with it.
+			static ErrorCode SendToMatch(Request& request, const ClientMessage& message);
+			static ErrorCode SendToParty(Request& request, const ClientMessage& message);
+			static ErrorCode SendToPlayer(Request& request, const ClientMessage& message);
+			// Whether the sender may send this about an invite to a party, which also keeps the invite or ends it.
+			static bool HandleInvite(int64_t senderId, int64_t targetId, const ClientMessage& message);
+			static void Deliver(int64_t userId, const SporeNet::User& sender, const ClientMessage& message);
+
 			static void OnFetchMessages(Request& request);
 			static void OnPurgeMessages(Request& request);
 			static void OnTouchMessages(Request& request);

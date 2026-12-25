@@ -9,6 +9,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
 
 // Blaze
 namespace Blaze {
@@ -25,6 +27,9 @@ namespace Blaze {
 			void Remove(const Client& client);
 			// Whether this is the connection its player uses now.
 			bool IsOnline(const Client& client);
+			bool IsOnline(int64_t userId);
+			// Where the player is signed in from. Nothing for one who is not there.
+			std::optional<std::string> GetAddress(int64_t userId);
 
 			// Nothing for a player who is not there.
 			void Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command);

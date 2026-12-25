@@ -1,0 +1,82 @@
+// Include
+#include <doctest/doctest.h>
+
+#include "blaze/parties.h"
+
+using Blaze::Parties;
+using JoinResult = Parties::JoinResult;
+
+TEST_CASE("Only who was invited joins a party") {
+	Parties parties;
+	const auto id = parties.Create(10, 0, "party", 100)->id;
+	CHECK(parties.Create(10, 0, "again", 100)->id == id);
+	CHECK(parties.Join(id, 20, 100) == JoinResult::NotInvited);
+	CHECK(parties.Join(99, 20, 100) == JoinResult::NotFound);
+	CHECK_FALSE(parties.Invite(20, 30, 100)); // Not in any party
+	CHECK_FALSE(parties.Invite(10, 10, 100));
+
+	CHECK(parties.Invite(10, 20, 100));
+	CHECK(parties.HasInvited(10, 20, 100));
+	CHECK(parties.Join(id, 30, 100) == JoinResult::NotInvited);
+	CHECK(parties.Join(id, 20, 101) == JoinResult::Joined);
+	CHECK(parties.Join(id, 20, 101) == JoinResult::AlreadyThere);
+	CHECK(parties.GetOf(20)->id == id);
+	CHECK(parties.GetOf(20)->leaderId == 10);
+	CHECK(parties.Get(id)->Find(20)->place == 1);
+
+	parties.Leave(20);
+	CHECK(parties.Join(id, 20, 102) == JoinResult::NotInvited); // An invite counts once
+}
+
+TEST_CASE("An invite ends: too late, turned down, or its sender gone") {
+	Parties parties;
+	const auto id = parties.Create(10, 0, "party", 0)->id;
+	parties.Invite(10, 20, 100);
+	CHECK(parties.Join(id, 20, 100 + Parties::inviteSeconds) == JoinResult::NotInvited);
+
+	parties.Invite(10, 20, 100);
+	CHECK(parties.EndInvite(10, 20));
+	CHECK_FALSE(parties.EndInvite(10, 20));
+	CHECK(parties.Join(id, 20, 101) == JoinResult::NotInvited);
+
+	parties.Invite(10, 20, 200);
+	parties.Join(id, 20, 200);
+	parties.Invite(10, 30, 200);
+	parties.Leave(10);
+	CHECK(parties.Join(id, 30, 201) == JoinResult::NotInvited);
+}
+
+TEST_CASE("The next leader is the one who has been there longest") {
+	Parties parties;
+	const auto id = parties.Create(10, 0, "party", 0)->id;
+	for (const int64_t userId : { 20, 30, 40 }) {
+		CHECK(parties.Invite(10, userId, 0));
+		CHECK(parties.Join(id, userId, 0) == JoinResult::Joined);
+	}
+	CHECK_FALSE(parties.Invite(10, 50, 0)); // Full
+	parties.Leave(10);
+	CHECK(parties.Get(id)->leaderId == 20);
+	CHECK(parties.Invite(20, 50, 0));
+	CHECK(parties.Join(id, 50, 0) == JoinResult::Joined);
+	CHECK(parties.Get(id)->Find(50)->place == 0); // The free one
+	for (const int64_t userId : { 20, 30, 40, 50 }) {
+		parties.Leave(userId);
+	}
+	CHECK_FALSE(parties.Get(id));
+}
+
+TEST_CASE("A closed party takes nobody new") {
+	Parties parties;
+	const auto id = parties.Create(10, 0, "party", 0)->id;
+	parties.SetOpen(id, false);
+	CHECK_FALSE(parties.Invite(10, 20, 0));
+}
+
+TEST_CASE("Players of one match find each other in one party") {
+	Parties parties;
+	const auto id = parties.Create(10, 7, "party", 0)->id;
+	CHECK(parties.Create(20, 7, "party", 0)->id == id);
+	CHECK(parties.Create(30, 8, "party", 0)->id != id);
+	CHECK(parties.Create(40, 0, "party", 0)->id != id);
+	CHECK(parties.Get(id)->members.size() == 2);
+}

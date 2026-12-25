@@ -6,6 +6,8 @@
 
 #include "component/authcomponent.h"
 #include "component/gamemanagercomponent.h"
+#include "component/messagingcomponent.h"
+#include "component/playgroupscomponent.h"
 #include "component/usersessioncomponent.h"
 
 #include "utils/log.h"
@@ -189,6 +191,7 @@ namespace Blaze {
 		// Not when the same player has signed in again in the meantime: the match is the new connection's.
 		if (mUser && OnlineClients::Instance().IsOnline(*this)) {
 			GameManagerComponent::OnConnectionLost(*mUser);
+			PlaygroupsComponent::Leave(mUser->get_id(), PlaygroupsComponent::LeaveReason::Disconnected);
 		}
 		delete this;
 	}
@@ -229,8 +232,8 @@ namespace Blaze {
 			bool dontSend = request.mComponent == UserSessionComponent::Id && request.mCommand == 25;
 			if (!dontSend) {
 				std::cout << utils::timestamp << component->GetName() << "::" << component->GetReplyPacketName(request.mCommand) << " received" << std::endl;
-				// People send their logs around, and a sign-in carries the password.
-				if (request.mComponent != AuthComponent::Id) {
+				// People send their logs around: a sign-in carries the password, and a message what somebody wrote to a friend.
+				if (request.mComponent != AuthComponent::Id && request.mComponent != MessagingComponent::Id) {
 					Log(get_request());
 				}
 				std::cout << std::endl;

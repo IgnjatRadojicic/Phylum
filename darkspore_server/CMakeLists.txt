@@ -217,6 +217,8 @@ add_executable(recap_tests
     tests/spawnpoints_test.cpp
     tests/matchroster_test.cpp
     tests/countdown_test.cpp
+    tests/parties_test.cpp
+    tests/tdf_test.cpp
     tests/partysteps_test.cpp
     tests/partystrength_test.cpp
     source/game/matchroster.cpp
@@ -237,6 +239,9 @@ add_executable(recap_tests
     source/sporenet/signintickets.cpp
     source/launcherorder.cpp
     source/blaze/messagebuffer.cpp
+    source/blaze/functions.cpp
+    source/blaze/parties.cpp
+    source/blaze/requestfields.cpp
     source/blaze/tdf.cpp
     source/databuffer.cpp
     source/scheduler.cpp

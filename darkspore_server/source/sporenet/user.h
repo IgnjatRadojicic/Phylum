@@ -199,6 +199,8 @@ namespace SporeNet {
 			std::vector<UserPtr> GetUsers() const;
 
 			UserPtr GetUserById(int64_t id) const;
+			// By the name the other players see, in any case.
+			UserPtr GetUserByName(const std::string& name) const;
 			UserPtr GetUserByEmail(const std::string& username) const;
 			UserPtr GetUserByAuthToken(const std::string& authToken) const;
 

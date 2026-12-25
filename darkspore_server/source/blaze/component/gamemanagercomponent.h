@@ -12,6 +12,8 @@
 
 // Blaze
 namespace Blaze {
+	struct Party;
+
 	// GameManagerComponent
 	class GameManagerComponent : public Component {
 		public:
@@ -31,6 +33,8 @@ namespace Blaze {
 			static void NotifyMatchmakingAsyncStatus(Request& request, uint32_t id);
 			static void NotifyGameCreated(Request& request, uint32_t gameId);
 			static void NotifyGameRemoved(Request& request, uint32_t gameId, DestroyGameReason reason);
+			// For a player who is in the match because the leader of their party started it.
+			static void TellGameSetup(int64_t userId, const ReplicatedGameData& gameData, const std::vector<ReplicatedGamePlayer>& gamePlayers, uint32_t partyId);
 			static void NotifyGameSetup(Request& request, ReplicatedGameData& gameData, std::vector<ReplicatedGamePlayer>& gamePlayers, DatalessSetup setup = DatalessSetup::CreateGame);
 			static void NotifyPlayerJoining(Request& request, const ReplicatedGamePlayer& gamePlayer);
 			static void NotifyPlayerJoinCompleted(Request& request, uint32_t gameId, uint32_t personaId);
@@ -66,6 +70,8 @@ namespace Blaze {
 			static void LeaveGame(int64_t userId, uint32_t gameId);
 			// Brings the asking player into a match, and tells everybody in it.
 			static void Join(Request& request, const Game::InstancePtr& game);
+			// The others of the leader's party get places in it too. Who came.
+			static std::vector<int64_t> TakeAlong(const Party& party, const Game::InstancePtr& game);
 			static ReplicatedGamePlayer DescribePlayer(Request& request, const Game::Instance& game, const SporeNet::User& user);
 
 			// Who else is in that match. Nobody, if the asking player is not in it.

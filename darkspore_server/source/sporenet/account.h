@@ -55,6 +55,8 @@ namespace SporeNet {
 
 		void Read(const pugi::xml_node& node);
 		void Write(pugi::xml_node& node) const;
+		// What other players may see of it.
+		void WritePublic(pugi::xml_node& node) const;
 	};
 }
 

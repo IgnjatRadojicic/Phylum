@@ -1,6 +1,7 @@
 
 // Include
 #include "functions.h"
+#include "requestfields.h"
 #include "utils/functions.h"
 
 #include <array>
@@ -30,21 +31,25 @@ namespace Blaze {
 
 	// PresenceInfo
 	void PresenceInfo::Read(const rapidjson::Value& value) {
-		if (!value.IsObject()) {
-			return;
-		}
-
-		playgroupId = value["GRP"].GetUint();
-		level = value["LVL"].GetUint();
-		state = static_cast<decltype(state)>(value["STAT"].GetUint());
-		extra = value["XTRA"].GetUint();
+		const auto& fields = RequestFields::Struct(value, "CVAR");
+		typeId = RequestFields::Integer(value, "_TypeId");
+		partySize = static_cast<uint16_t>(RequestFields::Integer(fields, "GRP"));
+		level = static_cast<uint32_t>(RequestFields::Integer(fields, "LVL"));
+		state = static_cast<PresenceState>(RequestFields::Integer(fields, "STAT"));
+		extra = static_cast<uint16_t>(RequestFields::Integer(fields, "XTRA"));
 	}
 
 	void PresenceInfo::Write(TDF::Packet& packet) const {
-		packet.put_integer("GRP", playgroupId);
-		packet.put_integer("LVL", level);
-		packet.put_integer("STAT", state);
-		packet.put_integer("XTRA", extra);
+		packet.push_variable("CVAR", typeId);
+		if (typeId != 0) {
+			packet.push_struct("CVAR");
+			packet.put_integer("GRP", partySize);
+			packet.put_integer("LVL", level);
+			packet.put_integer("STAT", state);
+			packet.put_integer("XTRA", extra);
+			packet.pop();
+		}
+		packet.pop();
 	}
 
 	// IpAddress
@@ -224,8 +229,7 @@ namespace Blaze {
 
 		packet.put_string("CTY", country);
 
-		packet.push_integer_list("CVAR"); // off_106BAB4
-		packet.pop();
+		presence.Write(packet);
 
 		packet.push_map("DMAP", TDF::Type::Integer, TDF::Type::Integer); // map<uint32_t, int64_t>
 		for (auto [key, value] : dataMap) {
@@ -510,7 +514,7 @@ namespace Blaze {
 
 	// PlaygroupInfo
 	void PlaygroupInfo::Write(TDF::Packet& packet) const {
-		packet.push_map("ATTR", TDF::Type::Integer, TDF::Type::String);
+		packet.push_map("ATTR", TDF::Type::String, TDF::Type::String);
 		for (const auto& [key, value] : attributes) {
 			packet.put_string(key, value);
 		}
@@ -540,7 +544,7 @@ namespace Blaze {
 
 	// PlaygroupMemberInfo
 	void PlaygroupMemberInfo::Write(TDF::Packet& packet) const {
-		packet.push_map("ATTR", TDF::Type::Integer, TDF::Type::String);
+		packet.push_map("ATTR", TDF::Type::String, TDF::Type::String);
 		for (const auto& [key, value] : attributes) {
 			packet.put_string(key, value);
 		}

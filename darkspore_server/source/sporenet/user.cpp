@@ -144,6 +144,19 @@ namespace SporeNet {
 		utils::xml_add_text_node(node, "cap_progression", capProgression);
 	}
 
+	void Account::WritePublic(pugi::xml_node& node) const {
+		utils::xml_add_text_node(node, "tutorial_completed", tutorialCompleted ? "Y" : "N");
+		utils::xml_add_text_node(node, "chain_progression", chainProgression);
+		utils::xml_add_text_node(node, "default_deck_pve_id", defaultDeckPveId);
+		utils::xml_add_text_node(node, "default_deck_pvp_id", defaultDeckPvpId);
+		utils::xml_add_text_node(node, "level", level);
+		utils::xml_add_text_node(node, "avatar_id", avatarId);
+		utils::xml_add_text_node(node, "blaze_id", id);
+		utils::xml_add_text_node(node, "id", id);
+		utils::xml_add_text_node(node, "star_level", starLevel);
+		utils::xml_add_text_node(node, "xp", xp);
+	}
+
 	// Feed
 	void Feed::Read(const pugi::xml_node& node) {
 		auto feed = node.child("feed");
@@ -545,6 +558,16 @@ namespace SporeNet {
 		const std::scoped_lock lock(mMutex);
 		for (const auto& [_, user] : sUsersByEmail) {
 			if (user->get_id() == id) {
+				return user;
+			}
+		}
+		return nullptr;
+	}
+
+	UserPtr UserManager::GetUserByName(const std::string& name) const {
+		const std::scoped_lock lock(mMutex);
+		for (const auto& [_, user] : sUsersByEmail) {
+			if (utils::string_iequals(user->get_name(), name)) {
 				return user;
 			}
 		}

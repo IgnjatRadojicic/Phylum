@@ -321,7 +321,6 @@ namespace Blaze {
 
 		request.reply(packet);
 
-		// PlaygroupsComponent::NotifyJoinPlaygroup(client);
 		// NotifyUpdateListMembership(client);
 	}
 }

@@ -2,11 +2,20 @@
 // Include
 #include "playgroupscomponent.h"
 
+#include "usersessioncomponent.h"
+
 #include "blaze/client.h"
 #include "blaze/functions.h"
+#include "blaze/onlineclients.h"
+#include "blaze/requestfields.h"
+#include "game/instance.h"
+#include "sporenet/instance.h"
+#include "sporenet/user.h"
 #include "utils/functions.h"
 
-#include <iostream>
+#include <memory>
+#include <set>
+#include <string_view>
 
 enum PacketID : uint16_t {
 	CreatePlaygroup = 0x01,
@@ -27,7 +36,7 @@ enum PacketID : uint16_t {
 	NotifyMemberJoinedPlaygroup = 0x34,
 	NotifyMemberRemovedFromPlaygroup = 0x35,
 	NotifyPlaygroupAttributesSet = 0x36,
-	NotifyMemberAttributesSet = 0x45,
+	NotifyMemberAttributesSet = 0x4B,
 	NotifyLeaderChange = 0x4F,
 	NotifyMemberPermissionsChange = 0x50,
 	NotifyJoinControlsChange = 0x55,
@@ -37,6 +46,34 @@ enum PacketID : uint16_t {
 
 // Blaze
 namespace Blaze {
+	namespace {
+		// May change what the party shows. The game gives it to the leader.
+		constexpr uint32_t leaderPermission = 8;
+
+		uint32_t Now() {
+			return static_cast<uint32_t>(utils::get_unix_time());
+		}
+
+		// Only what the game itself sets. The rest would go to the other players unchecked.
+		std::map<std::string, std::string> Keep(const std::map<std::string, std::string>& attributes, const std::set<std::string_view>& known) {
+			std::map<std::string, std::string> kept;
+			for (const auto& [name, value] : attributes) {
+				if (known.contains(name) && value.size() <= 64) {
+					kept.emplace(name, value);
+				}
+			}
+			return kept;
+		}
+
+		void WriteAttributes(TDF::Packet& packet, const std::map<std::string, std::string>& attributes) {
+			packet.push_map("ATTR", TDF::Type::String, TDF::Type::String);
+			for (const auto& [name, value] : attributes) {
+				packet.put_string(name, value);
+			}
+			packet.pop();
+		}
+	}
+
 	// PlaygroupsComponent
 	uint16_t PlaygroupsComponent::GetId() const {
 		return Id;
@@ -83,235 +120,301 @@ namespace Blaze {
 	}
 
 	bool PlaygroupsComponent::ParsePacket(Request& request) {
+		if (!request.get_user()) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED);
+			return true;
+		}
+
 		switch (request.get_command()) {
-			case PacketID::CreatePlaygroup:
-				CreatePlaygroup(request);
-				break;
+			case PacketID::CreatePlaygroup: CreatePlaygroup(request); break;
+			case PacketID::DestroyPlaygroup: DestroyPlaygroup(request); break;
+			case PacketID::JoinPlaygroup: JoinPlaygroup(request); break;
+			case PacketID::LeavePlaygroup: LeavePlaygroup(request); break;
+			case PacketID::SetPlaygroupAttributes: SetPlaygroupAttributes(request); break;
+			case PacketID::SetMemberAttributes: SetMemberAttributes(request); break;
+			case PacketID::KickPlaygroupMember: KickPlaygroupMember(request); break;
+			case PacketID::SetPlaygroupJoinControls: SetPlaygroupJoinControls(request); break;
+			case PacketID::LookupPlaygroupInfo: LookupPlaygroupInfo(request); break;
 
-			case PacketID::DestroyPlaygroup:
-				DestroyPlaygroup(request);
-				break;
-
-			case PacketID::JoinPlaygroup:
-				JoinPlaygroup(request);
-				break;
-
-			case PacketID::LeavePlaygroup:
-				LeavePlaygroup(request);
-				break;
-
-			case PacketID::SetPlaygroupAttributes:
-				SetPlaygroupAttributes(request);
-				break;
-
-			case PacketID::SetMemberAttributes:
-				SetMemberAttributes(request);
-				break;
-
-			case PacketID::KickPlaygroupMember:
-				KickPlaygroupMember(request);
-				break;
-
-			case PacketID::SetPlaygroupJoinControls:
-				SetPlaygroupJoinControls(request);
-				break;
-
+			// Nothing to do, but the client waits for an answer.
 			case PacketID::FinalizePlaygroupCreation:
-				FinalizePlaygroupCreation(request);
-				break;
+			case PacketID::ResetPlaygroupSession: request.reply(); break;
 
-			case PacketID::LookupPlaygroupInfo:
-				LookupPlaygroupInfo(request);
-				break;
-
-			case PacketID::ResetPlaygroupSession:
-				ResetPlaygroupSession(request);
-				break;
-
-			default:
-				return false;
+			default: return false;
 		}
 
 		return true;
 	}
 
-	void PlaygroupsComponent::NotifyDestroyPlaygroup(Request& request, uint32_t playgroupId, uint32_t reason) {
-		TDF::Packet packet;
-		packet.put_integer("PGID", playgroupId);
-		packet.put_integer("REAS", reason);
-
-		request.notify(packet, Id, PacketID::NotifyDestroyPlaygroup);
-	}
-
-	void PlaygroupsComponent::NotifyJoinPlaygroup(Request& request) {
+	void PlaygroupsComponent::CreatePlaygroup(Request& request) {
 		const auto& user = request.get_user();
-		if (!user) {
+		const auto& wanted = RequestFields::Struct(request.get_request(), "PGRP");
+		const auto key = RequestFields::Text(wanted, "UKEY");
+
+		// Players who stay together after a mission all create a party with the number of their match as its key.
+		const auto game = user->get_game();
+		const bool isOfMatch = game && RequestFields::Integer(request.get_request(), "JOIN") == 1 && key == std::to_string(game->GetId());
+
+		auto& parties = Parties::Instance();
+		const bool wasInOne = parties.GetOf(user->get_id()) != nullptr;
+		const auto party = parties.Create(user->get_id(), isOfMatch ? game->GetId() : 0, user->get_name(), Now());
+		if (!party) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_GROUP_FULL);
 			return;
 		}
-
-		auto userId = user->get_id();
-
-		PlaygroupInfo info;
-		info.enbv = true;
-		info.hostSlotId = 0;
-		info.state = PlaygroupJoinState::Open;
-		info.pres = PresenceMode::Standard;
-		info.ownerId = userId;
-		info.memberLimit = 1;
-		info.ntop = GameNetworkTopology::ClientServerDedicated;
-		info.playgroupId = 1;
-		info.ukey = "what";
-		info.uprs = true;
-		info.name = "Test playgroup";
-		info.uuid = "71bc4bdb-82ec-494d-8d75-ca5123b827ac";
-
-		TDF::Packet packet;
-		packet.push_struct("INFO");
-		info.Write(packet);
-		packet.pop();
-
-		packet.push_list("MLST", TDF::Type::Struct);
-		packet.pop();
-
-		packet.put_integer("USER", userId);
-
-		request.notify(packet, Id, PacketID::NotifyJoinPlaygroup);
-	}
-
-	void PlaygroupsComponent::NotifyMemberJoinedPlaygroup(Request& request, uint32_t playgroupId) {
-		PlaygroupMemberInfo memberInfo;
-		memberInfo.jtim = 0;
-		memberInfo.permissions = 0;
-		memberInfo.slot = 0;
-
-		UserIdentification& memberUser = memberInfo.user;
-		memberUser.id = 0;
-		memberUser.localization = 0;
-		memberUser.name = "Unknown";
-
-		TDF::Packet packet;
-		packet.push_struct("MEMB");
-		memberInfo.Write(packet);
-		packet.pop();
-
-		packet.put_integer("PGID", playgroupId);
-
-		request.notify(packet, Id, PacketID::NotifyMemberJoinedPlaygroup);
-	}
-
-	void PlaygroupsComponent::NotifyMemberRemovedFromPlaygroup(Request& request, uint32_t playgroupId, uint32_t reason) {
-		TDF::Packet packet;
-		packet.put_integer("MLST", 0);
-		packet.put_integer("PGID", playgroupId);
-		packet.put_integer("REAS", reason);
-
-		request.notify(packet, Id, PacketID::NotifyMemberRemovedFromPlaygroup);
-	}
-
-	void PlaygroupsComponent::NotifyPlaygroupAttributesSet(Request& request, uint32_t playgroupId) {
-		TDF::Packet packet;
-		packet.push_map("ATTR", TDF::Type::String, TDF::Type::String);
-		// playgroup attributes
-		packet.pop();
-
-		packet.put_integer("PGID", playgroupId);
-
-		request.notify(packet, Id, PacketID::NotifyPlaygroupAttributesSet);
-	}
-
-	void PlaygroupsComponent::NotifyMemberAttributesSet(Request& request, uint32_t playgroupId) {
-		TDF::Packet packet;
-		packet.push_map("ATTR", TDF::Type::String, TDF::Type::String);
-		// member attributes
-		packet.pop();
-
-		packet.put_integer("EID", 0); // member id?
-		packet.put_integer("PGID", playgroupId);
-
-		request.notify(packet, Id, PacketID::NotifyMemberAttributesSet);
-	}
-
-	void PlaygroupsComponent::NotifyLeaderChange(Request& request, uint32_t playgroupId) {
-		TDF::Packet packet;
-		packet.put_integer("HSID", 0); // new host(leader) slot id?
-		packet.put_integer("LID", 0); // Leader ID?
-		packet.put_integer("PGID", playgroupId);
-
-		request.notify(packet, Id, PacketID::NotifyLeaderChange);
-	}
-
-	void PlaygroupsComponent::NotifyMemberPermissionsChange(Request& request, uint32_t playgroupId) {
-		TDF::Packet packet;
-		packet.put_integer("LID", 0);
-		packet.put_integer("PERM", 0);
-		packet.put_integer("PGID", playgroupId);
-
-		request.notify(packet, Id, PacketID::NotifyMemberPermissionsChange);
-	}
-
-	void PlaygroupsComponent::NotifyJoinControlsChange(Request& request, uint32_t playgroupId) {
-		TDF::Packet packet;
-		packet.put_integer("OPEN", PlaygroupJoinState::Open);
-		packet.put_integer("PGID", playgroupId);
-
-		request.notify(packet, Id, PacketID::NotifyJoinControlsChange);
-	}
-
-	void PlaygroupsComponent::NotifyXboxSessionInfo(Request& request, uint32_t playgroupId) {
-		TDF::Packet packet;
-		packet.put_integer("PGID", playgroupId);
-		packet.put_integer("PRES", PresenceMode::Standard);
-		packet.put_blob("XNNC", nullptr, 0);
-		packet.put_blob("XSES", nullptr, 0);
-
-		request.notify(packet, Id, PacketID::NotifyXboxSessionInfo);
-	}
-
-	void PlaygroupsComponent::NotifyXboxSessionChange(Request& request, uint32_t playgroupId) {
-		NotifyXboxSessionInfo(request, playgroupId);
-	}
-
-	void PlaygroupsComponent::CreatePlaygroup(Request& request) {
-		// Read "PlaygroupInfo" struct
-	}
-
-	void PlaygroupsComponent::DestroyPlaygroup(Request& request) {
-		//
+		if (!wasInOne && party->members.size() == 1 && key.size() <= 64) {
+			parties.SetAttributes(party->id, { { "PlaygroupKey", key } });
+		}
+		ReplyJoined(request, *party, !wasInOne);
 	}
 
 	void PlaygroupsComponent::JoinPlaygroup(Request& request) {
-		//
+		const auto userId = request.get_user()->get_id();
+		const auto partyId = static_cast<uint32_t>(RequestFields::Integer(request.get_request(), "PGID"));
+
+		auto& parties = Parties::Instance();
+		switch (parties.CanJoin(partyId, userId, Now())) {
+			case Parties::JoinResult::NotFound: request.reply(ErrorCode::PLAYGROUPS_ERR_GROUP_NOT_FOUND); return;
+			case Parties::JoinResult::NotInvited: request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED); return;
+			case Parties::JoinResult::Full: request.reply(ErrorCode::PLAYGROUPS_ERR_GROUP_FULL); return;
+
+			case Parties::JoinResult::AlreadyThere:
+				ReplyJoined(request, *parties.Get(partyId), false);
+				return;
+
+			case Parties::JoinResult::Joined: break;
+		}
+		Leave(userId, LeaveReason::Left); // Their own, if the client has not done that itself
+		parties.Join(partyId, userId, Now());
+		ReplyJoined(request, *parties.Get(partyId), true);
+	}
+
+	void PlaygroupsComponent::ReplyJoined(Request& request, const Party& party, bool isNew) {
+		const auto user = request.get_user();
+		const auto userId = user->get_id();
+
+		TDF::Packet packet;
+		packet.push_struct("INFO");
+		WriteInfo(packet, party);
+		packet.pop();
+		request.reply(packet);
+
+		// The client starts its party anew with every answer, and fills it from this list. The others get only the new
+		// member: a whole list would show everybody twice (Darkspin).
+		Tell(userId, PacketID::NotifyJoinPlaygroup, [&](TDF::Packet& joined) {
+			joined.push_struct("INFO");
+			WriteInfo(joined, party);
+			joined.pop();
+			joined.push_list("MLST", TDF::Type::Struct);
+			for (const auto& member : party.members) {
+				joined.push_struct("");
+				WriteMember(joined, party, member);
+				joined.pop();
+			}
+			joined.pop();
+			joined.put_integer("USER", userId);
+		});
+		if (!isNew) {
+			return;
+		}
+		for (const auto& member : party.members) {
+			if (member.userId == userId) {
+				continue;
+			}
+			UserSessionComponent::TellUserAdded(member.userId, *user);
+			if (const auto other = SporeNet::Get().GetUserManager().GetUserById(member.userId)) {
+				UserSessionComponent::TellUserAdded(userId, *other);
+			}
+			Tell(member.userId, PacketID::NotifyMemberJoinedPlaygroup, [&](TDF::Packet& joined) {
+				joined.push_struct("MEMB");
+				WriteMember(joined, party, *party.Find(userId));
+				joined.pop();
+				joined.put_integer("PGID", party.id);
+			});
+		}
 	}
 
 	void PlaygroupsComponent::LeavePlaygroup(Request& request) {
-		//
-	}
-
-	void PlaygroupsComponent::SetPlaygroupAttributes(Request& request) {
-		//
-	}
-
-	void PlaygroupsComponent::SetMemberAttributes(Request& request) {
-		//
+		if (!GetOwnParty(request)) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_IN_GROUP);
+			return;
+		}
+		request.reply();
+		Leave(request.get_user()->get_id(), LeaveReason::Left);
 	}
 
 	void PlaygroupsComponent::KickPlaygroupMember(Request& request) {
-		//
+		const auto party = GetOwnParty(request);
+		const auto memberId = static_cast<int64_t>(RequestFields::Integer(request.get_request(), "EID"));
+		if (!party || party->leaderId != request.get_user()->get_id() || !party->Find(memberId)) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED);
+			return;
+		}
+		request.reply();
+		Leave(memberId, LeaveReason::Kicked);
+	}
+
+	void PlaygroupsComponent::Leave(int64_t userId, LeaveReason reason) {
+		auto& parties = Parties::Instance();
+		const auto party = parties.GetOf(userId);
+		if (!party) {
+			return;
+		}
+		const auto partyId = party->id;
+		const auto previousLeader = party->leaderId;
+		TellAll(*party, PacketID::NotifyMemberRemovedFromPlaygroup, [&](TDF::Packet& packet) {
+			packet.put_integer("MLST", userId);
+			packet.put_integer("PGID", partyId);
+			packet.put_integer("REAS", static_cast<uint64_t>(reason));
+		});
+		parties.Leave(userId);
+
+		const auto left = parties.Get(partyId);
+		if (!left || left->leaderId == previousLeader) {
+			return;
+		}
+		TellAll(*left, PacketID::NotifyLeaderChange, [&](TDF::Packet& packet) {
+			packet.put_integer("HSID", left->Find(left->leaderId)->place);
+			packet.put_integer("LID", left->leaderId);
+			packet.put_integer("PGID", partyId);
+		});
+		TellAll(*left, PacketID::NotifyMemberPermissionsChange, [&](TDF::Packet& packet) {
+			packet.put_integer("LID", left->leaderId);
+			packet.put_integer("PERM", leaderPermission);
+			packet.put_integer("PGID", partyId);
+		});
+	}
+
+	void PlaygroupsComponent::DestroyPlaygroup(Request& request) {
+		const auto party = GetOwnParty(request);
+		if (!party || party->leaderId != request.get_user()->get_id()) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED);
+			return;
+		}
+		request.reply();
+		const auto reason = RequestFields::Integer(request.get_request(), "REAS");
+		TellAll(*party, PacketID::NotifyDestroyPlaygroup, [&](TDF::Packet& packet) {
+			packet.put_integer("PGID", party->id);
+			packet.put_integer("REAS", reason);
+		});
+		const auto members = party->members;
+		for (const auto& member : members) {
+			Parties::Instance().Leave(member.userId);
+		}
+	}
+
+	void PlaygroupsComponent::SetPlaygroupAttributes(Request& request) {
+		const auto party = GetOwnParty(request);
+		if (!party || party->leaderId != request.get_user()->get_id()) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED);
+			return;
+		}
+		request.reply();
+		const auto attributes = Keep(RequestFields::Texts(request.get_request(), "ATTR"), { "MatchmakingStatus", "ArenaSkill" });
+		if (attributes.empty()) {
+			return;
+		}
+		Parties::Instance().SetAttributes(party->id, attributes);
+		TellAll(*party, PacketID::NotifyPlaygroupAttributesSet, [&](TDF::Packet& packet) {
+			WriteAttributes(packet, attributes);
+			packet.put_integer("PGID", party->id);
+		});
+	}
+
+	void PlaygroupsComponent::SetMemberAttributes(Request& request) {
+		const auto party = GetOwnParty(request);
+		const auto userId = request.get_user()->get_id();
+		if (!party || static_cast<int64_t>(RequestFields::Integer(request.get_request(), "EID")) != userId) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED);
+			return;
+		}
+		request.reply();
+		const auto attributes = Keep(RequestFields::Texts(request.get_request(), "ATTR"), { "StayInParty" });
+		if (attributes.empty()) {
+			return;
+		}
+		Parties::Instance().SetMemberAttributes(userId, attributes);
+		TellAll(*party, PacketID::NotifyMemberAttributesSet, [&](TDF::Packet& packet) {
+			WriteAttributes(packet, attributes);
+			packet.put_integer("EID", userId);
+			packet.put_integer("PGID", party->id);
+		});
 	}
 
 	void PlaygroupsComponent::SetPlaygroupJoinControls(Request& request) {
-		//
-	}
-
-	void PlaygroupsComponent::FinalizePlaygroupCreation(Request& request) {
-		//
+		const auto party = GetOwnParty(request);
+		if (!party || party->leaderId != request.get_user()->get_id()) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED);
+			return;
+		}
+		request.reply();
+		const auto state = static_cast<PlaygroupJoinState>(RequestFields::Integer(request.get_request(), "OPEN"));
+		Parties::Instance().SetOpen(party->id, state == PlaygroupJoinState::Open);
+		TellAll(*party, PacketID::NotifyJoinControlsChange, [&](TDF::Packet& packet) {
+			packet.put_integer("OPEN", state);
+			packet.put_integer("PGID", party->id);
+		});
 	}
 
 	void PlaygroupsComponent::LookupPlaygroupInfo(Request& request) {
-		//
+		const auto party = GetOwnParty(request);
+		if (!party) {
+			request.reply(ErrorCode::PLAYGROUPS_ERR_GROUP_NOT_FOUND);
+			return;
+		}
+		TDF::Packet packet;
+		packet.push_struct("INFO");
+		WriteInfo(packet, *party);
+		packet.pop();
+		request.reply(packet);
 	}
 
-	void PlaygroupsComponent::ResetPlaygroupSession(Request& request) {
-		//
+	const Party* PlaygroupsComponent::GetOwnParty(const Request& request) {
+		const auto party = Parties::Instance().GetOf(request.get_user()->get_id());
+		return party && party->id == RequestFields::Integer(request.get_request(), "PGID") ? party : nullptr;
+	}
+
+	void PlaygroupsComponent::WriteInfo(TDF::Packet& packet, const Party& party) {
+		PlaygroupInfo info {};
+		info.attributes = party.attributes;
+		info.name = party.name;
+		if (const auto key = party.attributes.find("PlaygroupKey"); key != party.attributes.end()) {
+			info.ukey = key->second;
+		}
+		info.ownerId = party.leaderId;
+		info.playgroupId = party.id;
+		info.memberLimit = Parties::mostMembers;
+		info.hostSlotId = party.Find(party.leaderId)->place;
+		info.state = party.isOpen ? PlaygroupJoinState::Open : PlaygroupJoinState::Closed;
+		// The games talk to the server only, never to each other.
+		info.ntop = GameNetworkTopology::ClientServerDedicated;
+		info.pres = PresenceMode::Standard;
+		info.uprs = true;
+		info.Write(packet);
+	}
+
+	void PlaygroupsComponent::WriteMember(TDF::Packet& packet, const Party& party, const PartyMember& member) {
+		PlaygroupMemberInfo info {};
+		info.attributes = member.attributes;
+		info.jtim = member.joinedAt;
+		info.permissions = member.userId == party.leaderId ? leaderPermission : 0;
+		info.slot = member.place;
+		info.user.id = member.userId;
+		if (const auto user = SporeNet::Get().GetUserManager().GetUserById(member.userId)) {
+			info.user.name = user->get_name();
+		}
+		info.Write(packet);
+	}
+
+	void PlaygroupsComponent::Tell(int64_t userId, uint16_t command, const std::function<void(TDF::Packet&)>& write) {
+		const auto packet = std::make_shared<TDF::Packet>();
+		write(*packet);
+		OnlineClients::Instance().Notify(userId, packet, Id, command);
+	}
+
+	void PlaygroupsComponent::TellAll(const Party& party, uint16_t command, const std::function<void(TDF::Packet&)>& write) {
+		for (const auto& member : party.members) {
+			Tell(member.userId, command, write);
+		}
 	}
 }

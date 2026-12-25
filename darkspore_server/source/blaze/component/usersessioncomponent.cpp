@@ -4,9 +4,17 @@
 #include "gamemanagercomponent.h"
 
 #include "blaze/client.h"
+#include "blaze/onlineclients.h"
+#include "blaze/parties.h"
+#include "blaze/requestfields.h"
+#include "sporenet/instance.h"
+#include "sporenet/user.h"
 #include "utils/functions.h"
+#include "utils/log.h"
 
 #include <iostream>
+#include <memory>
+#include <utility>
 
 enum PacketID : uint16_t {
 	FetchExtendedData = 0x03,
@@ -32,6 +40,15 @@ enum PacketID : uint16_t {
 
 // Blaze
 namespace Blaze {
+	namespace {
+		// Without the address: all play goes over the server, and where a player lives is nobody's business.
+		void WriteForOthers(TDF::Packet& packet, const SporeNet::User& user) {
+			auto data = user.get_extended_data();
+			data.ip = {};
+			data.Write(packet);
+		}
+	}
+
 	// UserSessionComponent
 	uint16_t UserSessionComponent::GetId() const {
 		return Id;
@@ -130,6 +147,37 @@ namespace Blaze {
 		request.notify(packet, Id, PacketID::UserAdded);
 	}
 
+	void UserSessionComponent::TellUserAdded(int64_t recipientId, const SporeNet::User& user) {
+		UserIdentification identification {};
+		identification.id = user.get_id();
+		identification.name = user.get_name();
+
+		const auto added = std::make_shared<TDF::Packet>();
+		added->push_struct("DATA");
+		WriteForOthers(*added, user);
+		added->pop();
+		added->push_struct("USER");
+		identification.Write(*added);
+		added->pop();
+		OnlineClients::Instance().Notify(recipientId, added, Id, PacketID::UserAdded);
+
+		const auto updated = std::make_shared<TDF::Packet>();
+		updated->put_integer("FLGS", SessionState::Authenticated);
+		updated->put_integer("ID", user.get_id());
+		OnlineClients::Instance().Notify(recipientId, updated, Id, PacketID::UserUpdated);
+		// Not taken from the first message by a client that knew the player already.
+		TellPresence(recipientId, user);
+	}
+
+	void UserSessionComponent::TellPresence(int64_t recipientId, const SporeNet::User& user) {
+		const auto packet = std::make_shared<TDF::Packet>();
+		packet->push_struct("DATA");
+		WriteForOthers(*packet, user);
+		packet->pop();
+		packet->put_integer("USID", user.get_id());
+		OnlineClients::Instance().Notify(recipientId, packet, Id, PacketID::UserSessionExtendedDataUpdate);
+	}
+
 	void UserSessionComponent::NotifyUserUpdated(Request& request, const SporeNet::UserPtr& user, SessionState state) {
 		if (!user) {
 			return;
@@ -143,23 +191,28 @@ namespace Blaze {
 	}
 
 	void UserSessionComponent::LookupUser(Request& request) {
-		const auto& user = request.get_user();
-		if (!user) {
+		if (!request.get_user()) {
 			return;
 		}
 
-		UserData userData;
-		userData.user.Read(request.get_request());
-
-		// Online
-		userData.statusFlags |= 1;
-
-		// Offline
-		// userData.statusFlags &= 0xFFFFFFFE;
-
-		if (userData.user.name == "test") {
-			userData.extendedData = user->get_extended_data();
+		// By name when the player typed one, as to invite somebody.
+		const auto name = RequestFields::Text(request.get_request(), "NAME");
+		const auto id = static_cast<int64_t>(RequestFields::Integer(request.get_request(), "ID"));
+		const auto& users = SporeNet::Get().GetUserManager();
+		const auto found = name.empty() ? users.GetUserById(id) : users.GetUserByName(name);
+		if (!found) {
+			request.reply(ErrorCode::USER_ERR_USER_NOT_FOUND);
+			return;
 		}
+
+		// The client takes a player for online by the second of these only.
+		constexpr uint32_t known = 1, online = 2;
+		UserData userData {};
+		userData.user.id = found->get_id();
+		userData.user.name = found->get_name();
+		userData.extendedData = found->get_extended_data();
+		userData.extendedData.ip = {};
+		userData.statusFlags = OnlineClients::Instance().IsOnline(found->get_id()) ? known | online : known;
 
 		TDF::Packet packet;
 		userData.Write(packet);
@@ -186,18 +239,26 @@ namespace Blaze {
 	}
 
 	void UserSessionComponent::UpdateUserSessionClientData(Request& request) {
-		// Log(request.get_request());
+		const auto& user = request.get_user();
+		request.reply();
+		if (!user) {
+			return;
+		}
 
-		PresenceInfo presenceInfo {};
-		presenceInfo.Read(request["CVAR"]);
-
-		// auto& data = client->data();
-
-		TDF::Packet packet;
-		packet.push_integer_list("CVAR");
-		packet.put_integer("", 1);
-		packet.pop();
-
-		request.reply(packet);
+		// The client says this again and again, whether or not anything has changed.
+		PresenceInfo presence;
+		presence.Read(RequestFields::Struct(request.get_request(), "CVAR"));
+		if (presence == std::exchange(user->get_extended_data().presence, presence)) {
+			return;
+		}
+		std::cout << utils::timestamp << "Presence of " << user->get_id() << ": " << static_cast<uint32_t>(presence.state) << std::endl;
+		// A party can start only when its leader's client knows that all are in the navigation room.
+		if (const auto party = Parties::Instance().GetOf(user->get_id())) {
+			for (const auto& member : party->members) {
+				if (member.userId != user->get_id()) {
+					TellPresence(member.userId, *user);
+				}
+			}
+		}
 	}
 }

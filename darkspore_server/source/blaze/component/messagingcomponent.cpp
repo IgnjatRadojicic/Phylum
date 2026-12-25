@@ -2,6 +2,7 @@
 // Include
 #include "messagingcomponent.h"
 #include "gamemanagercomponent.h"
+#include "playgroupscomponent.h"
 #include "usersessioncomponent.h"
 
 #include "sporenet/instance.h"
@@ -51,6 +52,16 @@ enum PacketID : uint16_t {
 
 // Blaze
 namespace Blaze {
+	namespace {
+		constexpr uint32_t textAttribute = 0xFF02;
+		constexpr uint32_t partyAttribute = 0xB0001; // Which party an invite is for
+		constexpr size_t longestText = 512;
+
+		constexpr uint32_t inviteStatus = 0;
+		constexpr uint32_t partyInvite = 1;
+		constexpr uint32_t chat = 2;
+	}
+
 	// MessagingComponent
 	uint16_t MessagingComponent::GetId() const {
 		return Id;
@@ -109,91 +120,131 @@ namespace Blaze {
 		return true;
 	}
 
-	void MessagingComponent::OnSendMessageResponse(Request& request) {
-		ClientMessage message;
-		message.Read(request.get_request());
+	void MessagingComponent::OnSendMessage(Request& request) {
+		if (!request.get_user()) {
+			request.reply(ErrorCode::MESSAGING_ERR_UNKNOWN);
+			return;
+		}
 
-		uint32_t id;
-		if (!message.attributes.empty()) {
-			id = message.attributes.begin()->first;
-		} else {
-			id = 0;
+		ClientMessage received;
+		received.Read(request.get_request());
+
+		// Only what the game itself sends: the rest would reach the other players unchecked.
+		ClientMessage message = received;
+		std::erase_if(message.attributes, [](const auto& entry) {
+			return (entry.first != textAttribute && entry.first != partyAttribute) || entry.second.size() > longestText;
+		});
+
+		ErrorCode result = ErrorCode::MESSAGING_ERR_TARGET_TYPE_INVALID;
+		switch (std::get<0>(message.target)) {
+			case GameManagerComponent::Id: result = SendToMatch(request, message); break;
+			case PlaygroupsComponent::Id: result = SendToParty(request, message); break;
+			case UserSessionComponent::Id: result = SendToPlayer(request, message); break;
+		}
+		if (result != ErrorCode::NONE) {
+			request.reply(result);
+			return;
 		}
 
 		TDF::Packet packet;
-		packet.put_integer("MGID", id);
+		packet.put_integer("MGID", received.attributes.empty() ? 0 : received.attributes.begin()->first);
 		packet.push_list("MIDS", TDF::Type::Integer); // vector<uint32_t>
-		for (const auto& [id, _] : message.attributes) {
+		for (const auto& [id, _] : received.attributes) {
 			packet.put_integer("", id);
 		}
 		packet.pop();
-
 		request.reply(packet);
-
-		// Notifications
-		NotifyMessage(request, message);
 	}
 
-	void MessagingComponent::NotifyMessage(Request& request, const ClientMessage& clientMessage) {
-		ServerMessage serverMessage;
-		serverMessage.flags = 0;
-		serverMessage.messageId = 1;
-		serverMessage.time = static_cast<uint32_t>(utils::get_unix_time());
-		serverMessage.message = clientMessage;
-
-		auto componentId = std::get<0>(clientMessage.target);
-		auto localId = std::get<2>(clientMessage.target);
-		switch (componentId) {
-			case GameManagerComponent::Id: {
-				const auto& user = request.get_user();
-				const auto game = Game::GameManager::GetGame(static_cast<uint32_t>(localId));
-				if (!user || !game || !game->GetRoster().Has(user->get_id())) {
-					break;
-				}
-				serverMessage.name = user->get_name();
-
-				auto& messageText = serverMessage.message.attributes[0xFF02];
-				if (messageText.starts_with("!") && Game::DevCommands::AreEnabled() && game->GetRoster().IsHost(user->get_id())) {
-					messageText = RunCommand(game, messageText.substr(1));
-					break; // Its answer is for the one who asked
-				}
-
-				for (const auto userId : game->GetRoster().GetUsers()) {
-					if (userId != user->get_id()) {
-						const auto packet = std::make_shared<TDF::Packet>();
-						serverMessage.Write(*packet);
-						OnlineClients::Instance().Notify(userId, packet, Id, PacketID::NotifyMessage);
-					}
-				}
-				break;
-			}
-
-			case UserSessionComponent::Id: {
-				const auto& user = SporeNet::Get().GetUserManager().GetUserById(localId);
-				if (user) {
-					serverMessage.name = user->get_name();
-				}
-
-				break;
-			}
+	ErrorCode MessagingComponent::SendToMatch(Request& request, const ClientMessage& message) {
+		const auto& user = request.get_user();
+		const auto game = Game::GameManager::GetGame(static_cast<uint32_t>(std::get<2>(message.target)));
+		if (!game || !game->GetRoster().Has(user->get_id())) {
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
 		}
 
-		if (!serverMessage.name.empty()) {
-			TDF::Packet packet;
-			serverMessage.Write(packet);
-
-			request.notify(packet, Id, PacketID::NotifyMessage);
+		const auto text = message.attributes.find(textAttribute);
+		if (text != message.attributes.end() && text->second.starts_with("!") && Game::DevCommands::AreEnabled() && game->GetRoster().IsHost(user->get_id())) {
+			auto answer = message; // For the one who asked only
+			answer.attributes[textAttribute] = RunCommand(game, text->second.substr(1));
+			Deliver(user->get_id(), *user, answer);
+			return ErrorCode::NONE;
 		}
+		for (const auto userId : game->GetRoster().GetUsers()) {
+			Deliver(userId, *user, message);
+		}
+		return ErrorCode::NONE;
+	}
+
+	ErrorCode MessagingComponent::SendToParty(Request& request, const ClientMessage& message) {
+		const auto& user = request.get_user();
+		const auto party = Parties::Instance().GetOf(user->get_id());
+		if (!party || party->id != std::get<2>(message.target)) {
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
+		for (const auto& member : party->members) {
+			Deliver(member.userId, *user, message);
+		}
+		return ErrorCode::NONE;
+	}
+
+	ErrorCode MessagingComponent::SendToPlayer(Request& request, const ClientMessage& message) {
+		const auto& user = request.get_user();
+		const auto targetId = static_cast<int64_t>(std::get<2>(message.target));
+		if (targetId == user->get_id() || !OnlineClients::Instance().IsOnline(targetId)) {
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
+		if (message.type != chat && !HandleInvite(user->get_id(), targetId, message)) {
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
+		Deliver(targetId, *user, message);
+		if (message.type == chat) {
+			Deliver(user->get_id(), *user, message); // The client shows its own whispers only when it gets them back
+		}
+		return ErrorCode::NONE;
+	}
+
+	bool MessagingComponent::HandleInvite(int64_t senderId, int64_t targetId, const ClientMessage& message) {
+		auto& parties = Parties::Instance();
+		if (message.type == partyInvite) {
+			const auto partyId = message.attributes.find(partyAttribute);
+			const auto party = parties.GetOf(senderId);
+			return partyId != message.attributes.end() && party && partyId->second == std::to_string(party->id)
+				&& parties.Invite(senderId, targetId, static_cast<uint32_t>(utils::get_unix_time()));
+		}
+
+		// How it went, as one digit. Read from Darkspin: 3 is told after the invited player has joined, 6 takes the
+		// invite back, and the others turn it down.
+		const auto status = message.attributes.find(textAttribute);
+		if (message.type != inviteStatus || status == message.attributes.end() || status->second.size() != 1) {
+			return false;
+		}
+		if (status->second == "3") {
+			const auto party = parties.GetOf(senderId);
+			return party && party->Find(targetId);
+		}
+		return status->second == "6" ? parties.EndInvite(senderId, targetId) : parties.EndInvite(targetId, senderId);
+	}
+
+	void MessagingComponent::Deliver(int64_t userId, const SporeNet::User& sender, const ClientMessage& message) {
+		ServerMessage delivered;
+		delivered.name = sender.get_name();
+		delivered.messageId = 1;
+		delivered.time = static_cast<uint32_t>(utils::get_unix_time());
+		delivered.source = { static_cast<uint16_t>(UserSessionComponent::Id), 1, static_cast<uint64_t>(sender.get_id()) };
+		delivered.message = message;
+
+		const auto packet = std::make_shared<TDF::Packet>();
+		delivered.Write(*packet);
+		OnlineClients::Instance().Notify(userId, packet, Id, PacketID::NotifyMessage);
 	}
 
 	void MessagingComponent::Say(int64_t userId, uint32_t gameId, const std::string& text) {
-		constexpr uint32_t chat = 2;
-
 		ServerMessage message;
 		message.name = "Server";
 		message.messageId = 1;
 		message.time = static_cast<uint32_t>(utils::get_unix_time());
-		message.message.attributes[0xFF02] = text;
+		message.message.attributes[textAttribute] = text;
 		message.message.target = { static_cast<uint16_t>(GameManagerComponent::Id), 1, gameId };
 		message.message.type = chat;
 
@@ -232,11 +283,6 @@ namespace Blaze {
 			return text;
 		}
 		return Game::DevCommands::Run(game, command);
-	}
-
-	void MessagingComponent::OnSendMessage(Request& request) {
-		std::cout << "OnSendMessage" << std::endl;
-		OnSendMessageResponse(request);
 	}
 
 	void MessagingComponent::OnFetchMessages(Request& request) {
