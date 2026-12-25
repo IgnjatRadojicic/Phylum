@@ -34,6 +34,7 @@ jobs:
         with:
           path: /tmp/cpm
           key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
+          restore-keys: cpm-${{ runner.os }}-  # An older copy still has most libraries, each under its version's hash
 
       - name: Configure
         env:
