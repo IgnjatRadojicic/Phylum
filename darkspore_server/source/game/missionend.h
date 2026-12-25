@@ -29,6 +29,9 @@ namespace Game {
 			// Whether the next planet is on offer to this player. Not to one who has taken the rewards.
 			bool CanFlyOn(const Player& player) const;
 
+			// Whether several players finished the mission together. Who has taken the rewards since still counts.
+			bool WasShared() const;
+
 			// The player takes the rewards home. They get them once, however often the client asks.
 			void Collect(const PlayerPtr& player);
 
@@ -56,6 +59,7 @@ namespace Game {
 			std::optional<uint64_t> mResultsAt;
 			std::set<uint8_t> mPaidPlayers;
 			bool mIsOver = false;
+			bool mWasShared = false;
 	};
 }
 

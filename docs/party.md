@@ -34,6 +34,20 @@ follow. After that nobody else can come in.
 In the match each client leaves the party and makes a new one with the match's number, and all end up in the same one.
 Which one a player is in they tell with the attribute `PlaygroupKey`, and the server passes that on.
 
+The host's client asks for that party twice in the same moment. The second time the answer is "already in one"
+(`PLAYGROUPS_ERR_ALREADY_IN_GROUP`). With every yes the client keeps one more party of the same number, writes into the one
+and reads from the other.
+
+## Going home
+
+After a won mission each player chooses between flying on and collecting. To the one who collects the server says whether the
+party stays together (`ChainVoteMsgs` 2). The client notes that about itself (`StayInParty`), and leaves the party on the way
+out of the match if it does not find a yes there (0x51c1d0). The answer is yes as long as nobody of a shared mission has
+chosen a squad for the next one (`Server::IsPartyGoingHome`). Darkspin always says no, so there every party ends with its
+first mission.
+
+If one collects and another flies on only after that, the party stays as it is, with one of them on the ship.
+
 ## Coming back
 
 When a player's connection breaks in the middle of a level, the others play on. The heroes leave the level, and the place in

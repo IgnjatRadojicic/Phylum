@@ -148,6 +148,13 @@ namespace Blaze {
 
 	void PlaygroupsComponent::CreatePlaygroup(Request& request) {
 		const auto& user = request.get_user();
+		auto& parties = Parties::Instance();
+		if (parties.GetOf(user->get_id())) {
+			// The host's client asks twice for the party of its match. With every yes it keeps one more party of the same
+			// number, writes into the one and reads from the other: so it forgot that the party stays together (StayInParty).
+			request.reply(ErrorCode::PLAYGROUPS_ERR_ALREADY_IN_GROUP);
+			return;
+		}
 		const auto& wanted = RequestFields::Struct(request.get_request(), "PGRP");
 		const auto key = RequestFields::Text(wanted, "UKEY");
 
@@ -161,10 +168,6 @@ namespace Blaze {
 		const auto keptGame = user->GetKeptGame();
 		const bool isComingBack = keptGame != 0;
 
-		auto& parties = Parties::Instance();
-		const auto own = parties.GetOf(user->get_id());
-		const bool wasInOne = own != nullptr;
-		const bool wasSeen = own && !own->Find(user->get_id())->isArriving;
 		const auto partyGame = isOfMatch ? game->GetId() : 0;
 		auto party = parties.Create(user->get_id(), isComingBack ? keptGame : partyGame, user->get_name(), Now());
 		if (!party && isComingBack) {
@@ -174,11 +177,11 @@ namespace Blaze {
 			request.reply(ErrorCode::PLAYGROUPS_ERR_GROUP_FULL);
 			return;
 		}
-		if (!wasInOne && party->members.size() == 1 && key.size() <= 64) {
+		if (party->members.size() == 1 && key.size() <= 64) {
 			parties.SetAttributes(party->id, { { "PlaygroupKey", key } });
 		}
 		parties.SetArriving(user->get_id(), isComingBack);
-		ReplyJoined(request, *party, !wasSeen);
+		ReplyJoined(request, *party);
 	}
 
 	void PlaygroupsComponent::JoinPlaygroup(Request& request) {
@@ -191,24 +194,21 @@ namespace Blaze {
 			case Parties::JoinResult::NotInvited: request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED); return;
 			case Parties::JoinResult::Full: request.reply(ErrorCode::PLAYGROUPS_ERR_GROUP_FULL); return;
 
-			case Parties::JoinResult::AlreadyThere:
-				ReplyJoined(request, *parties.Get(partyId), false);
-				return;
-
+			case Parties::JoinResult::AlreadyThere: request.reply(ErrorCode::PLAYGROUPS_ERR_ALREADY_IN_GROUP); return;
 			case Parties::JoinResult::Joined: break;
 		}
 		Leave(userId, LeaveReason::Left); // Their own, if the client has not done that itself
 		parties.Join(partyId, userId, Now());
-		ReplyJoined(request, *parties.Get(partyId), true);
+		ReplyJoined(request, *parties.Get(partyId));
 	}
 
-	void PlaygroupsComponent::ReplyJoined(Request& request, const Party& party, bool isNew) {
+	void PlaygroupsComponent::ReplyJoined(Request& request, const Party& party) {
 		TDF::Packet packet;
 		packet.push_struct("INFO");
 		WriteInfo(packet, party.SeenBy(request.get_user()->get_id()));
 		packet.pop();
 		request.reply(packet);
-		TellJoined(*request.get_user(), party, isNew);
+		TellJoined(*request.get_user(), party);
 	}
 
 	void PlaygroupsComponent::ComeBack(int64_t userId, uint32_t gameId) {
@@ -233,12 +233,12 @@ namespace Blaze {
 		});
 	}
 
-	void PlaygroupsComponent::TellJoined(const SporeNet::User& user, const Party& party, bool isNew) {
+	void PlaygroupsComponent::TellJoined(const SporeNet::User& user, const Party& party) {
 		const auto userId = user.get_id();
 		const auto seen = party.SeenBy(userId);
 
-		// The client starts its party anew with every answer, and fills it from this list. The others get only the new
-		// member: a whole list would show everybody twice (Darkspin).
+		// The client makes a party of this each time. The others get only the new member: a whole list would show everybody
+		// twice (Darkspin).
 		Tell(userId, PacketID::NotifyJoinPlaygroup, [&](TDF::Packet& joined) {
 			joined.push_struct("INFO");
 			WriteInfo(joined, seen);
@@ -252,9 +252,7 @@ namespace Blaze {
 			joined.pop();
 			joined.put_integer("USER", userId);
 		});
-		if (isNew) {
-			TellOfEachOther(user, party);
-		}
+		TellOfEachOther(user, party);
 	}
 
 	void PlaygroupsComponent::TellOfEachOther(const SporeNet::User& user, const Party& party) {

@@ -2542,14 +2542,18 @@ namespace RakNet {
 			}
 
 			case 2: {
-				// Go to cash out.
-				bool stayInParty = false;
-				Write<bool>(outStream, stayInParty);
+				Write<bool>(outStream, IsPartyGoingHome());
 				break;
 			}
 		}
 
 		Send(outStream, client);
+	}
+
+	// With no, the client leaves its party before it shows the rewards. That is right only while others fly on.
+	bool Server::IsPartyGoingHome() const {
+		return mGame.GetMissionEnd().WasShared()
+			&& !mPartySteps.HasAnyReached(Game::PartySteps::Step::SquadChosen, mGame.GetRoster().GetPlaces());
 	}
 
 	void Server::ShowMissionResults(const ClientPtr& client) {

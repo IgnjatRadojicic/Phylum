@@ -71,3 +71,14 @@ TEST_CASE("One player alone is never late") {
 	PartySteps steps;
 	CHECK(steps.GetLate(Step::SquadChosen, 0b1, 1'000'000) == 0);
 }
+
+TEST_CASE("One who is ready is seen until all are") {
+	PartySteps steps;
+	CHECK_FALSE(steps.HasAnyReached(Step::SquadChosen, 0b11));
+	steps.Reach(Step::SquadChosen, 1, 0);
+	CHECK(steps.HasAnyReached(Step::SquadChosen, 0b11));
+	CHECK_FALSE(steps.HasAnyReached(Step::SquadChosen, 0b01));
+	steps.Reach(Step::SquadChosen, 0, 0);
+	CHECK(steps.TakeComplete(Step::SquadChosen, 0b11));
+	CHECK_FALSE(steps.HasAnyReached(Step::SquadChosen, 0b11));
+}

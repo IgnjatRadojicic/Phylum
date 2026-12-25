@@ -37,6 +37,10 @@ namespace Game {
 		return GetMissing(step, neededPlaces) != 0 ? mReached[static_cast<size_t>(step)].countdown.TakeWarning(now) : std::nullopt;
 	}
 
+	bool PartySteps::HasAnyReached(Step step, uint8_t places) const {
+		return (mReached[static_cast<size_t>(step)].places & places) != 0;
+	}
+
 	uint8_t PartySteps::GetMissing(Step step, uint8_t neededPlaces) const {
 		const auto places = mReached[static_cast<size_t>(step)].places;
 		return (places & neededPlaces) != 0 ? neededPlaces & ~places : 0;

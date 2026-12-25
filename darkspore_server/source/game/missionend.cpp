@@ -96,6 +96,7 @@ namespace Game {
 		if (mResultsAt && mGame.GetTime() >= *mResultsAt) {
 			mResultsAt.reset();
 			mIsOver = true;
+			mWasShared = mGame.GetPlayers().size() > 1;
 			mGame.ForgetAbsentPlayers();
 			if (mGame.IsTutorial()) {
 				EndTutorial();
@@ -108,6 +109,10 @@ namespace Game {
 	bool MissionEnd::CanFlyOn(const Player& player) const {
 		const auto& result = mGame.GetChainData().GetResult();
 		return mIsOver && !mPaidPlayers.contains(player.GetId()) && result && result->mostPlanets != 0;
+	}
+
+	bool MissionEnd::WasShared() const {
+		return mWasShared;
 	}
 
 	void MissionEnd::Collect(const PlayerPtr& player) {

@@ -51,8 +51,8 @@ namespace Blaze {
 			// The party that the request names, if it comes from one of its members.
 			static const Party* GetOwnParty(const Request& request);
 			// The answer to a player who is now in it, and what they and the others are told.
-			static void ReplyJoined(Request& request, const Party& party, bool isNew);
-			static void TellJoined(const SporeNet::User& user, const Party& party, bool isNew);
+			static void ReplyJoined(Request& request, const Party& party);
+			static void TellJoined(const SporeNet::User& user, const Party& party);
 			// Tells the others that this player is there now, and all of them who the other is.
 			static void TellOfEachOther(const SporeNet::User& user, const Party& party);
 			static void TellMemberJoined(int64_t userId, const Party& party, const PartyMember& member);

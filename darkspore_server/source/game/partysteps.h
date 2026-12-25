@@ -35,6 +35,9 @@ namespace Game {
 			// next planet. Never for nobody.
 			bool TakeComplete(Step step, uint8_t neededPlaces);
 
+			// Whether one of these has reached it, and waits for the others.
+			bool HasAnyReached(Step step, uint8_t places) const;
+
 			// Who of those needed has kept the others waiting for too long.
 			uint8_t GetLate(Step step, uint8_t neededPlaces, uint64_t now) const;
 			// The seconds left for those who are missing, each time they should be warned.

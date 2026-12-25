@@ -43,6 +43,10 @@ namespace Blaze {
 		OnlineClients::Instance().Remove(*this);
 		mUser = user;
 		if (mUser) {
+			// Signed in again before their old connection was found broken. Its place in the match and the party is not this one's.
+			if (OnlineClients::Instance().IsOnline(mUser->get_id())) {
+				GiveUpPlaces(*mUser);
+			}
 			OnlineClients::Instance().Add(mUser->get_id(), *this);
 		}
 	}
@@ -190,10 +194,14 @@ namespace Blaze {
 	void Client::End() {
 		// Not when the same player has signed in again in the meantime: the match is the new connection's.
 		if (mUser && OnlineClients::Instance().IsOnline(*this)) {
-			GameManagerComponent::OnConnectionLost(*mUser);
-			PlaygroupsComponent::Leave(mUser->get_id(), PlaygroupsComponent::LeaveReason::Disconnected);
+			GiveUpPlaces(*mUser);
 		}
 		delete this;
+	}
+
+	void Client::GiveUpPlaces(const SporeNet::User& user) {
+		GameManagerComponent::OnConnectionLost(user);
+		PlaygroupsComponent::Leave(user.get_id(), PlaygroupsComponent::LeaveReason::Disconnected);
 	}
 
 	void Client::handle_write(const boost::system::error_code& error) {

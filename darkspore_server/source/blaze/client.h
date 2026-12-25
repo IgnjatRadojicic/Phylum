@@ -58,6 +58,8 @@ namespace Blaze {
 
 			// The connection is gone. Its player leaves the match, and the client is deleted.
 			void End();
+			// The match may keep it for them (GameManagerComponent::OnConnectionLost).
+			static void GiveUpPlaces(const SporeNet::User& user);
 
 		protected:
 			boost::asio::ssl::stream<boost::asio::ip::tcp::socket> mSocket;

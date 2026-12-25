@@ -268,6 +268,7 @@ namespace RakNet {
 			void SendGamePrepareForStart(const ClientPtr& client);
 			void SendGameStart(const ClientPtr& client);
 			void SendArenaGameMessages(const ClientPtr& client);
+			bool IsPartyGoingHome() const;
 			void SendChainVoteMessages(const ClientPtr& client, uint8_t value);
 			void ShowMissionResults(const ClientPtr& client);
 			void SendChainCashOutMessages(const ClientPtr& client);
