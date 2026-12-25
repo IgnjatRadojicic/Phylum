@@ -2213,7 +2213,7 @@ namespace RakNet {
 		Write<uint64_t>(outStream, time); // start of the cast ([esi+20h], [esi+24h]) sub_4E1FE0
 		Write<uint64_t>(outStream, time + data.timeImmobilized); // ([esi+28h], [esi+2Ch])
 		Write<uint64_t>(outStream, time + data.cooldown); // arg_0 -> sub_9D7A00_3 (packed as 64 bit)
-		Write<uint64_t>(outStream, time + data.sharedCooldown); // arg_0 -> sub_9D7A00_4 (packed as 64 bit)
+		Write<uint64_t>(outStream, time + data.sharedCooldown); // when its other abilities can go (0x4d64d0)
 
 		Write<uint32_t>(outStream, 0); // unused
 		Write<uint32_t>(outStream, data.userData);
@@ -2434,7 +2434,10 @@ namespace RakNet {
 		Write<uint32_t>(outStream, 0); // unused
 		Write<uint64_t>(outStream, duration);
 		Write<uint64_t>(outStream, start);
-		Write<uint64_t>(outStream, 0); // not quite sure how this one works yet
+		// When its other abilities can go (0x4d6320); 0 leaves it as it is
+		const auto time = mGame.GetTime();
+		const auto shared = object->GetCooldowns().SharedLeft(time);
+		Write<uint64_t>(outStream, shared > 0 ? time + shared : 0);
 		
 		Send(outStream, client);
 	}
