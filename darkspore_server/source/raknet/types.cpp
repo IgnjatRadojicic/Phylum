@@ -1126,6 +1126,13 @@ namespace RakNet {
 		mLeaderNoun = noun;
 	}
 
+	std::vector<uint32_t> ChainVoteData::GetKnownEnemies() const {
+		std::vector<uint32_t> nouns(mEnemyNouns.begin(), mEnemyNouns.end());
+		nouns.push_back(mLeaderNoun);
+		std::erase(nouns, 0);
+		return nouns;
+	}
+
 	const std::optional<MissionResult>& ChainVoteData::GetResult() const {
 		return mResult;
 	}

@@ -2,6 +2,8 @@
 // Include
 #include "botaccounts.h"
 #include "botgear.h"
+#include "botsquad.h"
+#include "noun.h"
 
 #include "sporenet/instance.h"
 #include "utils/functions.h"
@@ -9,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <iterator>
 #include <utility>
 
 // Game
@@ -18,8 +21,29 @@ namespace Game {
 			std::pair("EasyBot", BotBrain::Skill::Easy), std::pair("NormalBot", BotBrain::Skill::Normal), std::pair("HardBot", BotBrain::Skill::Hard)
 		};
 
+		constexpr uint32_t missionSquad = 1;
+
 		size_t PickBelow(size_t count) {
 			return utils::random::get<size_t>(0, count - 1);
+		}
+
+		// The type comes from the noun, as it does when damage is dealt.
+		BotSquad::Hero Describe(const SporeNet::Creature& hero) {
+			constexpr uint32_t none = 5;
+			const auto noun = NounDatabase::Instance().Get(hero.GetNoun());
+			const auto player = noun ? noun->GetPlayerClassData() : nullptr;
+			return { player ? player->GetCreatureType() : none, static_cast<uint32_t>(hero.GetClass()) };
+		}
+
+		std::array<uint32_t, SporeNet::Squad::places> PickSquad(const SporeNet::User& bot, std::span<const uint32_t> enemyTypes) {
+			const auto& heroes = bot.get_creatures().data();
+			std::vector<BotSquad::Hero> choice;
+			std::ranges::transform(heroes, std::back_inserter(choice), [](const auto& hero) { return Describe(*hero); });
+
+			std::array<uint32_t, SporeNet::Squad::places> squad {};
+			const auto picked = BotSquad::Pick(choice, enemyTypes, squad.size(), PickBelow);
+			std::ranges::transform(picked, squad.begin(), [&](size_t index) { return heroes[index]->GetId(); });
+			return squad;
 		}
 	}
 
@@ -68,16 +92,11 @@ namespace Game {
 		auto& account = bot.get_account();
 		account = std::move(copy);
 
-		auto heroes = owner.get_creatures().data();
-		std::array<uint32_t, SporeNet::Squad::places> squad {};
 		bot.get_creatures().data().clear();
 		bot.get_parts() = {};
 		const BotGear lender(ItemTables::Instance(), PickBelow);
-		for (size_t place = 0; place < squad.size() && !heroes.empty(); ++place) {
-			const auto picked = heroes.begin() + PickBelow(heroes.size());
-			const auto hero = std::make_shared<SporeNet::Creature>(**picked);
-			heroes.erase(picked);
-			squad[place] = hero->GetId();
+		for (const auto& owned : owner.get_creatures().data()) {
+			const auto hero = std::make_shared<SporeNet::Creature>(*owned);
 			bot.get_creatures().data().push_back(hero);
 
 			const auto hands = hero->GetEquipableParts();
@@ -95,9 +114,23 @@ namespace Game {
 		}
 
 		bot.ResetSquads();
-		for (const auto squadId : { 1u, SporeNet::Squad::pvpId }) {
-			bot.GetSquadById(squadId)->SetCreatureIds(squad);
+		for (const auto squadId : { missionSquad, SporeNet::Squad::pvpId }) {
+			bot.GetSquadById(squadId)->SetCreatureIds(PickSquad(bot, {}));
 		}
-		account.defaultDeckPveId = 1;
+		account.defaultDeckPveId = missionSquad;
+	}
+
+	void BotAccounts::ChooseHeroes(SporeNet::User& bot, std::span<const uint32_t> enemyNouns) {
+		std::vector<uint32_t> enemyTypes;
+		for (const auto id : enemyNouns) {
+			const auto noun = NounDatabase::Instance().Get(id);
+			if (const auto npc = noun ? noun->GetNonPlayerClassData() : nullptr) {
+				enemyTypes.push_back(npc->GetCreatureType());
+			}
+		}
+		const auto lock = bot.Lock();
+		if (const auto squad = bot.GetSquadById(missionSquad)) {
+			squad->SetCreatureIds(PickSquad(bot, enemyTypes));
+		}
 	}
 }

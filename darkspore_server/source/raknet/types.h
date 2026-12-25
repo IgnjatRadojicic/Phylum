@@ -776,6 +776,8 @@ namespace RakNet {
 			uint32_t GetEnemyNoun(uint32_t index) const;
 			void SetEnemyNoun(uint32_t noun, uint32_t index);
 			void SetLeaderNoun(uint32_t noun);
+			// The kinds of enemy and the leader, as far as they are known.
+			std::vector<uint32_t> GetKnownEnemies() const;
 
 			const std::optional<MissionResult>& GetResult() const;
 			void SetResult(const MissionResult& result);
