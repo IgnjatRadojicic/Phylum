@@ -1,6 +1,8 @@
 
 // Include
 #include "bot.h"
+
+#include "castpayment.h"
 #include "actionevents.h"
 #include "instance.h"
 #include "modifiersystem.h"
@@ -28,7 +30,7 @@ namespace Game {
 
 		BotBrain::Fighter Describe(const Object& object) {
 			const float most = object.GetMaxHealth();
-			return { object.GetId(), object.GetPosition(), object.GetFootprintRadius(), most > 0 ? object.GetHealth() / most : 0.f };
+			return { object.GetId(), object.GetPosition(), object.GetFootprintRadius(), most > 0 ? object.GetHealth() / most : 0.f, most };
 		}
 
 		bool Has(Descriptors all, Descriptors one) {
@@ -62,6 +64,7 @@ namespace Game {
 			case BotBrain::Order::Kind::Walk: Walk(hero, order.place); break;
 			case BotBrain::Order::Kind::Press: Press(hero, order.index, order.target, now); break;
 			case BotBrain::Order::Kind::Swap: Swap(order.index, now); break;
+			case BotBrain::Order::Kind::Overdrive: StartOverdrive(hero, now); break;
 		}
 	}
 
@@ -109,6 +112,7 @@ namespace Game {
 		view.self = Describe(*hero);
 		view.canAct = now >= mFreeAt && mGame.GetModifiers().GetManager().GetController(hero->GetId()) == 0;
 		view.canSwap = mPlayer->CanSwap(now);
+		view.canOverdrive = mPlayer->GetOverdrive().CanStart();
 		view.onField = mPlayer->GetCurrentDeckIndex();
 		for (uint32_t i = 0; i < view.squad.size(); ++i) {
 			if (mPlayer->CanBringIn(i)) {
@@ -147,7 +151,8 @@ namespace Game {
 				continue;
 			}
 			const auto rank = static_cast<int32_t>(mPlayer->GetAbilityRank(deployed, place));
-			buttons.push_back({ place, UseOf(*ability), ability->GetRange(rank), mGame.IsCastReady(hero, id, rank) });
+			const auto cooldown = CastPayment(*hero, *ability, id, rank).GetCost().cooldownMs;
+			buttons.push_back({ place, UseOf(*ability), ability->GetRange(rank), mGame.IsCastReady(hero, id, rank), cooldown });
 		}
 		return buttons;
 	}
@@ -195,6 +200,14 @@ namespace Game {
 		mGame.UseAbility(hero, cast);
 		if (const auto ability = mGame.GetLua().GetAbility(cast.abilityId)) {
 			mFreeAt = now + ability->GetHoldTime(hero->GetId(), cast.abilityRank);
+		}
+	}
+
+	void Bot::StartOverdrive(const ObjectPtr& hero, uint64_t now) {
+		constexpr uint64_t release = 400; // Its script's timetorelease
+		Stand(hero);
+		if (mGame.UseOverdrive(mPlayer)) {
+			mFreeAt = now + release;
 		}
 	}
 

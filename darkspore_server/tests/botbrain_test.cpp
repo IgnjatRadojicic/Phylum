@@ -139,3 +139,63 @@ TEST_CASE("A foe far from its leader is left alone") {
 	CHECK(order.kind == Kind::Walk);
 	CHECK(order.place.x < 0); // After the leader instead
 }
+
+TEST_CASE("A ranged hero steps back from a foe who is too close, and shoots again when there is a wall behind it") {
+	BotBrain hard(BotBrain::Skill::Hard);
+	auto view = Fight(4.f);
+	view.buttons = { { .index = 0, .range = 20, .isReady = true } };
+	const auto step = hard.Decide(view);
+	CHECK(step.kind == Kind::Walk);
+	CHECK(step.place.x < -10.f);
+	// Still on its way
+	view.now += 200;
+	view.self.position.x = -2;
+	CHECK(hard.Decide(view).kind == Kind::Nothing);
+	// It has got no further
+	view.now += 200;
+	CHECK(hard.Decide(view).kind == Kind::Press);
+	view.now += 200;
+	CHECK(hard.Decide(view).kind == Kind::Press);
+}
+
+TEST_CASE("A retreat ends after a while") {
+	BotBrain hard(BotBrain::Skill::Hard);
+	auto view = Fight(4.f);
+	view.canSwap = false;
+	view.self.health = 0.1f;
+	CHECK(hard.Decide(view).kind == Kind::Walk);
+	for (int i = 0; i < 4; ++i) {
+		view.now += 200;
+		view.self.position.x -= 1;
+		CHECK(hard.Decide(view).kind == Kind::Nothing);
+	}
+	view.now += 200;
+	view.self.position.x -= 1;
+	CHECK(hard.Decide(view).kind != Kind::Nothing);
+}
+
+TEST_CASE("A full Overdrive is kept for a crowd or a strong foe") {
+	auto view = Fight(4.f);
+	view.canOverdrive = true;
+	view.self.mostHealth = 1000;
+	view.foes[0].mostHealth = 200;
+	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Press);
+	view.foes[0].mostHealth = 1200;
+	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Overdrive);
+	CHECK(BotBrain(BotBrain::Skill::Easy).Decide(view).kind == Kind::Press);
+	view.foes[0].mostHealth = 200;
+	view.foes.push_back(view.foes[0]);
+	view.foes.push_back(view.foes[0]);
+	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).kind == Kind::Overdrive);
+}
+
+TEST_CASE("Only a hard bot saves an ability with a long wait for a crowd or a strong foe") {
+	auto view = Fight(4.f);
+	view.self.mostHealth = 1000;
+	view.foes[0].mostHealth = 200;
+	view.buttons.push_back({ .index = 2, .range = 10, .isReady = true, .cooldown = 24000 });
+	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).index == 0);
+	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).index == 2);
+	view.foes[0].mostHealth = 5000;
+	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).index == 2);
+}

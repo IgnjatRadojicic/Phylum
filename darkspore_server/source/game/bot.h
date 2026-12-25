@@ -31,6 +31,7 @@ namespace Game {
 			void Walk(const ObjectPtr& hero, const glm::vec3& place);
 			void Press(const ObjectPtr& hero, uint8_t index, uint32_t targetId, uint64_t now);
 			void Swap(uint32_t index, uint64_t now);
+			void StartOverdrive(const ObjectPtr& hero, uint64_t now);
 			// A person's game ends the walk by itself when it casts.
 			void Stand(const ObjectPtr& hero);
 

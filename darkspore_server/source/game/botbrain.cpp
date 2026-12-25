@@ -17,10 +17,14 @@ namespace Game {
 		float fleeBelow;
 		bool finishesWeak;     // Prefers a foe who is nearly down
 		bool keepsDistance;    // Steps back from a foe who is too close for a ranged hero
+		bool overdrives;
+		bool savesBig;         // Keeps abilities with a long wait for a crowd or a strong foe
 	};
 
 	namespace {
-		constexpr uint64_t fleeEvery = 4000; // ms
+		constexpr uint64_t retreatEvery = 4000; // ms
+		constexpr uint64_t retreatFor = 1000;   // ms
+		constexpr float gotNowhere = 0.3f;   // Less than this between two looks: there is a wall behind it
 		constexpr float fleeDistance = 7.f;
 		constexpr float betterBy = 0.2f;     // How much healthier another hero has to be to be worth a swap
 		constexpr float nearlyDown = 0.2f;
@@ -28,6 +32,9 @@ namespace Game {
 		constexpr float meleeRange = 5.f;    // Heroes who reach further keep away from their foe
 		constexpr float comfortable = 0.7f;  // Of the range
 		constexpr float tooClose = 0.4f;
+		constexpr float inTheFight = 12.f;   // Foes this near make a crowd
+		constexpr int crowd = 3;
+		constexpr uint32_t longWait = 15000; // ms
 		constexpr float leaderWithin = 6.f;
 		constexpr float leash = 20.f;        // From the leader: foes further off are left alone
 
@@ -55,9 +62,9 @@ namespace Game {
 	}
 
 	const BotBrain::Habits& BotBrain::Of(Skill skill) {
-		static constexpr Habits easy { 900, 8000, 0.3f, 0.f, 0.f, false, false };
-		static constexpr Habits normal { 450, 4500, 0.5f, 0.2f, 0.1f, true, false };
-		static constexpr Habits hard { 200, 2500, 0.65f, 0.3f, 0.15f, true, true };
+		static constexpr Habits easy { 900, 8000, 0.3f, 0.f, 0.f, false, false, false, false };
+		static constexpr Habits normal { 450, 4500, 0.5f, 0.2f, 0.1f, true, false, true, false };
+		static constexpr Habits hard { 200, 2500, 0.65f, 0.3f, 0.15f, true, true, true, true };
 		switch (skill) {
 			case Skill::Easy: return easy;
 			case Skill::Hard: return hard;
@@ -82,12 +89,18 @@ namespace Game {
 		if (const auto order = Heal(view)) {
 			return *order;
 		}
+		if (IsRetreating(view)) {
+			return {};
+		}
 		if (const auto* foe = ChooseFoe(view)) {
 			if (const auto order = SwapHurt(view)) {
 				return *order;
 			}
 			if (const auto order = Flee(view)) {
 				return *order;
+			}
+			if (mHabits.overdrives && view.canOverdrive && IsWorthMuch(view, *foe)) {
+				return { .kind = Order::Kind::Overdrive };
 			}
 			if (const auto order = UseAbility(view, *foe)) {
 				return *order;
@@ -136,12 +149,32 @@ namespace Game {
 	}
 
 	std::optional<BotBrain::Order> BotBrain::Flee(const View& view) {
-		if (view.self.health >= mHabits.fleeBelow || view.now < mNextFlight) {
+		if (view.self.health >= mHabits.fleeBelow) {
 			return std::nullopt;
 		}
-		mNextFlight = view.now + fleeEvery;
-		const auto* foe = Nearest(view.self, view.foes);
-		return Walk(view.self.position + Away(view.self, *foe) * fleeDistance);
+		return Retreat(view, *Nearest(view.self, view.foes), fleeDistance);
+	}
+
+	std::optional<BotBrain::Order> BotBrain::Retreat(const View& view, const Fighter& foe, float distance) {
+		if (view.now < mNextRetreat) {
+			return std::nullopt;
+		}
+		mNextRetreat = view.now + retreatEvery;
+		mRetreatEnd = view.now + retreatFor;
+		mLastPlace = view.self.position;
+		return Walk(view.self.position + Away(view.self, foe) * distance);
+	}
+
+	bool BotBrain::IsRetreating(const View& view) {
+		if (view.now >= mRetreatEnd) {
+			return false;
+		}
+		if (glm::distance(view.self.position, mLastPlace) < gotNowhere) {
+			mRetreatEnd = 0;
+			return false;
+		}
+		mLastPlace = view.self.position;
+		return true;
 	}
 
 	const BotBrain::Fighter* BotBrain::ChooseFoe(const View& view) const {
@@ -161,13 +194,22 @@ namespace Game {
 		return weakest ? weakest : nearest;
 	}
 
+	bool BotBrain::IsWorthMuch(const View& view, const Fighter& foe) {
+		const auto isNear = [&](const Fighter& one) { return Gap(view.self, one) <= inTheFight; };
+		return isNear(foe) && (foe.mostHealth >= view.self.mostHealth || std::ranges::count_if(view.foes, isNear) >= crowd);
+	}
+
 	std::optional<BotBrain::Order> BotBrain::UseAbility(const View& view, const Fighter& foe) {
 		if (view.now < mNextAbility) {
 			return std::nullopt;
 		}
 		const float gap = Gap(view.self, foe);
+		const bool isWorthMuch = IsWorthMuch(view, foe);
 		const auto isUseful = [&](const Button& button) {
 			if (button.index == 0 || !button.isReady || button.use == Button::Use::Heal) {
+				return false;
+			}
+			if (mHabits.savesBig && button.cooldown >= longWait && !isWorthMuch) {
 				return false;
 			}
 			return gap <= (button.range > 0 ? button.range : meleeRange);
@@ -188,13 +230,15 @@ namespace Game {
 		return Press(next->index, next->use == Button::Use::Boost ? view.self.id : foe.id);
 	}
 
-	BotBrain::Order BotBrain::Attack(const View& view, const Fighter& foe) const {
+	BotBrain::Order BotBrain::Attack(const View& view, const Fighter& foe) {
 		const auto basic = std::ranges::find(view.buttons, 0, &Button::index);
 		const float range = basic != view.buttons.end() && basic->range > 0 ? basic->range : meleeRange;
 		const float gap = Gap(view.self, foe);
 		const bool isRanged = range > meleeRange;
 		if (isRanged && mHabits.keepsDistance && gap < range * tooClose) {
-			return Walk(foe.position + Away(view.self, foe) * (range * comfortable + view.self.radius + foe.radius));
+			if (const auto order = Retreat(view, foe, range * comfortable - gap)) {
+				return *order;
+			}
 		}
 		if (gap <= range) {
 			return basic != view.buttons.end() && basic->isReady ? Press(0, foe.id) : Order {};

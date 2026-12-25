@@ -25,6 +25,7 @@ namespace Game {
 				glm::vec3 position {};
 				float radius = 0;
 				float health = 1; // Share, 0 to 1
+				float mostHealth = 0;
 			};
 
 			struct Button {
@@ -34,6 +35,7 @@ namespace Game {
 				Use use = Use::Attack;
 				float range = 0; // 0 when it works around the hero
 				bool isReady = false;
+				uint32_t cooldown = 0; // ms
 			};
 
 			struct Reserve {
@@ -46,6 +48,7 @@ namespace Game {
 				Fighter self;
 				bool canAct = true; // Not stunned, thrown or in the middle of a cast
 				bool canSwap = true;
+				bool canOverdrive = false;
 				uint32_t onField = 0;
 				std::array<Reserve, 3> squad {};
 				std::vector<Fighter> foes; // Only who can be fought now
@@ -55,7 +58,7 @@ namespace Game {
 			};
 
 			struct Order {
-				enum class Kind : uint8_t { Nothing, Walk, Press, Swap };
+				enum class Kind : uint8_t { Nothing, Walk, Press, Swap, Overdrive };
 
 				Kind kind = Kind::Nothing;
 				uint32_t target = 0;  // Whom to press it on, 0 for nobody
@@ -75,16 +78,23 @@ namespace Game {
 			std::optional<Order> Heal(const View& view) const;
 			std::optional<Order> SwapHurt(const View& view) const;
 			std::optional<Order> Flee(const View& view);
+			// Away from the foe for a moment, unless it did so just now.
+			std::optional<Order> Retreat(const View& view, const Fighter& foe, float distance);
+			bool IsRetreating(const View& view);
 			std::optional<Order> UseAbility(const View& view, const Fighter& foe);
-			Order Attack(const View& view, const Fighter& foe) const;
+			Order Attack(const View& view, const Fighter& foe);
 			std::optional<Order> Follow(const View& view) const;
 			const Fighter* ChooseFoe(const View& view) const;
+			// A crowd, or a foe as strong as itself: worth an Overdrive or an ability with a long wait.
+			static bool IsWorthMuch(const View& view, const Fighter& foe);
 
 		private:
 			const Habits& mHabits;
 			uint64_t mNextLook = 0;
 			uint64_t mNextAbility = 0;
-			uint64_t mNextFlight = 0;
+			uint64_t mNextRetreat = 0;
+			uint64_t mRetreatEnd = 0;
+			glm::vec3 mLastPlace {}; // Where the last look during a retreat found it
 			uint8_t mLastAbility = 0;
 	};
 }
