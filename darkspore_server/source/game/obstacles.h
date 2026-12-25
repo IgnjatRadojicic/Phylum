@@ -47,11 +47,25 @@ namespace Game {
 			// Out of the box the point lies in by each of its sides, the shortest way first. Empty when it lies in none.
 			std::vector<glm::vec3> WaysOut(const glm::vec3& point, float radius) const;
 
-			// The four corners to walk around an obstacle by.
-			std::array<glm::vec3, 4> CornersAround(uint32_t id, float radius) const;
+			// The four corners to walk around an obstacle by, at the height of the walk: many are sunk into the ground.
+			std::array<glm::vec3, 4> CornersAround(uint32_t id, float radius, float height) const;
 
 		private:
-			std::unordered_map<uint32_t, Box> mBoxes;
+			// A box with what every question about it needs, worked out once.
+			struct Placed : Box {
+				explicit Placed(const Box& box);
+
+				glm::vec2 ToBox(const glm::vec3& point) const;
+				glm::vec3 FromBox(const glm::vec2& point, float height) const;
+				// Whether a straight way stays so far off that it cannot come this close to the box.
+				bool IsFarFrom(const glm::vec3& from, const glm::vec3& to, float distance) const;
+
+				glm::vec2 facing {};
+				// From the position to the farthest corner.
+				float reach = 0;
+			};
+
+			std::unordered_map<uint32_t, Placed> mBoxes;
 	};
 }
 

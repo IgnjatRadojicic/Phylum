@@ -51,8 +51,12 @@ namespace Game {
 		private:
 			// The ground nearest to a point that no obstacle stands on. On one island only when asked.
 			std::optional<NavLayer::Spot> FreeGround(const NavLayer& layer, const glm::vec3& point, float radius, std::optional<uint32_t> island = {}) const;
-			// The same walk around the obstacles in its way, or up to the first of them.
-			std::vector<glm::vec3> Detour(const NavLayer& layer, const Walker& walker, const std::vector<glm::vec3>& route) const;
+			// The same walk around the obstacles in its way, if need be with a tight squeeze.
+			std::optional<std::vector<glm::vec3>> Around(const NavLayer& layer, const Walker& walker, const std::vector<glm::vec3>& route) const;
+			// The same walk up to the first obstacle.
+			std::vector<glm::vec3> UpToObstacle(const Walker& walker, const std::vector<glm::vec3>& route) const;
+			// Another walk to the same place, for one that is held up here.
+			std::optional<std::vector<glm::vec3>> LongWay(const NavLayer& layer, const Walker& walker, const glm::vec3& goal, glm::vec3 heldAt) const;
 			bool IsReachable(const Walker& walker, const glm::vec3& point, float below, float above) const;
 
 		private:

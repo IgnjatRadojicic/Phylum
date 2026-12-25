@@ -3,6 +3,7 @@
 #include "game/navigation.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using namespace Game;
@@ -153,6 +154,67 @@ TEST_CASE("one that already stands close to an obstacle can walk away or along i
 	CHECK(navigation.Route(close, { 5, 20, 0 }).size() == 1);
 	CHECK(navigation.Route(close, { 17.5f, 30, 0 }).size() == 1);
 	CHECK(navigation.Route(close, { 35, 20, 0 }).back() == glm::vec3(35, 20, 0));
+}
+
+TEST_CASE("a gap a little too narrow is squeezed through, a clearly narrower one is not") {
+	auto navigation = Field();
+	const glm::vec3 beyond { 35, 20, 0 };
+	// Across the field, but for a gap at the north edge that is 0.15 too narrow, then 0.4.
+	navigation.SetObstacle(7, { { 20, 0, 0 }, { -2, -5, 0 }, { 2, 39.1f, 5 }, 0 });
+	CHECK(navigation.Route(west, beyond).back() == beyond);
+	navigation.SetObstacle(7, { { 20, 0, 0 }, { -2, -5, 0 }, { 2, 39.35f, 5 }, 0 });
+	CHECK(navigation.Route(west, beyond).back().x < 18);
+}
+
+TEST_CASE("a box sunk deep into the ground is gone round like any other") {
+	auto navigation = Field();
+	navigation.SetObstacle(7, { { 20, 20, -4 }, { -2, -2, 0 }, { 2, 2, 5 }, 0 });
+	const auto route = navigation.Route(west, { 35, 20, 0 });
+	CHECK(route.size() == 3);
+	CHECK(route.back() == glm::vec3(35, 20, 0));
+}
+
+TEST_CASE("one held up at an obstacle does not creep into it, however often it asks for its way") {
+	auto navigation = Field();
+	navigation.SetObstacle(8, { { 30, 20, 0 }, { -25, -1, 0 }, { 25, 1, 5 }, glm::radians(90.f) });
+	Navigation::Walker held { { 25, 5, 0 }, 1 };
+	for (int i = 0; i < 200; ++i) {
+		held.position = navigation.Route(held, { 35, 5 + static_cast<float>(i % 3), 0 }).back();
+	}
+	CHECK(held.position.x == doctest::Approx(28.f).epsilon(0.001));
+}
+
+// Four rooms in a ring round a pillar, 0 to 30 both ways: from one to its opposite there are two ways.
+static Navigation Ring() {
+	const auto room = [](float left, float bottom, float right, float top, std::array<uint32_t, 4> neighbours) -> NavLayer::Polygon {
+		return { { { left, bottom, 0 }, neighbours[0] }, { { right, bottom, 0 }, neighbours[1] }, { { right, top, 0 }, neighbours[2] }, { { left, top, 0 }, neighbours[3] } };
+	};
+	constexpr auto none = NavLayer::none;
+	std::vector<NavLayer> layers;
+	layers.emplace_back(std::vector {
+		room(0, 0, 10, 10, { none, 1, 7, none }), room(10, 0, 20, 10, { none, 2, none, 0 }), room(20, 0, 30, 10, { none, none, 3, 1 }),
+		room(20, 10, 30, 20, { 2, none, 4, none }), room(20, 20, 30, 30, { 3, none, none, 5 }), room(10, 20, 20, 30, { none, 4, none, 6 }),
+		room(0, 20, 10, 30, { 7, 5, none, none }), room(0, 10, 10, 20, { 0, none, 6, none })
+	}, 1.f);
+	return Navigation(NavMesh(std::move(layers)));
+}
+
+TEST_CASE("where the short way is sealed the walk takes the long one") {
+	auto navigation = Ring();
+	const Navigation::Walker below { { 5, 5, 0 }, 1 };
+	const glm::vec3 goal { 25, 8, 0 };
+	REQUIRE(navigation.Route(below, goal).size() == 1);
+
+	navigation.SetObstacle(7, { { 15, 5, 0 }, { -1, -6, 0 }, { 1, 6, 5 }, 0 });
+	const auto route = navigation.Route(below, goal);
+	CHECK(route.back() == goal);
+	CHECK(std::ranges::max(route, {}, &glm::vec3::y).y >= 20);
+	CHECK(navigation.IsReachable(below, goal));
+
+	// Both sealed: up to the first.
+	navigation.SetObstacle(8, { { 15, 25, 0 }, { -1, -6, 0 }, { 1, 6, 5 }, 0 });
+	CHECK(navigation.Route(below, goal).back().x == doctest::Approx(13.f).epsilon(0.01));
+	CHECK_FALSE(navigation.IsReachable(below, goal));
 }
 
 TEST_CASE("an obstacle on a bridge overhead is not in the way below") {
