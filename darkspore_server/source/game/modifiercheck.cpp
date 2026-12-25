@@ -562,6 +562,7 @@ namespace {
 				CheckChannelEndsOnNewAction();
 				CheckLostModifierEndsWatcher(slow);
 				CheckTurtleOpensAgain();
+				CheckCopyMakesNoCopies();
 				CheckSwapEndsFieldMedicBuff();
 				CheckThornsHitsMeleeAttackerBack();
 				CheckMobPassiveStartsOnce();
@@ -1311,6 +1312,52 @@ namespace {
 				Report("lost-modifier-ends-watcher", running && ended && watcher.get_or("heard", 0) == 1,
 					"id=" + std::to_string(id) + " running=" + std::to_string(running) + " ended=" + std::to_string(ended) +
 					" heard=" + std::to_string(watcher.get_or("heard", 0)));
+			}
+
+			// Nashira's script marks her copy right after making it, and gives it the health she has left. Without the
+			// mark the copies split as well, and the fight never ended.
+			void CheckCopyMakesNoCopies() {
+				const auto bossNoun = utils::hash_id("ShadowBoss.Noun");
+				const auto boss = mGame.SpawnCreature(bossNoun, { 500.f, 500.f, 0.f }, glm::identity<glm::quat>());
+				if (!boss) {
+					Report("copy-makes-no-copies", false, "no boss");
+					return;
+				}
+				Game::PassiveModifiers(mLua).Start(boss);
+				const auto split = [this](const Game::ObjectPtr& object) {
+					object->SetHealth(object->GetMaxHealth() * 0.5f);
+					mGame.SendAbilityEvent(object->GetId(), Game::AbilityEvent(Game::AbilityEventType::TookDamage));
+					Wait(100);
+					RakNet::CombatData cast {};
+					cast.abilityId = utils::hash_id("ShadowBossDuplicate");
+					cast.abilityRank = 1;
+					mGame.UseAbility(object, cast);
+					Wait(2000);
+				};
+				const auto getCopies = [&] {
+					std::vector<Game::ObjectPtr> copies;
+					for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
+						if (object != boss && object->GetNoun() && object->GetNoun()->GetId() == bossNoun) {
+							copies.push_back(object);
+						}
+					}
+					return copies;
+				};
+
+				Wait(100);
+				split(boss);
+				const auto copies = getCopies();
+				const auto health = copies.empty() ? 0.f : copies.front()->GetHealth();
+				if (!copies.empty()) {
+					split(copies.front());
+				}
+				const auto later = getCopies().size();
+				Report("copy-makes-no-copies", copies.size() == 1 && health == boss->GetHealth() && later == 1,
+					std::format("copies={} health={} of={} later={}", copies.size(), health, boss->GetHealth(), later));
+				for (const auto& copy : getCopies()) {
+					copy->MarkForDeletion();
+				}
+				boss->MarkForDeletion();
 			}
 
 			// The Nomad turtle takes no debuff in its shell, and must again once the shell is gone (ModifierInstanceRemoved).

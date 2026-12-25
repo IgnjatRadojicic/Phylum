@@ -1180,8 +1180,15 @@ namespace Game {
 		auto events = std::move(mEventsAwaitingCreate);
 		mEventsAwaitingCreate.clear();
 		for (const auto& object : pending) {
+			// Its passive is older than its create, and so is what the script that made it put on it.
+			const auto modifiers = object ? mModifiers->GetManager().GetAll(object->GetId()) : std::vector<uint32_t>();
 			if (!object || object->IsMarkedForDeletion() || !SendObjectCreate(object)) {
 				continue;
+			}
+			for (const auto id : modifiers) {
+				if (const auto modifier = mModifiers->GetManager().Get(id)) {
+					SendModifierCreated(object, *modifier);
+				}
 			}
 			// The create sets no movement goal on the client. Darkspin follows a pet's create with a
 			// stop at its spot (zone/companion/raknet103/create.go).
@@ -1840,13 +1847,21 @@ namespace Game {
 		}
 	}
 
+	// The client cannot place a modifier on a creature it was not told of yet. SendPendingCreates tells of both.
 	void Instance::SendModifierCreated(const ObjectPtr& object, const ModifierInstance& modifier) {
+		if (IsAwaitingCreate(object->GetId())) {
+			return;
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendModifierCreated(client, object, modifier);
 		}
 	}
 
 	void Instance::SendModifierUpdated(const ObjectPtr& object, const ModifierInstance& modifier, bool restarted) {
+		if (IsAwaitingCreate(object->GetId())) {
+			return;
+		}
+
 		// This start time tells the client to keep the one it has.
 		constexpr uint64_t keepStart = 0xFFFFFFFFFFFFFFFFULL;
 
@@ -1856,6 +1871,9 @@ namespace Game {
 	}
 
 	void Instance::SendModifierDeleted(const ObjectPtr& object, uint32_t id) {
+		if (IsAwaitingCreate(object->GetId())) {
+			return;
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendModifierDeleted(client, object, id);
 		}
