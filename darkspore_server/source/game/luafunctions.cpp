@@ -158,7 +158,7 @@ namespace LuaFunction {
 		}
 
 		auto RotateVectorByAxisAngle(const glm::vec3& v, const glm::vec3& axis, float angle) {
-			return v * glm::angleAxis(angle, axis);
+			return glm::angleAxis(angle, axis) * v; // Counterclockwise, as the client (0xa0eb50). glm turns v * q the other way.
 		}
 
 		auto CircleIntersectsArc(const glm::vec3& position, float radius, float arcX, float arcY, float arcFacingX, float arcFacingY, float arcLength, float arcAngle) {

@@ -237,6 +237,21 @@ namespace {
 		const bool good = standing == start && walking.y > start.y + 1 && std::abs(shotTime - walkTime) < 0.01f;
 		report << "FLIGHT aims-ahead-of-a-walk " << (good ? "good" : "wrong") << " ahead=" << walking.y - start.y
 			<< " shot=" << shotTime << " walk=" << walkTime << "\n";
+
+		// Too fast to be met: the shot goes the greatest angle ahead of it, to the side it walks to.
+		constexpr float slowShot = 1, greatestAngle = 20;
+		sol::protected_function interceptWithin = state["nTargetUtils"]["InterceptPointMaxAngle"];
+		shooter->SetOrientation(glm::angleAxis(glm::radians(-90.f), glm::vec3(0, 0, 1))); // Forward is +Y, the target at +X
+		const auto aimAside = [&](float side) {
+			target->SetPosition(start);
+			target->GetLocomotionData()->StartWalk({ start + glm::vec3(0, side * 50, 0) });
+			const std::tuple<float, float, float> meets = interceptWithin(shooter->GetId(), target->GetId(), slowShot, greatestAngle);
+			// Only the way there counts: EA's script measures the distance from the middle of the map (nVector.len with six numbers).
+			return glm::degrees(std::atan2(std::get<1>(meets) - from.y, std::get<0>(meets) - from.x));
+		};
+		const float left = aimAside(1), right = aimAside(-1);
+		report << "FLIGHT aims-to-the-side-it-walks-to " << (std::abs(left - greatestAngle) < 0.01f && std::abs(right + greatestAngle) < 0.01f ? "good" : "wrong")
+			<< " left=" << left << " right=" << right << "\n";
 	}
 
 	// Thrown 12 far, 4 high, past or into a mob. Which of them meet it, and how far they bounce, is the client's rule
