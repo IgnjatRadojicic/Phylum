@@ -96,6 +96,20 @@ namespace {
 }
 
 namespace Game {
+	ItemSlot GetItemSlot(const ItemPiece& piece) {
+		using namespace std::literals;
+		constexpr std::array slots {
+			std::pair("offense"sv, ItemSlot::Offense), std::pair("defense"sv, ItemSlot::Defense), std::pair("utility"sv, ItemSlot::Utility),
+			std::pair("weapon"sv, ItemSlot::Weapon), std::pair("grasper"sv, ItemSlot::Hand), std::pair("foot"sv, ItemSlot::Foot)
+		};
+		for (const auto& [name, slot] : slots) {
+			if (std::ranges::find(piece.partTypes, name) != piece.partTypes.end()) {
+				return slot;
+			}
+		}
+		return ItemSlot::Offense;
+	}
+
 	bool ItemPiece::FitsLevel(uint32_t level) const {
 		return level >= minLevel && level <= maxLevel;
 	}

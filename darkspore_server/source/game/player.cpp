@@ -42,6 +42,10 @@ namespace Game {
 		return mUser;
 	}
 
+	bool Player::IsBot() const {
+		return mUser && mUser->IsBot();
+	}
+
 	uint64_t Player::GetOnlineId() const {
 		return mPlayerOnlineId;
 	}

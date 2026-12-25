@@ -8,6 +8,7 @@
 #include "blaze/functions.h"
 #include "blaze/onlineclients.h"
 #include "blaze/requestfields.h"
+#include "game/botaccounts.h"
 #include "game/instance.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
@@ -193,11 +194,40 @@ namespace Blaze {
 			parties.SetLeader(user->get_id());
 		}
 		ReplyJoined(request, *party);
+		if (isOfMatch) {
+			BringBotsOf(*game, party->id);
+		}
 		if (isTakingTheLead) {
 			for (const auto& member : party->members) {
 				if (member.userId != user->get_id()) {
 					TellLeader(member.userId, *party);
 				}
+			}
+		}
+	}
+
+	SporeNet::UserPtr PlaygroupsComponent::TakeBot(Game::BotBrain::Skill skill) {
+		return Game::BotAccounts::Instance().Take(skill, [](const SporeNet::User& bot) {
+			return !bot.IsInMatch() && !Parties::Instance().GetOf(bot.get_id());
+		});
+	}
+
+	bool PlaygroupsComponent::BringBot(const SporeNet::User& bot, uint32_t partyId) {
+		auto& parties = Parties::Instance();
+		if (!parties.Bring(partyId, bot.get_id(), Now())) {
+			return false;
+		}
+		TellJoined(bot, *parties.Get(partyId));
+		return true;
+	}
+
+	void PlaygroupsComponent::BringBotsOf(const Game::Instance& game, uint32_t partyId) {
+		for (const auto userId : game.GetRoster().GetUsers()) {
+			const auto own = Parties::Instance().GetOf(userId);
+			const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+			if (user && user->IsBot() && !(own && own->id == partyId)) {
+				Leave(userId, LeaveReason::Left);
+				BringBot(*user, partyId);
 			}
 		}
 	}

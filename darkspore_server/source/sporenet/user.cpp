@@ -223,6 +223,13 @@ namespace SporeNet {
 		// Empty
 	}
 
+	void User::LeaveGame(uint32_t gameId) {
+		const auto lock = Lock();
+		if (mGame && mGame->GetId() == gameId) {
+			mGame = nullptr;
+		}
+	}
+
 	bool User::UpdateState(uint32_t newState) {
 		if (mState != newState) {
 			mState = newState;
@@ -374,6 +381,9 @@ namespace SporeNet {
 	}
 
 	bool User::Save() {
+		if (mIsBot) {
+			return true;
+		}
 		const auto lock = Lock();
 		const std::string folder = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/";
 		const std::string filepath = folder + mUsername + ".xml";
@@ -503,6 +513,20 @@ namespace SporeNet {
 		if (user) {
 			sUsersByEmail.emplace(username, user);
 		}
+		return user;
+	}
+
+	UserPtr UserManager::AddBot(const std::string& name) {
+		const std::scoped_lock lock(mMutex);
+		// No account can have such a name, so nobody signs in with it.
+		const auto username = "?" + name;
+		auto user = std::make_shared<User>(name, username, "");
+		user->mIsBot = true;
+		std::random_device random;
+		do {
+			user->get_account().id = std::uniform_int_distribution<uint32_t>(1, std::numeric_limits<int32_t>::max())(random);
+		} while (GetUserById(user->get_id()));
+		sUsersByEmail.emplace(username, user);
 		return user;
 	}
 

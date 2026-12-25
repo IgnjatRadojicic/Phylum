@@ -6,6 +6,8 @@
 #include "blaze/component.h"
 #include "blaze/parties.h"
 #include "blaze/tdf.h"
+#include "game/botbrain.h"
+#include "predefined.h"
 
 #include <functional>
 
@@ -43,6 +45,11 @@ namespace Blaze {
 			// on the network's thread.
 			static void StayBehind(int64_t userId);
 
+			// A bot that is in no party and no match.
+			static SporeNet::UserPtr TakeBot(Game::BotBrain::Skill skill);
+			// The bot joins without being asked, and the others are told. False when it cannot.
+			static bool BringBot(const SporeNet::User& bot, uint32_t partyId);
+
 		private:
 			static void CreatePlaygroup(Request& request);
 			static void DestroyPlaygroup(Request& request);
@@ -58,6 +65,8 @@ namespace Blaze {
 			static const Party* GetOwnParty(const Request& request);
 			// The answer to a player who is now in it, and what they and the others are told.
 			static void ReplyJoined(Request& request, const Party& party);
+			// The bots of a match move on into its party, as the clients of its players do by themselves.
+			static void BringBotsOf(const Game::Instance& game, uint32_t partyId);
 			static void TellJoined(const SporeNet::User& user, const Party& party);
 			// Tells the others that this player is there now, and all of them who the other is.
 			static void TellOfEachOther(const SporeNet::User& user, const Party& party);

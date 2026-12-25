@@ -98,12 +98,17 @@ namespace SporeNet {
 
 			const Game::InstancePtr& get_game() const { return mGame; }
 			void set_game(const Game::InstancePtr& game) { const auto lock = Lock(); mGame = game; }
+			// Does nothing for one who is in another match by now.
+			void LeaveGame(uint32_t gameId);
 
 			auto get_id() const { return mAccount.id; }
 
 			const auto& get_username() const { return mUsername; }
 			const auto& get_password() const { return mPassword; }
 			const auto& get_name() const { return mName; }
+
+			// Played by the server, for as long as it runs: nothing of it is ever saved.
+			bool IsBot() const { return mIsBot; }
 
 			bool UpdateState(uint32_t newState);
 
@@ -143,6 +148,8 @@ namespace SporeNet {
 			// Held while the account is read or changed: the running game does so on its own thread, the web server on
 			// another. Keep it short, and ask for nothing else that waits meanwhile.
 			[[nodiscard]] std::unique_lock<std::recursive_mutex> Lock() const { return std::unique_lock(mMutex); }
+			// For those who need two accounts at once.
+			std::recursive_mutex& GetMutex() const { return mMutex; }
 
 			// The match that keeps their place after a broken connection, or 0. For any thread.
 			uint32_t GetKeptGame() const { const auto lock = Lock(); return mAccount.currentGameId; }
@@ -186,6 +193,9 @@ namespace SporeNet {
 
 			uint32_t mId = 0;
 			uint32_t mState = 0;
+			bool mIsBot = false;
+
+			friend class UserManager;
 
 			// Blaze server data
 			Blaze::UserSessionExtendedData mExtendedData;
@@ -199,6 +209,9 @@ namespace SporeNet {
 
 			// Signs in without a password, for who has shown a ticket. Null without a save that can be read.
 			UserPtr Open(const std::string& username);
+
+			// An account that is in memory only, for a bot.
+			UserPtr AddBot(const std::string& name);
 
 			void AddTicket(const SignInTicket& ticket);
 			std::optional<std::string> UseTicket(const std::string& username, const std::string& code);

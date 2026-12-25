@@ -84,6 +84,8 @@ namespace Game {
 			Player(Instance& instance, const SporeNet::UserPtr& user, uint8_t playerIndex);
 
 			const SporeNet::UserPtr& GetUser() const;
+			// Played by the server, from the first level on.
+			bool IsBot() const;
 
 			uint64_t GetOnlineId() const;
 			uint8_t GetId() const;

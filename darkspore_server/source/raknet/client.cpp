@@ -116,6 +116,10 @@ namespace RakNet {
 		return mUser;
 	}
 
+	bool Client::IsBot() const {
+		return mUser && mUser->IsBot();
+	}
+
 	void Client::SetUser(const SporeNet::UserPtr& user) {
 		if (!user) {
 			return;

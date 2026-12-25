@@ -55,7 +55,8 @@ namespace Game {
 
 	void RewardDrops::Drop(const Object& source, const Object* finder, uint32_t types) {
 		const auto difficulty = mGame.GetChainData().GetLevelIndex();
-		const auto players = static_cast<uint32_t>(mGame.GetPlayers().size());
+		// Each of them gets a copy of what drops, so a bot in the party must not make it more.
+		const auto players = static_cast<uint32_t>(std::ranges::count_if(mGame.GetPlayers(), [](const auto& entry) { return !entry.second->IsBot(); }));
 		const auto type = DropSource::TypeOf(mGame, source);
 		const auto worth = DropSource::WorthOf(mGame, source) + (source.IsElite() ? DropOdds::eliteBonus : 0);
 		const auto luck = [finder](AttributeType attribute) { return finder ? finder->GetAttributeValue(attribute) : 0.f; };
@@ -218,7 +219,9 @@ namespace Game {
 		mGame.GetLua().Trace(std::format("ITEM taken player={} part={:#010x}", player.GetId(), part.GetRigblockAssetHash()));
 		// One picks it up and each gets their own, like the DNA. Our own rule: nobody has to race a friend for an item.
 		for (const auto& [_, owner] : mGame.GetPlayers()) {
-			GiveItem(*owner, part);
+			if (!owner->IsBot()) {
+				GiveItem(*owner, part);
+			}
 		}
 	}
 

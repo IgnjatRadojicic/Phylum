@@ -414,6 +414,8 @@ namespace Game {
 			float GetRange(int32_t rank) const;
 			// How long the script holds its caster, in ms.
 			uint64_t GetReleaseTime(int32_t rank) const;
+			// The same for the cast that this one has just begun, which may be one strike out of several.
+			uint64_t GetHoldTime(uint32_t casterId, int32_t rank) const;
 
 			bool IsAbleToHit(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const;
 

@@ -352,6 +352,17 @@ namespace {
 			return type(time) == "number" and time or 0
 		end
 
+		-- How long the cast that the object has just begun keeps it busy. An attack of several strikes has a time for each,
+		-- and its timetorelease says nothing about them: 2 s for the lightning rogue's, whose strikes take 0.4 to 0.8.
+		function AbilityApi.HoldTime(ability, rank, objectId)
+			local steps = ability.animationSequence
+			if not steps or #steps == 0 then
+				return AbilityApi.ReleaseTime(ability, rank)
+			end
+			local nextStep = (sequenceSteps[objectId] or {})[ability] or 0
+			return steps[(nextStep - 1) % #steps + 1].release or 0
+		end
+
 		function nAbility.GetAbilityAttributeValue(agentId, abilityId)
 			local agent = agentId and agentId ~= kObjIDNone and nObjectManager.GetObject(agentId) or nil
 			return agent and agent:GetAbilityAttributeValue(abilityId) or 0

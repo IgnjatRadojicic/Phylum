@@ -17,6 +17,7 @@ namespace Blaze {
 		std::map<std::string, std::string> attributes;
 		// On the way back into a level that the others are playing. Until then they and the others do not see each other.
 		bool isArriving = false;
+		bool isBot = false;
 	};
 
 	// Party
@@ -66,7 +67,9 @@ namespace Blaze {
 			JoinResult CanJoin(uint32_t partyId, int64_t userId, uint32_t now) const;
 			// The player must have left their own party.
 			JoinResult Join(uint32_t partyId, int64_t userId, uint32_t now);
-			// The one who has been there longest leads next. An empty party is gone.
+			// A bot comes along without an invite. False when the party is full or gone, or the bot is in one already.
+			bool Bring(uint32_t partyId, int64_t botId, uint32_t now);
+			// The one who has been there longest leads next, but never a bot. A party without people is gone.
 			void Leave(int64_t userId);
 
 			// This member is not told that the other one leaves, as they are about to leave too.

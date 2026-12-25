@@ -6,7 +6,7 @@
 
 // Game
 namespace Game {
-	std::optional<uint8_t> MatchRoster::Join(int64_t userId, const std::string& address) {
+	std::optional<uint8_t> MatchRoster::Join(int64_t userId, const std::string& address, bool isBot) {
 		const std::scoped_lock lock(mMutex);
 		auto place = Find(userId);
 		if (!place) {
@@ -16,7 +16,7 @@ namespace Game {
 			}
 			place = static_cast<uint8_t>(free - mMembers.begin());
 		}
-		mMembers[*place] = Member { userId, address, mMembers[*place] && mMembers[*place]->isAway };
+		mMembers[*place] = Member { userId, address, mMembers[*place] && mMembers[*place]->isAway, isBot };
 		if (!mHost) {
 			mHost = userId;
 		}
@@ -54,6 +54,12 @@ namespace Game {
 		return Find(userId).has_value();
 	}
 
+	bool MatchRoster::IsBot(int64_t userId) const {
+		const std::scoped_lock lock(mMutex);
+		const auto place = Find(userId);
+		return place && mMembers[*place]->isBot;
+	}
+
 	bool MatchRoster::IsHost(int64_t userId) const {
 		const std::scoped_lock lock(mMutex);
 		return mHost == userId;
@@ -66,7 +72,7 @@ namespace Game {
 
 	bool MatchRoster::IsEmpty() const {
 		const std::scoped_lock lock(mMutex);
-		return std::ranges::none_of(mMembers, [](const auto& member) { return member && !member->isAway; });
+		return std::ranges::none_of(mMembers, [](const auto& member) { return member && !member->isAway && !member->isBot; });
 	}
 
 	std::vector<int64_t> MatchRoster::GetUsers() const {

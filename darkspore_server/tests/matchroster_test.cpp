@@ -108,3 +108,16 @@ TEST_CASE("Only the places the players are signed in from are known") {
 	roster.Leave(2);
 	CHECK_FALSE(roster.HasAddress("10.0.0.2"));
 }
+
+TEST_CASE("Only bots left in a match are as good as nobody") {
+	Game::MatchRoster roster;
+	roster.Join(10, "1.2.3.4");
+	const auto place = roster.Join(90, "", true);
+	REQUIRE(place);
+	CHECK(roster.IsBot(90));
+	CHECK_FALSE(roster.IsBot(10));
+	CHECK(roster.GetPlaces() == 3); // The match waits for its steps like for anybody's
+	CHECK_FALSE(roster.IsEmpty());
+	roster.Leave(10);
+	CHECK(roster.IsEmpty());
+}

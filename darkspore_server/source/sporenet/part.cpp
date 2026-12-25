@@ -298,6 +298,7 @@ namespace SporeNet {
 
 	void Parts::AddPart(Part part) {
 		part.mId = ++mLastId;
+		part.mEquippedToCreatureId = 0;
 		mItems.push_back(std::move(part));
 	}
 

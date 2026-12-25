@@ -67,6 +67,8 @@ namespace RakNet {
 
 			SporeNet::UserPtr GetUser() const;
 			void SetUser(const SporeNet::UserPtr& user);
+			// Played by the server: nobody is there to read what is sent.
+			bool IsBot() const;
 			// Of one who comes back to a level they were in.
 			void TakeBack(const Game::PlayerPtr& player);
 

@@ -971,7 +971,7 @@ namespace Blaze {
 		std::erase(others, userId);
 
 		// Their place may be kept for them, unless nobody else is playing.
-		const bool isAnybodyLeft = std::ranges::any_of(others, [&](int64_t other) { return !game->GetRoster().IsAway(other); });
+		const bool isAnybodyLeft = std::ranges::any_of(others, [&](int64_t other) { return !game->GetRoster().IsAway(other) && !game->GetRoster().IsBot(other); });
 		if (isAnybodyLeft) {
 			if (const auto account = SporeNet::Get().GetUserManager().GetUserById(userId)) {
 				account->set_game(nullptr);
@@ -998,6 +998,10 @@ namespace Blaze {
 	void GameManagerComponent::SendHome(int64_t userId, uint32_t gameId) {
 		if (const auto user = SporeNet::Get().GetUserManager().GetUserById(userId); user && user->GetKeptGame() == gameId) {
 			user->SetKeptGame(0);
+		}
+		if (const auto bot = SporeNet::Get().GetUserManager().GetUserById(userId); bot && bot->IsBot()) {
+			bot->LeaveGame(gameId);
+			return;
 		}
 		OnlineClients::Instance().Run(userId, [userId, gameId] {
 			const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
@@ -1515,15 +1519,36 @@ namespace Blaze {
 			const auto user = SporeNet::Get().GetUserManager().GetUserById(member.userId);
 			const auto address = OnlineClients::Instance().GetAddress(member.userId);
 			// Not one who is still in another match.
-			if (member.userId == party.leaderId || !user || !address || user->get_game()) {
+			if (member.userId == party.leaderId || !user || (!address && !user->IsBot()) || user->get_game()) {
 				continue;
 			}
-			if (game->GetRoster().Join(member.userId, *address)) {
+			if (game->GetRoster().Join(member.userId, address.value_or(""), user->IsBot())) {
 				user->set_game(game);
 				companions.push_back(member.userId);
 			}
 		}
 		return companions;
+	}
+
+	void GameManagerComponent::TellBotsConnected(int64_t userId, uint32_t gameId) {
+		const auto game = Game::GameManager::GetGame(gameId);
+		if (!game || !game->GetRoster().Has(userId)) {
+			return;
+		}
+		for (const auto botId : game->GetRoster().GetUsers()) {
+			if (!game->GetRoster().IsBot(botId)) {
+				continue;
+			}
+			NotifyUsers({ userId }, PacketID::NotifyGamePlayerStateChange, [&](TDF::Packet& packet) {
+				packet.put_integer("GID", gameId);
+				packet.put_integer("PID", botId);
+				packet.put_integer("STAT", PlayerState::Connected);
+			});
+			NotifyUsers({ userId }, PacketID::NotifyPlayerJoinCompleted, [&](TDF::Packet& packet) {
+				packet.put_integer("GID", gameId);
+				packet.put_integer("PID", botId);
+			});
+		}
 	}
 
 	void GameManagerComponent::UpdateMeshConnection(Request& request) {
@@ -1556,6 +1581,7 @@ namespace Blaze {
 				if (user) {
 					NotifyGamePlayerStateChange(request, gameId, user->get_id(), PlayerState::Connected);
 					NotifyPlayerJoinCompleted(request, gameId, user->get_id());
+					TellBotsConnected(user->get_id(), gameId);
 				}
 			} else if (type == ClientType::DedicatedServer) {
 				NotifyGamePlayerStateChange(request, gameId, personaId, PlayerState::Connected);

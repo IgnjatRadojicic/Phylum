@@ -976,6 +976,18 @@ namespace Game {
 		return static_cast<uint64_t>(std::max(0.f, result.get<float>(0)) * 1000.f);
 	}
 
+	uint64_t Ability::GetHoldTime(uint32_t casterId, int32_t rank) const {
+		sol::state_view state(mLua.GetState());
+		sol::protected_function read = state["AbilityApi"]["HoldTime"];
+		sol::protected_function_result result = read(mSelf, std::max(1, rank), casterId);
+		if (!result.valid()) {
+			sol::error error = result;
+			mLua.Trace("ERROR hold time ability=" + std::to_string(mId) + " " + error.what());
+			return 0;
+		}
+		return static_cast<uint64_t>(std::max(0.f, result.get<float>(0)) * 1000.f);
+	}
+
 	bool Ability::IsAbleToHit(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const {
 		// An ability may have its own answer, called as the client does (0x9dd800): blinks and cages need no sight.
 		if (sol::protected_function method = mSelf["IsAbleToHit"]; method != sol::nil && object) {

@@ -43,6 +43,8 @@ namespace Game {
 		private:
 			void BeamOut(Player& player);
 			bool IsBack(const Player& player) const;
+			// Nobody waits for a bot. It leaves with the last of the people.
+			bool ArePeopleBack() const;
 			// Ends the level once nobody is left in it.
 			void AwaitTheOthers();
 			// The seconds left, for those who have returned and see nothing happen.

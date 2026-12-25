@@ -50,6 +50,7 @@ namespace Game {
 				std::array<Reserve, 3> squad {};
 				std::vector<Fighter> foes; // Only who can be fought now
 				std::vector<Fighter> friends;
+				std::optional<Fighter> leader; // The person it goes along with. It fights only near them
 				std::vector<Button> buttons;
 			};
 

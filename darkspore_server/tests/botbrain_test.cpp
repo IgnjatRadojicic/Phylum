@@ -120,14 +120,22 @@ TEST_CASE("A good bot with a ranged hero steps back from a foe who is close") {
 	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Press);
 }
 
-TEST_CASE("Without a foe a bot stays near its friend") {
+TEST_CASE("Without a foe a bot stays near its leader") {
 	auto view = Fight(4.f);
 	view.foes.clear();
 	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Nothing);
-	view.friends = { { .id = 2, .position = { 20, 0, 0 }, .radius = 1, .health = 1 } };
+	view.leader = { .id = 2, .position = { 20, 0, 0 }, .radius = 1, .health = 1 };
 	const auto order = BotBrain(BotBrain::Skill::Normal).Decide(view);
 	CHECK(order.kind == Kind::Walk);
 	CHECK(order.place.x > 10.f);
-	view.friends[0].position.x = 7.f;
+	view.leader->position.x = 7.f;
 	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Nothing);
+}
+
+TEST_CASE("A foe far from its leader is left alone") {
+	auto view = Fight(10.f);
+	view.leader = { .id = 2, .position = { -20, 0, 0 }, .radius = 1, .health = 1 };
+	const auto order = BotBrain(BotBrain::Skill::Hard).Decide(view);
+	CHECK(order.kind == Kind::Walk);
+	CHECK(order.place.x < 0); // After the leader instead
 }

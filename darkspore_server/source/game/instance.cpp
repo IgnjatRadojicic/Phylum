@@ -671,7 +671,7 @@ namespace Game {
 	}
 
 	bool Instance::IsAnyHeroAlive() const {
-		return std::ranges::any_of(mPlayers, [](const auto& entry) { return entry.second->HasLivingHero(); });
+		return std::ranges::any_of(mPlayers, [](const auto& entry) { return !entry.second->IsBot() && entry.second->HasLivingHero(); });
 	}
 
 	// The client shows its game over screen, whose button goes back to the ship.

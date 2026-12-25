@@ -216,6 +216,13 @@ namespace RakNet {
 			// A player is ready to go on. The match does once everybody is (PartySteps).
 			void ReachStep(const ClientPtr& client, Game::PartySteps::Step step);
 			void TakeSteps();
+			// The places of those who play themselves, one bit each.
+			uint8_t GetPeople() const;
+			// Bots have no connection that would bring them in.
+			void SeatBots();
+			// They do each step once one of the people has: so nobody has less time for it because of them, and they decide
+			// nothing, as whether the party flies on.
+			void LetBotsFollow();
 			void MergeParty();
 			// How long a silent connection is waited for: with others in the match, not for ever.
 			void SetPatience();

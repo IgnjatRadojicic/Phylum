@@ -267,6 +267,7 @@ namespace Game {
 			// Its death animation, by the hit that killed it.
 			void ShowDeath(const ObjectPtr& object);
 			void ShowHitReaction(const DamageReport& hit);
+			// Of the people: a bot goes on for nobody.
 			bool IsAnyHeroAlive() const;
 			void FailMission();
 

@@ -39,13 +39,12 @@ namespace Game {
 		BeamOut(*player);
 		mCountdown.Start(mGame.GetTime());
 
-		const auto isBack = [this](const auto& entry) { return IsBack(*entry.second); };
-		if (std::ranges::all_of(mGame.GetPlayers(), isBack)) {
+		if (ArePeopleBack()) {
 			return;
 		}
 		mGame.Say(player->GetUser()->get_id(), "Waiting for the others to return to the ship.");
 		for (const auto& [_, other] : mGame.GetPlayers()) {
-			if (!IsBack(*other)) {
+			if (!IsBack(*other) && !other->IsBot()) {
 				mGame.Say(other->GetUser()->get_id(), player->GetUser()->get_name() + " has returned to the ship.");
 			}
 		}
@@ -65,16 +64,21 @@ namespace Game {
 		return mReturned.contains(player.GetId()) || !player.HasLivingHero();
 	}
 
+	bool MissionEnd::ArePeopleBack() const {
+		return std::ranges::all_of(mGame.GetPlayers(), [this](const auto& entry) { return entry.second->IsBot() || IsBack(*entry.second); });
+	}
+
 	void MissionEnd::AwaitTheOthers() {
 		const auto now = mGame.GetTime();
 		const auto warning = mCountdown.TakeWarning(now);
 		const bool isTimeUp = mCountdown.IsOver(now);
+		const bool arePeopleBack = ArePeopleBack();
 		bool isEverybodyBack = true;
 		for (const auto& [_, player] : mGame.GetPlayers()) {
 			if (IsBack(*player)) {
 				continue;
 			}
-			if (isTimeUp) {
+			if (isTimeUp || (arePeopleBack && player->IsBot())) {
 				mGame.GetLua().Trace(std::format("MISSION fetch player={}", player->GetId()));
 				BeamOut(*player);
 				continue;

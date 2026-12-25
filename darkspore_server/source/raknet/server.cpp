@@ -15,6 +15,7 @@
 #include "game/config.h"
 #include "game/instance.h"
 #include "game/missionend.h"
+#include "game/botaccounts.h"
 #include "game/actionevents.h"
 #include "game/objectmanager.h"
 #include "game/serverevent.h"
@@ -212,6 +213,8 @@ namespace RakNet {
 					run_one();
 				}
 				DismissStrangers();
+				SeatBots();
+				LetBotsFollow();
 				LeaveLateBehind();
 				TakeSteps(); // Somebody may have left whom the others waited for
 				UpdatePendingCasts();
@@ -526,7 +529,7 @@ namespace RakNet {
 			mReturning.erase(packet->systemAddress);
 
 			// The others play on without them. Alone, the level stands still until its player is back or leaves.
-			if (wasPlaying && client->GetPlayer() && !mClients.empty()) {
+			if (wasPlaying && client->GetPlayer() && GetPeople() != 0) {
 				mGame.OnConnectionLost(client->GetUser()->get_id());
 			}
 		}
@@ -585,6 +588,9 @@ namespace RakNet {
 	constexpr PacketReliability delivery = RELIABLE_ORDERED;
 
 	void Server::Send(BitStream& stream, const ClientPtr& client) {
+		if (client->IsBot()) {
+			return;
+		}
 		if (mPacketObserver) {
 			stream.ResetReadPointer();
 
@@ -674,7 +680,7 @@ namespace RakNet {
 		}
 
 		// While others play, a second connection of the same player is one who comes back: the first counts as lost.
-		const bool isWithOthers = std::ranges::any_of(std::views::values(mClients), [&](const auto& other) { return other->GetUser() != user; });
+		const bool isWithOthers = std::ranges::any_of(std::views::values(mClients), [&](const auto& other) { return !other->IsBot() && other->GetUser() != user; });
 		if (isWithOthers && mPartySteps.HasBegun()) {
 			if (mGame.GetPlayer(user->get_id())) {
 				mGame.OnConnectionLost(user->get_id());
@@ -1522,6 +1528,64 @@ namespace RakNet {
 		}
 	}
 
+	uint8_t Server::GetPeople() const {
+		uint8_t places = 0;
+		for (const auto& [_, client] : mClients) {
+			if (!client->IsBot()) {
+				places |= 1 << client->GetId();
+			}
+		}
+		return places;
+	}
+
+	void Server::SeatBots() {
+		const auto& roster = mGame.GetRoster();
+		if (mPartySteps.HasBegun()) {
+			return;
+		}
+		for (const auto userId : roster.GetUsers()) {
+			const auto place = roster.GetPlace(userId);
+			const auto skill = Game::BotAccounts::Instance().GetSkill(userId);
+			if (!place || !skill || mGame.GetPlayer(userId)) {
+				continue;
+			}
+			// No connection has such an address, and it comes after those of the people.
+			SystemAddress address;
+			address.binaryAddress = 0xFFFFFFFF;
+			address.port = *place;
+			const auto client = std::make_shared<Client>(*this, address);
+			client->mId = *place;
+			client->SetUser(SporeNet::Get().GetUserManager().GetUserById(userId));
+			client->GetGameStateData().state = static_cast<uint32_t>(GameState::Spaceship);
+			client->GetGameStateData().type = mGame.GetGameType();
+			mGame.SetBot(client->GetPlayer(), *skill);
+			for (const auto& [_, other] : mClients) {
+				SendPlayerJoined(other, client->mId);
+			}
+			mClients.insert_or_assign(address, client);
+		}
+	}
+
+	void Server::LetBotsFollow() {
+		using Step = Game::PartySteps::Step;
+		const auto people = GetPeople();
+		for (const auto step : { Step::Connected, Step::SquadChosen, Step::LevelLoaded, Step::InLevel }) {
+			if (!mPartySteps.HasAnyReached(step, people)) {
+				continue;
+			}
+			for (const auto& client : std::views::values(std::map(mClients))) {
+				if (!client->IsBot() || mPartySteps.HasAnyReached(step, 1 << client->GetId())) {
+					continue;
+				}
+				if (step == Step::SquadChosen) {
+					ChooseSquad(client, mGame.GetArena() ? SporeNet::Squad::pvpId : 1);
+				} else {
+					ReachStep(client, step);
+				}
+			}
+		}
+	}
+
 	void Server::TakeSteps() {
 		using Step = Game::PartySteps::Step;
 		const auto now = utils::get_milliseconds();
@@ -1606,7 +1670,7 @@ namespace RakNet {
 	}
 
 	void Server::SetPatience() {
-		const auto patience = mClients.size() > 1 ? waitInParty : waitForEver;
+		const auto patience = std::popcount(GetPeople()) > 1 ? waitInParty : waitForEver;
 		for (const auto& [address, _] : mClients) {
 			mSelf->SetTimeoutTime(patience, address);
 		}
@@ -1621,7 +1685,10 @@ namespace RakNet {
 			const auto lock = user->Lock();
 			client->GetGameStateData().state = static_cast<uint32_t>(GameState::PreDungeon);
 			client->GetPlayer()->SetSquad(user->GetSquadById(client->mSquadId));
-			client->GetPlayer()->SetStatus(0, 0); // Of the level before
+			// A new level, so what they said of the one before is gone. The clients wait until all have loaded, and a bot has
+			// nothing to load.
+			constexpr uint32_t loading = 0x02, loaded = 0x04, ready = 0x08;
+			client->GetPlayer()->SetStatus(client->IsBot() ? loading | loaded | ready : 0, client->IsBot() ? 1.f : 0.f);
 		}
 		for (const auto& [_, client] : mClients) {
 			SendGamePrepareForStart(client);
@@ -2921,7 +2988,7 @@ namespace RakNet {
 
 	void Server::AskForReaders() {
 		for (const auto& [_, client] : mClients) {
-			if (client->GetGameState() == GameState::Dungeon) {
+			if (client->GetGameState() == GameState::Dungeon && !client->IsBot()) {
 				client->GetPings().Ask(PingQueue::Question::CreaturesRead);
 				SendDebugPing(client);
 			}

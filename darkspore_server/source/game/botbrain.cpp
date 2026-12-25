@@ -28,7 +28,8 @@ namespace Game {
 		constexpr float meleeRange = 5.f;    // Heroes who reach further keep away from their foe
 		constexpr float comfortable = 0.7f;  // Of the range
 		constexpr float tooClose = 0.4f;
-		constexpr float friendWithin = 6.f;
+		constexpr float leaderWithin = 6.f;
+		constexpr float leash = 20.f;        // From the leader: foes further off are left alone
 
 		using Fighter = BotBrain::Fighter;
 		using Order = BotBrain::Order;
@@ -144,13 +145,16 @@ namespace Game {
 	}
 
 	const BotBrain::Fighter* BotBrain::ChooseFoe(const View& view) const {
-		const auto* nearest = Nearest(view.self, view.foes);
-		if (!nearest || !mHabits.finishesWeak) {
-			return nearest;
-		}
+		const Fighter* nearest = nullptr;
 		const Fighter* weakest = nullptr;
 		for (const auto& foe : view.foes) {
-			if (foe.health < nearlyDown && Gap(view.self, foe) <= finishWithin && (!weakest || foe.health < weakest->health)) {
+			if (view.leader && Gap(*view.leader, foe) > leash) {
+				continue;
+			}
+			if (!nearest || Gap(view.self, foe) < Gap(view.self, *nearest)) {
+				nearest = &foe;
+			}
+			if (mHabits.finishesWeak && foe.health < nearlyDown && Gap(view.self, foe) <= finishWithin && (!weakest || foe.health < weakest->health)) {
 				weakest = &foe;
 			}
 		}
@@ -199,10 +203,10 @@ namespace Game {
 	}
 
 	std::optional<BotBrain::Order> BotBrain::Follow(const View& view) const {
-		const auto* leader = Nearest(view.self, view.friends);
-		if (!leader || Gap(view.self, *leader) <= friendWithin) {
+		const auto& leader = view.leader;
+		if (!leader || Gap(view.self, *leader) <= leaderWithin) {
 			return std::nullopt;
 		}
-		return Walk(leader->position + Away(view.self, *leader) * (friendWithin / 2 + view.self.radius + leader->radius));
+		return Walk(leader->position + Away(view.self, *leader) * (leaderWithin / 2 + view.self.radius + leader->radius));
 	}
 }

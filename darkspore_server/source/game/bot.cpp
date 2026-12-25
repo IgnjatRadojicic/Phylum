@@ -4,11 +4,14 @@
 #include "actionevents.h"
 #include "instance.h"
 #include "modifiersystem.h"
+#include "navigation.h"
 #include "objectmanager.h"
+#include "player.h"
 
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <format>
 
 // Game
 namespace Game {
@@ -19,6 +22,9 @@ namespace Game {
 		constexpr std::array<uint8_t, 6> places { 0, 2, 3, 6, 7, 8 };
 		// A goal this near to the last one is the same walk.
 		constexpr float sameGoal = 1.f;
+		// Further away than this, or on ground it cannot walk to, its leader is lost to it.
+		constexpr float lostBeyond = 60.f;
+		constexpr uint64_t catchUpAfter = 3000; // ms
 
 		BotBrain::Fighter Describe(const Object& object) {
 			const float most = object.GetMaxHealth();
@@ -47,6 +53,9 @@ namespace Game {
 		if (!hero || (arena && !arena->IsFighting())) {
 			return;
 		}
+		if (CatchUp(hero, now)) {
+			return;
+		}
 		const auto order = mBrain.Decide(Look(hero, now));
 		switch (order.kind) {
 			case BotBrain::Order::Kind::Nothing: break;
@@ -54,6 +63,44 @@ namespace Game {
 			case BotBrain::Order::Kind::Press: Press(hero, order.index, order.target, now); break;
 			case BotBrain::Order::Kind::Swap: Swap(order.index, now); break;
 		}
+	}
+
+	ObjectPtr Bot::FindLeader(const ObjectPtr& hero) const {
+		ObjectPtr nearest;
+		if (mGame.GetArena()) {
+			return nearest;
+		}
+		const auto distance = [&](const Object& object) { return glm::distance(object.GetPosition(), hero->GetPosition()); };
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			const auto other = player->IsBot() ? nullptr : player->GetDeployedCharacterObject();
+			if (other && other != hero && !other->IsDead() && (!nearest || distance(*other) < distance(*nearest))) {
+				nearest = other;
+			}
+		}
+		return nearest;
+	}
+
+	bool Bot::CatchUp(const ObjectPtr& hero, uint64_t now) {
+		const auto leader = hero->IsDead() ? nullptr : FindLeader(hero);
+		if (!leader) {
+			mLostSince.reset();
+			return false;
+		}
+		const auto& place = leader->GetPosition();
+		const auto& navigation = mGame.GetNavigation();
+		if (glm::distance(place, hero->GetPosition()) <= lostBeyond && navigation.IsReachable({ hero->GetPosition(), hero->GetFootprintRadius() }, place)) {
+			mLostSince.reset();
+			return false;
+		}
+		if (now < mLostSince.value_or(now) + catchUpAfter) {
+			mLostSince = mLostSince.value_or(now);
+			return false;
+		}
+		mLostSince.reset();
+		mGoal.reset();
+		mGame.TeleportObject(hero, navigation.Closest(place + glm::vec3(hero->GetFootprintRadius() + leader->GetFootprintRadius(), 0, 0)));
+		mGame.GetLua().Trace(std::format("BOT catches up object={} with={}", hero->GetId(), leader->GetId()));
+		return true;
 	}
 
 	BotBrain::View Bot::Look(const ObjectPtr& hero, uint64_t now) const {
@@ -82,6 +129,9 @@ namespace Game {
 			if (isKnown && object->IsTargetable() && object->GetAttributeValue(AttributeType::Intangible) <= 0) {
 				view.foes.push_back(Describe(*object));
 			}
+		}
+		if (const auto leader = FindLeader(hero)) {
+			view.leader = Describe(*leader);
 		}
 		view.buttons = GetButtons(hero);
 		return view;
@@ -142,10 +192,10 @@ namespace Game {
 			return;
 		}
 		Stand(hero);
-		if (const auto ability = mGame.GetLua().GetAbility(cast.abilityId)) {
-			mFreeAt = now + ability->GetReleaseTime(cast.abilityRank);
-		}
 		mGame.UseAbility(hero, cast);
+		if (const auto ability = mGame.GetLua().GetAbility(cast.abilityId)) {
+			mFreeAt = now + ability->GetHoldTime(hero->GetId(), cast.abilityRank);
+		}
 	}
 
 	void Bot::Swap(uint32_t index, uint64_t now) {

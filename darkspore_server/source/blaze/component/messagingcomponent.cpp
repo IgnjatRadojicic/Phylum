@@ -8,6 +8,7 @@
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 
+#include "game/botaccounts.h"
 #include "game/devcommands.h"
 #include "game/gamemanager.h"
 #include "game/lua.h"
@@ -191,6 +192,9 @@ namespace Blaze {
 	ErrorCode MessagingComponent::SendToPlayer(Request& request, const ClientMessage& message) {
 		const auto& user = request.get_user();
 		const auto targetId = static_cast<int64_t>(std::get<2>(message.target));
+		if (const auto bot = SporeNet::Get().GetUserManager().GetUserById(targetId); bot && bot->IsBot()) {
+			return message.type == partyInvite ? InviteBot(*user, *bot, message) : ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
 		if (targetId == user->get_id() || !OnlineClients::Instance().IsOnline(targetId)) {
 			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
 		}
@@ -201,6 +205,35 @@ namespace Blaze {
 		if (message.type == chat) {
 			Deliver(user->get_id(), *user, message); // The client shows its own whispers only when it gets them back
 		}
+		return ErrorCode::NONE;
+	}
+
+	ErrorCode MessagingComponent::InviteBot(const SporeNet::User& sender, const SporeNet::User& asked, const ClientMessage& message) {
+		const auto senderId = sender.get_id();
+		const auto skill = Game::BotAccounts::Instance().GetSkill(asked.get_id());
+		// The game remembers who has a name, so it asks for the same bot again when the player wants a second one.
+		const auto bot = skill ? PlaygroupsComponent::TakeBot(*skill) : nullptr;
+		if (!bot || !HandleInvite(senderId, bot->get_id(), message)) {
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
+		auto& parties = Parties::Instance();
+		parties.EndInvite(senderId, bot->get_id()); // Said yes
+		Game::BotAccounts::Dress(*bot, sender);
+		auto& presence = bot->get_extended_data().presence;
+		presence = sender.get_extended_data().presence;
+		presence.state = PresenceState::Online_Navigation; // Always ready: the leader's client waits for all to be there
+
+		// After the answer to the invite.
+		OnlineClients::Instance().Run(senderId, [senderId, bot, partyId = parties.GetOf(senderId)->id] {
+			if (!PlaygroupsComponent::BringBot(*bot, partyId)) {
+				return;
+			}
+			ClientMessage joined;
+			joined.attributes[textAttribute] = "3";
+			joined.target = { static_cast<uint16_t>(UserSessionComponent::Id), 1, static_cast<uint64_t>(senderId) };
+			joined.type = inviteStatus;
+			Deliver(senderId, *bot, joined);
+		});
 		return ErrorCode::NONE;
 	}
 

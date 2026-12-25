@@ -2,11 +2,13 @@
 // Include
 #include "usersessioncomponent.h"
 #include "gamemanagercomponent.h"
+#include "playgroupscomponent.h"
 
 #include "blaze/client.h"
 #include "blaze/onlineclients.h"
 #include "blaze/parties.h"
 #include "blaze/requestfields.h"
+#include "game/botaccounts.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 #include "utils/functions.h"
@@ -207,7 +209,10 @@ namespace Blaze {
 		const auto name = RequestFields::Text(request.get_request(), "NAME");
 		const auto id = static_cast<int64_t>(RequestFields::Integer(request.get_request(), "ID"));
 		const auto& users = SporeNet::Get().GetUserManager();
-		const auto found = name.empty() ? users.GetUserById(id) : users.GetUserByName(name);
+		auto found = name.empty() ? users.GetUserById(id) : users.GetUserByName(name);
+		if (const auto skill = Game::BotAccounts::ReadName(name); skill && (!found || found->IsBot())) {
+			found = PlaygroupsComponent::TakeBot(*skill);
+		}
 		if (!found) {
 			request.reply(ErrorCode::USER_ERR_USER_NOT_FOUND);
 			return;
@@ -220,7 +225,7 @@ namespace Blaze {
 		userData.user.name = found->get_name();
 		userData.extendedData = found->get_extended_data();
 		userData.extendedData.ip = {};
-		userData.statusFlags = OnlineClients::Instance().IsOnline(found->get_id()) ? known | online : known;
+		userData.statusFlags = found->IsBot() || OnlineClients::Instance().IsOnline(found->get_id()) ? known | online : known;
 
 		TDF::Packet packet;
 		userData.Write(packet);

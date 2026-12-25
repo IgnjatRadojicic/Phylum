@@ -91,6 +91,8 @@ namespace Blaze {
 			static void FinalizeGameCreation(Request& request);
 			static void ResetDedicatedServer(Request& request);
 			static void UpdateMeshConnection(Request& request);
+			// No client of theirs says so.
+			static void TellBotsConnected(int64_t userId, uint32_t gameId);
 	};
 }
 

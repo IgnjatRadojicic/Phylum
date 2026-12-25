@@ -31,6 +31,9 @@ namespace Game {
 		bool Improves(const ItemPiece& part) const;
 	};
 
+	// Where on a hero a part is worn.
+	ItemSlot GetItemSlot(const ItemPiece& part);
+
 	struct ItemTables {
 		std::vector<ItemPiece> parts;
 		std::vector<ItemPiece> prefixes;

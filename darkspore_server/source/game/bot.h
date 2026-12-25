@@ -20,6 +20,11 @@ namespace Game {
 			void Update(uint64_t now);
 
 		private:
+			// The nearest person with a living hero, in the campaign. In a match on an arena everybody fights for themselves.
+			ObjectPtr FindLeader(const ObjectPtr& hero) const;
+			// Teleporters take only the one who uses them, so a bot that cannot walk to its leader is brought there.
+			bool CatchUp(const ObjectPtr& hero, uint64_t now);
+
 			BotBrain::View Look(const ObjectPtr& hero, uint64_t now) const;
 			std::vector<BotBrain::Button> GetButtons(const ObjectPtr& hero) const;
 
@@ -35,6 +40,7 @@ namespace Game {
 			BotBrain mBrain;
 			uint64_t mFreeAt = 0; // When the script of its last cast lets go of the hero
 			std::optional<glm::vec3> mGoal;
+			std::optional<uint64_t> mLostSince; // Its leader is out of reach
 	};
 }
 

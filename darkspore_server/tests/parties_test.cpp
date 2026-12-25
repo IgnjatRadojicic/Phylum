@@ -145,3 +145,19 @@ TEST_CASE("Who came back has not left") {
 	parties.Join(id, 20, 0);
 	CHECK(parties.TakeUntold(10).empty());
 }
+
+TEST_CASE("A bot comes along without an invite, and never leads") {
+	Parties parties;
+	const auto id = parties.Create(10, 0, "party", 100)->id;
+	REQUIRE(parties.Bring(id, 90, 100));
+	CHECK_FALSE(parties.Bring(id, 90, 100)); // It is there already
+	REQUIRE(parties.Invite(10, 20, 100));
+	REQUIRE(parties.Join(id, 20, 100) == JoinResult::Joined);
+
+	parties.Leave(10);
+	CHECK(parties.Get(id)->leaderId == 20);
+
+	parties.Leave(20);
+	CHECK(parties.Get(id) == nullptr);
+	CHECK(parties.GetOf(90) == nullptr); // Free for the next one who asks
+}

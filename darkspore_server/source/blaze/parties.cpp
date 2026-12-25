@@ -118,6 +118,15 @@ namespace Blaze {
 		return result;
 	}
 
+	bool Parties::Bring(uint32_t partyId, int64_t botId, uint32_t now) {
+		const auto party = mParties.find(partyId);
+		if (party == mParties.end() || GetOf(botId) || !Add(party->second, botId, now)) {
+			return false;
+		}
+		party->second.members.back().isBot = true;
+		return true;
+	}
+
 	bool Parties::Add(Party& party, int64_t userId, uint32_t now) {
 		for (uint8_t place = 0; place < mostMembers; ++place) {
 			if (!std::ranges::contains(party.members, place, &PartyMember::place)) {
@@ -140,10 +149,11 @@ namespace Blaze {
 		std::erase_if(mInvitations, [&](const Invitation& invitation) { return invitation.inviterId == userId; });
 		std::erase_if(party->members, [&](const PartyMember& member) { return member.userId == userId; });
 		party->untold.erase(userId);
-		if (party->members.empty()) {
+		const auto next = std::ranges::find(party->members, false, &PartyMember::isBot);
+		if (next == party->members.end()) {
 			mParties.erase(party->id);
 		} else if (party->leaderId == userId) {
-			party->leaderId = party->members.front().userId;
+			party->leaderId = next->userId;
 		}
 	}
 
