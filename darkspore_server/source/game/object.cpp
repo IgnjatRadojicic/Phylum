@@ -1356,6 +1356,11 @@ namespace Game {
 		mDataBits.set(ObjectDataBits::LinearVelocity);
 	}
 
+	glm::vec3 Object::GetVelocity() const {
+		const auto walk = mLocomotionData ? mLocomotionData->GetWalkVelocity() : glm::vec3(0);
+		return walk == glm::vec3(0) ? mLinearVelocity : walk;
+	}
+
 	const glm::vec3& Object::GetAngularVelocity() const {
 		return mAngularVelocity;
 	}

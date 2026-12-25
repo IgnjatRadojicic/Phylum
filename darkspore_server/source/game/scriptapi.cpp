@@ -1042,7 +1042,12 @@ namespace {
 			return object and object:GetHealth() or 0
 		end
 
-		function nGameObject.GetLinearVelocity()
+		-- Shots that aim ahead ask how their target moves (InterceptPoint of TargetUtils.lua).
+		function nGameObject.GetLinearVelocity(id)
+			local object = get(id)
+			if object then
+				return unpackVector(object:GetVelocity())
+			end
 			return 0, 0, 0
 		end
 

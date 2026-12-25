@@ -485,6 +485,8 @@ namespace Game {
 
 			const glm::vec3& GetLinearVelocity() const;
 			void SetLinearVelocity(const glm::vec3& velocity);
+			// How it moves now, a walk included. The client's physics keeps both in one (+0x34).
+			glm::vec3 GetVelocity() const;
 
 			const glm::vec3& GetAngularVelocity() const;
 			void SetAngularVelocity(const glm::vec3& velocity);

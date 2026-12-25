@@ -2683,6 +2683,7 @@ namespace Game {
 		object["GetTeam"] = &Object::GetTeam;
 		object["SetTeam"] = &Object::SetTeam;
 		object["SetLinearVelocity"] = &Object::SetLinearVelocity;
+		object["GetVelocity"] = &Object::GetVelocity;
 
 		object["IsPlayerControlled"] = &Object::IsPlayerControlled;
 		object["GetPlayerIndex"] = &Object::GetPlayerIndex;

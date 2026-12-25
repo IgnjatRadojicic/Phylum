@@ -121,6 +121,8 @@ TEST_CASE("A walk knows which way it goes") {
 	CHECK(walk.GetDirection() == glm::vec3(1, 0, 0));
 	walk.Advance(3);
 	CHECK(walk.GetDirection() == glm::vec3(0, 1, 0));
+	CHECK(walk.GetVelocity() == glm::vec3(0, 5, 0));
 	walk.Advance(3);
 	CHECK(walk.GetDirection() == glm::vec3(0));
+	CHECK(walk.GetVelocity() == glm::vec3(0));
 }
