@@ -9,5 +9,7 @@ internal interface IFilePicker
 
     Task<Stream?> SaveLogsAsync();
 
+    Task<Stream?> OpenPictureAsync();
+
     Task<string?> ChooseGameFolderAsync();
 }

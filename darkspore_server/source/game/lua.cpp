@@ -116,11 +116,15 @@ namespace Game {
 		if (mResumeCondition && !mResumeCondition(lua_state(), results)) {
 			return false;
 		}
+		if (mWakeGuard && !mWakeGuard()) {
+			return false;
+		}
 
 		mResumeCondition = nullptr;
 		const auto onFailure = std::move(mOnNextResumeFailure);
 		mOnNextResumeFailure = nullptr;
 
+		limit_step();
 		sol::protected_function_result result = mCoroutine(sol::as_args(results));
 		const bool failed = !result.valid();
 		if (failed) {
@@ -165,6 +169,15 @@ namespace Game {
 		mOnNextResumeFailure = nullptr;
 		mHasEnvironment = false;
 		mThread = sol::thread::create(mLua.GetState());
+	}
+
+	void LuaThread::limit_step() {
+		// About a tenth of a second of work. None of the game's scripts reaches it in the checks.
+		constexpr int mostInstructions = 2'000'000;
+		lua_sethook(lua_state(), [](lua_State* L, lua_Debug* at) {
+			lua_getinfo(L, "S", at);
+			luaL_error(L, "a script never waits, in %s:%d-%d", at->short_src, at->linedefined, at->lastlinedefined);
+		}, LUA_MASKCOUNT, mostInstructions);
 	}
 
 	// A script's own coroutine.yield means "go on at the next simulation step" (see simstep.h). The
@@ -798,6 +811,7 @@ namespace Game {
 		thread->mCastContext = sol::main_table();
 		thread->mEndRequested = false;
 		thread->mHasReleasedAgent = false;
+		thread->mWakeGuard = nullptr;
 
 		// Before its Deactivate runs, so what that step raises does not reach the cast that is ending.
 		mRunningCasts.Remove(thread);

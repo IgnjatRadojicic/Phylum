@@ -541,6 +541,7 @@ namespace {
 				CheckFailedStartEndsIt();
 				CheckReusedThreadForgetsItsCast();
 				CheckBehaviorStepsShareTheirData();
+				CheckEndlessScriptIsEnded();
 				CheckReusedThreadHasPlainGlobals();
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
@@ -864,6 +865,28 @@ namespace {
 
 				Report("behavior-steps-share-their-data", ticked == 42 && left == 42,
 					"ticked=" + std::to_string(ticked) + " left=" + std::to_string(left));
+			}
+
+			// One script that never waits must not hold up the server, neither at its start nor after a wait.
+			void CheckEndlessScriptIsEnded() {
+				auto& lua = mGame.GetLua();
+				const auto run = [&](const char* code) {
+					const sol::function script = sol::state_view(mState).load(code).get<sol::function>();
+					auto* thread = lua.SpawnThread();
+					const auto ticket = lua.TrackThread(thread);
+					const bool ran = thread->call<void>(script);
+					return std::pair(ran, ticket);
+				};
+				std::ostringstream output;
+				auto* console = std::cout.rdbuf(output.rdbuf());
+				const bool atItsStart = run("while true do end").first;
+				const auto [waited, ticket] = run("nThread.WaitForXSeconds(0.01) while true do end");
+				Wait(100);
+				const bool isRunning = lua.IsThreadRunning(ticket);
+				const bool othersRun = run("return 1").first;
+				std::cout.rdbuf(console);
+				Report("endless-script-is-ended", !atItsStart && waited && !isRunning && othersRun,
+					"at_start=" + std::to_string(atItsStart) + " waited=" + std::to_string(waited) + " running=" + std::to_string(isRunning) + " others_run=" + std::to_string(othersRun));
 			}
 
 			// A cast gives its thread the ability's environment. The thread is renewed when it is

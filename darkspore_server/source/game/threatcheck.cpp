@@ -1,5 +1,6 @@
 // Include
 #include "threatcheck.h"
+#include "behaviorrunner.h"
 
 #include "damageevents.h"
 #include "enemydrops.h"
@@ -103,6 +104,7 @@ namespace {
 				CheckRunsInAFight(13000);
 				CheckSummonsDrop(14000);
 				CheckBossDevours(15000);
+				CheckFleesFromNobody(16000);
 				CheckTutorialIsFound();
 			}
 
@@ -322,6 +324,26 @@ namespace {
 				mReport << "THREAT runs-in-a-fight" << (wasCalm && fights && !mob->IsInCombat() ? " good" : " wrong") << " calm=" << wasCalm
 					<< " fights=" << fights << " calm_again=" << !mob->IsInCombat() << " speed=" << mob->GetAttributeValue(Game::AttributeType::NonCombatSpeed)
 					<< "/" << mob->GetAttributeValue(Game::AttributeType::CombatSpeed) << std::endl;
+			}
+
+			// Its behavior asks for the best target until it gets one, without a wait: woken right after the last hero
+			// fell, before the AI's next thought, it held up the server for good.
+			void CheckFleesFromNobody(float x) {
+				const auto mob = Spawn(mobTeam, x);
+				const auto hero = Spawn(heroTeam, x + 60); // Far enough for the behavior to wait half a second
+				Hit(mob, hero, 10);
+				Wait(oneThought);
+				Game::BehaviorRunner behavior(*mob);
+				behavior.Run("nBehavior_FleeFacing");
+				const bool isFleeing = mob->IsInCombat() && mob->GetAI()->GetBestTarget() == hero;
+
+				std::this_thread::sleep_for(std::chrono::milliseconds(700));
+				hero->SetHealth(0);
+				const auto start = std::chrono::steady_clock::now();
+				mGame.GetLua().Update();
+				const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+				behavior.Exit();
+				mReport << "THREAT flees-from-nobody" << (isFleeing && took < 20 ? " good" : " wrong") << " fleeing=" << isFleeing << " ms=" << took << std::endl;
 			}
 
 			// An enemy's summons leave orbs, as their data says, and a hero's own leave nothing.

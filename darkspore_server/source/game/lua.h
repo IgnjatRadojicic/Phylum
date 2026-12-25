@@ -40,6 +40,7 @@ namespace Game {
 	class LuaThread {
 		public:
 			using ResumeCondition = std::function<bool(lua_State*, sol::variadic_results&)>;
+			using WakeGuard = std::function<bool()>;
 
 		public:
 			LuaThread(Lua& lua);
@@ -63,6 +64,9 @@ namespace Game {
 			void set_resume_condition(const ResumeCondition& condition);
 			void set_resume_condition(ResumeCondition&& condition);
 
+			// Asked before every resume, on top of what the script waits for: while it says no, the script sleeps on.
+			void set_wake_guard(WakeGuard guard) { mWakeGuard = std::move(guard); }
+
 			// The script needs its agent no longer (nAbility.ReleaseAgent): the agent's next order leaves it running.
 			void release_agent() { mHasReleasedAgent = true; }
 			bool has_released_agent() const { return mHasReleasedAgent; }
@@ -76,6 +80,7 @@ namespace Game {
 			template<typename Result, typename... Args>
 			decltype(auto) call(const sol::function& func, Args&&... args) {
 				create(func);
+				limit_step();
 
 				sol::protected_function_result result = mCoroutine(std::forward<Args>(args)...);
 				const bool succeeded = result.valid();
@@ -107,6 +112,8 @@ namespace Game {
 			void renew();
 			void post_call();
 			void wait_for_next_step();
+			// Fails the script when it goes on and on without a wait, which would hold up the whole server.
+			void limit_step();
 			void report(const char* where, const std::string& error);
 		
 		private:
@@ -129,6 +136,7 @@ namespace Game {
 			bool mHasReleasedAgent = false;
 
 			ResumeCondition mResumeCondition;
+			WakeGuard mWakeGuard;
 			uint64_t mStartMs = 0;
 			std::function<void()> mOnNextResumeFailure;
 
