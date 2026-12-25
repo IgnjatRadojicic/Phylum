@@ -35,6 +35,8 @@ namespace Game {
 
 			// Does nothing once the match is won.
 			void EndRound(Team winner);
+			// All of it have left: the match goes to the other team.
+			void GiveUp(Team team);
 
 			uint32_t GetWins(Team team) const;
 			// Counted from 0.

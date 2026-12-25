@@ -155,6 +155,8 @@ namespace Game {
 			RakNet::ArenaResults DescribeArena() const;
 			void UpdateArena();
 			void KeepArenaHeroes();
+			// The match is lost for a team that nobody is left of.
+			void GiveUpWithout(int64_t id);
 			// From the results to the planet on offer. The players and their connection stay.
 			void FlyOn();
 			void StartOffline(const SporeNet::UserPtr& user, std::function<void(std::string_view)> observer);

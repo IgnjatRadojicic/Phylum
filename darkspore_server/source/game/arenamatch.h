@@ -39,7 +39,9 @@ namespace Game {
 			// Nobody is hurt on the waiting platforms, nor once a round is over.
 			bool IsFighting() const { return mRound.IsFighting(); }
 			uint64_t GetTimeFought() const { return mRound.GetTimeFought(); }
-			void BeginRound(uint64_t now) { mRound.Begin(now); }
+			uint64_t GetClock(uint64_t now) const { return mRound.GetClock(now); }
+			void BeginRound(uint64_t now) { mRound.Begin(now, mScore); }
+			void GiveUp(ArenaScore::Team team) { mScore.GiveUp(team); }
 			std::optional<ArenaRound::Event> UpdateRound(uint64_t now, std::span<const ArenaScore::Squad> squads, ArenaScore::Team coin) {
 				return mRound.Update(now, squads, coin, mScore);
 			}

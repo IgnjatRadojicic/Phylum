@@ -4,9 +4,14 @@
 
 // Game
 namespace Game {
-	void ArenaRound::Begin(uint64_t now) {
-		mPhase = Phase::Countdown;
-		mEnd = now + countdown;
+	void ArenaRound::Begin(uint64_t now, const ArenaScore& score) {
+		mPhase = score.GetWinner() ? Phase::Rest : Phase::Countdown;
+		mEnd = score.GetWinner() ? now : now + countdown;
+		mClock = 0;
+	}
+
+	uint64_t ArenaRound::GetClock(uint64_t now) const {
+		return mPhase == Phase::Fight ? now + ArenaScore::roundLength - mEnd : mClock;
 	}
 
 	std::optional<ArenaRound::Event> ArenaRound::Update(uint64_t now, std::span<const ArenaScore::Squad> squads, ArenaScore::Team coin, ArenaScore& score) {
@@ -16,6 +21,11 @@ namespace Game {
 				return std::nullopt;
 
 			case Phase::Countdown:
+				if (score.GetWinner()) {
+					mPhase = Phase::Rest;
+					mEnd = now + restAfterMatch;
+					return Event::Over;
+				}
 				if (!isTimeUp) {
 					return std::nullopt;
 				}
@@ -24,7 +34,10 @@ namespace Game {
 				return Event::Fight;
 
 			case Phase::Fight: {
-				auto winner = ArenaScore::FindSurvivor(squads, coin);
+				auto winner = score.GetWinner(); // Given up
+				if (!winner) {
+					winner = ArenaScore::FindSurvivor(squads, coin);
+				}
 				if (!winner && isTimeUp) {
 					winner = ArenaScore::JudgeByTime(squads, coin);
 				}
@@ -32,7 +45,8 @@ namespace Game {
 					return std::nullopt;
 				}
 				score.EndRound(*winner);
-				mTimeFought += now - (mEnd - ArenaScore::roundLength);
+				mClock = GetClock(now);
+				mTimeFought += mClock;
 				mPhase = Phase::Rest;
 				mEnd = now + (score.GetWinner() ? restAfterMatch : restAfterRound);
 				return Event::Over;

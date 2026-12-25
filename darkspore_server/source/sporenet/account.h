@@ -10,6 +10,9 @@
 namespace SporeNet {
 	// Account
 	struct Account {
+		// The client's bar says CAPPED from this level on, as in EA's demo. One above the highest (PlayerLevels) says it never.
+		static constexpr uint32_t noLevelCap = 101;
+
 		bool tutorialCompleted = false;
 		bool grantAllAccess = false;
 		bool grantOnlineAccess = false;
@@ -50,7 +53,7 @@ namespace SporeNet {
 
 		uint32_t upsell = 0;
 
-		uint32_t capLevel = 0;
+		uint32_t capLevel = noLevelCap;
 		uint32_t capProgression = 0;
 
 		void Read(const pugi::xml_node& node);

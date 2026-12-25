@@ -53,7 +53,6 @@ namespace RakNet {
 
 	ArenaMessages::Body ArenaMessages::GoToLobby() { return { 5, 0 }; }
 	ArenaMessages::Body ArenaMessages::GoToResults() { return { 5, 1 }; }
-	ArenaMessages::Body ArenaMessages::Leave() { return { 8 }; }
 
 	ArenaMessages::Body ArenaMessages::Countdown(float seconds) {
 		Body body { 9 };

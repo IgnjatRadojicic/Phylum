@@ -107,6 +107,9 @@ namespace SporeNet {
 		upsell = utils::xml_get_text_node<uint32_t>(account, "upsell");
 
 		capLevel = utils::xml_get_text_node<uint32_t>(account, "cap_level");
+		if (capLevel == 0) {
+			capLevel = noLevelCap; // Accounts from before it was known
+		}
 		capProgression = utils::xml_get_text_node<uint32_t>(account, "cap_progression");
 	}
 

@@ -61,7 +61,6 @@ namespace RakNet {
 			// ArenaGameMsgs
 			static Body GoToLobby();
 			static Body GoToResults();
-			static Body Leave();
 			static Body Countdown(float seconds); // Before the level starts
 
 			// ArenaLobbyMsgs. The lobby shows once the game knows every player.

@@ -53,6 +53,14 @@ namespace Game {
 		}
 	}
 
+	void ArenaScore::GiveUp(Team team) {
+		const auto other = team == Team::First ? Team::Second : Team::First;
+		if (!GetWinner()) {
+			mLastWinner = other;
+			mWins[IndexOf(other)] = roundsToWin;
+		}
+	}
+
 	uint32_t ArenaScore::GetWins(Team team) const {
 		return mWins[IndexOf(team)];
 	}

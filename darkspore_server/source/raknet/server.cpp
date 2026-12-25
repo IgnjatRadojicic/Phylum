@@ -1672,6 +1672,14 @@ namespace RakNet {
 		}
 		SetPatience();
 		mPartySteps.Forget(player->GetId());
+		if (const auto* arena = mGame.GetArena(); arena && arena->GetScore().GetWinner() && !mClients.empty() &&
+			std::ranges::all_of(std::views::values(mClients), [](const auto& client) { return client->GetGameState() == GameState::ArenaLobby; })) {
+			// Nobody is left to play against. The way from the lobby to the results is closed in the client.
+			for (const auto& [userId, _] : mGame.GetPlayers()) {
+				Blaze::GameManagerComponent::SendHome(userId, mGame.GetId());
+			}
+			return;
+		}
 		TakeSteps();
 	}
 

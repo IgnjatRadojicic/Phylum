@@ -273,6 +273,8 @@ namespace Game {
 					round.heroes[i] = hero->GetAssetId();
 					round.health[i] = share(hero->GetHealth(), hero->GetMaxHealth());
 					round.power[i] = share(hero->GetMana(), hero->GetMaxMana());
+				// The client counts the living from these, and then plays the victory or the defeat (0x9C23F0)
+				player->SyncCharacterData(i);
 				}
 			}
 			mArena->GetTally().KeepHeroes(player->GetId(), round);
@@ -415,7 +417,8 @@ namespace Game {
 	}
 
 	uint64_t Instance::GetTimeElapsed() const {
-		return utils::get_milliseconds() - mGameStartTime;
+		const auto now = utils::get_milliseconds();
+		return mArena ? mArena->GetClock(now) : now - mGameStartTime;
 	}
 
 	uint64_t Instance::GetLevelTime() const {
@@ -830,6 +833,9 @@ namespace Game {
 		}
 		player->LeaveWorld();
 		mPlayers.erase(id);
+		if (mArena) {
+			GiveUpWithout(id);
+		}
 		mServer->OnPlayerLeft(player);
 
 		if (mGameStarted && !mPlayers.empty() && !IsAnyHeroAlive()) {
@@ -837,9 +843,19 @@ namespace Game {
 		}
 	}
 
+	void Instance::GiveUpWithout(int64_t id) {
+		const auto team = mArena->GetTeams().GetTeam(id);
+		const auto isMate = [&](const auto& other) { return mArena->GetTeams().GetTeam(other.first) == team; };
+		if (team && std::ranges::none_of(mPlayers, isMate)) {
+			mArena->GiveUp(*team);
+			mLua->Trace(std::format("ARENA given up by team={}", static_cast<int>(*team)));
+		}
+	}
+
 	void Instance::OnConnectionLost(int64_t id) {
 		const auto player = GetPlayer(id);
-		const bool isLevelRunning = mGameStarted && !mIsFailed && !mMissionEnd->IsWon();
+		// Nobody's place is kept in a PvP match: the others would fight on against fewer.
+		const bool isLevelRunning = mGameStarted && !mArena && !mIsFailed && !mMissionEnd->IsWon();
 		if (player && isLevelRunning && mPlayers.size() > 1 && player->HasLivingHero()) {
 			mAbsentPlayers.Keep(player);
 			mRoster.SetAway(id, true);

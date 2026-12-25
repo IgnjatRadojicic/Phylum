@@ -6,6 +6,7 @@
 #include "equippeditems.h"
 
 #include "instance.h"
+#include "modifiersystem.h"
 #include "objectmanager.h"
 
 #include "sporenet/user.h"
@@ -222,10 +223,12 @@ namespace Game {
 		mDNA = accountData.dna;
 		ShowExperience(accountData.xp);
 
-		const bool isTutorial = mInstance.IsTutorial();
-		mLocks = isTutorial ? FeatureLocks::InTutorial() : FeatureLocks::After(accountData.chainProgression);
-		if (FeatureLocks::IsOverdriveLockedAfter(accountData.chainProgression)) {
-			mOverdrive.Lock();
+		// The first levels open everything bit by bit, but nothing would open it in a PvP match.
+		if (!arena) {
+			mLocks = mInstance.IsTutorial() ? FeatureLocks::InTutorial() : FeatureLocks::After(accountData.chainProgression);
+			if (FeatureLocks::IsOverdriveLockedAfter(accountData.chainProgression)) {
+				mOverdrive.Lock();
+			}
 		}
 		Introduce();
 	}
@@ -431,6 +434,11 @@ namespace Game {
 		characterRef = std::move(character);
 
 		auto& characterObject = mCharacterObjects[index];
+		if (characterObject) {
+			// Of the squad before, which another choice in the PvP lobby replaces
+			mInstance.GetModifiers().EndAll(characterObject->GetId());
+			characterObject->MarkForDeletion();
+		}
 		if (characterRef.mNounId != 0) {
 			characterObject = mInstance.GetObjectManager().Create(characterRef.mNounId);
 		} else {
