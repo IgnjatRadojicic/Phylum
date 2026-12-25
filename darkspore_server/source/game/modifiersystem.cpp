@@ -12,32 +12,42 @@
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <array>
 
 // Game
 namespace Game {
 	namespace {
-		// A tick that returns ends a modifier with no duration that is not bound to its agent's
-		// life (scripts that stay on end their tick in WaitForever). A few more: the hero's deploy
-		// bonus waits out the gear's invincibility time (DeployBonusInvincibilityTime, 0 without
-		// gear) and returns, and its Deactivate takes the Immune and the shield off. It is
-		// OnAgentDeath, but held on until death it would leave every swapped-in hero immune.
-		// Blitz's Plasma Wreath is the same: its tick returns once the last orb has struck, and its
-		// Deactivate takes the bubble off. Held on, the wreath stayed until the hero died. Ranks 1-6
-		// have no duration at all, so the returned tick is the only end it has.
-		// Acid Shell's shell too: its tick plays the opening and returns, and its passive waits for the
-		// end to take the physical immunity off. Held on, it stayed shut and idle until it died.
-		// And the poison of Tork's Sprout: it has no duration, and its tick returns after six hits outside
-		// the cloud. The cloud gives no new one to who still has it, so held on, a victim was poisoned once.
-		// The client never ends a modifier on a returned tick (0x8f0fb0), so this is the server's.
-		// Not a general rule: most heroes' passives also have no duration, are OnAgentDeath and
-		// let their tick return, and must stay on.
 		constexpr uint32_t kDeployBonus = utils::hash_id("Deploy_BonusModifier");
+
+		// A tick that returns ends a modifier with no duration that is not bound to its agent's
+		// life (scripts that stay on end their tick in WaitForever). The client never ends a modifier
+		// on a returned tick (0x8f0fb0), so this is the server's.
+		// Not a general rule: most heroes' passives also have no duration, are OnAgentDeath and
+		// let their tick return, and must stay on. These are bound to their agent's life too, but are
+		// done when their tick is:
+		constexpr std::array kDoneWithTick {
+			// Waits out the gear's invincibility time and returns; its Deactivate takes the Immune and
+			// the shield off. Held on, every swapped-in hero stayed immune.
+			kDeployBonus,
+			// Acid Shell plays its opening and returns, and its passive waits for the end to take the
+			// physical immunity off. Held on, it stayed shut and idle until it died.
+			utils::hash_id("NomadSpecialThreeTurtleModifier"),
+			// The poison of Tork's Sprout returns after six hits outside the cloud. The cloud gives no new
+			// one to who still has it, so held on, a victim was poisoned once.
+			utils::hash_id("SproutPoison"),
+			// Returns once the player's Overdrive is over. Held on, the hero kept its immunities and half
+			// damage, and the squad could not swap for the rest of the level.
+			utils::hash_id("OverdriveModifier"),
+			// A stealthy boss sees hidden heroes until it has found an enemy.
+			utils::hash_id("BossStealthDetect"),
+		};
+
+		// Blitz's Plasma Wreath returns once the last orb has struck, and its Deactivate takes the bubble
+		// off. Only ranks 1-6, which have no duration.
 		constexpr uint32_t kPlasmaWreath = utils::hash_id("LightningRogueSupportModifier");
-		constexpr uint32_t kAcidShell = utils::hash_id("NomadSpecialThreeTurtleModifier");
-		constexpr uint32_t kSproutPoison = utils::hash_id("SproutPoison");
 
 		bool EndsWithTick(const ModifierSpec& spec) {
-			if (spec.guid == kDeployBonus || spec.guid == kAcidShell || spec.guid == kSproutPoison || (spec.guid == kPlasmaWreath && spec.durationMs == 0)) {
+			if (std::ranges::find(kDoneWithTick, spec.guid) != kDoneWithTick.end() || (spec.guid == kPlasmaWreath && spec.durationMs == 0)) {
 				return true;
 			}
 			return spec.durationMs == 0 && spec.deactivation == DeactivationType::Default;

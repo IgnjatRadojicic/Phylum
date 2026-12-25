@@ -563,6 +563,7 @@ namespace {
 				CheckLostModifierEndsWatcher(slow);
 				CheckTurtleOpensAgain();
 				CheckCopyMakesNoCopies();
+				CheckEndsWithItsTick();
 				CheckSwapEndsFieldMedicBuff();
 				CheckThornsHitsMeleeAttackerBack();
 				CheckMobPassiveStartsOnce();
@@ -1312,6 +1313,21 @@ namespace {
 				Report("lost-modifier-ends-watcher", running && ended && watcher.get_or("heard", 0) == 1,
 					"id=" + std::to_string(id) + " running=" + std::to_string(running) + " ended=" + std::to_string(ended) +
 					" heard=" + std::to_string(watcher.get_or("heard", 0)));
+			}
+
+			// Overdrive's modifier waits until the player's Overdrive is over, and the stealthy boss's sense until it
+			// has an enemy. Both are bound to their agent's life, but done when their tick returns.
+			void CheckEndsWithItsTick() {
+				const auto hero = Spawn();
+				const auto overdrive = Request(hero, hero, utils::hash_id("OverdriveModifier")); // Its player has none running
+				const bool isOn = hero->GetAttributeValue(Game::AttributeType::ImmuneToSlow) > 0;
+				const auto boss = Spawn();
+				const auto sense = Request(boss, boss, utils::hash_id("BossStealthDetect"));
+				Wait(200);
+				const bool isOverdriveOver = Manager().Get(overdrive) == nullptr && hero->GetAttributeValue(Game::AttributeType::ImmuneToSlow) == 0;
+				const bool stillSenses = Manager().Get(sense) != nullptr; // Nobody found yet
+				Report("ends-with-its-tick", isOn && isOverdriveOver && stillSenses,
+					std::format("on={} over={} senses={}", isOn, isOverdriveOver, stillSenses));
 			}
 
 			// Nashira's script marks her copy right after making it, and gives it the health she has left. Without the
