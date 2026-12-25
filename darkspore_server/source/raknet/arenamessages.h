@@ -36,7 +36,8 @@ namespace RakNet {
 	struct ArenaResults {
 		static constexpr size_t mostPlayers = 6; // So many the client has room for, whatever a match allows
 
-		uint32_t winner = 0; // The team that won the last round, 0 before the first
+		uint32_t winner = 0;      // The team that won the last round, 0 before the first
+		uint32_t matchWinner = 0; // 0 until the match is decided. The button that leaves the results needs it.
 		std::array<uint32_t, 2> wins {};
 		uint32_t seconds = 0;
 		std::array<uint32_t, mostPlayers> dna {};

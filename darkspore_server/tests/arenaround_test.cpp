@@ -61,4 +61,6 @@ TEST_CASE("When the time is up the healthier team has won") {
 	CHECK_FALSE(round.Update(end - 1, bothAlive, Team::First, score));
 	CHECK(round.Update(end, bothAlive, Team::First, score) == Event::Over);
 	CHECK(score.GetWins(Team::Second) == 1);
+	CHECK(score.GetLastWinner() == Team::Second);
+	CHECK(round.GetTimeFought() == ArenaScore::roundLength);
 }

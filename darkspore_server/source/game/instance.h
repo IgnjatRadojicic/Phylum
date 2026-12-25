@@ -154,6 +154,7 @@ namespace Game {
 			// The teams and the score, as the lobby and the results show them.
 			RakNet::ArenaResults DescribeArena() const;
 			void UpdateArena();
+			void KeepArenaHeroes();
 			// From the results to the planet on offer. The players and their connection stay.
 			void FlyOn();
 			void StartOffline(const SporeNet::UserPtr& user, std::function<void(std::string_view)> observer);

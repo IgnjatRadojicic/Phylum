@@ -40,6 +40,7 @@ namespace Game {
 			// Counted from 0.
 			uint32_t GetRound() const;
 			std::optional<Team> GetWinner() const;
+			std::optional<Team> GetLastWinner() const { return mLastWinner; } // Of the last round
 
 		private:
 			struct Sum {
@@ -51,6 +52,7 @@ namespace Game {
 			static std::array<Sum, 2> SumUp(std::span<const Squad> squads);
 
 			std::array<uint32_t, 2> mWins {};
+			std::optional<Team> mLastWinner;
 	};
 }
 

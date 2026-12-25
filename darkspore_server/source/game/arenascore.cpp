@@ -48,6 +48,7 @@ namespace Game {
 
 	void ArenaScore::EndRound(Team winner) {
 		if (!GetWinner()) {
+			mLastWinner = winner;
 			++mWins[IndexOf(winner)];
 		}
 	}

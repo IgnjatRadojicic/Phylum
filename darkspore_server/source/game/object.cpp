@@ -1807,7 +1807,8 @@ namespace Game {
 
 	float Object::GetMaxHealth() const {
 		if (mAttributes) {
-			return mAttributes->GetValue(AttributeType::MaxHealth);
+			const float health = mAttributes->GetValue(AttributeType::MaxHealth);
+			return health > 0 && GetGame().GetArena() ? health + ArenaMatch::extraHealth : health;
 		}
 		return 100.f;
 	}
@@ -2092,7 +2093,8 @@ namespace Game {
 		defense.energyDefense = GetAttributeValue(AttributeType::EnergyDefense);
 		auto& modifiers = GetGame().GetModifiers();
 		const auto towardsAttacker = -direction;
-		defense.immune = GetAttributeValue(AttributeType::Immune) > 0 || modifiers.IsImmuneToDamage(
+		const auto* arena = GetGame().GetArena();
+		defense.immune = (arena && !arena->IsFighting()) || GetAttributeValue(AttributeType::Immune) > 0 || modifiers.IsImmuneToDamage(
 			GetId(), static_cast<uint32_t>(damageType), static_cast<uint32_t>(descriptors), towardsAttacker
 		);
 		result.outcome = HitRoll::Roll(

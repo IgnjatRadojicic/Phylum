@@ -48,6 +48,16 @@
 namespace {
 	// Who is near enough to notice a death or a hit. Approximate: 20 m is the distance modifier_arborealmight checks.
 	constexpr float nearbyEventRadius = 20.f;
+
+	// The player whose hero it is; a pet is nobody's hero.
+	uint8_t HeroOf(const Game::Object& object) {
+		return object.IsPlayerControlled() ? Game::MissionStats::PlayerOf(&object) : Game::ArenaTally::nobody;
+	}
+
+	// As the client counts the teams, 0 for none.
+	uint32_t NumberOf(std::optional<Game::ArenaScore::Team> team) {
+		return team ? static_cast<uint32_t>(*team) : 0;
+	}
 }
 
 // Game
@@ -236,7 +246,9 @@ namespace Game {
 				break;
 
 			case ArenaRound::Event::Over:
-				break; // The client plays the victory and the defeat by itself (0x41BAC0)
+				// The client plays the victory and the defeat by itself (0x41BAC0)
+				KeepArenaHeroes();
+				break;
 
 			case ArenaRound::Event::NextRound:
 				// Ends the world that is being updated here
@@ -252,11 +264,31 @@ namespace Game {
 		}
 	}
 
+	void Instance::KeepArenaHeroes() {
+		const auto share = [](float left, float most) { return most > 0 ? std::clamp(left / most, 0.f, 1.f) : 0.f; };
+		for (const auto& [_, player] : mPlayers) {
+			ArenaTally::Round round;
+			for (uint32_t i = 0; i < round.heroes.size(); ++i) {
+				if (const auto& hero = player->GetCharacterObject(i)) {
+					round.heroes[i] = hero->GetAssetId();
+					round.health[i] = share(hero->GetHealth(), hero->GetMaxHealth());
+					round.power[i] = share(hero->GetMana(), hero->GetMaxMana());
+				}
+			}
+			mArena->GetTally().KeepHeroes(player->GetId(), round);
+		}
+		mArena->GetTally().EndRound();
+	}
+
 	RakNet::ArenaResults Instance::DescribeArena() const {
 		RakNet::ArenaResults results;
 		if (!mArena) {
 			return results;
 		}
+		results.players = mArena->GetTally().GetPlayers();
+		results.winner = NumberOf(mArena->GetScore().GetLastWinner());
+		results.matchWinner = NumberOf(mArena->GetScore().GetWinner());
+		results.seconds = static_cast<uint32_t>(mArena->GetTimeFought() / 1000);
 		results.wins = { mArena->GetScore().GetWins(ArenaScore::Team::First), mArena->GetScore().GetWins(ArenaScore::Team::Second) };
 		for (const auto& [userId, player] : mPlayers) {
 			if (player->GetId() >= results.players.size()) {
@@ -427,7 +459,11 @@ namespace Game {
 		AngerVictim(hit.victim, hit.attacker, hit.amount);
 		ShowHitReaction(hit);
 		if (const auto victim = mObjectManager->Get(hit.victim)) {
-			mMissionStats.Damaged(mObjectManager->Get(hit.attacker).get(), *victim, hit.amount);
+			const auto attacker = mObjectManager->Get(hit.attacker);
+			mMissionStats.Damaged(attacker.get(), *victim, hit.amount);
+			if (mArena) {
+				mArena->GetTally().Damaged(MissionStats::PlayerOf(attacker.get()), HeroOf(*victim), attacker && attacker->GetTeam() != victim->GetTeam(), hit.amount);
+			}
 		}
 		mObjectives.Send({ ObjectiveEventType::Damage, { 0, double(hit.victim), double(hit.attacker), hit.amount, double(hit.descriptors) } });
 		if (mDamageEvents) {
@@ -451,7 +487,11 @@ namespace Game {
 
 	void Instance::ReportHeal(uint32_t target, uint32_t healer, float amount) {
 		if (const auto healed = mObjectManager->Get(target)) {
-			mMissionStats.Healed(mObjectManager->Get(healer).get(), *healed, amount);
+			const auto source = mObjectManager->Get(healer);
+			mMissionStats.Healed(source.get(), *healed, amount);
+			if (mArena) {
+				mArena->GetTally().Healed(MissionStats::PlayerOf(source.get()), HeroOf(*healed), amount);
+			}
 		}
 	}
 
@@ -462,9 +502,12 @@ namespace Game {
 	void Instance::ReportObjectiveDeath(const Object& victim) {
 		const auto killer = mObjectManager->Get(victim.GetLastHit().attacker);
 		mMissionStats.Killed(killer.get(), victim);
+		if (mArena) {
+			mArena->GetTally().Killed(MissionStats::PlayerOf(killer.get()), HeroOf(victim));
+		}
 		mObjectives.Send({ ObjectiveEventType::Death,
 			{ 0, double(victim.GetId()), killer ? double(killer->GetId()) : 0, double(MissionStats::PlayerOf(killer.get())) } });
-		if (!mIsLevelCleared && mEnemySpawner->GetKillShare() >= 1.f) {
+		if (!mArena && !mIsLevelCleared && mEnemySpawner->GetKillShare() >= 1.f) {
 			mIsLevelCleared = true;
 			mObjectives.Send({ ObjectiveEventType::FullClear });
 		}
@@ -698,17 +741,16 @@ namespace Game {
 			std::string levelName = mChainData.GetName().data();
 
 			CreateLevelObjects();
-			mEnemySpawner->SpawnPlaced(mLevel);
 			mOrbDrops->Place(mLevel);
-			mEncounters->Load(mLevel);
-
-			StartObjectives();
-
-			for (const auto& [_, player] : mPlayers) {
-				SpawnTestEnemies(player);
-			}
 			if (mArena) {
 				mArena->BeginRound(utils::get_milliseconds());
+			} else {
+				mEnemySpawner->SpawnPlaced(mLevel);
+				mEncounters->Load(mLevel);
+				StartObjectives();
+				for (const auto& [_, player] : mPlayers) {
+					SpawnTestEnemies(player);
+				}
 			}
 		}
 

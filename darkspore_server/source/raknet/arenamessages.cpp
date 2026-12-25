@@ -42,7 +42,7 @@ namespace RakNet {
 
 		void Put(ArenaMessages::Body& body, const ArenaResults& results) {
 			Put(body, results.winner);
-			Put(body, uint32_t { 0 }); // Not known; Darkspin leaves it empty as well
+			Put(body, results.matchWinner);
 			Put(body, results.wins[0]);
 			Put(body, results.wins[1]);
 			Put(body, results.seconds);

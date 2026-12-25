@@ -35,12 +35,15 @@ namespace Game {
 
 			// Nobody can be hurt before it, nor after.
 			bool IsFighting() const { return mPhase == Phase::Fight; }
+			// Of all rounds that are over
+			uint64_t GetTimeFought() const { return mTimeFought; }
 
 		private:
 			enum class Phase : uint8_t { None, Countdown, Fight, Rest };
 
 			Phase mPhase = Phase::None;
 			uint64_t mEnd = 0; // Of this phase
+			uint64_t mTimeFought = 0;
 	};
 }
 

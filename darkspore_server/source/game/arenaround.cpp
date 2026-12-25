@@ -32,6 +32,7 @@ namespace Game {
 					return std::nullopt;
 				}
 				score.EndRound(*winner);
+				mTimeFought += now - (mEnd - ArenaScore::roundLength);
 				mPhase = Phase::Rest;
 				mEnd = now + (score.GetWinner() ? restAfterMatch : restAfterRound);
 				return Event::Over;

@@ -5,6 +5,7 @@
 // Include
 #include "arenaround.h"
 #include "arenascore.h"
+#include "arenatally.h"
 #include "arenastarts.h"
 #include "arenateams.h"
 
@@ -20,6 +21,9 @@ namespace Game {
 	// What a PvP match has besides a mission: a map of its own, two teams and their score.
 	class ArenaMatch {
 		public:
+			// On top of everybody's greatest health, summoned creatures' too, after all that multiplies it (0x9BFCE0; LabsTuning 0xAFA405AA).
+			static constexpr float extraHealth = 1'000.f;
+
 			// The client starts the film of the countdown when 5.17 are left (0x41BA00).
 			static constexpr float countdownSeconds = static_cast<float>(ArenaRound::countdown) / 1000.f;
 
@@ -29,7 +33,12 @@ namespace Game {
 			const std::string& GetLevelName() const { return mLevelName; }
 			const ArenaTeams& GetTeams() const { return mTeams; }
 			const ArenaScore& GetScore() const { return mScore; }
+			ArenaTally& GetTally() { return mTally; }
+			const ArenaTally& GetTally() const { return mTally; }
 
+			// Nobody is hurt on the waiting platforms, nor once a round is over.
+			bool IsFighting() const { return mRound.IsFighting(); }
+			uint64_t GetTimeFought() const { return mRound.GetTimeFought(); }
 			void BeginRound(uint64_t now) { mRound.Begin(now); }
 			std::optional<ArenaRound::Event> UpdateRound(uint64_t now, std::span<const ArenaScore::Squad> squads, ArenaScore::Team coin) {
 				return mRound.Update(now, squads, coin, mScore);
@@ -44,6 +53,7 @@ namespace Game {
 			ArenaStarts mStarts;
 			ArenaScore mScore;
 			ArenaRound mRound;
+			ArenaTally mTally;
 			std::string mLevelName;
 	};
 }
