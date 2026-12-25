@@ -238,7 +238,7 @@ namespace Blaze {
 		}
 
 		UserSessionExtendedData& extendedData = user->get_extended_data();
-		extendedData.ip.Read(request["ADDR"]["VALU"]);
+		extendedData.ip.Read(request["ADDR"]["VALU"].GetStruct());
 
 		request.reply();
 

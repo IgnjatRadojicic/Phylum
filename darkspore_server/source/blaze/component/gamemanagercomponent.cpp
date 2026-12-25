@@ -995,6 +995,22 @@ namespace Blaze {
 		});
 	}
 
+	void GameManagerComponent::SendHome(int64_t userId, uint32_t gameId) {
+		if (const auto user = SporeNet::Get().GetUserManager().GetUserById(userId); user && user->GetKeptGame() == gameId) {
+			user->SetKeptGame(0);
+		}
+		OnlineClients::Instance().Run(userId, [userId, gameId] {
+			const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+			const auto game = user ? user->get_game() : nullptr;
+			if (!game || game->GetId() != gameId) {
+				return;
+			}
+			user->set_game(nullptr);
+			TellPlayerRemoved({ userId }, gameId, userId, PlayerRemovedReason::PlayerJoinTimeout);
+			PlaygroupsComponent::StayAway(userId);
+		});
+	}
+
 	void GameManagerComponent::NotifyPlatformHostInitialized(Request& request, uint64_t gameId) {
 		TDF::Packet packet;
 		packet.put_integer("GID", gameId);
@@ -1183,7 +1199,8 @@ namespace Blaze {
 				players.push_back(DescribePlayer(request, *game, *member));
 			}
 		}
-		NotifyGameSetup(request, game->GetInfo(), players, DatalessSetup::JoinGame);
+		auto info = DescribeTo(user->get_id(), game->GetInfo());
+		NotifyGameSetup(request, info, players, DatalessSetup::JoinGame);
 
 		if (isNew) {
 			const auto player = DescribePlayer(request, *game, *user);
@@ -1194,6 +1211,12 @@ namespace Blaze {
 				joining.pop();
 			});
 		}
+	}
+
+	ReplicatedGameData GameManagerComponent::DescribeTo(int64_t userId, const ReplicatedGameData& gameInfo) {
+		auto described = gameInfo;
+		described.hostNetwork.exip.address = OnlineClients::Instance().GetServerAddress(userId).value_or(0);
+		return described;
 	}
 
 	ReplicatedGamePlayer GameManagerComponent::DescribePlayer(Request& request, const Game::Instance& game, const SporeNet::User& user) {
@@ -1241,15 +1264,24 @@ namespace Blaze {
 		if (user && user->get_game() && user->get_game()->GetId() == gameId) {
 			user->set_game(nullptr);
 		}
+		if (user && user->GetKeptGame() == gameId) {
+			user->SetKeptGame(0);
+		}
 
 		const auto game = Game::GameManager::GetGame(gameId);
 		if (!game || !game->GetRoster().Has(userId)) {
 			return;
 		}
+		const bool willNeverStart = !game->HasStarted() && game->GetRoster().IsHost(userId); // Only their game asks for the start
 		game->GetRoster().Leave(userId);
-		if (game->GetRoster().IsEmpty()) {
+		if (game->GetRoster().IsEmpty() || willNeverStart) {
+			// Those who are away, or on their way back, and those who wait for the start.
+			const auto others = game->GetRoster().GetUsers();
 			// Left running it would keep the game port, and the player's next mission would land in it.
 			Game::GameManager::RemoveGame(gameId);
+			for (const auto other : others) {
+				SendHome(other, gameId);
+			}
 		} else {
 			// The others play on, so this waits for the level's own thread.
 			game->AddServerTask([game, userId] { game->OnPlayerLeft(userId); });
@@ -1452,7 +1484,9 @@ namespace Blaze {
 			NotifyPlayerJoining(request, player);
 		}
 		for (const auto companionId : companions) {
-			TellGameSetup(companionId, gameInfo, gamePlayers, party->id);
+			auto players = gamePlayers;
+			players.front() = DescribePlayer(request, *game, *user); // Without the leader's address
+			TellGameSetup(companionId, DescribeTo(companionId, gameInfo), players, party->id);
 		}
 		// NotifyPlayerJoinCompleted(request, gameInfo.id, userId);
 	}
@@ -1475,19 +1509,24 @@ namespace Blaze {
 	}
 
 	void GameManagerComponent::UpdateMeshConnection(Request& request) {
-		const auto& targetList = request["TARG"]["_Content"];
+		const auto targetList = request["TARG"]["_Content"];
 
 		uint32_t gameId = request["GID"].GetUint();
 		for (const auto& target : targetList.GetArray()) {
 			PlayerConnectionStatus connectionStatus;
-			connectionStatus.Read(target);
+			connectionStatus.Read(target.GetStruct());
 
 			std::cout << "ConnectionStatus: " << connectionStatus.flags << ", " << connectionStatus.id << ", " << (int)connectionStatus.status << std::endl;
 		}
 
-		uint32_t personaId = targetList[0]["PID"].GetUint();
+		if (!request.get_user()) {
+			request.reply();
+			return;
+		}
 
-		PlayerState playerState = static_cast<PlayerState>(targetList[0]["STAT"].GetUint());
+		uint32_t personaId = targetList.At(0)["PID"].GetUint();
+
+		PlayerState playerState = static_cast<PlayerState>(targetList.At(0)["STAT"].GetUint());
 		ClientType type = request.get_client().data().type;
 
 		request.reply();

@@ -91,3 +91,22 @@ somebody who is signed in can be put on a list, for the server knows no others b
 
 A client drops every chat message from somebody on its ignore list, and it gets its own messages back from the server too. So
 a player must never be on their own: they would not see what they wrote.
+
+## What a guest's game may not do
+
+A guest can run a changed game, so nothing it sends is taken on trust:
+
+- **Steps** (`Server::ReachStep`) count only when the match is at them. A squad chosen in the middle of a level would start the
+  two minutes for everybody else.
+- **A second connection of the same player** counts as one who comes back while others play. The first one is lost.
+- **The level's port** takes connections only from where the players are signed in, and hangs up after ten seconds on one
+  that does not say who it is.
+- **Requests** are read through `RequestField`: what is missing or something else is zero or empty. rapidjson does not check in
+  a release build, and one odd message ended the server.
+- **Answers** wait in a queue for each client (`Client::flush`). All players share the network's thread, and one game that does
+  not read must not stop it. Above 4 MB it is hung up on.
+- **Where the level is**: the leader's game names its own address, often 127.0.0.1. The others are told the address at which
+  they reach the server themselves (`GameManagerComponent::DescribeTo`).
+
+A place that is kept is given up when the match ends, however it ends (`GameManagerComponent::SendHome`). Whoever is still on
+the way back lands on their ship.

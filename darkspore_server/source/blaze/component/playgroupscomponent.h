@@ -36,6 +36,8 @@ namespace Blaze {
 
 			// Shows a player who is in the level again and their party to each other. For any thread.
 			static void ComeBack(int64_t userId, uint32_t gameId);
+			// Their level ended before they were back in it: they never met the party. Only on the network's thread.
+			static void StayAway(int64_t userId);
 
 		private:
 			static void CreatePlaygroup(Request& request);

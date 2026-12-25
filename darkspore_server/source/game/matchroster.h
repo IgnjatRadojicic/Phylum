@@ -35,6 +35,8 @@ namespace Game {
 			bool Has(int64_t userId) const;
 			// The one who made the match. Nobody takes that over when they leave.
 			bool IsHost(int64_t userId) const;
+			// Whether one of the players is signed in from there.
+			bool HasAddress(const std::string& address) const;
 			// Nobody there, or only such as are away.
 			bool IsEmpty() const;
 			std::vector<int64_t> GetUsers() const;

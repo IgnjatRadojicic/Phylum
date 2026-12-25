@@ -68,3 +68,63 @@ TEST_CASE("The fields of a request are read, whatever a client sends") {
 	CHECK(RequestFields::Text(request, "PGRP").empty());
 	CHECK(RequestFields::Integer(RequestFields::Struct(request, "NONE"), "UKEY") == 0);
 }
+
+TEST_CASE("A request is read as what it should be, whatever it holds") {
+	TDF::Packet packet;
+	packet.put_integer("GID", 5'000'000'000);
+	packet.put_string("NAME", "meow");
+	packet.push_list("TARG", TDF::Type::Struct);
+	packet.push_struct("");
+	packet.put_integer("PID", 7);
+	packet.pop();
+	packet.pop();
+
+	const auto parser = Sent(packet);
+	const RequestField request(parser.GetDocument());
+	CHECK(request["GID"].GetUint64() == 5'000'000'000);
+	CHECK(request["GID"].GetUint() == static_cast<uint32_t>(5'000'000'000)); // The lower half, as before
+	CHECK(request["NAME"].GetString() == "meow");
+	CHECK(request["TARG"]["_Content"].At(0)["PID"].GetUint() == 7);
+
+	// Missing, or something else
+	CHECK(request["TARG"]["_Content"].At(1)["PID"].GetUint() == 0);
+	CHECK(request["NONE"]["_Content"].At(0)["PID"].GetUint() == 0);
+	CHECK(request["NAME"].GetUint() == 0);
+	CHECK(request["NAME"].GetArray().empty());
+	CHECK(request["GID"].GetString().empty());
+	CHECK(request["GID"].GetObject().empty());
+	CHECK(request["GID"].GetStruct().IsObject());
+}
+
+TEST_CASE("The records of the game are read from an empty request") {
+	const rapidjson::Value nothing(rapidjson::kObjectType);
+	GameManager::CreateGameRequest game;
+	game.Read(nothing);
+	CHECK(game.name.empty());
+	ClientMessage message;
+	message.Read(nothing);
+	CHECK(message.attributes.empty());
+	ClientData data;
+	data.Read(nothing);
+	CHECK(data.serviceName.empty());
+}
+
+TEST_CASE("A message nested thousands deep is refused, and the next one read") {
+	DataBuffer buffer;
+	for (int i = 0; i < 5000; ++i) {
+		buffer.write_u32_be(static_cast<uint32_t>(TDF::Type::Struct) | 0x86EB0000); // Some label
+	}
+	buffer.set_position(0);
+	TDF::Parser parser;
+	CHECK_THROWS(parser.Read(buffer));
+
+	TDF::Packet packet;
+	packet.push_struct("GAME");
+	packet.put_integer("GID", 3);
+	packet.pop();
+	DataBuffer next;
+	packet.Write(next);
+	next.set_position(0);
+	parser.Read(next);
+	CHECK(RequestField(parser.GetDocument())["GAME"]["GID"].GetUint() == 3);
+}

@@ -246,6 +246,13 @@ namespace Blaze {
 		});
 	}
 
+	void PlaygroupsComponent::StayAway(int64_t userId) {
+		const auto party = Parties::Instance().GetOf(userId);
+		if (party && party->Find(userId)->isArriving) {
+			Leave(userId, LeaveReason::Left);
+		}
+	}
+
 	void PlaygroupsComponent::TellJoined(const SporeNet::User& user, const Party& party) {
 		const auto userId = user.get_id();
 		const auto seen = party.SeenBy(userId);

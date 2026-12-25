@@ -120,6 +120,27 @@ namespace Blaze {
 		}
 
 		// Parser
+		namespace {
+			// How deep the values in a message lie in each other. The game's own are a few deep; one made to hold thousands
+			// would use up the thread's stack, and end the server.
+			class Nesting {
+				public:
+					explicit Nesting(size_t& depth) : mDepth(depth) {
+						if (mDepth >= 64) {
+							throw std::runtime_error("a message is nested too deeply");
+						}
+						++mDepth;
+					}
+					~Nesting() { --mDepth; }
+
+					Nesting(const Nesting&) = delete;
+					Nesting& operator=(const Nesting&) = delete;
+
+				private:
+					size_t& mDepth;
+			};
+		}
+
 		Parser::Parser() : mDocument(rapidjson::kObjectType) {}
 
 		void Parser::Read(DataBuffer& buffer) {
@@ -132,6 +153,7 @@ namespace Blaze {
 		}
 
 		void Parser::ReadValue(DataBuffer& buffer, rapidjson::Value& parent) {
+			const Nesting nesting(mDepth);
 			const auto AddObject = [this, &parent](const Header& header, rapidjson::Value& value) {
 				auto& allocator = mDocument.GetAllocator();
 				if (parent.IsObject()) {
@@ -248,6 +270,7 @@ namespace Blaze {
 		}
 
 		rapidjson::Value Parser::ReadStruct(DataBuffer& buffer) {
+			const Nesting nesting(mDepth);
 			auto& allocator = mDocument.GetAllocator();
 
 			rapidjson::Value value(rapidjson::kObjectType);

@@ -86,6 +86,9 @@ static bool teleportMovement = false;
 // Milliseconds before RakNet gives up a connection that no longer answers.
 static constexpr uint32_t waitForEver = 0xFFFFFFFF;
 static constexpr uint32_t waitInParty = 30000;
+static constexpr uint32_t waitForHello = 10000;
+// More than a match has places: one who comes back may be there twice for a moment, and strangers come and go.
+static constexpr uint16_t mostConnections = 8;
 
 // RakNet
 namespace RakNet {
@@ -176,7 +179,7 @@ namespace RakNet {
 
 			// Before Startup: the client may ask to join as soon as the port opens, and gives up for good
 			// when RakNet answers that it takes no connections yet.
-			mSelf->SetMaximumIncomingConnections(4);
+			mSelf->SetMaximumIncomingConnections(mostConnections);
 
 			// RakNet knows IPv4 only, and copies the address into a field of fixed size without looking at its length.
 			SocketDescriptor socketDescriptor(port, nullptr);
@@ -186,7 +189,7 @@ namespace RakNet {
 			}
 			std::ranges::copy(address, socketDescriptor.hostAddress);
 			socketDescriptor.hostAddress[address.size()] = '\0';
-			if (!mSelf->Startup(4, 10, &socketDescriptor, 1)) {
+			if (!mSelf->Startup(mostConnections, 10, &socketDescriptor, 1)) {
 				std::cout << "Could not open the level's port on " << address << "." << std::endl;
 				return;
 			}
@@ -208,6 +211,7 @@ namespace RakNet {
 				if (mGame.ServerUpdate()) {
 					run_one();
 				}
+				DismissStrangers();
 				LeaveLateBehind();
 				UpdatePendingCasts();
 				UpdatePursuitReminders();
@@ -501,6 +505,7 @@ namespace RakNet {
 			auto [it, isNew] = mStrangers.try_emplace(packet->systemAddress);
 			if (isNew) {
 				it->second = std::make_shared<Client>(*this, it->first);
+				it->second->mConnectedAt = utils::get_milliseconds();
 			}
 			return it->second;
 		}
@@ -517,6 +522,16 @@ namespace RakNet {
 			// The others play on without them. Alone, the level stands still until its player is back or leaves.
 			if (wasPlaying && client->GetPlayer() && !mClients.empty()) {
 				mGame.OnConnectionLost(client->GetUser()->get_id());
+			}
+		}
+	}
+
+	void Server::DismissStrangers() {
+		const auto now = utils::get_milliseconds();
+		for (const auto& stranger : std::views::values(std::map(mStrangers))) {
+			if (now - stranger->mConnectedAt > waitForHello) {
+				std::cout << "Turned away a connection from " << stranger->mSystemAddress.ToString(false) << ": it does not say who it is." << std::endl;
+				Disconnect(stranger);
 			}
 		}
 	}
@@ -603,6 +618,11 @@ namespace RakNet {
 			return;
 		}
 
+		if (!mGame.GetRoster().HasAddress(client->mSystemAddress.ToString(false))) {
+			Disconnect(client);
+			return;
+		}
+
 		client->SetGameState(GameState::Spaceship);
 
 		// Read but ignore
@@ -645,6 +665,18 @@ namespace RakNet {
 			std::cout << "Turned away a connection from " << address << ": it is not from a player of this match." << std::endl;
 			Disconnect(client);
 			return;
+		}
+
+		// While others play, a second connection of the same player is one who comes back: the first counts as lost.
+		const bool isWithOthers = std::ranges::any_of(std::views::values(mClients), [&](const auto& other) { return other->GetUser() != user; });
+		if (isWithOthers && mAwaitedStep != Game::PartySteps::Step::Connected) {
+			if (mGame.GetPlayer(user->get_id())) {
+				mGame.OnConnectionLost(user->get_id());
+			}
+			if (!mGame.GetAbsentPlayer(user->get_id())) {
+				Disconnect(client);
+				return;
+			}
 		}
 
 		// A game that ended without a word is still there when its player comes back.
@@ -1247,9 +1279,6 @@ namespace RakNet {
 				uint32_t squadId;
 				Read<uint32_t>(mInStream, squadId);
 
-				if (mGame.GetChainData().GetResult() && !mGame.GetMissionEnd().CanFlyOn(*client->GetPlayer())) {
-					break;
-				}
 				ChooseSquad(client, squadId);
 				break;
 			}
@@ -1454,6 +1483,12 @@ namespace RakNet {
 	}
 
 	void Server::ChooseSquad(const ClientPtr& client, uint32_t squadId) {
+		// Before the first level, and for the next one once a level is won. Not in the middle of one.
+		const auto& player = client->GetPlayer();
+		const bool isWon = mGame.GetChainData().GetResult().has_value();
+		if (!player || IsReturning(client) || (isWon ? !mGame.GetMissionEnd().CanFlyOn(*player) : mGame.IsUnderWay())) {
+			return;
+		}
 		const auto& user = client->GetUser();
 		if (!user || !user->GetSquadById(squadId)) {
 			std::cout << "Could not prepare the game: no squad " << squadId << std::endl;
@@ -1464,6 +1499,10 @@ namespace RakNet {
 	}
 
 	void Server::ReachStep(const ClientPtr& client, Game::PartySteps::Step step) {
+		if (step != mAwaitedStep) {
+			mGame.GetLua().Trace(std::format("STEP {} of player={} is not awaited", static_cast<int>(step), client->GetId()));
+			return;
+		}
 		mPartySteps.Reach(step, client->GetId(), utils::get_milliseconds());
 		TakeSteps();
 	}
@@ -1473,15 +1512,19 @@ namespace RakNet {
 		const auto places = mGame.GetRoster().GetPlaces();
 		const bool isComplete = !mGame.GetRoster().IsOpen() || std::popcount(places) >= static_cast<int>(Game::Config::GetU32(Game::CONFIG_TEST_PARTY_SIZE));
 		if (isComplete && mPartySteps.TakeComplete(Step::Connected, places)) {
+			mAwaitedStep = Step::SquadChosen;
 			MergeParty();
 		}
 		if (mPartySteps.TakeComplete(Step::SquadChosen, places)) {
+			mAwaitedStep = Step::LevelLoaded;
 			PrepareLevel();
 		}
 		if (mPartySteps.TakeComplete(Step::LevelLoaded, places)) {
+			mAwaitedStep = Step::InLevel;
 			StartLevel();
 		}
 		if (mPartySteps.TakeComplete(Step::InLevel, places)) {
+			mAwaitedStep = Step::SquadChosen;
 			EnterLevel();
 		}
 	}
@@ -1517,8 +1560,9 @@ namespace RakNet {
 			mGame.GetLua().Trace(std::format("LATE player={}", *place));
 			// What they won is theirs. Does nothing when no mission is won, or they have it already.
 			mGame.CollectRewards(mGame.GetPlayer(userId));
-			Blaze::GameManagerComponent::TellPlayerRemoved(roster.GetUsers(), mGame.GetId(), userId, Blaze::PlayerRemovedReason::PlayerJoinTimeout);
 			roster.Leave(userId);
+			Blaze::GameManagerComponent::TellPlayerRemoved(roster.GetUsers(), mGame.GetId(), userId, Blaze::PlayerRemovedReason::PlayerJoinTimeout);
+			Blaze::GameManagerComponent::SendHome(userId, mGame.GetId());
 			mGame.OnPlayerLeft(userId);
 		}
 		TakeSteps();

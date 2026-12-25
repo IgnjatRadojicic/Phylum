@@ -18,6 +18,11 @@
 
 // Blaze
 namespace Blaze {
+	namespace {
+		// What a client that reads slowly may leave waiting, in bytes. The longest answers have some ten thousand.
+		constexpr size_t mostOutgoing = 4 * 1024 * 1024;
+	}
+
 	// Client
 	Client::Client(boost::asio::io_context& io_service, boost::asio::ssl::context& context) :
 		Network::Client(io_service), mSocket(io_service, context)
@@ -56,6 +61,12 @@ namespace Blaze {
 		boost::system::error_code error;
 		const auto endpoint = mSocket.lowest_layer().remote_endpoint(error);
 		return error ? std::string() : endpoint.address().to_string();
+	}
+
+	std::optional<uint32_t> Client::get_server_address() const {
+		boost::system::error_code error;
+		const auto address = mSocket.lowest_layer().local_endpoint(error).address();
+		return !error && address.is_v4() ? std::optional(address.to_v4().to_uint()) : std::nullopt;
 	}
 
 	void Client::start() {
@@ -147,10 +158,40 @@ namespace Blaze {
 	}
 
 	void Client::flush() {
-		for (const auto& buffer : mWriteBuffers) {
-			boost::asio::write(mSocket, boost::asio::buffer(buffer.data(), buffer.size()));
+		for (auto& buffer : std::exchange(mWriteBuffers, {})) {
+			mOutgoingSize += buffer.size();
+			mOutgoing.push_back(std::move(buffer));
 		}
-		mWriteBuffers.clear();
+		if (mOutgoingSize > mostOutgoing) {
+			std::cout << "Connection closed: a client does not read what it is sent." << std::endl;
+			HangUp();
+			return;
+		}
+		WriteNext();
+	}
+
+	void Client::WriteNext() {
+		if (mIsWriting || mOutgoing.empty()) {
+			return;
+		}
+		mIsWriting = true;
+		boost::asio::async_write(mSocket, boost::asio::buffer(mOutgoing.front().data(), mOutgoing.front().size()),
+			boost::bind(&Client::OnWritten, this, boost::asio::placeholders::error));
+	}
+
+	void Client::OnWritten(const boost::system::error_code& error) {
+		mIsWriting = false;
+		if (mHasEnded) {
+			delete this;
+			return;
+		}
+		if (error) {
+			HangUp(); // Its read fails then, and ends it
+			return;
+		}
+		mOutgoingSize -= mOutgoing.front().size();
+		mOutgoing.pop_front();
+		WriteNext();
 	}
 
 	void Client::handle_handshake(const boost::system::error_code& error) {
@@ -203,26 +244,18 @@ namespace Blaze {
 			GiveUpPlaces(*mUser);
 			AssociationComponent::TellSignedOut(*mUser);
 		}
+		if (mIsWriting) {
+			OnlineClients::Instance().Remove(*this);
+			mHasEnded = true;
+			HangUp();
+			return;
+		}
 		delete this;
 	}
 
 	void Client::GiveUpPlaces(const SporeNet::User& user) {
 		GameManagerComponent::OnConnectionLost(user);
 		PlaygroupsComponent::Leave(user.get_id(), PlaygroupsComponent::LeaveReason::Disconnected);
-	}
-
-	void Client::handle_write(const boost::system::error_code& error) {
-		if (!error) {
-			mWriteBuffer.clear();
-			mSocket.async_read_some(boost::asio::buffer(mReadBuffer.data(), mReadBuffer.capacity()),
-				boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
-		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
-			std::cout << "Error: Client disconnected." << std::endl;
-			End();
-		} else {
-			std::cout << "Error: " << error.message() << std::endl;
-			End();
-		}
 	}
 
 	void Client::parse_packet(DataBuffer& message) {

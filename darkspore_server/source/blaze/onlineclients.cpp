@@ -43,6 +43,12 @@ namespace Blaze {
 		return found != mClients.end() ? std::optional(found->second->get_address()) : std::nullopt;
 	}
 
+	std::optional<uint32_t> OnlineClients::GetServerAddress(int64_t userId) {
+		std::scoped_lock lock(mMutex);
+		const auto found = mClients.find(userId);
+		return found != mClients.end() ? found->second->get_server_address() : std::nullopt;
+	}
+
 	std::vector<int64_t> OnlineClients::GetUsers() {
 		const std::scoped_lock lock(mMutex);
 		std::vector<int64_t> users;

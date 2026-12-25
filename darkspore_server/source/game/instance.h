@@ -136,6 +136,9 @@ namespace Game {
 			~Instance();
 
 			bool Start();
+			bool HasStarted() const;
+			// Its players are in a level, or at the end of one.
+			bool IsUnderWay() const { return mGameStarted; }
 
 			// Objects and scripts with no network, which is all a check needs.
 			void CreateWorld();

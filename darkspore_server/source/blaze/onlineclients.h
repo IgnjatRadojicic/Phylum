@@ -33,6 +33,8 @@ namespace Blaze {
 			// Where the player is signed in from. Nothing for one who is not there.
 			std::optional<std::string> GetAddress(int64_t userId);
 
+			std::optional<uint32_t> GetServerAddress(int64_t userId);
+
 			std::vector<int64_t> GetUsers();
 
 			// Nothing for a player who is not there.

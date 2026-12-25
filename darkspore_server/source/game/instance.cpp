@@ -68,7 +68,7 @@ namespace Game {
 
 	bool Instance::Start() {
 		// The client of a host who comes back asks for it again, while the others are playing.
-		if (mServer && mServer->HasStarted()) {
+		if (HasStarted()) {
 			return false;
 		}
 		// Its level may have been chosen already.
@@ -79,6 +79,10 @@ namespace Game {
 		mServer->start(Application::GetApp().GetHostAddress(), mData.hostNetwork.exip.port);
 		mGameStartTime = utils::get_milliseconds();
 		return true;
+	}
+
+	bool Instance::HasStarted() const {
+		return mServer && mServer->HasStarted();
 	}
 
 	void Instance::CreateWorld() {
@@ -842,10 +846,10 @@ namespace Game {
 
 	void Instance::ForgetAbsentPlayers() {
 		for (const auto userId : mAbsentPlayers.GetUsers()) {
-			mAbsentPlayers.Get(userId)->GetUser()->SetKeptGame(0);
 			mAbsentPlayers.Forget(userId);
 			mRoster.Leave(userId);
 			mServer->Dismiss(userId);
+			Blaze::GameManagerComponent::SendHome(userId, GetId());
 		}
 	}
 

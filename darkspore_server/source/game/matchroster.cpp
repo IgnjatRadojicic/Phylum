@@ -59,6 +59,11 @@ namespace Game {
 		return mHost == userId;
 	}
 
+	bool MatchRoster::HasAddress(const std::string& address) const {
+		const std::scoped_lock lock(mMutex);
+		return std::ranges::any_of(mMembers, [&](const auto& member) { return member && member->address == address; });
+	}
+
 	bool MatchRoster::IsEmpty() const {
 		const std::scoped_lock lock(mMutex);
 		return std::ranges::none_of(mMembers, [](const auto& member) { return member && !member->isAway; });

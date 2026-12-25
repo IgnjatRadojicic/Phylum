@@ -1462,6 +1462,7 @@ namespace Game {
 
 		auto [document, docResponse] = create_xml_response();
 		if (other) {
+			const auto lock = other->Lock(); // Their match may be giving them something right now
 			auto docAccount = docResponse.append_child("account");
 			utils::xml_add_text_node(docAccount, "name", other->get_name());
 			other->get_account().WritePublic(docAccount);

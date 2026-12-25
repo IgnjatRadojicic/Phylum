@@ -94,6 +94,7 @@ namespace RakNet {
 			SystemAddress mSystemAddress;
 
 			uint64_t mLastPing;
+			uint64_t mConnectedAt = 0;
 
 			uint8_t mId = 0xFF; // Its player's place in the match, once it has said who it is
 

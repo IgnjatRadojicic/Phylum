@@ -200,7 +200,7 @@ namespace Blaze {
 		const auto& clientInfo = request["CINF"];
 
 		auto& data = request.get_client().data();
-		data.Read(request["CDAT"]);
+		data.Read(request["CDAT"].GetStruct());
 
 		TDF::Packet packet;
 		packet.put_string("ASRC", "321915");

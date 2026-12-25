@@ -51,6 +51,9 @@ namespace Blaze {
 			// The match no longer hears the player's game, which does not notice that itself as long as they stay signed in: it
 			// stood in the level for half an hour. Signed out, it says that the connection is lost, and offers to connect again.
 			static void SignOutLost(int64_t userId, uint32_t gameId);
+			// The match goes on without them, or is over: their place is no longer kept, and their game returns to the ship if it is
+			// in the match or still loading it. For any thread.
+			static void SendHome(int64_t userId, uint32_t gameId);
 			static void NotifyGameReset(Request& request, ReplicatedGameData& gameData);
 			static void NotifyGameSessionUpdated(Request& request, uint32_t gameId);
 			static void NotifyGamePlayerStateChange(Request& request, uint32_t gameId, uint32_t personaId, PlayerState playerState);
@@ -75,6 +78,9 @@ namespace Blaze {
 			static void Join(Request& request, const Game::InstancePtr& game);
 			// The others of the leader's party get places in it too. Who came.
 			static std::vector<int64_t> TakeAlong(const Party& party, const Game::InstancePtr& game);
+			// The match as a player is told of it who did not open it: at the address where they reach the server. The leader's
+			// game names its own, which is nobody else's business, and often no more than 127.0.0.1.
+			static ReplicatedGameData DescribeTo(int64_t userId, const ReplicatedGameData& gameInfo);
 			static ReplicatedGamePlayer DescribePlayer(Request& request, const Game::Instance& game, const SporeNet::User& user);
 
 			// Who else is in that match. Nobody, if the asking player is not in it.

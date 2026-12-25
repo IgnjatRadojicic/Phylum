@@ -97,3 +97,14 @@ TEST_CASE("A place is kept for a player whose connection broke") {
 		CHECK_FALSE(roster.Has(2));
 	}
 }
+
+TEST_CASE("Only the places the players are signed in from are known") {
+	MatchRoster roster;
+	CHECK_FALSE(roster.HasAddress("10.0.0.1"));
+	roster.Join(1, "10.0.0.1");
+	roster.Join(2, "10.0.0.2");
+	CHECK(roster.HasAddress("10.0.0.2"));
+	CHECK_FALSE(roster.HasAddress("10.0.0.3"));
+	roster.Leave(2);
+	CHECK_FALSE(roster.HasAddress("10.0.0.2"));
+}

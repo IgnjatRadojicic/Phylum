@@ -6,12 +6,17 @@
 #include "types.h"
 #include "functions.h"
 #include "messagebuffer.h"
+#include "requestfields.h"
 
 #include "network/client.h"
 
 #include "sporenet/user.h"
 
 #include <boost/asio/ssl.hpp>
+
+#include <cstdint>
+#include <deque>
+#include <optional>
 
 // Blaze
 namespace Blaze {
@@ -30,6 +35,8 @@ namespace Blaze {
 			auto get_id() const { return mId; }
 			// Where the game connects from, without the port. Empty once the connection is gone.
 			std::string get_address() const;
+			// Where the game has reached this server: the same place its level is at.
+			std::optional<uint32_t> get_server_address() const;
 
 			const SporeNet::UserPtr& get_user() const { return mUser; }
 			void set_user(const SporeNet::UserPtr& user);
@@ -42,7 +49,7 @@ namespace Blaze {
 			void start();
 
 			void notify(const TDF::Packet& packet, uint16_t component, uint16_t command, ErrorCode error = ErrorCode::NONE);
-			// Writes what waits to go out. Throws when the connection is gone.
+			// Sends what waits to go out, as fast as the other side reads. Nobody is waited for: all players share this thread.
 			void flush();
 			void reply(const Request& request, ErrorCode error = ErrorCode::NONE);
 			void reply(const Request& request, const TDF::Packet& packet, ErrorCode error = ErrorCode::NONE);
@@ -52,12 +59,14 @@ namespace Blaze {
 
 			void handle_handshake(const boost::system::error_code& error);
 			void handle_read(const boost::system::error_code& error, size_t bytes_transferred);
-			void handle_write(const boost::system::error_code& error);
 
 		private:
 			void send(MessageType message_type, uint32_t message_id, uint16_t component_id, uint16_t command_id, uint16_t error_code, const DataBuffer& buffer);
 
 			void parse_packet(DataBuffer& message);
+
+			void WriteNext();
+			void OnWritten(const boost::system::error_code& error);
 
 			// The connection is gone. Its player leaves the match, and the client is deleted.
 			void End();
@@ -71,6 +80,10 @@ namespace Blaze {
 			TDF::Parser mParser;
 
 			std::vector<DataBuffer> mWriteBuffers;
+			std::deque<DataBuffer> mOutgoing; // The first is being written
+			size_t mOutgoingSize = 0;
+			bool mIsWriting = false;
+			bool mHasEnded = false; // Only waits for the last write to come back
 
 			SporeNet::UserPtr mUser;
 
@@ -99,7 +112,7 @@ namespace Blaze {
 			decltype(auto) begin() const { return get_request().MemberBegin(); }
 			decltype(auto) end() const { return get_request().MemberEnd(); }
 			decltype(auto) find(const std::string& field) const { return get_request().FindMember(field); }
-			decltype(auto) operator[](const std::string& field) const { return get_request()[field]; }
+			RequestField operator[](const char* field) const { return RequestField(get_request())[field]; }
 
 			void notify(const TDF::Packet& packet, uint16_t component, uint16_t command, ErrorCode error = ErrorCode::NONE) const;
 			void reply(ErrorCode error = ErrorCode::NONE) const;

@@ -88,6 +88,7 @@ namespace Blaze {
 				rapidjson::Document mDocument;
 
 				Header mHeader;
+				size_t mDepth = 0;
 		};
 
 		// Packet
