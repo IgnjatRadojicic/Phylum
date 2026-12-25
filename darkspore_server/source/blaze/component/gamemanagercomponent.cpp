@@ -1411,6 +1411,8 @@ namespace Blaze {
 		gameInfo.attributes = gameData.attributes;
 		gameInfo.capacity = gameData.capacity;
 		gameInfo.hostNetwork = gameData.hostNetwork;
+		// The game names its own computer's address there, and would look for the level at it. The level is where this server is.
+		gameInfo.hostNetwork.exip.address = request.get_client().get_server_address().value_or(gameData.hostNetwork.exip.address);
 		gameInfo.name = gameData.name;
 		gameInfo.settings = gameData.settings;
 		gameInfo.type = gameData.type;
