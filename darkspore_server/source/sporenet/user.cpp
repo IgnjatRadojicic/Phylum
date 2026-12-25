@@ -301,7 +301,10 @@ namespace SporeNet {
 
 	// Storage
 	void User::Logout() {
-		SporeNet::Get().GetUserManager().RemoveUser(mUsername);
+		// A match that keeps their place holds this record. Read again from the file it would be another one.
+		if (GetKeptGame() == 0) {
+			SporeNet::Get().GetUserManager().RemoveUser(mUsername);
+		}
 		Save();
 	}
 

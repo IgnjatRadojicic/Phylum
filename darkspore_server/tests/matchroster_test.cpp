@@ -62,3 +62,38 @@ TEST_CASE("Nobody new joins a match that has begun, but its players come back") 
 	CHECK(roster.Enter(60, "127.0.0.9") == 2);
 	CHECK(roster.GetPlace(60) == 2);
 }
+
+TEST_CASE("A place is kept for a player whose connection broke") {
+	Game::MatchRoster roster;
+	roster.Join(1, "here");
+	roster.Join(2, "there");
+	roster.Close();
+	roster.SetAway(2, true);
+
+	SUBCASE("Nobody waits for them") {
+		CHECK(roster.GetPlaces() == 0b01);
+		CHECK(roster.Has(2));
+		CHECK(roster.IsAway(2));
+		CHECK_FALSE(roster.IsAway(1));
+	}
+	SUBCASE("They come back to it from another address, and are away until they are in the level") {
+		CHECK(roster.Join(2, "elsewhere") == 1);
+		CHECK(roster.IsAway(2));
+		CHECK(roster.Enter(2, "elsewhere") == 1);
+		CHECK_FALSE(roster.Enter(2, "there"));
+		roster.SetAway(2, false);
+		CHECK(roster.GetPlaces() == 0b11);
+	}
+	SUBCASE("Nobody else gets it") {
+		CHECK_FALSE(roster.Join(3, "here"));
+	}
+	SUBCASE("A match with nobody but them is empty") {
+		roster.Leave(1);
+		CHECK(roster.IsEmpty());
+	}
+	SUBCASE("It is free once they leave for good") {
+		roster.Leave(2);
+		CHECK_FALSE(roster.IsAway(2));
+		CHECK_FALSE(roster.Has(2));
+	}
+}

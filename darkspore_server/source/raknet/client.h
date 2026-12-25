@@ -66,6 +66,8 @@ namespace RakNet {
 
 			SporeNet::UserPtr GetUser() const;
 			void SetUser(const SporeNet::UserPtr& user);
+			// Of one who comes back to a level they were in.
+			void TakeBack(const Game::PlayerPtr& player);
 
 			const std::optional<PendingCast>& GetPendingCast() const;
 			void SetPendingCast(std::optional<PendingCast> pending);

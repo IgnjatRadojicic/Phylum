@@ -127,6 +127,11 @@ namespace RakNet {
 		mPlayer = game.AddPlayer(mUser, mId);
 	}
 
+	void Client::TakeBack(const Game::PlayerPtr& player) {
+		mUser = player->GetUser();
+		mPlayer = player;
+	}
+
 	const std::optional<PendingCast>& Client::GetPendingCast() const {
 		return mPendingCast;
 	}

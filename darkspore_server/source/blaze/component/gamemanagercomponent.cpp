@@ -970,7 +970,16 @@ namespace Blaze {
 		auto others = game->GetRoster().GetUsers();
 		std::erase(others, userId);
 
-		LeaveGame(userId, gameId);
+		// Their place may be kept for them, unless nobody else is playing.
+		const bool isAnybodyLeft = std::ranges::any_of(others, [&](int64_t other) { return !game->GetRoster().IsAway(other); });
+		if (isAnybodyLeft) {
+			if (const auto account = SporeNet::Get().GetUserManager().GetUserById(userId)) {
+				account->set_game(nullptr);
+			}
+			game->AddServerTask([game, userId] { game->OnConnectionLost(userId); });
+		} else {
+			LeaveGame(userId, gameId);
+		}
 		TellPlayerRemoved(others, gameId, userId, PlayerRemovedReason::PlayerConnLost);
 	}
 
@@ -1138,7 +1147,10 @@ namespace Blaze {
 		}
 
 		auto& roster = game->GetRoster();
-		const bool isNew = !roster.Has(user->get_id());
+		const bool isNew = !roster.Has(user->get_id()) || roster.IsAway(user->get_id());
+		if (const auto keptGame = user->GetKeptGame(); keptGame != 0 && keptGame != game->GetId()) {
+			LeaveGame(user->get_id(), keptGame);
+		}
 		if (!roster.Join(user->get_id(), request.get_client().get_address())) {
 			request.reply(ErrorCode::GAMEMANAGER_ERR_GAME_FULL);
 			return;
@@ -1315,6 +1327,9 @@ namespace Blaze {
 
 		// A game the user left (an aborted mission) would otherwise keep running and hold the game
 		// port, and the client would join it again instead of the new one.
+		if (const auto keptGame = user->GetKeptGame(); keptGame != 0) {
+			LeaveGame(user->get_id(), keptGame);
+		}
 		if (const auto previous = user->get_game()) {
 			LeaveGame(user->get_id(), previous->GetId());
 		}

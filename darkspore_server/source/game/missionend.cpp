@@ -96,6 +96,7 @@ namespace Game {
 		if (mResultsAt && mGame.GetTime() >= *mResultsAt) {
 			mResultsAt.reset();
 			mIsOver = true;
+			mGame.ForgetAbsentPlayers();
 			if (mGame.IsTutorial()) {
 				EndTutorial();
 			} else {

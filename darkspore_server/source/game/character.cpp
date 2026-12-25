@@ -193,6 +193,10 @@ namespace Game {
 		reflector.end();
 	}
 
+	void Character::Describe() {
+		mDataBits.set();
+	}
+
 	void Character::ResetUpdateBits() {
 		mDataBits.reset();
 	}

@@ -65,6 +65,13 @@ namespace Blaze {
 		});
 	}
 
+	void OnlineClients::Run(int64_t userId, std::function<void()> work) {
+		std::scoped_lock lock(mMutex);
+		if (const auto found = mClients.find(userId); found != mClients.end()) {
+			boost::asio::post(found->second->get_io_service(), std::move(work));
+		}
+	}
+
 	Client* OnlineClients::Find(int64_t userId) {
 		std::scoped_lock lock(mMutex);
 		const auto found = mClients.find(userId);

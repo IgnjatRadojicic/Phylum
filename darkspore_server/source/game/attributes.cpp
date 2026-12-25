@@ -103,11 +103,11 @@ namespace Game {
 		stream.SetWriteOffset(writeOffset + size);
 	}
 
-	void Attributes::WriteReflection(RakNet::BitStream& stream) const {
+	void Attributes::WriteReflection(RakNet::BitStream& stream, Extent extent) const {
 		RakNet::reflection_serializer<sClientVisibleAttributeCount> reflector(stream);
 		reflector.begin();
 		for (const auto& [idx, value] : mData) {
-			if (mDataBits.test(idx)) {
+			if (extent == Extent::Everything || mDataBits.test(idx)) {
 				reflector.write(idx, value);
 			}
 		}

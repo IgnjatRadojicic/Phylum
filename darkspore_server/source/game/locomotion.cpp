@@ -1208,6 +1208,10 @@ LAB_009ef634:
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLocomotion);
 	}
 
+	std::optional<glm::vec3> Locomotion::GetLobLanding() const {
+		return HasLobFinished() ? std::nullopt : std::optional(mLobArc->GetLanding());
+	}
+
 	bool Locomotion::HasLobFinished() const {
 		return !mLobArc || mHasCollided || mLobSeconds >= mLobArc->mTotalDuration;
 	}

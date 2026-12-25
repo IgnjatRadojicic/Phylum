@@ -24,6 +24,10 @@ namespace Game {
 			std::optional<uint8_t> Join(int64_t userId, const std::string& address);
 			void Leave(int64_t userId);
 
+			// Their connection broke. The place stays theirs, but nobody waits for them until they are back.
+			void SetAway(int64_t userId, bool isAway);
+			bool IsAway(int64_t userId) const;
+
 			// The place of a player who connects to the level, or nothing if they do not belong there, or connect from
 			// somewhere else than they signed in from.
 			std::optional<uint8_t> Enter(int64_t userId, const std::string& address) const;
@@ -31,9 +35,10 @@ namespace Game {
 			bool Has(int64_t userId) const;
 			// The one who made the match. Nobody takes that over when they leave.
 			bool IsHost(int64_t userId) const;
+			// Nobody there, or only such as are away.
 			bool IsEmpty() const;
 			std::vector<int64_t> GetUsers() const;
-			// The taken places, one bit each.
+			// The places of those who are not away, one bit each.
 			uint8_t GetPlaces() const;
 			std::optional<uint8_t> GetPlace(int64_t userId) const;
 
@@ -45,6 +50,7 @@ namespace Game {
 			struct Member {
 				int64_t userId = 0;
 				std::string address;
+				bool isAway = false;
 			};
 
 			std::optional<uint8_t> Find(int64_t userId) const;

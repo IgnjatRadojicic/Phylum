@@ -240,6 +240,14 @@ namespace Game {
 		TellLocks();
 	}
 
+	void Player::Describe() {
+		mDataBits.set();
+		for (auto& character : mCharacterData) {
+			character.Describe();
+		}
+		SetUpdateBits(PlayerUpdateBits::Mask);
+	}
+
 	void Player::GetStatus(uint32_t& status, float& progress) const {
 		status = mStatus;
 		progress = mStatusProgress;

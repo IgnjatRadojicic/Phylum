@@ -521,6 +521,8 @@ namespace Game {
 			bool IsProjectile() const;
 			// Shot or thrown: the client moves it by itself, from the flight the server told it.
 			bool FliesByItself() const;
+			// Where a thrown thing comes down, and anything else is.
+			glm::vec3 GetRestingPosition() const;
 
 			// Effects
 			std::optional<uint8_t> AddEffect(uint32_t effect); // its place, see EffectList
@@ -730,7 +732,7 @@ namespace Game {
 
 			// Network & reflection
 			void WriteTo(RakNet::BitStream& stream) const;
-			void WriteReflection(RakNet::BitStream& stream) const;
+			void WriteReflection(RakNet::BitStream& stream, Extent extent = Extent::Changes) const;
 
 			void ResetUpdateBits();
 

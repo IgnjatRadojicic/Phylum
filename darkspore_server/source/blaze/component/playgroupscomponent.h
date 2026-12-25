@@ -9,6 +9,9 @@
 
 #include <functional>
 
+// SporeNet
+namespace SporeNet { class User; }
+
 // Blaze
 namespace Blaze {
 	// PlaygroupsComponent
@@ -31,6 +34,9 @@ namespace Blaze {
 			// Tells everybody, the one who leaves too. Does nothing for a player without a party.
 			static void Leave(int64_t userId, LeaveReason reason);
 
+			// Shows a player who is in the level again and their party to each other. For any thread.
+			static void ComeBack(int64_t userId, uint32_t gameId);
+
 		private:
 			static void CreatePlaygroup(Request& request);
 			static void DestroyPlaygroup(Request& request);
@@ -46,11 +52,18 @@ namespace Blaze {
 			static const Party* GetOwnParty(const Request& request);
 			// The answer to a player who is now in it, and what they and the others are told.
 			static void ReplyJoined(Request& request, const Party& party, bool isNew);
+			static void TellJoined(const SporeNet::User& user, const Party& party, bool isNew);
+			// Tells the others that this player is there now, and all of them who the other is.
+			static void TellOfEachOther(const SporeNet::User& user, const Party& party);
+			static void TellMemberJoined(int64_t userId, const Party& party, const PartyMember& member);
+			static void TellLeader(int64_t userId, const Party& party);
 
 			static void WriteInfo(TDF::Packet& packet, const Party& party);
 			static void WriteMember(TDF::Packet& packet, const Party& party, const PartyMember& member);
 
 			static void Tell(int64_t userId, uint16_t command, const std::function<void(TDF::Packet&)>& write);
+			// Something about this member, to those who see them. TellAll is for what is about the party.
+			static void TellAbout(int64_t memberId, const Party& party, uint16_t command, const std::function<void(TDF::Packet&)>& write);
 			static void TellAll(const Party& party, uint16_t command, const std::function<void(TDF::Packet&)>& write);
 	};
 }

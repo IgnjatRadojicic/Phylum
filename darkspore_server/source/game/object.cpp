@@ -1536,6 +1536,10 @@ namespace Game {
 		return mNoun && mNoun->GetProjectileData();
 	}
 
+	glm::vec3 Object::GetRestingPosition() const {
+		return mMovementType == MovementType::Lobbed && mLocomotionData ? mLocomotionData->GetLobLanding().value_or(GetPosition()) : GetPosition();
+	}
+
 	bool Object::FliesByItself() const {
 		return IsProjectile() || mMovementType == MovementType::Lobbed;
 	}
@@ -2660,38 +2664,51 @@ namespace Game {
 		stream.SetWriteOffset(writeOffset + size);
 	}
 
-	void Object::WriteReflection(RakNet::BitStream& stream) const {
+	void Object::WriteReflection(RakNet::BitStream& stream, Extent extent) const {
 		RakNet::reflection_serializer<23> reflector(stream);
 		reflector.begin();
-		if (mDataBits.any()) {
-			if (mDataBits.test(0)) { reflector.write<0>(mTeam); }
-			if (mDataBits.test(1)) { reflector.write<1>(mbPlayerControlled); }
-			if (mDataBits.test(2)) { reflector.write<2>(mInputSyncStamp); }
-			if (mDataBits.test(3)) { reflector.write<3>(mPlayerIndex); }
-			if (mDataBits.test(4)) { reflector.write<4>(mLinearVelocity); }
-			if (mDataBits.test(5)) { reflector.write<5>(mAngularVelocity); }
-			if (mDataBits.test(6)) { reflector.write<6>(GetPosition()); }
-			if (mDataBits.test(7)) { reflector.write<7>(mOrientation); }
-			if (mDataBits.test(8)) { reflector.write<8>(mIsGrowthHeld ? mMarkerScale : mScale); }
-			if (mDataBits.test(9)) { reflector.write<9>(mMarkerScale); }
-			if (mDataBits.test(10)) { reflector.write<10>(mLastAnimationState); }
-			if (mDataBits.test(11)) { reflector.write<11>(mLastAnimationPlayTime); }
-			if (mDataBits.test(12)) { reflector.write<12>(mOverrideMoveIdleAnimationState); }
-			if (mDataBits.test(13)) { reflector.write<13>(mGraphicsState); }
-			if (mDataBits.test(14)) { reflector.write<14>(mGraphicsStateStartTime); }
-			if (mDataBits.test(15)) { reflector.write<15>(mNewGraphicsStateStartTime); }
-			if (mDataBits.test(16)) { reflector.write<16>(mVisible); }
-			if (mDataBits.test(17)) { reflector.write<17>(mbHasCollision); }
+		auto bits = mDataBits;
+		// To one who did not see it thrown, a thing lies where it lands.
+		const bool isTold = extent == Extent::Everything;
+		if (isTold) {
+			bits.set();
+			// Without one the client keeps what the object is made with.
+			bits.set(10, mLastAnimationState != 0);
+			bits.set(11, mLastAnimationState != 0);
+			bits.set(12, mOverrideMoveIdleAnimationState != 0);
+			bits.set(13, mGraphicsState != 0);
+			bits.set(14, mGraphicsState != 0);
+			bits.set(15, mNewGraphicsStateStartTime != 0);
+		}
+		if (bits.any()) {
+			if (bits.test(0)) { reflector.write<0>(mTeam); }
+			if (bits.test(1)) { reflector.write<1>(mbPlayerControlled); }
+			if (bits.test(2)) { reflector.write<2>(mInputSyncStamp); }
+			if (bits.test(3)) { reflector.write<3>(mPlayerIndex); }
+			if (bits.test(4)) { reflector.write<4>(mLinearVelocity); }
+			if (bits.test(5)) { reflector.write<5>(mAngularVelocity); }
+			if (bits.test(6)) { reflector.write<6>(isTold ? GetRestingPosition() : GetPosition()); }
+			if (bits.test(7)) { reflector.write<7>(mOrientation); }
+			if (bits.test(8)) { reflector.write<8>(mIsGrowthHeld ? mMarkerScale : mScale); }
+			if (bits.test(9)) { reflector.write<9>(mMarkerScale); }
+			if (bits.test(10)) { reflector.write<10>(mLastAnimationState); }
+			if (bits.test(11)) { reflector.write<11>(mLastAnimationPlayTime); }
+			if (bits.test(12)) { reflector.write<12>(mOverrideMoveIdleAnimationState); }
+			if (bits.test(13)) { reflector.write<13>(mGraphicsState); }
+			if (bits.test(14)) { reflector.write<14>(mGraphicsStateStartTime); }
+			if (bits.test(15)) { reflector.write<15>(mNewGraphicsStateStartTime); }
+			if (bits.test(16)) { reflector.write<16>(mVisible); }
+			if (bits.test(17)) { reflector.write<17>(mbHasCollision); }
 
-			if (mDataBits.test(18)) {
+			if (bits.test(18)) {
 				const auto& owner = GetOwnerObject();
 				reflector.write<18>(owner ? owner->GetId() : 0);
 			}
 
-			if (mDataBits.test(19)) { reflector.write<19>(mMovementType); }
-			if (mDataBits.test(20)) { reflector.write<20>(mDisableRepulsion); }
-			if (mDataBits.test(21)) { reflector.write<21>(mInteractableState); }
-			if (mDataBits.test(22)) { reflector.write<22>(mMarkerId); }
+			if (bits.test(19)) { reflector.write<19>(isTold && mMovementType == MovementType::Lobbed ? MovementType::Default : mMovementType); }
+			if (bits.test(20)) { reflector.write<20>(mDisableRepulsion); }
+			if (bits.test(21)) { reflector.write<21>(mInteractableState); }
+			if (bits.test(22)) { reflector.write<22>(mMarkerId); }
 		}
 		reflector.end();
 	}

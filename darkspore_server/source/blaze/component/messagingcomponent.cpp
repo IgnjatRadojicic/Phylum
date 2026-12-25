@@ -182,7 +182,7 @@ namespace Blaze {
 		if (!party || party->id != std::get<2>(message.target)) {
 			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
 		}
-		for (const auto& member : party->members) {
+		for (const auto& member : party->SeenBy(user->get_id()).members) {
 			Deliver(member.userId, *user, message);
 		}
 		return ErrorCode::NONE;

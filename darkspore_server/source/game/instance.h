@@ -27,6 +27,7 @@
 
 #include "campaign.h"
 #include "cashout.h"
+#include "absentplayers.h"
 #include "castpursuit.h"
 #include "chainrun.h"
 #include "devcommands.h"
@@ -253,6 +254,14 @@ namespace Game {
 			void OnPartyStart();
 			// Takes a player's heroes out of the level, and tells the others.
 			void OnPlayerLeft(int64_t id);
+			// As that, but in the middle of a level their place and their record are kept.
+			void OnConnectionLost(int64_t id);
+			// Who was kept may come back until the level is over. Null for anybody else.
+			PlayerPtr GetAbsentPlayer(int64_t id) const;
+			// Their client has loaded the level: it is told of all there is, and the hero lands beside a friend.
+			void BringBack(const RakNet::ClientPtr& client);
+			// The level is over, and nobody comes back into it.
+			void ForgetAbsentPlayers();
 
 			uint32_t AddTask(uint32_t delay, std::function<void(uint32_t)> task);
 			void CancelTask(uint32_t id);
@@ -404,6 +413,10 @@ namespace Game {
 			bool HasWhatItNeeds(const std::string& objective) const;
 			void ReportObjectiveDeath(const Object& victim);
 			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;
+			void ShowWorld(const RakNet::ClientPtr& client);
+			void RememberEffect(const ServerEvent& serverEvent);
+			void TellOthers(int64_t id, ClientEventID message);
+			void PlaceBesideFriend(const Player& player);
 
 		private:
 			void DestroyWorld();
@@ -429,6 +442,11 @@ namespace Game {
 			std::unique_ptr<Experience> mExperience;
 			Objectives mObjectives;
 			std::unique_ptr<MissionEnd> mMissionEnd;
+			AbsentPlayers mAbsentPlayers;
+			// The effects that last, by their object and place there, for a client who comes later.
+			std::map<std::pair<uint32_t, uint8_t>, ServerEvent> mLastingEffects;
+			RakNet::cAIDirector mDirectorState; // As the clients were last told
+			bool mIsFailed = false;
 			std::unique_ptr<GravityFields> mGravityFields;
 			std::unique_ptr<Newcomers> mNewcomers;
 			MissionStats mMissionStats;

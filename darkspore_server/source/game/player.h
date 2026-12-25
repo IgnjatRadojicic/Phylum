@@ -115,6 +115,8 @@ namespace Game {
 			void Setup();
 			// Sends again who the player is, for those who were not there yet.
 			void Introduce();
+			// Everything about them, for one who comes into a running level.
+			void Describe();
 			void TellLocks();
 
 			void GetStatus(uint32_t& status, float& progress) const;

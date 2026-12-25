@@ -155,9 +155,21 @@ namespace Blaze {
 		const auto game = user->get_game();
 		const bool isOfMatch = game && RequestFields::Integer(request.get_request(), "JOIN") == 1 && key == std::to_string(game->GetId());
 
+		// The client of one who comes back is still at its login page, and crashes on the first other member it shows
+		// (0x444340). So it hears of the others only when it is in the level (ComeBack). It must be the same party: the
+		// client shows only what happens in one that it has asked for itself (0xc2eaf0).
+		const auto keptGame = user->GetKeptGame();
+		const bool isComingBack = keptGame != 0;
+
 		auto& parties = Parties::Instance();
-		const bool wasInOne = parties.GetOf(user->get_id()) != nullptr;
-		const auto party = parties.Create(user->get_id(), isOfMatch ? game->GetId() : 0, user->get_name(), Now());
+		const auto own = parties.GetOf(user->get_id());
+		const bool wasInOne = own != nullptr;
+		const bool wasSeen = own && !own->Find(user->get_id())->isArriving;
+		const auto partyGame = isOfMatch ? game->GetId() : 0;
+		auto party = parties.Create(user->get_id(), isComingBack ? keptGame : partyGame, user->get_name(), Now());
+		if (!party && isComingBack) {
+			party = parties.Create(user->get_id(), 0, user->get_name(), Now()); // Somebody else has taken the place
+		}
 		if (!party) {
 			request.reply(ErrorCode::PLAYGROUPS_ERR_GROUP_FULL);
 			return;
@@ -165,7 +177,8 @@ namespace Blaze {
 		if (!wasInOne && party->members.size() == 1 && key.size() <= 64) {
 			parties.SetAttributes(party->id, { { "PlaygroupKey", key } });
 		}
-		ReplyJoined(request, *party, !wasInOne);
+		parties.SetArriving(user->get_id(), isComingBack);
+		ReplyJoined(request, *party, !wasSeen);
 	}
 
 	void PlaygroupsComponent::JoinPlaygroup(Request& request) {
@@ -190,48 +203,94 @@ namespace Blaze {
 	}
 
 	void PlaygroupsComponent::ReplyJoined(Request& request, const Party& party, bool isNew) {
-		const auto user = request.get_user();
-		const auto userId = user->get_id();
-
 		TDF::Packet packet;
 		packet.push_struct("INFO");
-		WriteInfo(packet, party);
+		WriteInfo(packet, party.SeenBy(request.get_user()->get_id()));
 		packet.pop();
 		request.reply(packet);
+		TellJoined(*request.get_user(), party, isNew);
+	}
+
+	void PlaygroupsComponent::ComeBack(int64_t userId, uint32_t gameId) {
+		OnlineClients::Instance().Run(userId, [userId, gameId] {
+			const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+			const auto game = user ? user->get_game() : nullptr;
+			auto& parties = Parties::Instance();
+			const auto party = parties.GetOf(userId);
+			if (!game || game->GetId() != gameId || !party || !party->Find(userId)->isArriving) {
+				return;
+			}
+			parties.SetArriving(userId, false);
+			TellOfEachOther(*user, *party);
+			for (const auto& member : party->members) {
+				if (member.userId != userId) {
+					TellMemberJoined(userId, *party, member);
+				}
+			}
+			if (party->leaderId != userId) {
+				TellLeader(userId, *party);
+			}
+		});
+	}
+
+	void PlaygroupsComponent::TellJoined(const SporeNet::User& user, const Party& party, bool isNew) {
+		const auto userId = user.get_id();
+		const auto seen = party.SeenBy(userId);
 
 		// The client starts its party anew with every answer, and fills it from this list. The others get only the new
 		// member: a whole list would show everybody twice (Darkspin).
 		Tell(userId, PacketID::NotifyJoinPlaygroup, [&](TDF::Packet& joined) {
 			joined.push_struct("INFO");
-			WriteInfo(joined, party);
+			WriteInfo(joined, seen);
 			joined.pop();
 			joined.push_list("MLST", TDF::Type::Struct);
-			for (const auto& member : party.members) {
+			for (const auto& member : seen.members) {
 				joined.push_struct("");
-				WriteMember(joined, party, member);
+				WriteMember(joined, seen, member);
 				joined.pop();
 			}
 			joined.pop();
 			joined.put_integer("USER", userId);
 		});
-		if (!isNew) {
-			return;
+		if (isNew) {
+			TellOfEachOther(user, party);
 		}
+	}
+
+	void PlaygroupsComponent::TellOfEachOther(const SporeNet::User& user, const Party& party) {
+		const auto userId = user.get_id();
 		for (const auto& member : party.members) {
-			if (member.userId == userId) {
+			if (member.userId == userId || !party.Sees(member.userId, userId)) {
 				continue;
 			}
-			UserSessionComponent::TellUserAdded(member.userId, *user);
+			UserSessionComponent::TellUserAdded(member.userId, user);
 			if (const auto other = SporeNet::Get().GetUserManager().GetUserById(member.userId)) {
 				UserSessionComponent::TellUserAdded(userId, *other);
 			}
-			Tell(member.userId, PacketID::NotifyMemberJoinedPlaygroup, [&](TDF::Packet& joined) {
-				joined.push_struct("MEMB");
-				WriteMember(joined, party, *party.Find(userId));
-				joined.pop();
-				joined.put_integer("PGID", party.id);
-			});
+			TellMemberJoined(member.userId, party, *party.Find(userId));
 		}
+	}
+
+	void PlaygroupsComponent::TellMemberJoined(int64_t userId, const Party& party, const PartyMember& member) {
+		Tell(userId, PacketID::NotifyMemberJoinedPlaygroup, [&](TDF::Packet& joined) {
+			joined.push_struct("MEMB");
+			WriteMember(joined, party, member);
+			joined.pop();
+			joined.put_integer("PGID", party.id);
+		});
+	}
+
+	void PlaygroupsComponent::TellLeader(int64_t userId, const Party& party) {
+		Tell(userId, PacketID::NotifyLeaderChange, [&](TDF::Packet& packet) {
+			packet.put_integer("HSID", party.Find(party.leaderId)->place);
+			packet.put_integer("LID", party.leaderId);
+			packet.put_integer("PGID", party.id);
+		});
+		Tell(userId, PacketID::NotifyMemberPermissionsChange, [&](TDF::Packet& packet) {
+			packet.put_integer("LID", party.leaderId);
+			packet.put_integer("PERM", leaderPermission);
+			packet.put_integer("PGID", party.id);
+		});
 	}
 
 	void PlaygroupsComponent::LeavePlaygroup(Request& request) {
@@ -262,7 +321,7 @@ namespace Blaze {
 		}
 		const auto partyId = party->id;
 		const auto previousLeader = party->leaderId;
-		TellAll(*party, PacketID::NotifyMemberRemovedFromPlaygroup, [&](TDF::Packet& packet) {
+		TellAbout(userId, *party, PacketID::NotifyMemberRemovedFromPlaygroup, [&](TDF::Packet& packet) {
 			packet.put_integer("MLST", userId);
 			packet.put_integer("PGID", partyId);
 			packet.put_integer("REAS", static_cast<uint64_t>(reason));
@@ -273,16 +332,11 @@ namespace Blaze {
 		if (!left || left->leaderId == previousLeader) {
 			return;
 		}
-		TellAll(*left, PacketID::NotifyLeaderChange, [&](TDF::Packet& packet) {
-			packet.put_integer("HSID", left->Find(left->leaderId)->place);
-			packet.put_integer("LID", left->leaderId);
-			packet.put_integer("PGID", partyId);
-		});
-		TellAll(*left, PacketID::NotifyMemberPermissionsChange, [&](TDF::Packet& packet) {
-			packet.put_integer("LID", left->leaderId);
-			packet.put_integer("PERM", leaderPermission);
-			packet.put_integer("PGID", partyId);
-		});
+		for (const auto& member : left->members) {
+			if (left->Sees(member.userId, left->leaderId)) {
+				TellLeader(member.userId, *left);
+			}
+		}
 	}
 
 	void PlaygroupsComponent::DestroyPlaygroup(Request& request) {
@@ -334,7 +388,7 @@ namespace Blaze {
 			return;
 		}
 		Parties::Instance().SetMemberAttributes(userId, attributes);
-		TellAll(*party, PacketID::NotifyMemberAttributesSet, [&](TDF::Packet& packet) {
+		TellAbout(userId, *party, PacketID::NotifyMemberAttributesSet, [&](TDF::Packet& packet) {
 			WriteAttributes(packet, attributes);
 			packet.put_integer("EID", userId);
 			packet.put_integer("PGID", party->id);
@@ -364,7 +418,7 @@ namespace Blaze {
 		}
 		TDF::Packet packet;
 		packet.push_struct("INFO");
-		WriteInfo(packet, *party);
+		WriteInfo(packet, party->SeenBy(request.get_user()->get_id()));
 		packet.pop();
 		request.reply(packet);
 	}
@@ -410,6 +464,14 @@ namespace Blaze {
 		const auto packet = std::make_shared<TDF::Packet>();
 		write(*packet);
 		OnlineClients::Instance().Notify(userId, packet, Id, command);
+	}
+
+	void PlaygroupsComponent::TellAbout(int64_t memberId, const Party& party, uint16_t command, const std::function<void(TDF::Packet&)>& write) {
+		for (const auto& member : party.members) {
+			if (party.Sees(member.userId, memberId)) {
+				Tell(member.userId, command, write);
+			}
+		}
 	}
 
 	void PlaygroupsComponent::TellAll(const Party& party, uint16_t command, const std::function<void(TDF::Packet&)>& write) {

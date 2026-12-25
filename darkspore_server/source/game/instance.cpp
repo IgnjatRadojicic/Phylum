@@ -24,6 +24,7 @@
 
 #include "blaze/component/gamemanagercomponent.h"
 #include "blaze/component/messagingcomponent.h"
+#include "blaze/component/playgroupscomponent.h"
 #include "raknet/server.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
@@ -140,6 +141,9 @@ namespace Game {
 		for (const auto& [_, player] : mPlayers) {
 			player->LeaveWorld();
 		}
+		mDirectorState = {};
+		mLastingEffects.clear();
+		mIsFailed = false;
 		mObjectives.Start({}, 0);
 		mNewcomers.reset();
 		mGravityFields.reset();
@@ -536,6 +540,8 @@ namespace Game {
 			return;
 		}
 		mLua->Trace("MISSION failed");
+		mIsFailed = true;
+		ForgetAbsentPlayers();
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendChainGame(client, 1);
 		}
@@ -665,6 +671,12 @@ namespace Game {
 	void Instance::OnPlayerLeft(int64_t id) {
 		const auto player = GetPlayer(id);
 		if (!player) {
+			// One who was away, and does not want to come back.
+			if (const auto absent = GetAbsentPlayer(id); absent && !mRoster.Has(id)) {
+				absent->GetUser()->SetKeptGame(0);
+				mAbsentPlayers.Forget(id);
+				mServer->Dismiss(id);
+			}
 			return;
 		}
 		mLua->Trace(std::format("LEFT player={}", player->GetId()));
@@ -686,6 +698,153 @@ namespace Game {
 
 		if (mGameStarted && !mPlayers.empty() && !IsAnyHeroAlive()) {
 			FailMission();
+		}
+	}
+
+	void Instance::OnConnectionLost(int64_t id) {
+		const auto player = GetPlayer(id);
+		const bool isLevelRunning = mGameStarted && !mIsFailed && !mMissionEnd->IsWon();
+		if (player && isLevelRunning && mPlayers.size() > 1 && player->HasLivingHero()) {
+			mAbsentPlayers.Keep(player);
+			mRoster.SetAway(id, true);
+			player->GetUser()->SetKeptGame(GetId());
+			mLua->Trace(std::format("AWAY player={}", player->GetId()));
+		} else if (!GetAbsentPlayer(id)) {
+			mRoster.Leave(id);
+		}
+		OnPlayerLeft(id);
+		if (player && mGameStarted) {
+			TellOthers(id, ClientEventID::AllyDisconnected);
+		}
+	}
+
+	void Instance::TellOthers(int64_t id, ClientEventID message) {
+		ClientEvent event;
+		event.SetEventId(message);
+		for (const auto& [userId, player] : mPlayers) {
+			if (userId != id) {
+				SendServerEvent(player, event);
+			}
+		}
+	}
+
+	PlayerPtr Instance::GetAbsentPlayer(int64_t id) const {
+		return mAbsentPlayers.Get(id);
+	}
+
+	void Instance::BringBack(const RakNet::ClientPtr& client) {
+		const auto player = client->GetPlayer();
+		const auto userId = client->GetUser()->get_id();
+		mPlayers.insert_or_assign(userId, player);
+		const auto deployed = mAbsentPlayers.Restore(userId);
+		mAbsentPlayers.Forget(userId);
+		mRoster.SetAway(userId, false);
+		client->GetUser()->SetKeptGame(0);
+		mLua->Trace(std::format("BACK player={}", player->GetId()));
+
+		// The others forgot this player when the connection broke.
+		player->Describe();
+		SendLabsPlayerUpdate(player);
+		for (const auto& [_, other] : mPlayers) {
+			if (other != player) {
+				mServer->DescribePlayer(client, other);
+			}
+		}
+		ShowWorld(client);
+
+		for (uint32_t i = 0; i < 3; ++i) {
+			if (const auto& hero = player->GetCharacterObject(i)) {
+				hero->SetInSquadReserve(i != deployed);
+				hero->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
+			}
+		}
+		PlaceBesideFriend(*player);
+		player->SwapCharacter(deployed);
+		for (uint32_t i = 0; i < 3; ++i) {
+			SendObjectUpdate(player->GetCharacterObject(i));
+		}
+		SwapCharacter(player, deployed);
+		TellOthers(userId, ClientEventID::AllyReconnected);
+		Blaze::PlaygroupsComponent::ComeBack(userId, GetId());
+	}
+
+	// What the others have been told bit by bit, for one client at once.
+	void Instance::ShowWorld(const RakNet::ClientPtr& client) {
+		mServer->SendObjectivesInitForLevel(client);
+
+		std::vector<ObjectPtr> objects;
+		for (const auto& object : mObjectManager->GetActiveObjects()) {
+			// Not a shot in the air: the client ends a flight that it did not see begin at 0,0,0 (see SendFlight).
+			if ((object->GetFlags() & Object::Created) && !object->IsMarkedForDeletion() && !object->IsProjectile()) {
+				objects.push_back(object);
+			}
+		}
+		std::ranges::sort(objects, {}, &Object::GetId);
+		for (const auto& object : objects) {
+			mServer->SendObjectCreate(client, object, Extent::Everything);
+			if (object->HasCombatantData()) {
+				mServer->SendCombatantDataUpdate(client, object, *object->GetCombatantData());
+			}
+			if (object->HasAttributeData()) {
+				mServer->SendAttributeDataUpdate(client, object, *object->GetAttributeData(), Extent::Everything);
+			}
+			if (object->HasLootData()) {
+				mServer->SendLootDataUpdate(client, object, *object->GetLootData());
+			}
+			if (object->HasInteractableData()) {
+				mServer->SendInteractableDataUpdate(client, object, *object->GetInteractableData());
+			}
+			if (object->HasAgentBlackboardData()) {
+				mServer->SendAgentBlackboardUpdate(client, object, *object->GetAgentBlackboardData());
+			}
+			if (object->HasLocomotionData() && !object->FliesByItself()) {
+				mServer->SendLocomotionMove(client, object, *object->GetLocomotionData());
+			}
+		}
+		// After all objects, since a modifier can name another than its own.
+		for (const auto& object : objects) {
+			for (const auto id : GetModifiers().GetManager().GetAll(object->GetId())) {
+				if (const auto* modifier = GetModifiers().GetManager().Get(id); modifier && !modifier->markedForDelete) {
+					mServer->SendModifierCreated(client, object, *modifier);
+				}
+			}
+		}
+		std::erase_if(mLastingEffects, [this](const auto& entry) { return !mObjectManager->Get(entry.first.first); });
+		for (const auto& [_, effect] : mLastingEffects) {
+			mServer->SendServerEvent(client, effect);
+		}
+		for (const auto& [_, player] : mPlayers) {
+			if (player != client->GetPlayer()) {
+				mServer->SendPlayerCharacterDeploy(client, player, player->GetCurrentDeckIndex());
+			}
+		}
+		mServer->SendDirectorState(client, mDirectorState);
+	}
+
+	void Instance::PlaceBesideFriend(const Player& player) {
+		constexpr float besideFriend = 3.f;
+		for (const auto& [_, other] : mPlayers) {
+			const auto friendly = other->GetDeployedCharacterObject();
+			if (other.get() == &player || !friendly || friendly->IsDead()) {
+				continue;
+			}
+			for (uint32_t i = 0; i < 3; ++i) {
+				if (const auto& hero = player.GetCharacterObject(i)) {
+					hero->SetPosition(mNavigation.ClosestReachable({ friendly->GetPosition(), hero->GetWalkingRadius() },
+						friendly->GetPosition() + friendly->GetOrientation() * glm::vec3(besideFriend, 0, 0)));
+				}
+			}
+			return;
+		}
+		PlaceAtStart(player);
+	}
+
+	void Instance::ForgetAbsentPlayers() {
+		for (const auto userId : mAbsentPlayers.GetUsers()) {
+			mAbsentPlayers.Get(userId)->GetUser()->SetKeptGame(0);
+			mAbsentPlayers.Forget(userId);
+			mRoster.Leave(userId);
+			mServer->Dismiss(userId);
 		}
 	}
 
@@ -903,6 +1062,7 @@ namespace Game {
 	}
 
 	void Instance::SendDirectorState(const RakNet::cAIDirector& director) {
+		mDirectorState = director;
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendDirectorState(client, director);
 		}
@@ -1843,7 +2003,20 @@ namespace Game {
 		}
 	}
 
+	void Instance::RememberEffect(const ServerEvent& serverEvent) {
+		if (serverEvent.mEffectIndex == 0) {
+			return; // Plays once
+		}
+		const std::pair place(serverEvent.mObjectId, static_cast<uint8_t>(serverEvent.mEffectIndex));
+		if (serverEvent.mRemove) {
+			mLastingEffects.erase(place);
+		} else {
+			mLastingEffects.insert_or_assign(place, serverEvent);
+		}
+	}
+
 	void Instance::SendServerEvent(const ServerEvent& serverEvent) {
+		RememberEffect(serverEvent);
 		// A projectile's trail is added right after CreateObject, but the create goes out with the
 		// next batch (SendPendingCreates), so the client got the trail for an object it did not
 		// have yet and dropped it: Twinblaze's fireballs flew without their fire. Darkspin sends a

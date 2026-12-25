@@ -144,6 +144,8 @@ namespace RakNet {
 
 			// Their heroes are gone already.
 			void OnPlayerLeft(const Game::PlayerPtr& player);
+			// Closes the connection of a player who is not in the level.
+			void Dismiss(int64_t userId);
 
 			// Every client in the level answers once it has read all that was sent before.
 			void AskForReaders();
@@ -173,6 +175,10 @@ namespace RakNet {
 
 			// SporeNet
 			void OnHelloPlayerRequest(const ClientPtr& client);
+			void WelcomeBack(const ClientPtr& client, const Game::PlayerPtr& player);
+			void DescribeParty(const ClientPtr& client);
+			void StartReturning(const ClientPtr& client);
+			bool IsReturning(const ClientPtr& client) const;
 			void OnPlayerStatusUpdate(const ClientPtr& client);
 			void OnActionCommandMsgs(const ClientPtr& client);
 			void UseCharacterAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt = 0);
@@ -216,8 +222,10 @@ namespace RakNet {
 			void SendGameState();
 			void SendPlayerCharacterDeploy(const ClientPtr& client, const Game::PlayerPtr& player, uint32_t creatureIndex);
 			void SendLabsPlayerUpdate(const ClientPtr& client, const Game::PlayerPtr& player);
+			// All there is to know of a player, for this client alone.
+			void DescribePlayer(const ClientPtr& client, const Game::PlayerPtr& player);
 
-			void SendObjectCreate(const ClientPtr& client, const Game::ObjectPtr& object);
+			void SendObjectCreate(const ClientPtr& client, const Game::ObjectPtr& object, Game::Extent extent = Game::Extent::Changes);
 			void SendObjectUpdate(const ClientPtr& client, const Game::ObjectPtr& object);
 			void SendObjectDelete(const ClientPtr& client, const Game::ObjectPtr& object);
 			void SendObjectDelete(const ClientPtr& client, const std::vector<Game::ObjectPtr>& objects);
@@ -242,7 +250,8 @@ namespace RakNet {
 			// (the client drops ObjectPlayerMove for the local hero, 0x5393d0).
 			void SendLocomotionMove(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Locomotion& locomotionData);
 			void SendLocomotionDataUnreliableUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const glm::vec3& position);
-			void SendAttributeDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Attributes& attributes);
+			void SendAttributeDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Attributes& attributes,
+				Game::Extent extent = Game::Extent::Changes);
 			void SendCombatantDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::CombatantData& combatantData);
 			void SendInteractableDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::InteractableData& interactableData);
 			void SendAgentBlackboardUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::AgentBlackboard& agentBlackboard);
@@ -291,6 +300,9 @@ namespace RakNet {
 			std::map<SystemAddress, ClientPtr> mClients;
 			// Connected, but have not shown yet that they belong here. They are told nothing of the match.
 			std::map<SystemAddress, ClientPtr> mStrangers;
+			// Come back to a running level and still load it. What is sent to all is not for them yet: they would hear of
+			// objects that they do not have.
+			std::map<SystemAddress, ClientPtr> mReturning;
 			PacketObserver mPacketObserver;
 			Game::PartySteps mPartySteps;
 

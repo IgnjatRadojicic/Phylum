@@ -138,6 +138,10 @@ namespace SporeNet {
 			// another. Keep it short, and ask for nothing else that waits meanwhile.
 			[[nodiscard]] std::unique_lock<std::recursive_mutex> Lock() const { return std::unique_lock(mMutex); }
 
+			// The match that keeps their place after a broken connection, or 0. For any thread.
+			uint32_t GetKeptGame() const { const auto lock = Lock(); return mAccount.currentGameId; }
+			void SetKeptGame(uint32_t gameId) { const auto lock = Lock(); mAccount.currentGameId = gameId; }
+
 			// Storage
 			bool Load();
 			bool Save();

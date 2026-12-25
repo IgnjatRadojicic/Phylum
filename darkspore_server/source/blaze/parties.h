@@ -15,6 +15,8 @@ namespace Blaze {
 		uint8_t place = 0;
 		uint32_t joinedAt = 0;
 		std::map<std::string, std::string> attributes;
+		// On the way back into a level that the others are playing. Until then they and the others do not see each other.
+		bool isArriving = false;
 	};
 
 	// Party
@@ -29,6 +31,9 @@ namespace Blaze {
 		std::vector<PartyMember> members;
 
 		const PartyMember* Find(int64_t userId) const;
+		bool Sees(int64_t viewerId, int64_t memberId) const;
+		// The members that this one sees. Who does not see the leader takes themselves for it.
+		Party SeenBy(int64_t viewerId) const;
 	};
 
 	// Parties
@@ -62,6 +67,7 @@ namespace Blaze {
 			// The one who has been there longest leads next. An empty party is gone.
 			void Leave(int64_t userId);
 
+			void SetArriving(int64_t userId, bool isArriving);
 			void SetOpen(uint32_t partyId, bool isOpen);
 			void SetAttributes(uint32_t partyId, const std::map<std::string, std::string>& attributes);
 			void SetMemberAttributes(int64_t userId, const std::map<std::string, std::string>& attributes);

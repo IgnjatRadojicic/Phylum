@@ -33,3 +33,26 @@ follow. After that nobody else can come in.
 
 In the match each client leaves the party and makes a new one with the match's number, and all end up in the same one.
 Which one a player is in they tell with the attribute `PlaygroupKey`, and the server passes that on.
+
+## Coming back
+
+When a player's connection breaks in the middle of a level, the others play on. The heroes leave the level, and the place in
+the match is kept (`MatchRoster::SetAway`) with the player's record and the health of the heroes (`AbsentPlayers`), until the
+level is won or lost. Whoever has no living hero left, or leaves on purpose, does not come back.
+
+1. The account that the client loads at sign-in names the match (`current_game_id`), and the client joins it by itself.
+2. After its hello it goes past the ship's pages (`Server::WelcomeBack`). It needs the records of all players before the
+   party is called complete, as in Darkspin. Its first ping shows that it has read them; only then is it told to load.
+3. It reports its steps (status 2, 4, 8), and goes on only when it sees that all players are that far, itself too. The steps
+   are bits: whoever is at 8 must still show 4, or the others wait forever. So each of its reports is answered with
+   everybody's state (`Server::DescribeParty`). Until it has loaded it is kept apart (`mReturning`) and is told nothing that
+   is meant for all: it would hear of objects it does not have.
+4. `Instance::BringBack` tells it of all there is (`ShowWorld`), and the hero lands beside a friend, as hurt as before.
+   Cooldowns and running effects on the hero are gone. Drops lie where they landed; shots in the air are left out.
+5. Last, the player and the party see each other (`PlaygroupsComponent::ComeBack`). The player is in the party of the match
+   from sign-in on, but "arriving" (`PartyMember::isArriving`): at the login page the client crashes on the first other
+   member it shows (0x444340). It cannot be moved from one party to another later: the client shows only what happens in a
+   party that it has asked for itself (0xc2eaf0, 0xc2ec10).
+
+A record that is told in full must hold the three heroes in full too (`Player::Describe`). The bar with the heroes crashes the
+client if one of them has no looks (0x41f950).

@@ -255,7 +255,7 @@ namespace Blaze {
 		// A party can start only when its leader's client knows that all are in the navigation room.
 		if (const auto party = Parties::Instance().GetOf(user->get_id())) {
 			for (const auto& member : party->members) {
-				if (member.userId != user->get_id()) {
+				if (member.userId != user->get_id() && party->Sees(member.userId, user->get_id())) {
 					TellPresence(member.userId, *user);
 				}
 			}

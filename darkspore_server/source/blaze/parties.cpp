@@ -11,6 +11,21 @@ namespace Blaze {
 		return found != members.end() ? &*found : nullptr;
 	}
 
+	bool Party::Sees(int64_t viewerId, int64_t memberId) const {
+		const auto viewer = Find(viewerId);
+		const auto member = Find(memberId);
+		return viewer && member && (viewer == member || (!viewer->isArriving && !member->isArriving));
+	}
+
+	Party Party::SeenBy(int64_t viewerId) const {
+		auto seen = *this;
+		std::erase_if(seen.members, [&](const PartyMember& member) { return !Sees(viewerId, member.userId); });
+		if (!seen.Find(leaderId)) {
+			seen.leaderId = viewerId;
+		}
+		return seen;
+	}
+
 	Parties& Parties::Instance() {
 		static Parties parties;
 		return parties;
@@ -125,6 +140,12 @@ namespace Blaze {
 			mParties.erase(party->id);
 		} else if (party->leaderId == userId) {
 			party->leaderId = party->members.front().userId;
+		}
+	}
+
+	void Parties::SetArriving(int64_t userId, bool isArriving) {
+		if (const auto party = FindOf(userId)) {
+			std::ranges::find(party->members, userId, &PartyMember::userId)->isArriving = isArriving;
 		}
 	}
 

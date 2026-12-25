@@ -80,3 +80,26 @@ TEST_CASE("Players of one match find each other in one party") {
 	CHECK(parties.Create(40, 0, "party", 0)->id != id);
 	CHECK(parties.Get(id)->members.size() == 2);
 }
+
+TEST_CASE("One who is on the way back and the others do not see each other") {
+	Parties parties;
+	parties.Create(10, 7, "party", 0);
+	parties.Create(20, 7, "party", 0);
+	const auto party = parties.Create(30, 7, "party", 0);
+	parties.SetArriving(30, true);
+	CHECK(party->Sees(10, 20));
+	CHECK_FALSE(party->Sees(10, 30));
+	CHECK_FALSE(party->Sees(30, 10));
+	CHECK(party->Sees(30, 30));
+	CHECK(party->SeenBy(10).members.size() == 2);
+	CHECK(party->SeenBy(10).leaderId == 10);
+
+	const auto alone = party->SeenBy(30);
+	REQUIRE(alone.members.size() == 1);
+	CHECK(alone.leaderId == 30);
+	CHECK(alone.id == party->id);
+
+	parties.SetArriving(30, false);
+	CHECK(party->SeenBy(30).members.size() == 3);
+	CHECK(party->SeenBy(30).leaderId == 10);
+}

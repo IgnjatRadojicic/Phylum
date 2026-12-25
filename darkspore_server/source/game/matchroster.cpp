@@ -16,7 +16,7 @@ namespace Game {
 			}
 			place = static_cast<uint8_t>(free - mMembers.begin());
 		}
-		mMembers[*place] = Member { userId, address };
+		mMembers[*place] = Member { userId, address, mMembers[*place] && mMembers[*place]->isAway };
 		if (!mHost) {
 			mHost = userId;
 		}
@@ -28,6 +28,19 @@ namespace Game {
 		if (const auto place = Find(userId)) {
 			mMembers[*place].reset();
 		}
+	}
+
+	void MatchRoster::SetAway(int64_t userId, bool isAway) {
+		const std::scoped_lock lock(mMutex);
+		if (const auto place = Find(userId)) {
+			mMembers[*place]->isAway = isAway;
+		}
+	}
+
+	bool MatchRoster::IsAway(int64_t userId) const {
+		const std::scoped_lock lock(mMutex);
+		const auto place = Find(userId);
+		return place && mMembers[*place]->isAway;
 	}
 
 	std::optional<uint8_t> MatchRoster::Enter(int64_t userId, const std::string& address) const {
@@ -48,7 +61,7 @@ namespace Game {
 
 	bool MatchRoster::IsEmpty() const {
 		const std::scoped_lock lock(mMutex);
-		return std::ranges::none_of(mMembers, [](const auto& member) { return member.has_value(); });
+		return std::ranges::none_of(mMembers, [](const auto& member) { return member && !member->isAway; });
 	}
 
 	std::vector<int64_t> MatchRoster::GetUsers() const {
@@ -66,7 +79,7 @@ namespace Game {
 		const std::scoped_lock lock(mMutex);
 		uint8_t places = 0;
 		for (uint8_t place = 0; place < mostPlayers; ++place) {
-			if (mMembers[place]) {
+			if (mMembers[place] && !mMembers[place]->isAway) {
 				places |= 1 << place;
 			}
 		}

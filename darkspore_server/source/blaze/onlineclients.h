@@ -6,6 +6,7 @@
 #include "functions.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -33,6 +34,8 @@ namespace Blaze {
 
 			// Nothing for a player who is not there.
 			void Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command);
+			// On the network's thread. Nothing for a player who is not there.
+			void Run(int64_t userId, std::function<void()> work);
 
 		private:
 			Client* Find(int64_t userId);

@@ -322,7 +322,7 @@ namespace Game {
 			void SetOwnerObject(const ObjectPtr& object);
 
 			void WriteTo(RakNet::BitStream& stream) const;
-			void WriteReflection(RakNet::BitStream& stream) const;
+			void WriteReflection(RakNet::BitStream& stream, Extent extent = Extent::Changes) const;
 
 			void ResetReflectionBits();
 
