@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Phylum.Launcher.Domain.Friends;
 
 namespace Phylum.Launcher.Domain.Profiles;
 
@@ -7,13 +8,19 @@ public sealed record SaveKey
 {
     private const int MaxLength = 100;
 
-    private const string OwnEnding = "@phylum.local";
+    private const string OwnEnding = "@phylum.local", FriendEnding = "@friends.local";
 
     private SaveKey(string value) => Value = value;
 
     public string Value { get; }
 
     public static SaveKey For(ProfileId id) => new(id + OwnEnding);
+
+    /// <summary>For a friend who plays on this computer's server. By their key, so that nobody gets another one's.</summary>
+    public static SaveKey ForFriend(KeyFingerprint friend) => new(Convert.ToHexStringLower(friend.Value) + FriendEnding);
+
+    /// <summary>A copy of a friend's progress. It is no profile of this computer's.</summary>
+    public bool IsFriends => Value.EndsWith(FriendEnding, StringComparison.Ordinal);
 
     /// <summary>The profile this save was made for, or null for a save from before the launcher.</summary>
     public ProfileId? Owner =>

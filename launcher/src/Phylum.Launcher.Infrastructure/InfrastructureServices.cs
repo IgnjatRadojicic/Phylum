@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Logs;
@@ -9,6 +10,7 @@ using Phylum.Launcher.Application.Servers;
 using Phylum.Launcher.Application.Settings;
 using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Application.Updates;
+using Phylum.Launcher.Infrastructure.Friends;
 using Phylum.Launcher.Infrastructure.GameData;
 using Phylum.Launcher.Infrastructure.Games;
 using Phylum.Launcher.Infrastructure.Logs;
@@ -36,7 +38,11 @@ public static class InfrastructureServices
         .AddSingleton<ILoggerProvider, FileLoggerProvider>()
         .AddSingleton<SteamLibraries>()
         .AddSingleton<IGameFolders, SteamGameFolders>()
+        .AddSingleton<SavesLock>()
         .AddSingleton<IGameServer, GameServer>()
+        .AddSingleton<IFriendDoor, FriendDoor>()
+        .AddSingleton<IFriendVisit, FriendVisit>()
+        .AddSingleton<IRouter, UpnpRouter>()
         .AddSingleton<IGameClient, GameClient>()
         .AddGameDataStep<GameDataUnpacker>()
         .AddGameDataStep<LevelDataWriter>();

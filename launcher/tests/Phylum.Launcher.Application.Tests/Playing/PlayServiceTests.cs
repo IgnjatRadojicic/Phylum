@@ -29,7 +29,7 @@ public sealed class PlayServiceTests
     public async Task Tells_the_server_of_each_ticket_before_the_game_gets_it()
     {
         _client.SignIns = 2;  // The second one after a lost connection
-        _client.WhenTicket = ticket => Assert.Equal((_profile, ticket), _server.Admitted[^1]);
+        _client.WhenTicket = ticket => Assert.Equal((Player.Of(_profile), ticket), _server.Admitted[^1]);
 
         Assert.Null(await PlayAsync());
         Assert.Equal(2, _server.Admitted.Select(a => a.Ticket.Value).Distinct().Count());
@@ -69,7 +69,7 @@ public sealed class PlayServiceTests
     [Fact]
     public async Task Does_not_start_the_server_without_the_game()
     {
-        var service = new PlayService(new GameService(new MemoryGameFolders(), new MemorySettingsStore()), _server, _client);
+        var service = new PlayService(new GameService(new MemoryGameFolders(), new MemorySettingsStore()), new ServerRunner(_server), _client);
         Assert.Equal(PlayError.GameNotFound, await service.PlayAsync(_profile, new Stages(_stages)));
         Assert.Empty(_stages);
     }
@@ -81,7 +81,7 @@ public sealed class PlayServiceTests
         folders.Games.Add("steam");
         var games = new GameService(folders, new MemorySettingsStore());
         await games.FindAsync();
-        return await new PlayService(games, _server, _client).PlayAsync(_profile, new Stages(_stages));
+        return await new PlayService(games, new ServerRunner(_server), _client).PlayAsync(_profile, new Stages(_stages));
     }
 
     private sealed class Stages(List<PlayStage> all) : IProgress<PlayStage>
@@ -99,16 +99,16 @@ public sealed class PlayServiceTests
 
         public bool IsDisposed { get; private set; }
 
-        public List<(Profile Profile, SignInTicket Ticket)> Admitted { get; } = [];
+        public List<(Player Player, SignInTicket Ticket)> Admitted { get; } = [];
 
         public ServerPorts Ports { get; } = new(8081, 42127);
 
         public Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation) =>
             Task.FromResult<Result<IServerSession, PlayError>>(Error is { } error ? error : this);
 
-        public Task AdmitAsync(Profile profile, SignInTicket ticket)
+        public Task AdmitAsync(Player player, SignInTicket ticket)
         {
-            Admitted.Add((profile, ticket));
+            Admitted.Add((player, ticket));
             return Task.CompletedTask;
         }
 

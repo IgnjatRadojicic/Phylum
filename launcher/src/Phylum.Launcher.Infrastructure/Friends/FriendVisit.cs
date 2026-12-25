@@ -1,0 +1,151 @@
+using System.Net;
+using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Common;
+using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Friends;
+using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Infrastructure.Playing;
+using Phylum.Launcher.Quic;
+
+namespace Phylum.Launcher.Infrastructure.Friends;
+
+/// <summary>The friend's side, until they are in. From then on it is <see cref="Visit"/>.</summary>
+internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
+{
+    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
+
+    /// <summary>Another one only in tests, where both ends are on one computer.</summary>
+    internal int LevelPort { get; init; } = Stay.LevelPort;
+
+    public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation)
+    {
+        // Our own server must not run meanwhile: it would write to the same progress, and has the ports that the game wants
+        if (savesLock.TryTake() is not { } alone)
+        {
+            return JoinError.AlreadyPlaying;
+        }
+        QuicLink? link = null;
+        Visit? visit = null;
+        try
+        {
+            progress.Report(JoinStage.Connecting);
+            try
+            {
+                link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), invitation, cancellation);
+            }
+            catch (Exception fault) when (fault is not OperationCanceledException)  // The library is missing, or not for this computer
+            {
+                LogNoLibrary(fault);
+                return JoinError.NoEncryption;
+            }
+            if (link is null)
+            {
+                return JoinError.NotReached;
+            }
+            var stream = await link.OpenStreamAsync(cancellation);
+            var wire = new Wire(stream);
+            var ours = await saves.ReadAsync(profile.Save, cancellation);
+            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), ours is null ? null : SHA256.HashData(ours)), cancellation);
+            progress.Report(JoinStage.WaitingForHost);
+            using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            time.CancelAfter(AnswerTime);
+            var answer = await wire.ReceiveAnswerAsync(time.Token);
+            if (answer.Kind != AnswerKind.Welcome)
+            {
+                return answer.Kind switch
+                {
+                    AnswerKind.OldCode => JoinError.OldCode,
+                    AnswerKind.Full => JoinError.Full,
+                    AnswerKind.OtherVersion => JoinError.OtherVersion,
+                    _ => JoinError.HostSaidNo,
+                };
+            }
+            if (!SaveKey.TryCreate(answer.Account, out var account) || answer.Connections is not { Count: > 0 and <= 16 } connections
+                || connections.Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is <= 0 or > ushort.MaxValue))
+            {
+                return JoinError.OtherVersion;
+            }
+            progress.Report(JoinStage.SendingHeroes);
+            if (answer.NeedsSave)
+            {
+                await wire.SendAsync(MessageKind.Save, ours ?? [], cancellation);
+            }
+            var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections], Quality = answer.Quality };
+            if (await GuestRelay.OpenAsync(link, ports, LevelPort) is not { } relay)
+            {
+                return JoinError.AlreadyPlaying;
+            }
+            visit = new Visit(link, stream, wire, relay, account, profile, saves, folders, alone, logger);
+            return visit;
+        }
+        catch (Exception fault) when (fault is IOException || fault is OperationCanceledException && !cancellation.IsCancellationRequested)
+        {
+            LogBroken(fault);
+            return JoinError.ConnectionLost;
+        }
+        finally
+        {
+            if (visit is null)
+            {
+                if (link is not null)
+                {
+                    await link.DisposeAsync();
+                }
+                alone.Dispose();
+            }
+        }
+    }
+
+    /// <summary>Tries the places of the code one after the other, but does not wait for one to fail. The first that answers is it.</summary>
+    private static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, Invitation invitation, CancellationToken cancellation)
+    {
+        using var enough = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        enough.CancelAfter(ConnectTime);
+        var host = invitation.Host.Value.ToArray();
+        var tries = new List<Task<QuicLink?>>();
+        for (var i = 0; i < invitation.Places.Count; ++i)
+        {
+            tries.Add(TryAsync(invitation.Places[i], i * NextPlaceAfter));
+        }
+        QuicLink? found = null;
+        while (tries.Count > 0)
+        {
+            var done = await Task.WhenAny(tries);
+            tries.Remove(done);
+            var link = await done;
+            if (found is null && link is not null)
+            {
+                found = link;
+                await enough.CancelAsync();
+            }
+            else if (link is not null)
+            {
+                await link.DisposeAsync();
+            }
+        }
+        cancellation.ThrowIfCancellationRequested();
+        return found;
+
+        async Task<QuicLink?> TryAsync(IPEndPoint place, TimeSpan after)
+        {
+            try
+            {
+                await Task.Delay(after, enough.Token);
+                return await QuicLink.ConnectAsync(identity, place, host, enough.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+        }
+    }
+
+    [LoggerMessage(LogLevel.Error, "The part for encrypted connections cannot be used")]
+    private partial void LogNoLibrary(Exception fault);
+
+    [LoggerMessage(LogLevel.Warning, "The connection to the host broke off")]
+    private partial void LogBroken(Exception fault);
+}

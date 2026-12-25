@@ -1,0 +1,283 @@
+using System.Net;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Friends;
+using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Quic;
+
+namespace Phylum.Launcher.Infrastructure.Friends;
+
+/// <summary>The host's side: takes calls, asks the host about each new friend, and looks after those who are in.</summary>
+internal sealed partial class OpenDoor : IOpenDoor
+{
+    /// <summary>A party has four places, and one is the host's.</summary>
+    private const int MostVisitors = 3;
+
+    private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
+
+    private readonly QuicLinkListener _listener;
+    private readonly RouterDoor _router;
+    private readonly IReadOnlyList<IPEndPoint> _places;
+    private readonly KeyFingerprint _me;
+    private readonly ProfileName _myName;
+    private readonly IServerSession _server;
+    private readonly Func<Visitor, CancellationToken, Task<bool>> _ask;
+    private readonly ISaveStore _saves;
+    private readonly KeptSaves _kept;
+    private readonly TimeProvider _clock;
+    private readonly ILogger _logger;
+
+    private readonly Lock _gate = new();
+    private readonly List<Invitation> _invitations = [];
+    private readonly HashSet<KeyFingerprint> _mayReturn = [];
+    private readonly Dictionary<KeyFingerprint, Stay> _stays = [];
+    private readonly CancellationTokenSource _stop = new();
+    private readonly List<Task> _calls = [];
+    private readonly Task _running;
+
+    public OpenDoor(QuicLinkListener listener, RouterDoor router, IReadOnlyList<IPEndPoint> places, Profile host, IServerSession server,
+        Func<Visitor, CancellationToken, Task<bool>> ask, ISaveStore saves, KeptSaves kept, TimeProvider clock, ILogger logger)
+    {
+        (_listener, _router, _places, _server, _ask, _saves, _kept, _clock, _logger) = (listener, router, places, server, ask, saves, kept, clock, logger);
+        (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
+        _running = TakeCallsAsync();
+    }
+
+    public event Action? Changed;
+
+    public RouterAnswer Router => _router.Answer;
+
+    public int Port => _listener.Port;
+
+    public IReadOnlyList<Visitor> Visitors
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _stays.Values.Select(stay => stay.Visitor)];
+            }
+        }
+    }
+
+    public Invitation Invite()
+    {
+        var invitation = Invitation.Create(_places, _me, _clock.GetUtcNow() + CodeLasts);
+        lock (_gate)
+        {
+            _invitations.Add(invitation);
+        }
+        return invitation;
+    }
+
+    public async Task RemoveAsync(KeyFingerprint visitor)
+    {
+        Stay? stay;
+        lock (_gate)
+        {
+            _mayReturn.Remove(visitor);
+            _stays.TryGetValue(visitor, out stay);
+        }
+        if (stay is not null)
+        {
+            await stay.EndAsync();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_stop.IsCancellationRequested)
+        {
+            return;
+        }
+        Stay[] stays;
+        lock (_gate)
+        {
+            _invitations.Clear();
+            _mayReturn.Clear();
+            stays = [.. _stays.Values];
+        }
+        // First everybody gets their progress, then the door closes
+        await Task.WhenAll(stays.Select(stay => stay.EndAsync()));
+        await _stop.CancelAsync();
+        await _listener.DisposeAsync();
+        await _running;
+        await _router.DisposeAsync();
+        _stop.Dispose();
+    }
+
+    private async Task TakeCallsAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                var link = await _listener.AcceptAsync(_stop.Token);
+                _calls.RemoveAll(call => call.IsCompleted);
+                _calls.Add(AnswerAsync(link));
+            }
+        }
+        catch (Exception fault) when (fault is OperationCanceledException or ChannelClosedException)
+        {
+            await Task.WhenAll(_calls);
+        }
+    }
+
+    private async Task AnswerAsync(QuicLink link)
+    {
+        await using (link)
+        {
+            try
+            {
+                using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+                time.CancelAfter(HelloTime);
+                await using var stream = await link.AcceptStreamAsync(time.Token);
+                using var wire = new Wire(stream);
+                var hello = await wire.ReceiveHelloAsync(time.Token);
+                await LetInAsync(link, wire, hello);
+            }
+            catch (Exception fault) when (fault is IOException or OperationCanceledException or ChannelClosedException or ObjectDisposedException)
+            {
+                LogEnded(link.Remote, fault.Message);
+            }
+        }
+    }
+
+    private async Task LetInAsync(QuicLink link, Wire wire, Hello hello)
+    {
+        var key = KeyFingerprint.Of(link.PeerKey);
+        if (hello.Version != Wire.Version)
+        {
+            await wire.SendAsync(new Answer(AnswerKind.OtherVersion), _stop.Token);
+            return;
+        }
+        if (!ProfileName.TryCreate(hello.Name, out var name) || key == _me)
+        {
+            await wire.SendAsync(new Answer(AnswerKind.No), _stop.Token);
+            return;
+        }
+        var picture = ProfilePicture.TryCreate(hello.Picture, out var known) ? known : null;
+        var refusal = await CheckAsync(link, new Visitor(key, name, picture), hello);
+        if (refusal is { } reason)
+        {
+            LogRefused(name.Value, link.Remote, reason);
+            await wire.SendAsync(new Answer(reason), _stop.Token);
+            await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), _stop.Token));  // They hang up once they have read it
+            return;
+        }
+
+        Stay? earlier;
+        lock (_gate)
+        {
+            _stays.TryGetValue(key, out earlier);
+        }
+        if (earlier is not null)
+        {
+            await earlier.EndAsync();  // Their launcher broke off and is back before we noticed
+        }
+        Stay stay;
+        lock (_gate)
+        {
+            if (_stays.Count >= MostVisitors)
+            {
+                stay = null!;
+            }
+            else
+            {
+                var place = Enumerable.Range(2, MostVisitors).First(place => _stays.Values.All(other => other.Place != place));
+                stay = new Stay(link, wire, new Visitor(key, FreeName(name), picture), place, _server, _saves, _kept, _logger);
+                _stays.Add(key, stay);
+            }
+        }
+        if (stay is null)
+        {
+            await wire.SendAsync(new Answer(AnswerKind.Full), _stop.Token);
+            return;
+        }
+        LogIn(stay.Visitor.Name.Value, link.Remote);
+        try
+        {
+            await stay.RunAsync(hello.Save, () => Changed?.Invoke(), _stop.Token);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _stays.Remove(key);
+            }
+            stay.Dispose();
+            LogOut(stay.Visitor.Name.Value);
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Two of the same name could not be told apart in the game, and it invites by name.</summary>
+    private ProfileName FreeName(ProfileName name)
+    {
+        var taken = _stays.Values.Select(stay => stay.Visitor.Name).Append(_myName).ToHashSet();
+        return Enumerable.Range(2, MostVisitors + 1).Select(name.WithNumber).Prepend(name).First(one => !taken.Contains(one));
+    }
+
+    /// <returns>Why not, or null.</returns>
+    private async Task<AnswerKind?> CheckAsync(QuicLink link, Visitor visitor, Hello hello)
+    {
+        lock (_gate)
+        {
+            if (_mayReturn.Contains(visitor.Key))
+            {
+                return null;
+            }
+            if (_stays.Count >= MostVisitors)
+            {
+                return AnswerKind.Full;  // The code stays good for when there is room
+            }
+            var now = _clock.GetUtcNow();
+            _invitations.RemoveAll(one => one.Expires <= now);
+            var invitation = _invitations.Find(one => one.HasSecret(hello.Secret ?? []));
+            if (invitation is null)
+            {
+                return AnswerKind.OldCode;
+            }
+            _invitations.Remove(invitation);  // Used from here on, whatever the host says
+        }
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        time.CancelAfter(AskTime);
+        var asking = _ask(visitor, time.Token);
+        if (await Task.WhenAny(asking, link.Closed) != asking)
+        {
+            await time.CancelAsync();
+            return AnswerKind.No;  // They did not wait
+        }
+        try
+        {
+            if (!await asking)
+            {
+                return AnswerKind.No;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return AnswerKind.No;
+        }
+        lock (_gate)
+        {
+            _mayReturn.Add(visitor.Key);
+        }
+        return null;
+    }
+
+    [LoggerMessage(LogLevel.Information, "{Name} is in, from {Remote}")]
+    private partial void LogIn(string name, IPEndPoint remote);
+
+    [LoggerMessage(LogLevel.Information, "{Name} is gone")]
+    private partial void LogOut(string name);
+
+    [LoggerMessage(LogLevel.Information, "{Name} from {Remote} was not let in: {Reason}")]
+    private partial void LogRefused(string name, IPEndPoint remote, AnswerKind reason);
+
+    [LoggerMessage(LogLevel.Information, "A call from {Remote} ended: {Reason}")]
+    private partial void LogEnded(IPEndPoint remote, string reason);
+}

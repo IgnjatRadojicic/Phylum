@@ -24,6 +24,7 @@ internal sealed class HostRelay : IAsyncDisposable
     private readonly Dictionary<PacketHead, Flow> _flows = [];
     private readonly Task _running;
     private int _connections;
+    private int _isDisposed;
 
     public HostRelay(QuicLink link, ServerPorts ports, IPAddress from, int levelPort)
     {
@@ -37,6 +38,10 @@ internal sealed class HostRelay : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+        {
+            return;
+        }
         _link.DatagramReceived = null;
         await _stop.CancelAsync();
         await _running;

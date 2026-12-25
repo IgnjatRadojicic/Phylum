@@ -141,7 +141,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         var adopted = new List<Profile>();
         foreach (var save in await saves.ListAsync(cancellation))
         {
-            if (roster.HasSave(save.Key))
+            if (roster.HasSave(save.Key) || save.Key.IsFriends)
             {
                 continue;
             }

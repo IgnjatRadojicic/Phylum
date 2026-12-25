@@ -18,10 +18,10 @@ internal sealed class ServerSession(Process process, ServerPorts ports, IDisposa
 
     public ServerPorts Ports => ports;
 
-    public async Task AdmitAsync(Profile profile, SignInTicket ticket)
+    public async Task AdmitAsync(Player player, SignInTicket ticket)
     {
-        await TellAsync(FormattableString.Invariant($"picture {profile.Save.Value} {profile.Picture?.Number ?? 0}"));
-        await TellAsync(FormattableString.Invariant($"ticket {profile.Save.Value} {ticket.Value} {SignInTicket.Validity.TotalSeconds:0} {profile.Name.Value}"));
+        await TellAsync(FormattableString.Invariant($"picture {player.Save.Value} {player.Picture?.Number ?? 0}"));
+        await TellAsync(FormattableString.Invariant($"ticket {player.Save.Value} {ticket.Value} {SignInTicket.Validity.TotalSeconds:0} {player.Name.Value}"));
         await Task.Delay(ReadingTime);
     }
 

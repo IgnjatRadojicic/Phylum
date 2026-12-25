@@ -17,7 +17,7 @@ internal sealed class TemporaryFolders : IDisposable
     {
         Folders = new LauncherFolders(Path.Combine(_root, "launcher"), Path.Combine(_root, "server"), Path.Combine(_root, "programs"));
         _services = new ServiceCollection().AddLogging().AddSingleton(Folders).AddSingleton<ISteamFolders>(new OneSteam(Steam)).AddInfrastructure()
-            .AddSingleton<IPlatformPrograms>(Programs).AddSingleton<ProfileService>().AddSingleton<GameService>()
+            .AddSingleton<IPlatformPrograms>(Programs).AddSingleton(TimeProvider.System).AddSingleton<ProfileService>().AddSingleton<GameService>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 

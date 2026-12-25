@@ -1,0 +1,72 @@
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Common;
+using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Quic;
+
+namespace Phylum.Launcher.Infrastructure.Friends;
+
+internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore saves, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
+{
+    /// <summary>The same each time, so that a port opened by hand stays right. If it is taken, any other does.</summary>
+    private const int UsualPort = 42200;
+
+    public async Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation)
+    {
+        if (OpenListener(new PeerIdentity(host.Key.ToArray())) is not { } listener)
+        {
+            return HostError.NoEncryption;
+        }
+        var way = await router.OpenAsync(listener.Port, cancellation);
+        LogOpen(listener.Port, way.Answer);
+        var places = new List<IPEndPoint>();
+        if (way.Outside is { } outside)
+        {
+            places.Add(outside);
+        }
+        places.AddRange(HomeAddresses().Select(address => new IPEndPoint(address, listener.Port)));
+        if (places.Count == 0)
+        {
+            places.Add(new IPEndPoint(IPAddress.Loopback, listener.Port));  // No network at all. Only for a trial on this computer
+        }
+        return new OpenDoor(listener, way, places, host, server, ask, saves, new KeptSaves(folders), clock, logger);
+    }
+
+    private QuicLinkListener? OpenListener(PeerIdentity identity)
+    {
+        foreach (var port in (int[])[UsualPort, 0])
+        {
+            try
+            {
+                return QuicLinkListener.Open(identity, new IPEndPoint(IPAddress.Any, port));
+            }
+            catch (Exception fault) when (fault is not OutOfMemoryException)
+            {
+                LogCannotOpen(fault, port);  // The port, or the library: it is missing, or not for this computer
+            }
+        }
+        return null;
+    }
+
+    /// <summary>For a friend in the same home, or in a private network tool: most routers do not lead back inside.</summary>
+    private static IEnumerable<IPAddress> HomeAddresses() =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(network => network.OperationalStatus == OperationalStatus.Up && network.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .Select(network => network.GetIPProperties())
+            .OrderByDescending(network => network.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any)))
+            .SelectMany(network => network.UnicastAddresses)
+            .Select(entry => entry.Address)
+            .Where(address => address.AddressFamily == AddressFamily.InterNetwork && !address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
+            .Distinct();
+
+    [LoggerMessage(LogLevel.Information, "Open to friends on port {Port}. The router: {Answer}")]
+    private partial void LogOpen(int port, RouterAnswer answer);
+
+    [LoggerMessage(LogLevel.Warning, "Port {Port} could not be opened to friends")]
+    private partial void LogCannotOpen(Exception fault, int port);
+}

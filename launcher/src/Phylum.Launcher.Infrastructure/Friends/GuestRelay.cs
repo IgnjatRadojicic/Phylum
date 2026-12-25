@@ -23,6 +23,7 @@ internal sealed class GuestRelay : IAsyncDisposable
     private readonly Dictionary<IPEndPoint, byte>[] _flows = [[], []];
     private readonly IPEndPoint?[][] _places = [new IPEndPoint?[256], new IPEndPoint?[256]];
     private readonly byte[] _next = new byte[2];
+    private int _isDisposed;
 
     private GuestRelay(QuicLink link) => _link = link;
 
@@ -72,6 +73,10 @@ internal sealed class GuestRelay : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+        {
+            return;
+        }
         _link.DatagramReceived = null;
         await _stop.CancelAsync();
         foreach (var socket in _open)

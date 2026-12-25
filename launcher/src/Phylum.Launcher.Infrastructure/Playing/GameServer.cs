@@ -12,7 +12,7 @@ namespace Phylum.Launcher.Infrastructure.Playing;
 /// Runs the server that came with the launcher, as a copy in the launcher's server folder. The launcher's own folder is
 /// not there to stay: an update replaces it, and on Linux it goes when the launcher ends. The server may go on longer.
 /// </summary>
-internal sealed partial class GameServer(LauncherFolders folders, IPlatformPrograms platform, ILogger<GameServer> logger) : IGameServer
+internal sealed partial class GameServer(LauncherFolders folders, SavesLock saves, IPlatformPrograms platform, ILogger<GameServer> logger) : IGameServer
 {
     private static readonly TimeSpan StartTime = TimeSpan.FromSeconds(30), SaveTime = TimeSpan.FromSeconds(60);
 
@@ -26,8 +26,7 @@ internal sealed partial class GameServer(LauncherFolders folders, IPlatformProgr
             LogMissing(_source);
             return PlayError.ProgramsMissing;
         }
-        Directory.CreateDirectory(folders.Saves);  // The server cannot make a new account without it
-        if (LockSaves() is not { } savesLock)
+        if (saves.TryTake() is not { } savesLock)
         {
             return PlayError.AlreadyPlaying;
         }
@@ -63,19 +62,6 @@ internal sealed partial class GameServer(LauncherFolders folders, IPlatformProgr
         finally
         {
             savesLock?.Dispose();
-        }
-    }
-
-    /// <summary>Two servers on the same saves would overwrite each other's progress. The lock ends with the launcher.</summary>
-    private FileStream? LockSaves()
-    {
-        try
-        {
-            return new FileStream(Path.Combine(folders.Server, "playing.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        }
-        catch (IOException)
-        {
-            return null;
         }
     }
 

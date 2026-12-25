@@ -15,12 +15,18 @@ public interface IServerSession : IAsyncDisposable
 {
     ServerPorts Ports { get; }
 
-    /// <summary>Tells the server to let this profile in with this ticket, once.</summary>
-    Task AdmitAsync(Profile profile, SignInTicket ticket);
+    /// <summary>Tells the server to let this player in with this ticket, once.</summary>
+    Task AdmitAsync(Player player, SignInTicket ticket);
 
     /// <summary>Lets the server save and end, and waits for it.</summary>
     /// <returns>Whether it was still there and ended by itself, so that everything is saved.</returns>
     Task<bool> StopAsync();
+}
+
+/// <summary>Somebody who may sign in: a profile of this computer's, or a friend.</summary>
+public sealed record Player(SaveKey Save, ProfileName Name, ProfilePicture? Picture)
+{
+    public static Player Of(Profile profile) => new(profile.Save, profile.Name, profile.Picture);
 }
 
 /// <summary>The two ports the game looks for by itself. All others it learns from the server.</summary>
