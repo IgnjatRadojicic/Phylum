@@ -2255,8 +2255,10 @@ namespace Game {
 		if (GetPlayerIndex() != 0xFF) {
 			return 1.f;
 		}
+		// Thorns throw back a part of a hit that is as strong as the level already.
+		const bool ignoresLevel = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnoreDifficulty);
 		const bool ignoresPlayers = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnorePlayerCount);
-		return DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex())
+		return (ignoresLevel ? 1.f : DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex()))
 			* (ignoresPlayers ? 1.f : PartyStrength::Damage(GetGame().GetPlayers().size()));
 	}
 
