@@ -35,6 +35,8 @@ namespace Blaze {
 			static void NotifyPlayerJoining(Request& request, const ReplicatedGamePlayer& gamePlayer);
 			static void NotifyPlayerJoinCompleted(Request& request, uint32_t gameId, uint32_t personaId);
 			static void NotifyPlayerRemoved(Request& request, uint32_t gameId, uint32_t personaId, PlayerRemovedReason reason, const std::vector<int64_t>& others = {});
+			// From anywhere, not as part of an answer.
+			static void TellPlayerRemoved(const std::vector<int64_t>& users, uint32_t gameId, int64_t personaId, PlayerRemovedReason reason);
 			static void WritePlayerRemoved(TDF::Packet& packet, uint32_t gameId, int64_t personaId, PlayerRemovedReason reason);
 			static void NotifyPlatformHostInitialized(Request& request, uint64_t gameId);
 			static void NotifyGameStateChange(Request& request, uint64_t gameId, GameState gameState);

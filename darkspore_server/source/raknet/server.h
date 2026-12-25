@@ -199,6 +199,8 @@ namespace RakNet {
 			void MergeParty();
 			// How long a silent connection is waited for: with others in the match, not for ever.
 			void SetPatience();
+			// Goes on without those who keep the others waiting for too long.
+			void LeaveLateBehind();
 			void PrepareLevel();
 			void StartLevel();
 			void EnterLevel();

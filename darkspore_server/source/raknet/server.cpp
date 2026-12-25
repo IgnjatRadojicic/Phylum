@@ -4,6 +4,8 @@
 
 #include "crashreport.h"
 
+#include "blaze/component/gamemanagercomponent.h"
+
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
@@ -206,6 +208,7 @@ namespace RakNet {
 				if (mGame.ServerUpdate()) {
 					run_one();
 				}
+				LeaveLateBehind();
 				UpdatePendingCasts();
 				UpdatePursuitReminders();
 
@@ -1342,7 +1345,7 @@ namespace RakNet {
 	}
 
 	void Server::ReachStep(const ClientPtr& client, Game::PartySteps::Step step) {
-		mPartySteps.Reach(step, client->GetId());
+		mPartySteps.Reach(step, client->GetId(), utils::get_milliseconds());
 		TakeSteps();
 	}
 
@@ -1362,6 +1365,35 @@ namespace RakNet {
 		if (mPartySteps.TakeComplete(Step::InLevel, places)) {
 			EnterLevel();
 		}
+	}
+
+	void Server::LeaveLateBehind() {
+		using Step = Game::PartySteps::Step;
+		auto& roster = mGame.GetRoster();
+		if (roster.IsOpen()) {
+			return; // Friends may take their time to come
+		}
+		const auto now = utils::get_milliseconds();
+		uint8_t late = 0;
+		for (const auto step : { Step::SquadChosen, Step::LevelLoaded, Step::InLevel }) {
+			late |= mPartySteps.GetLate(step, roster.GetPlaces(), now);
+		}
+		if (late == 0) {
+			return;
+		}
+		for (const auto userId : roster.GetUsers()) {
+			const auto place = roster.GetPlace(userId);
+			if (!place || !(late & 1 << *place)) {
+				continue;
+			}
+			mGame.GetLua().Trace(std::format("LATE player={}", *place));
+			// What they won is theirs. Does nothing when no mission is won, or they have it already.
+			mGame.CollectRewards(mGame.GetPlayer(userId));
+			Blaze::GameManagerComponent::TellPlayerRemoved(roster.GetUsers(), mGame.GetId(), userId, Blaze::PlayerRemovedReason::PlayerJoinTimeout);
+			roster.Leave(userId);
+			mGame.OnPlayerLeft(userId);
+		}
+		TakeSteps();
 	}
 
 	void Server::MergeParty() {

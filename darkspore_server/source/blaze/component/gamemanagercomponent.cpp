@@ -918,7 +918,11 @@ namespace Blaze {
 		TDF::Packet packet;
 		WritePlayerRemoved(packet, gameId, personaId, reason);
 		request.notify(packet, Id, PacketID::NotifyPlayerRemoved);
-		NotifyUsers(others, PacketID::NotifyPlayerRemoved, [&](TDF::Packet& news) { WritePlayerRemoved(news, gameId, personaId, reason); });
+		TellPlayerRemoved(others, gameId, personaId, reason);
+	}
+
+	void GameManagerComponent::TellPlayerRemoved(const std::vector<int64_t>& users, uint32_t gameId, int64_t personaId, PlayerRemovedReason reason) {
+		NotifyUsers(users, PacketID::NotifyPlayerRemoved, [&](TDF::Packet& packet) { WritePlayerRemoved(packet, gameId, personaId, reason); });
 	}
 
 	void GameManagerComponent::WritePlayerRemoved(TDF::Packet& packet, uint32_t gameId, int64_t personaId, PlayerRemovedReason reason) {
@@ -939,9 +943,7 @@ namespace Blaze {
 		std::erase(others, userId);
 
 		LeaveGame(userId, gameId);
-		NotifyUsers(others, PacketID::NotifyPlayerRemoved, [&](TDF::Packet& packet) {
-			WritePlayerRemoved(packet, gameId, userId, PlayerRemovedReason::PlayerConnLost);
-		});
+		TellPlayerRemoved(others, gameId, userId, PlayerRemovedReason::PlayerConnLost);
 	}
 
 	void GameManagerComponent::NotifyPlatformHostInitialized(Request& request, uint64_t gameId) {
