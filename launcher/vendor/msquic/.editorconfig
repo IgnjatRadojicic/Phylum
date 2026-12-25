@@ -1,0 +1,4 @@
+# Microsoft's own code, kept as it is
+[*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

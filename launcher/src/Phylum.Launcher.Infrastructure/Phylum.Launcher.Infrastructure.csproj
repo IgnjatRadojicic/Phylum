@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../../vendor/AssetData.Parser/AssetData.Parser.csproj" />
     <ProjectReference Include="../Phylum.Launcher.Application/Phylum.Launcher.Application.csproj" />
+    <ProjectReference Include="../Phylum.Launcher.Quic/Phylum.Launcher.Quic.csproj" />
     <InternalsVisibleTo Include="Phylum.Launcher.Infrastructure.Tests" />
   </ItemGroup>
 </Project>

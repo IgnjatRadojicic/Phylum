@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The encrypted connection between two launchers. Microsoft's bindings for MsQuic are in ../../vendor/msquic, unchanged. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS0649;CS8981;CS8669</NoWarn>  <!-- In the bindings -->
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../vendor/msquic/*.cs" LinkBase="MsQuic" />
+    <InternalsVisibleTo Include="Phylum.Launcher.Infrastructure.Tests" />
+  </ItemGroup>
+  <!-- From ../../quic.sh. Without them everything but playing with friends works -->
+  <ItemGroup>
+    <None Include="../../vendor/msquic/bin/phylum-quic.dll" Condition="'$(RuntimeIdentifier)' != 'linux-x64'" CopyToOutputDirectory="PreserveNewest" Link="phylum-quic.dll" Visible="false" />
+    <None Include="../../vendor/msquic/bin/libphylum-quic.so" Condition="'$(RuntimeIdentifier)' != 'win-x64'" CopyToOutputDirectory="PreserveNewest" Link="libphylum-quic.so" Visible="false" />
+  </ItemGroup>
+</Project>
