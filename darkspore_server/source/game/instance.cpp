@@ -399,6 +399,14 @@ namespace Game {
 		mPlayers.erase(id);
 	}
 
+	void Instance::SetBot(const PlayerPtr& player, std::optional<BotBrain::Skill> skill) {
+		const auto userId = player->GetUser()->get_id();
+		mBots.erase(userId);
+		if (skill) {
+			mBots.emplace(userId, Bot(*this, player, *skill));
+		}
+	}
+
 	const std::map<int64_t, PlayerPtr>& Instance::GetPlayers() const {
 		return mPlayers;
 	}
@@ -827,6 +835,7 @@ namespace Game {
 			hero->MarkForDeletion();
 		}
 		player->LeaveWorld();
+		mBots.erase(id);
 		mPlayers.erase(id);
 		if (mArena) {
 			GiveUpWithout(id);
@@ -1089,6 +1098,11 @@ namespace Game {
 			}
 			mGravityFields->Update();
 			mNewcomers->Update();
+			if (mGameStarted) {
+				for (auto& [_, bot] : mBots) {
+					bot.Update(mGameTime);
+				}
+			}
 			UpdateInteractionWalks();
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
 			mFightWatch->Update(mPlayers);

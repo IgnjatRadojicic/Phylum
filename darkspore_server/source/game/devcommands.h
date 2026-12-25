@@ -40,6 +40,7 @@ namespace Game {
 
 			std::string God(const DevCommandLine& line);
 			std::string Tough(const DevCommandLine& line);
+			std::string LetBotPlay(const DevCommandLine& line);
 			std::string Free(const DevCommandLine& line);
 			std::string Freeze(const DevCommandLine& line);
 			std::string Heal(const DevCommandLine& line);

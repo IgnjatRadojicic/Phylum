@@ -30,6 +30,7 @@
 #include "cashout.h"
 #include "absentplayers.h"
 #include "arenamatch.h"
+#include "bot.h"
 #include "castpursuit.h"
 #include "chainrun.h"
 #include "devcommands.h"
@@ -176,6 +177,8 @@ namespace Game {
 			PlayerPtr AddPlayer(const SporeNet::UserPtr& user, uint8_t index);
 			void RemovePlayer(int64_t id);
 			const std::map<int64_t, PlayerPtr>& GetPlayers() const;
+			// From now on nobody, or a bot, plays this player's heroes.
+			void SetBot(const PlayerPtr& player, std::optional<BotBrain::Skill> skill);
 			// Who may play here. GetPlayers has those who are in the level.
 			MatchRoster& GetRoster() { return mRoster; }
 			const MatchRoster& GetRoster() const { return mRoster; }
@@ -458,6 +461,7 @@ namespace Game {
 			bool mIsFailed = false;
 			std::unique_ptr<GravityFields> mGravityFields;
 			std::unique_ptr<Newcomers> mNewcomers;
+			std::map<int64_t, Bot> mBots; // By the player whose heroes it plays
 			MissionStats mMissionStats;
 			bool mIsLevelCleared = false;
 			RecentDamage mRecentDamage;

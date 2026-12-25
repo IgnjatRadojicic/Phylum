@@ -65,6 +65,7 @@ namespace Game {
 		static const std::vector<Command> commands {
 			{ "god", "god [on|off]: hits land on heroes, but take no health", &DevCommands::God },
 			{ "tough", "tough [TIMES]: the squad has that many times its health (10), and can still die; 1 ends it", &DevCommands::Tough },
+			{ "bot", "bot easy|normal|hard|off: a bot plays this player's heroes", &DevCommands::LetBotPlay },
 			{ "free", "free [on|off]: no power cost and no cooldown", &DevCommands::Free },
 			{ "freeze", "freeze [on|off]: enemies stop thinking", &DevCommands::Freeze },
 			{ "heal", "heal: the whole squad to full, the dead too", &DevCommands::Heal },
@@ -126,6 +127,19 @@ namespace Game {
 		auto& isOn = mGame.GetCheats().heroesKeepHealth;
 		isOn = line.GetSwitch(isOn);
 		return "god " + OnOrOff(isOn);
+	}
+
+	std::string DevCommands::LetBotPlay(const DevCommandLine& line) {
+		using Skill = BotBrain::Skill;
+		static const std::map<std::string_view, std::optional<Skill>> choices {
+			{ "off", std::nullopt }, { "easy", Skill::Easy }, { "normal", Skill::Normal }, { "hard", Skill::Hard }
+		};
+		const auto choice = choices.find(line.GetArgument(0));
+		if (choice == choices.end()) {
+			return "easy, normal, hard or off?";
+		}
+		mGame.SetBot(GetHero()->GetPlayer(), choice->second);
+		return std::format("bot {}", choice->first);
 	}
 
 	std::string DevCommands::Tough(const DevCommandLine& line) {
