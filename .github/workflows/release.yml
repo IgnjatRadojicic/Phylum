@@ -24,6 +24,7 @@ jobs:
         with:
           path: /tmp/cpm
           key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
+          restore-keys: cpm-${{ runner.os }}-  # An older one will do: each library is kept under its own version. Their sites are down at times
       - name: Install what the build needs
         run: |
           sudo apt-get update
@@ -55,6 +56,7 @@ jobs:
         with:
           path: D:/cpm
           key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
+          restore-keys: cpm-${{ runner.os }}-  # An older one will do: each library is kept under its own version. Their sites are down at times
       - uses: shogo82148/actions-setup-perl@v1
         with:
           perl-version: '5.30'
