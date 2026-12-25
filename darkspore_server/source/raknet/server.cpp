@@ -736,8 +736,10 @@ namespace RakNet {
 
 				// The client names no place while its hero has no body to walk with, as on the first click after
 				// a swap, and stands still. Walking on here would put the hero elsewhere for its enemies.
-				if (command.movement.goalPosition == glm::vec3(0)) {
-					mGame.GetLua().Trace(std::format("STAND object={} no place to walk to", object->GetId()));
+				// Seen in game: mostly exact zeros, sometimes a hair off.
+				constexpr float noPlace = 0.1f;
+				if (const auto& goal = command.movement.goalPosition; glm::length(goal) < noPlace) {
+					mGame.GetLua().Trace(std::format("STAND object={} no place to walk to ({}, {}, {})", object->GetId(), goal.x, goal.y, goal.z));
 				} else {
 					locomotionData->SetGoalPosition(command.movement.goalPosition);
 					locomotionData->SetPartialGoalPosition(command.data.position);
