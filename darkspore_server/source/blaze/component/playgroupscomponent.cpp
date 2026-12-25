@@ -119,6 +119,11 @@ namespace Blaze {
 		}
 	}
 
+	static Game::InstancePtr GameOf(int64_t userId) {
+		const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+		return user ? user->get_game() : nullptr;
+	}
+
 	bool PlaygroupsComponent::ParsePacket(Request& request) {
 		if (!request.get_user()) {
 			request.reply(ErrorCode::PLAYGROUPS_ERR_NOT_AUTHORIZED);
@@ -339,11 +344,21 @@ namespace Blaze {
 		}
 		const auto partyId = party->id;
 		const auto previousLeader = party->leaderId;
-		TellAbout(userId, *party, PacketID::NotifyMemberRemovedFromPlaygroup, [&](TDF::Packet& packet) {
-			packet.put_integer("MLST", userId);
-			packet.put_integer("PGID", partyId);
-			packet.put_integer("REAS", static_cast<uint64_t>(reason));
-		});
+		// When a match begins, each client leaves the ship's party for that of the match. Those who fly along would read
+		// "has left the party", or hear of a new leader, about somebody who is still with them.
+		const auto game = GameOf(userId);
+		const bool isMovingOn = reason == LeaveReason::Left && game && party->gameId != game->GetId();
+		const auto hears = [&](int64_t memberId) { return !isMovingOn || GameOf(memberId) != game; };
+
+		for (const auto& member : party->members) {
+			if (party->Sees(member.userId, userId) && hears(member.userId)) {
+				Tell(member.userId, PacketID::NotifyMemberRemovedFromPlaygroup, [&](TDF::Packet& packet) {
+					packet.put_integer("MLST", userId);
+					packet.put_integer("PGID", partyId);
+					packet.put_integer("REAS", static_cast<uint64_t>(reason));
+				});
+			}
+		}
 		parties.Leave(userId);
 
 		const auto left = parties.Get(partyId);
@@ -351,7 +366,7 @@ namespace Blaze {
 			return;
 		}
 		for (const auto& member : left->members) {
-			if (left->Sees(member.userId, left->leaderId)) {
+			if (left->Sees(member.userId, left->leaderId) && hears(member.userId)) {
 				TellLeader(member.userId, *left);
 			}
 		}

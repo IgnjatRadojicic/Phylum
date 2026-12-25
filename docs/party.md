@@ -33,6 +33,8 @@ follow. After that nobody else can come in.
 
 In the match each client leaves the party and makes a new one with the match's number, and all end up in the same one.
 Which one a player is in they tell with the attribute `PlaygroupKey`, and the server passes that on.
+Those who fly along are not told that a member left the ship's party for that of the match (`PlaygroupsComponent::Leave`): with three
+players it said "has left the party" about somebody who was still there.
 Whose client asks first is chance, so the host of the match is made its leader (`Parties::SetLeader`).
 
 The host's client asks for that party twice in the same moment. The second time the answer is "already in one"
