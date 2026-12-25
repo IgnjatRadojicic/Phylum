@@ -434,3 +434,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 **License:** SIL Open Font License 1.1
 
 The font of the register page and of the launcher. The license is beside it, in `darkspore_server/res/data/www/static/assets/fonts/michroma-OFL.txt`.
+
+## MsQuic 2.6.5
+**License:** MIT License. Encrypts the connection between two launchers. The license is in `launcher/vendor/msquic/LICENSE`.
+
+Copyright (c) Microsoft Corporation.
+
+The Windows library has OpenSSL built in: **Apache License 2.0**, Copyright (c) 1998-2025 The OpenSSL Project Authors,
+https://www.openssl.org/source/license.html. On Linux it uses the system's own OpenSSL.
