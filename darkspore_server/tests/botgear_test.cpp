@@ -102,3 +102,12 @@ TEST_CASE("Places without any item of the level stay empty") {
 	CHECK(CountOf(gear, 3) == 0);
 	CHECK(CountOf(gear, 4) == 0);
 }
+
+TEST_CASE("The roller makes hand and foot parts only from their level on") {
+	using Game::ItemRoller;
+	CHECK(ItemRoller::Makes(ItemSlot::Weapon, 1));
+	CHECK(!ItemRoller::Makes(ItemSlot::Foot, 8));
+	CHECK(ItemRoller::Makes(ItemSlot::Foot, 9));
+	CHECK(!ItemRoller::Makes(ItemSlot::Hand, 16));
+	CHECK(ItemRoller::Makes(ItemSlot::Hand, 17));
+}

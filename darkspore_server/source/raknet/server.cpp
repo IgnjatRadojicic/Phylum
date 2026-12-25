@@ -1589,7 +1589,7 @@ namespace RakNet {
 				}
 				if (step == Step::SquadChosen) {
 					if (!mGame.GetArena()) {
-						Game::BotAccounts::ChooseHeroes(*client->GetUser(), mGame.GetChainData().GetKnownEnemies());
+						Game::BotAccounts::Instance().ChooseHeroes(*client->GetUser(), mGame.GetChainData().GetKnownEnemies());
 					}
 					ChooseSquad(client, mGame.GetArena() ? SporeNet::Squad::pvpId : 1);
 				} else {

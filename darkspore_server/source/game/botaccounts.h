@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <span>
@@ -33,16 +34,20 @@ namespace Game {
 			// Nothing for one who is no bot.
 			std::optional<BotBrain::Skill> GetSkill(int64_t userId) const;
 
-			// All of the player's heroes, with items the player has. They are copies: nothing that happens to them comes back to
-			// the player. Three of them are in the bot's squads.
-			static void Dress(SporeNet::User& bot, const SporeNet::User& owner);
+			// All of the player's heroes, and items the player has for those in the bot's squads. They are copies: nothing that
+			// happens to them comes back to the player.
+			void Dress(SporeNet::User& bot, const SporeNet::User& owner);
 			// Three others, for a level with these enemies. A bot's squad for matches stays as it is.
-			static void ChooseHeroes(SporeNet::User& bot, std::span<const uint32_t> enemyNouns);
+			void ChooseHeroes(SporeNet::User& bot, std::span<const uint32_t> enemyNouns);
 
 		private:
+			// One of the bot's squads, with gear for its heroes.
+			void FillSquad(SporeNet::User& bot, uint32_t squadId, std::span<const uint32_t> enemyTypes) const;
+
 			struct Entry {
 				BotBrain::Skill skill;
 				SporeNet::UserPtr user;
+				std::shared_ptr<const SporeNet::Parts> lent; // What the player owned at the invite
 			};
 
 			mutable std::mutex mMutex;

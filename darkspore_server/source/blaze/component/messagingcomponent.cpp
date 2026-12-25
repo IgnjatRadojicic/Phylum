@@ -226,7 +226,7 @@ namespace Blaze {
 		if (!PlaygroupsComponent::SeatBot(*bot, partyId)) { // Now, or the next invite would get the same one
 			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
 		}
-		Game::BotAccounts::Dress(*bot, sender);
+		Game::BotAccounts::Instance().Dress(*bot, sender);
 		auto& presence = bot->get_extended_data().presence;
 		presence = sender.get_extended_data().presence;
 		presence.state = PresenceState::Online_Navigation; // Always ready: the leader's client waits for all to be there
@@ -263,7 +263,11 @@ namespace Blaze {
 		} else {
 			// Ours: the game offers to remove only members who have lost their connection (its movie `party`).
 			answer.attributes[textAttribute] = "See you!";
-			OnlineClients::Instance().Run(senderId, [bot] { PlaygroupsComponent::Leave(bot->get_id(), PlaygroupsComponent::LeaveReason::Left); });
+			OnlineClients::Instance().Run(senderId, [bot, partyId = party->id] {
+				if (const auto current = Parties::Instance().GetOf(bot->get_id()); current && current->id == partyId) {
+					PlaygroupsComponent::Leave(bot->get_id(), PlaygroupsComponent::LeaveReason::Left);
+				}
+			});
 		}
 		Deliver(senderId, *bot, answer);
 		return ErrorCode::NONE;

@@ -40,7 +40,11 @@ namespace Game {
 				continue;
 			}
 
-			// The roller chooses the kind and the science itself: about one try in 30 fits. Not every place has items at each level.
+			const bool isMissing = (place == ItemSlot::Hand && !hero.hasHands) || (place == ItemSlot::Foot && !hero.hasFeet);
+			if (isMissing || !ItemRoller::Makes(place, difficulty)) {
+				continue;
+			}
+			// The roller chooses the kind and the science itself: about one try in 30 fits.
 			constexpr int tries = 300;
 			const auto rarity = SporeNet::PartRarity::Rare;
 			for (int i = 0; i < tries; ++i) {

@@ -174,6 +174,12 @@ namespace Game {
 		return item;
 	}
 
+	bool ItemRoller::Makes(ItemSlot slot, uint32_t difficulty) {
+		return std::ranges::any_of(partTypes, [&](const PartType& type) {
+			return difficulty >= type.firstDifficulty && GetItemSlot({ .partTypes = { std::string(type.name) } }) == slot;
+		});
+	}
+
 	std::string_view ItemRoller::PickType(uint32_t difficulty) const {
 		std::vector<std::string_view> types;
 		for (const auto& [name, firstDifficulty] : partTypes) {

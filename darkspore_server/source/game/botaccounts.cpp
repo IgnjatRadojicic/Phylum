@@ -45,6 +45,26 @@ namespace Game {
 			std::ranges::transform(picked, squad.begin(), [&](size_t index) { return heroes[index]->GetId(); });
 			return squad;
 		}
+
+		// With all the owner's heroes, without gear and with empty squads.
+		void CopyAccount(SporeNet::User& bot, const SporeNet::User& owner) {
+			const std::scoped_lock lock(bot.GetMutex(), owner.GetMutex());
+			auto copy = owner.get_account();
+			copy.id = bot.get_account().id; // Before it is the bot's: others look accounts up by it
+			copy.dna = 0;
+			copy.currentGameId = 0;
+			copy.avatarId = utils::random::get<uint32_t>(1, 16);
+			auto& account = bot.get_account();
+			account = std::move(copy);
+
+			bot.get_creatures().data().clear();
+			for (const auto& hero : owner.get_creatures().data()) {
+				bot.get_creatures().data().push_back(std::make_shared<SporeNet::Creature>(*hero));
+			}
+			bot.get_parts() = {};
+			bot.ResetSquads();
+			account.defaultDeckPveId = missionSquad;
+		}
 	}
 
 	BotAccounts& BotAccounts::Instance() {
@@ -82,42 +102,19 @@ namespace Game {
 	}
 
 	void BotAccounts::Dress(SporeNet::User& bot, const SporeNet::User& owner) {
-		const std::scoped_lock lock(bot.GetMutex(), owner.GetMutex());
-
-		auto copy = owner.get_account();
-		copy.id = bot.get_account().id; // Before it is the bot's: others look accounts up by it
-		copy.dna = 0;
-		copy.currentGameId = 0;
-		copy.avatarId = utils::random::get<uint32_t>(1, 16);
-		auto& account = bot.get_account();
-		account = std::move(copy);
-
-		bot.get_creatures().data().clear();
-		bot.get_parts() = {};
-		const BotGear lender(ItemTables::Instance(), PickBelow);
-		for (const auto& owned : owner.get_creatures().data()) {
-			const auto hero = std::make_shared<SporeNet::Creature>(*owned);
-			bot.get_creatures().data().push_back(hero);
-
-			const auto hands = hero->GetEquipableParts();
-			const auto gear = lender.Lend(owner.get_parts(), {
-				.science = SporeNet::to_string(hero->GetType()),
-				.hasHands = hands != SporeNet::CreatureParts::NoHands,
-				.hasFeet = hands != SporeNet::CreatureParts::NoFeet
-			}, std::max(1u, account.chainProgression));
-			std::vector<uint32_t> worn;
-			for (const auto& part : gear) {
-				bot.get_parts().AddPart(part);
-				worn.push_back(bot.get_parts().data().back().GetId());
+		CopyAccount(bot, owner);
+		{
+			auto lock = owner.Lock();
+			auto lent = std::make_shared<const SporeNet::Parts>(owner.get_parts());
+			lock.unlock();
+			const std::scoped_lock own(mMutex);
+			if (const auto found = mBots.find(bot.get_id()); found != mBots.end()) {
+				found->second.lent = std::move(lent);
 			}
-			bot.get_parts().Equip(hero->GetId(), worn);
 		}
-
-		bot.ResetSquads();
 		for (const auto squadId : { missionSquad, SporeNet::Squad::pvpId }) {
-			bot.GetSquadById(squadId)->SetCreatureIds(PickSquad(bot, {}));
+			FillSquad(bot, squadId, {});
 		}
-		account.defaultDeckPveId = missionSquad;
 	}
 
 	void BotAccounts::ChooseHeroes(SporeNet::User& bot, std::span<const uint32_t> enemyNouns) {
@@ -128,9 +125,43 @@ namespace Game {
 				enemyTypes.push_back(npc->GetCreatureType());
 			}
 		}
+		FillSquad(bot, missionSquad, enemyTypes);
+	}
+
+	void BotAccounts::FillSquad(SporeNet::User& bot, uint32_t squadId, std::span<const uint32_t> enemyTypes) const {
+		std::shared_ptr<const SporeNet::Parts> lent;
+		{
+			const std::scoped_lock lock(mMutex);
+			if (const auto found = mBots.find(bot.get_id()); found != mBots.end()) {
+				lent = found->second.lent;
+			}
+		}
 		const auto lock = bot.Lock();
-		if (const auto squad = bot.GetSquadById(missionSquad)) {
-			squad->SetCreatureIds(PickSquad(bot, enemyTypes));
+		const auto squad = bot.GetSquadById(squadId);
+		if (!squad || !lent) {
+			return;
+		}
+		const auto picked = PickSquad(bot, enemyTypes);
+		squad->SetCreatureIds(picked);
+
+		const BotGear lender(ItemTables::Instance(), PickBelow);
+		for (const auto& hero : bot.get_creatures().data()) {
+			const auto isWorn = [&](const SporeNet::Part& part) { return part.GetEquippedToCreatureId() == hero->GetId(); };
+			if (!std::ranges::contains(picked, hero->GetId()) || std::ranges::any_of(bot.get_parts(), isWorn)) {
+				continue; // Stays at home, or has its gear from an earlier choice
+			}
+			const auto hands = hero->GetEquipableParts();
+			const auto gear = lender.Lend(*lent, {
+				.science = SporeNet::to_string(hero->GetType()),
+				.hasHands = hands != SporeNet::CreatureParts::NoHands,
+				.hasFeet = hands != SporeNet::CreatureParts::NoFeet
+			}, std::max(1u, bot.get_account().chainProgression));
+			std::vector<uint32_t> worn;
+			for (const auto& part : gear) {
+				bot.get_parts().AddPart(part);
+				worn.push_back(bot.get_parts().data().back().GetId());
+			}
+			bot.get_parts().Equip(hero->GetId(), worn);
 		}
 	}
 }

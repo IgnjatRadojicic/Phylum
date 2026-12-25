@@ -1248,8 +1248,7 @@ namespace Blaze {
 		const auto& user = request.get_user();
 		const auto& game = Game::GameManager::GetGame(gameId);
 		// In a PvP match that would be a way to win.
-		const bool maySendAway = game && game->GetRoster().IsHost(user ? user->get_id() : 0) &&
-			(!game->GetArena() || game->GetRoster().IsBot(personaId));
+		const bool maySendAway = game && !game->GetArena() && game->GetRoster().IsHost(user ? user->get_id() : 0);
 		if (!user || (user->get_id() != personaId && !maySendAway)) {
 			request.reply(ErrorCode::GAMEMANAGER_ERR_PERMISSION_DENIED);
 			return;

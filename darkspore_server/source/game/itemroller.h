@@ -71,6 +71,8 @@ namespace Game {
 			// The difficulty decides which types of parts there are; the item's level, which of them.
 			std::optional<RolledItem> Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const;
 
+			// Whether there are parts for this place yet: the first for hands and feet come later in the campaign.
+			static bool Makes(ItemSlot slot, uint32_t difficulty);
 
 		private:
 			using Pick = std::function<bool(const ItemPiece&)>;
