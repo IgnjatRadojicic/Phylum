@@ -215,6 +215,14 @@ namespace Game {
 		const auto part = std::move(entry->second);
 		mItems.erase(entry);
 
+		mGame.GetLua().Trace(std::format("ITEM taken player={} part={:#010x}", player.GetId(), part.GetRigblockAssetHash()));
+		// One picks it up and each gets their own, like the DNA. Our own rule: nobody has to race a friend for an item.
+		for (const auto& [_, owner] : mGame.GetPlayers()) {
+			GiveItem(*owner, part);
+		}
+	}
+
+	void RewardDrops::GiveItem(const Player& player, const SporeNet::Part& part) {
 		if (const auto& user = player.GetUser()) {
 			const auto lock = user->Lock();
 			user->TakePart(part);
@@ -223,7 +231,6 @@ namespace Game {
 		ClientEvent event;
 		event.SetLootPickup(player.GetId(), part);
 		mGame.SendClientEvent(event);
-		mGame.GetLua().Trace(std::format("ITEM taken player={} part={:#010x}", player.GetId(), part.GetRigblockAssetHash()));
 	}
 
 	bool RewardDrops::SetFirstItemTaken() {

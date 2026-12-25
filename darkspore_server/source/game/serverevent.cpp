@@ -103,6 +103,7 @@ namespace Game {
 
 	void ClientEvent::SetLootPickup(uint8_t playerId, const SporeNet::Part& part) {
 		SetEventId(ClientEventID::LootPickup);
+		mIgnoreFlags = static_cast<uint8_t>(~(1u << playerId)); // Each is told of their own only
 		mTextValue = playerId;
 		mLootReferenceId = 0;
 		mLootRigblockId = part.GetRigblockAssetHash();

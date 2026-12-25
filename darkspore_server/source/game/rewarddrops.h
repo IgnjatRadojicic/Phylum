@@ -38,7 +38,7 @@ namespace Game {
 			// Lets heroes take the DNA they touch.
 			void Update();
 
-			// By the pick-up abilities. The object is gone afterwards, unless the player has no room.
+			// By the pick-up abilities. An item goes to everybody in the party. The object is gone afterwards, unless the player has no room.
 			void TakeItem(Player& player, Object& item);
 			void TakeCrystal(Player& player, Object& crystal);
 			// False only for the first item on 1-1.
@@ -60,6 +60,7 @@ namespace Game {
 			void DropDNA(DropThrower& thrower, uint32_t amount);
 			void DropItem(DropThrower& thrower, bool isFromBoss);
 			void GiveDNA(uint32_t amount);
+			void GiveItem(const Player& player, const SporeNet::Part& part);
 			void SaveFoundDNA(uint64_t now);
 
 		private:
