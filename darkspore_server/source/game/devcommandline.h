@@ -12,12 +12,15 @@
 
 // Game
 namespace Game {
-	// A development command as it was typed: "tp 10 20 0" is the command tp with three arguments.
+	// A development command as it was typed: "tp 10 20 0" is the command tp with three arguments. "as friend tp 10 20 0" is the
+	// same for the hero of the player called friend.
 	class DevCommandLine {
 		public:
 			explicit DevCommandLine(std::string_view text);
 
 			const std::string& GetName() const;
+			// Whose hero it is for. Empty when it does not say.
+			const std::string& GetPlayer() const;
 			// Empty when there are fewer arguments.
 			std::string_view GetArgument(size_t index) const;
 			std::optional<float> GetNumber(size_t index) const;
@@ -28,6 +31,7 @@ namespace Game {
 
 		private:
 			std::string mName;
+			std::string mPlayer;
 			std::vector<std::string> mArguments;
 	};
 }

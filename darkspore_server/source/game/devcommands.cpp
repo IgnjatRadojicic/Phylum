@@ -10,6 +10,8 @@
 #include "objectmanager.h"
 #include "testenemyring.h"
 
+#include "sporenet/user.h"
+
 #include "utils/functions.h"
 
 #include <algorithm>
@@ -107,12 +109,13 @@ namespace Game {
 	DevCommands::DevCommands(Instance& game) : mGame(game) {}
 
 	std::string DevCommands::Execute(const DevCommandLine& line) {
+		mPlayer = line.GetPlayer();
 		const auto command = std::ranges::find(GetAll(), line.GetName(), &Command::name);
 		if (command == GetAll().end()) {
 			return std::format("no command \"{}\", try help", line.GetName());
 		}
 		if (!GetHero()) {
-			return "no hero is in the level yet";
+			return mPlayer.empty() ? "no hero is in the level yet" : std::format("no hero of {} is in the level", mPlayer);
 		}
 		const auto answer = (this->*command->run)(line);
 		mGame.GetLua().Trace(std::format("DEV {}: {}", line.GetName(), answer.substr(0, answer.find('\n'))));
@@ -316,12 +319,17 @@ namespace Game {
 		for (const auto& command : GetAll()) {
 			answer += std::format("\n{}", command.usage);
 		}
+		answer += "\nas NAME COMMAND: the same for the hero of that player";
 		return answer;
 	}
 
 	ObjectPtr DevCommands::GetHero() const {
-		const auto& players = mGame.GetPlayers();
-		return players.empty() ? nullptr : players.begin()->second->GetDeployedCharacterObject();
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (mPlayer.empty() || (player->GetUser() && player->GetUser()->get_name() == mPlayer)) {
+				return player->GetDeployedCharacterObject();
+			}
+		}
+		return nullptr;
 	}
 
 	std::vector<ObjectPtr> DevCommands::GetEnemies(float radius) const {

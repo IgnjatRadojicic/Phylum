@@ -55,6 +55,7 @@ namespace Game {
 			std::string Find(const DevCommandLine& line);
 			std::string Help(const DevCommandLine& line);
 
+			// Of the player the command names, or else of the first one.
 			ObjectPtr GetHero() const;
 			// The living creatures of other teams, nearest to the hero first.
 			std::vector<ObjectPtr> GetEnemies(float radius) const;
@@ -66,6 +67,7 @@ namespace Game {
 			static const std::vector<Command>& GetAll();
 
 			Instance& mGame;
+			std::string mPlayer;
 	};
 }
 
