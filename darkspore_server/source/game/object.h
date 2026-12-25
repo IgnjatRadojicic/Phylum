@@ -255,6 +255,10 @@ namespace Game {
 			std::vector<uint32_t> GetAggroList() const;
 			ObjectPtr GetBestTarget() const;
 
+			// A behavior of the fight sleeps on when the last target is gone, until the AI's next thought ends it:
+			// Behavior_Flee and Behavior_FleeFacing ask for a target again and again, without a wait.
+			bool MayWakeBehavior() const;
+
 			// Hurt by someone, or made to hate them by a script. A script's threat leaves the opening
 			// out: the client raises no first aggro for it (0x9e4640's flags).
 			void TookDamageFrom(const Object& attacker, float amount);

@@ -74,6 +74,12 @@ namespace Game {
 		// Tracked before it runs: a step that ends at once goes back to the pool inside call.
 		const auto ticket = keep ? lua.TrackThread(thread) : 0;
 		const bool ran = thread->call<void>(function.as<sol::function>());
+		if (keep && lua.IsThreadRunning(ticket)) {
+			thread->set_wake_guard([agent = mAgent.weak_from_this()] {
+				const auto object = agent.lock();
+				return !object || !object->GetAI() || object->GetAI()->MayWakeBehavior();
+			});
+		}
 		if (keep) {
 			mTicket = ticket;
 		}

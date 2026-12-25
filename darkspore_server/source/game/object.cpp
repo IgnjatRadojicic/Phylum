@@ -834,6 +834,10 @@ namespace Game {
 		return circle > glm::distance(point, center) - radius;
 	}
 
+	bool AI::MayWakeBehavior() const {
+		return mObject.IsDead() || !mObject.IsInCombat() || GetBestTarget();
+	}
+
 	ObjectPtr AI::GetBestTarget() const {
 		const auto ids = GetAggroList();
 		return ids.empty() ? nullptr : mObject.GetObjectManager().Get(ids.front());
