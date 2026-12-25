@@ -734,11 +734,17 @@ namespace RakNet {
 					command.movement.goalFlags = 0x020;
 				}
 
-				locomotionData->SetGoalPosition(command.movement.goalPosition);
-				locomotionData->SetPartialGoalPosition(command.data.position);
-				locomotionData->SetGoalFlags(locomotionData->GetGoalFlags() | command.movement.goalFlags);
+				// The client names no place while its hero has no body to walk with, as on the first click after
+				// a swap, and stands still. Walking on here would put the hero elsewhere for its enemies.
+				if (command.movement.goalPosition == glm::vec3(0)) {
+					mGame.GetLua().Trace(std::format("STAND object={} no place to walk to", object->GetId()));
+				} else {
+					locomotionData->SetGoalPosition(command.movement.goalPosition);
+					locomotionData->SetPartialGoalPosition(command.data.position);
+					locomotionData->SetGoalFlags(locomotionData->GetGoalFlags() | command.movement.goalFlags);
 
-				mGame.MoveObject(object, *locomotionData, Game::Instance::MoveOrigin::Player);
+					mGame.MoveObject(object, *locomotionData, Game::Instance::MoveOrigin::Player);
+				}
 
 				// A move ends a held attack, and a request still waiting is answered.
 				RejectPendingCast(client);
