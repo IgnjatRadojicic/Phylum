@@ -1,0 +1,12 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             x:Class="Phylum.Launcher.Desktop.Controls.Badge" x:DataType="controls:Badge" x:Name="Root">
+  <Border CornerRadius="4" ClipToBounds="True" Background="{StaticResource Raised}">
+    <Panel>
+      <Viewbox Margin="10" IsVisible="{Binding #Root.Image, Converter={x:Static ObjectConverters.IsNull}}">
+        <TextBlock Text="{Binding #Root.Initial}" FontFamily="{StaticResource Lettering}" Foreground="{StaticResource Accent}" />
+      </Viewbox>
+      <Image Source="{Binding #Root.Image}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+    </Panel>
+  </Border>
+</UserControl>

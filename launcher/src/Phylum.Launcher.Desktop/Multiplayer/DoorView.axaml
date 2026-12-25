@@ -1,0 +1,45 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             xmlns:shell="using:Phylum.Launcher.Desktop.Shell"
+             x:Class="Phylum.Launcher.Desktop.Multiplayer.DoorView" x:DataType="multiplayer:DoorViewModel">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Bottom" Spacing="16" Margin="0,20,0,0">
+      <TextBlock Classes="quiet" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Button Classes="plain primary" Content="Play" Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).PlayHereCommand}" />
+        <Button Classes="plain" Content="Close server" Command="{Binding CloseCommand}" />
+      </StackPanel>
+    </StackPanel>
+    <ScrollViewer>
+      <StackPanel Spacing="24" Margin="0,0,20,0">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="strong" FontSize="17" Text="Code for a friend" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+            <TextBox Text="{Binding Code, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Code for a friend" />
+            <Button Grid.Column="1" Classes="plain" Content="Copy" Command="{Binding CopyCodeCommand}" />
+            <Button Grid.Column="2" Classes="plain" Content="New code" Command="{Binding NewCodeCommand}" />
+          </Grid>
+          <TextBlock Classes="quiet" Text="{Binding CodeHint}" />
+          <TextBlock Classes="quiet problem" Text="{Binding RouterNotice}" IsVisible="{Binding RouterNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="strong" FontSize="17" Text="Friends on your server" />
+          <TextBlock Classes="quiet" Text="Nobody yet. You are asked before anybody comes in." IsVisible="{Binding !Visitors.Count}" />
+          <ItemsControl ItemsSource="{Binding Visitors}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="multiplayer:VisitorViewModel">
+                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,12">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                    <controls:Badge Width="48" Height="48" Image="{Binding Image}" Caption="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="strong" Text="{Binding Name}" VerticalAlignment="Center" />
+                    <Button Grid.Column="2" Classes="plain" Content="Remove" Command="{Binding RemoveCommand}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

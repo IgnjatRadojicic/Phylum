@@ -1,14 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
+             xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
              x:Class="Phylum.Launcher.Desktop.Multiplayer.ServerRowView" x:DataType="multiplayer:ServerRowViewModel">
   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
-    <Border Width="64" Height="64" CornerRadius="4" ClipToBounds="True" Background="{StaticResource Raised}" VerticalAlignment="Center">
-      <Panel>
-        <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource Lettering}" FontSize="26" Foreground="{StaticResource Accent}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNull}}" />
-        <Image Source="{Binding Icon}" Width="64" Height="64" RenderOptions.BitmapInterpolationMode="HighQuality" />
-      </Panel>
-    </Border>
+    <controls:Badge Width="64" Height="64" Image="{Binding Icon}" Caption="{Binding Name}" VerticalAlignment="Center" />
     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
       <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
       <TextBlock Classes="quiet" Text="{Binding Description}" MaxLines="2" TextTrimming="CharacterEllipsis"

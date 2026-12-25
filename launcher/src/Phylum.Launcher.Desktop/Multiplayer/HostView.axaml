@@ -1,43 +1,47 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer" xmlns:servers="using:Phylum.Launcher.Domain.Servers"
              x:Class="Phylum.Launcher.Desktop.Multiplayer.HostView" x:DataType="multiplayer:HostViewModel">
-  <DockPanel>
-    <StackPanel DockPanel.Dock="Bottom" Spacing="16" Margin="0,20,0,0">
-      <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Message}"
-                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
-      <StackPanel Orientation="Horizontal" Spacing="12">
-        <Button Classes="plain primary" Content="Save" Command="{Binding SaveCommand}" />
-        <Button Classes="plain" Content="Open server" IsEnabled="False" />
-        <TextBlock Classes="quiet" Text="Coming Soon" VerticalAlignment="Center" />
-      </StackPanel>
-    </StackPanel>
-    <ScrollViewer>
-      <StackPanel Spacing="24" Margin="0,0,20,0">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="strong" FontSize="17" Text="How others see it" />
-          <Border Background="{StaticResource Side}" CornerRadius="4" Padding="20,16">
-            <multiplayer:ServerRowView DataContext="{Binding Preview}" />
-          </Border>
+  <Panel>
+    <DockPanel IsVisible="{Binding !Door.IsOpen}">
+      <StackPanel DockPanel.Dock="Bottom" Spacing="16" Margin="0,20,0,0">
+        <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Message}"
+                   IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="quiet" Classes.problem="{Binding Door.IsProblem}" Text="{Binding Door.Notice}"
+                   IsVisible="{Binding Door.Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="plain primary" Content="Open server" Command="{Binding Door.OpenCommand}" />
+          <Button Classes="plain" Content="Save" Command="{Binding SaveCommand}" />
         </StackPanel>
-        <Grid ColumnDefinitions="*,212" ColumnSpacing="32">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="strong" FontSize="17" Text="Name" />
-            <TextBox Text="{Binding Name}" MaxLength="{x:Static servers:ServerName.MaxLength}" AutomationProperties.Name="Name of your server" />
-            <TextBlock Classes="strong" FontSize="17" Text="Description" Margin="0,16,0,0" />
-            <TextBox Text="{Binding Description}" MaxLength="{x:Static servers:ServerDescription.MaxLength}" MinHeight="72"
-                     AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" AutomationProperties.Name="Description of your server" />
-            <TextBlock Classes="quiet" FontSize="14" Text="Two lines about your server: its story, or its rules." />
-          </StackPanel>
-          <StackPanel Grid.Column="1" Spacing="8">
-            <TextBlock Classes="strong" FontSize="17" Text="Picture" />
-            <StackPanel Orientation="Horizontal" Spacing="12">
-              <Button Classes="plain" Content="Choose" Command="{Binding ChoosePictureCommand}" AutomationProperties.Name="Choose a picture" />
-              <Button Classes="plain" Content="Remove" Command="{Binding RemovePictureCommand}" AutomationProperties.Name="Remove the picture" />
-            </StackPanel>
-            <TextBlock Classes="quiet" FontSize="14" Text="Any size. The middle of it is used, at 64 x 64." />
-          </StackPanel>
-        </Grid>
       </StackPanel>
-    </ScrollViewer>
-  </DockPanel>
+      <ScrollViewer>
+        <StackPanel Spacing="24" Margin="0,0,20,0">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="strong" FontSize="17" Text="How others see it" />
+            <Border Background="{StaticResource Side}" CornerRadius="4" Padding="20,16">
+              <multiplayer:ServerRowView DataContext="{Binding Preview}" />
+            </Border>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,212" ColumnSpacing="32">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="strong" FontSize="17" Text="Name" />
+              <TextBox Text="{Binding Name}" MaxLength="{x:Static servers:ServerName.MaxLength}" AutomationProperties.Name="Name of your server" />
+              <TextBlock Classes="strong" FontSize="17" Text="Description" Margin="0,16,0,0" />
+              <TextBox Text="{Binding Description}" MaxLength="{x:Static servers:ServerDescription.MaxLength}" MinHeight="72"
+                       AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" AutomationProperties.Name="Description of your server" />
+              <TextBlock Classes="quiet" FontSize="14" Text="Two lines about your server: its story, or its rules." />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="8">
+              <TextBlock Classes="strong" FontSize="17" Text="Picture" />
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Classes="plain" Content="Choose" Command="{Binding ChoosePictureCommand}" AutomationProperties.Name="Choose a picture" />
+                <Button Classes="plain" Content="Remove" Command="{Binding RemovePictureCommand}" AutomationProperties.Name="Remove the picture" />
+              </StackPanel>
+              <TextBlock Classes="quiet" FontSize="14" Text="Any size. The middle of it is used, at 64 x 64." />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+    <multiplayer:DoorView DataContext="{Binding Door}" IsVisible="{Binding IsOpen}" />
+  </Panel>
 </UserControl>

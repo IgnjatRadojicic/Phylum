@@ -1,0 +1,186 @@
+using System.Collections.ObjectModel;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Desktop.Profiles;
+using Phylum.Launcher.Desktop.Services;
+using Phylum.Launcher.Desktop.Shell;
+
+namespace Phylum.Launcher.Desktop.Multiplayer;
+
+/// <summary>Opens the player's server to friends, and shows who is there.</summary>
+internal sealed partial class DoorViewModel(HostService hosts, ProfileService profileService, ProfilesViewModel profiles, InUse inUse, IClipboardWriter clipboard)
+    : ObservableObject
+{
+    private OpenServer? _server;
+    private IDisposable? _use;
+
+    /// <summary>Those who wait for an answer. The window shows them above every page.</summary>
+    public ObservableCollection<QuestionViewModel> Questions { get; } = [];
+
+    public ObservableCollection<VisitorViewModel> Visitors { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
+    public partial bool IsOpen { get; private set; }
+
+    /// <summary>What is going on, or what went wrong.</summary>
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsProblem { get; private set; }
+
+    [ObservableProperty]
+    public partial string Code { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string CodeHint { get; private set; } = "";
+
+    /// <summary>What the router said, if the player has to know.</summary>
+    [ObservableProperty]
+    public partial string? RouterNotice { get; private set; }
+
+    [RelayCommand(CanExecute = nameof(CanOpen))]
+    private async Task Open()
+    {
+        if ((await profileService.GetAsync()).Current is not { } profile)
+        {
+            return;
+        }
+        (Notice, IsProblem) = ("Opening your server", false);
+        _use = inUse.Enter();
+        try
+        {
+            // Asking the router takes a few seconds
+            var result = await Task.Run(() => hosts.OpenAsync(profile, AskAsync));
+            if (result.IsSuccess)
+            {
+                _server = result.Value;
+                _server.Door.Changed += RefreshLater;
+                RouterNotice = Explain(_server.Door.Router, _server.Door.Port);
+                IsOpen = true;
+                NewCode();
+                Refresh();
+            }
+            (Notice, IsProblem) = result.IsSuccess ? (null, false) : (Explain(result.Error.Value), true);
+        }
+        finally
+        {
+            if (!IsOpen)
+            {
+                EndUse();
+            }
+        }
+    }
+
+    /// <summary>Sends every friend their progress, then ends the server unless the player's own game still runs.</summary>
+    [RelayCommand]
+    public async Task CloseAsync()
+    {
+        if (_server is not { } server)
+        {
+            return;
+        }
+        _server = null;
+        Notice = "Closing your server. Everybody gets their progress first";
+        server.Door.Changed -= RefreshLater;
+        foreach (var question in Questions.ToList())
+        {
+            question.RefuseCommand.Execute(null);
+        }
+        try
+        {
+            await Task.Run(async () => await server.DisposeAsync());
+        }
+        finally
+        {
+            (Notice, Code, IsOpen) = (null, "", false);
+            Visitors.Clear();
+            EndUse();
+        }
+    }
+
+    [RelayCommand]
+    private void NewCode()
+    {
+        if (_server is { } server)
+        {
+            var invitation = server.Door.Invite();
+            Code = invitation.ToCode();
+            CodeHint = $"For one friend, until {invitation.Expires.ToLocalTime():HH:mm}. Send it in a private message: whoever has it can ask to join.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyCode()
+    {
+        await clipboard.CopyAsync(Code);
+        CodeHint = "Copied. Now send it to your friend in a private message.";
+    }
+
+    private bool CanOpen() => !IsOpen;
+
+    /// <summary>Called from the connection's own threads.</summary>
+    private async Task<bool> AskAsync(Visitor visitor, CancellationToken cancellation)
+    {
+        var question = await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var asked = new QuestionViewModel(visitor, profiles.ImageOf(visitor.Picture));
+            Questions.Add(asked);
+            return asked;
+        });
+        try
+        {
+            return await question.AnswerAsync(cancellation);
+        }
+        finally
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => Questions.Remove(question));
+        }
+    }
+
+    private void RefreshLater() => Dispatcher.UIThread.Post(Refresh);
+
+    private void Refresh()
+    {
+        if (_server is not { } server)
+        {
+            return;
+        }
+        var visitors = server.Door.Visitors;
+        if (visitors.Count > Visitors.Count)
+        {
+            NewCode();  // The last one is used up
+        }
+        Visitors.Clear();
+        foreach (var visitor in visitors)
+        {
+            Visitors.Add(new VisitorViewModel(visitor, profiles.ImageOf(visitor.Picture), () => server.Door.RemoveAsync(visitor.Key)));
+        }
+    }
+
+    private void EndUse()
+    {
+        _use?.Dispose();
+        _use = null;
+    }
+
+    private static string? Explain(RouterAnswer answer, int port) => answer switch
+    {
+        RouterAnswer.Open => null,
+        RouterAnswer.ByHand => $"Your router did not open the way by itself. For friends outside your home, open the UDP port {port} in the router's settings and lead it to this computer.",
+        RouterAnswer.Shared => "Friends outside your home cannot reach you: your internet provider or phone shares one address among many. Friends in your home network can. Or let a friend open the server.",
+        _ => throw new ArgumentOutOfRangeException(nameof(answer), answer, null),
+    };
+
+    private static string Explain(HostError error) => error switch
+    {
+        HostError.ServerDidNotStart => "The game server did not start. Try again, or restart the computer.",
+        HostError.AlreadyPlaying => "Phylum is already playing in another window.",
+        HostError.NoEncryption => "The part for encrypted connections does not work on this computer. Install Phylum again.",
+        _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
+    };
+}

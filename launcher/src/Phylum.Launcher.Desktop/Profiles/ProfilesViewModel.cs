@@ -189,7 +189,7 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IPlayerP
         Current = Items.FirstOrDefault(i => i.IsCurrent);
     }
 
-    private Bitmap? ImageOf(ProfilePicture? picture) => Pictures.FirstOrDefault(choice => choice.Picture == picture)?.Image;
+    public Bitmap? ImageOf(ProfilePicture? picture) => Pictures.FirstOrDefault(choice => choice.Picture == picture)?.Image;
 
     private static string Explain(ProfileError error) => error switch
     {

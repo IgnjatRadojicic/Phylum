@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
@@ -52,16 +53,24 @@ internal sealed partial class App : Avalonia.Application
         .AddInfrastructure()
         .AddSingleton<ProfileService>()
         .AddSingleton<GameService>()
+        .AddSingleton<ServerRunner>()
         .AddSingleton<PlayService>()
+        .AddSingleton<HostService>()
+        .AddSingleton<JoinService>()
+        .AddSingleton(TimeProvider.System)
         .AddSingleton<ISetupStep, FindGameStep>()
         .AddSingleton<SetupService>()
         .AddSingleton<IFilePicker, WindowFilePicker>()
         .AddSingleton<ILinkOpener, WindowLinkOpener>()
         .AddSingleton<IIconMaker, IconMaker>()
+        .AddSingleton<IClipboardWriter, WindowClipboardWriter>()
+        .AddSingleton<InUse>()
         .AddSingleton<MainViewModel>()
         .AddSingleton<PlayViewModel>()
         .AddSingleton<MultiplayerViewModel>()
         .AddSingleton<HostViewModel>()
+        .AddSingleton<DoorViewModel>()
+        .AddSingleton<JoinViewModel>()
         .AddSingleton<ProfilesViewModel>()
         .AddSingleton<SettingsViewModel>()
         .AddSingleton<SetupViewModel>()

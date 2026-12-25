@@ -17,7 +17,6 @@
     </DockPanel>
     <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding !IsHosting}">
       <DockPanel Margin="0,0,0,24">
-        <TextBlock DockPanel.Dock="Right" Text="Coming Soon" Foreground="{StaticResource Accent}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
         <TextBlock Classes="title" Text="Multiplayer" />
       </DockPanel>
       <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" IsEnabled="False">
@@ -44,11 +43,19 @@
         </Panel>
       </Border>
       <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="24">
-        <StackPanel Spacing="8">
+        <StackPanel Spacing="8" DataContext="{Binding Join}">
           <TextBlock Classes="strong" FontSize="17" Text="Join a friend" />
-          <Grid ColumnDefinitions="220,Auto" ColumnSpacing="12" HorizontalAlignment="Left" IsEnabled="False">
-            <TextBox PlaceholderText="Code from your friend" AutomationProperties.Name="Code from your friend" />
-            <Button Grid.Column="1" Classes="plain" Content="Join" />
+          <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}"
+                     IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Grid ColumnDefinitions="220,Auto" ColumnSpacing="12" HorizontalAlignment="Left">
+            <TextBox Text="{Binding Code}" PlaceholderText="Code from your friend" AutomationProperties.Name="Code from your friend"
+                     IsEnabled="{Binding !JoinCommand.IsRunning}">
+              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding JoinCommand}" /></TextBox.KeyBindings>
+            </TextBox>
+            <Panel Grid.Column="1">
+              <Button Classes="plain primary" Content="Join" Command="{Binding JoinCommand}" IsVisible="{Binding !CanGiveUp}" />
+              <Button Classes="plain" Content="Cancel" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
+            </Panel>
           </Grid>
         </StackPanel>
         <Button Grid.Column="1" Classes="plain" Content="Your server" VerticalAlignment="Bottom" Command="{Binding OpenHostCommand}" />

@@ -7,7 +7,6 @@ namespace Phylum.Launcher.Desktop.Multiplayer;
 internal sealed partial class ServerRowViewModel : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Initial))]
     public required partial string Name { get; set; }
 
     [ObservableProperty]
@@ -15,9 +14,6 @@ internal sealed partial class ServerRowViewModel : ObservableObject
 
     [ObservableProperty]
     public partial Bitmap? Icon { get; set; }
-
-    /// <summary>Stands in for a missing icon.</summary>
-    public string Initial => Name[..1].ToUpperInvariant();
 
     public required string Players { get; init; }
 

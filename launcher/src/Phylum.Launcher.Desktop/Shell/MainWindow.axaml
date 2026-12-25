@@ -1,11 +1,20 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:Phylum.Launcher.Desktop.Shell" xmlns:play="using:Phylum.Launcher.Desktop.Play"
+        xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
         xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
         xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles" xmlns:settings="using:Phylum.Launcher.Desktop.Settings"
         x:Class="Phylum.Launcher.Desktop.Shell.MainWindow" x:DataType="shell:MainViewModel"
         Title="Phylum" Icon="avares://Phylum/Assets/phylum-logo.png" Width="1200" Height="720" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Ground}" Foreground="{StaticResource Ink}"
         FontFamily="{StaticResource Text}" FontSize="16">
+  <Window.Styles>
+    <Style Selector="Border.question">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="Padding" Value="24,12" />
+    </Style>
+  </Window.Styles>
   <Window.DataTemplates>
     <DataTemplate DataType="play:PlayViewModel"><play:PlayView /></DataTemplate>
     <DataTemplate DataType="multiplayer:MultiplayerViewModel"><multiplayer:MultiplayerView /></DataTemplate>
@@ -34,6 +43,31 @@
           <TextBlock Text="{Binding Fault}" TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
       </Border>
+      <Border DockPanel.Dock="Top" Classes="question" IsVisible="{Binding IsAskingToQuit}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+            <Button Classes="plain" Content="Close it and quit" Command="{Binding QuitCommand}" />
+            <Button Classes="plain primary" Content="Stay" Command="{Binding StayCommand}" />
+          </StackPanel>
+          <TextBlock Text="Your server is open. If you quit, your friends are sent home." TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </Border>
+      <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Multiplayer.Host.Door.Questions}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="multiplayer:QuestionViewModel">
+            <Border Classes="question">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+                <controls:Badge Width="44" Height="44" Image="{Binding Image}" Caption="{Binding Name}" />
+                <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
+                  <Button Classes="plain" Content="Refuse" Command="{Binding RefuseCommand}" />
+                  <Button Classes="plain primary" Content="Let in" Command="{Binding LetInCommand}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       <ContentControl Content="{Binding CurrentPage}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </DockPanel>
   </Grid>

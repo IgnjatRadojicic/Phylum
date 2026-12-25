@@ -10,35 +10,55 @@ internal sealed partial class MainWindow : Window
     protected override void OnLoaded(RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        (DataContext as MainViewModel)?.LoadCommand.Execute(null);
+        if (DataContext is MainViewModel main)
+        {
+            main.ReadyToQuit += Close;
+            main.LoadCommand.Execute(null);
+        }
     }
 
     /// <summary>
-    /// The server belongs to the launcher, so while the game runs only the window goes away. The launcher itself ends
-    /// once the game is closed and everything is saved.
+    /// The server and the connection to a friend belong to the launcher, so while the game runs only the window goes
+    /// away. The launcher itself ends once the game is closed and everything is saved. With friends on the server the
+    /// window stays: they ask to be let in here.
     /// </summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (e.CloseReason != WindowCloseReason.OSShutdown && DataContext is MainViewModel { Play: var play }
-            && play.PlayCommand.ExecutionTask is { IsCompleted: false } game)
+        if (e.CloseReason == WindowCloseReason.OSShutdown || DataContext is not MainViewModel main)
+        {
+            return;
+        }
+        if (main.Multiplayer.Host.Door.IsOpen)
         {
             e.Cancel = true;
-            Hide();
-            _ = CloseAfterAsync(game);
+            main.IsAskingToQuit = true;
         }
-
-        async Task CloseAfterAsync(Task game)
+        else if (RunningGame(main) is { } game)
         {
-            await game.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-            if (play.IsProblem || game.IsFaulted)
+            if (main.Multiplayer.Join.CanGiveUp)
             {
-                Show();  // The player has to see it
+                main.Multiplayer.Join.JoinCancelCommand.Execute(null);
             }
-            else
-            {
-                Close();
-            }
+            e.Cancel = true;
+            Hide();
+            _ = CloseAfterAsync(main, game);
+        }
+    }
+
+    private static Task? RunningGame(MainViewModel main) =>
+        new[] { main.Play.PlayCommand.ExecutionTask, main.Multiplayer.Join.JoinCommand.ExecutionTask }.FirstOrDefault(task => task is { IsCompleted: false });
+
+    private async Task CloseAfterAsync(MainViewModel main, Task game)
+    {
+        await game.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (main.Play.IsProblem || main.Multiplayer.Join.IsProblem || game.IsFaulted)
+        {
+            Show();  // The player has to see it
+        }
+        else
+        {
+            Close();
         }
     }
 }

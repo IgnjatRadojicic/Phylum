@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:play="using:Phylum.Launcher.Desktop.Play" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
              xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles"
+             xmlns:shell="using:Phylum.Launcher.Desktop.Shell"
              xmlns:setup="using:Phylum.Launcher.Desktop.Setup"
              x:Class="Phylum.Launcher.Desktop.Play.PlayView" x:DataType="play:PlayViewModel">
   <UserControl.Styles>
@@ -50,9 +51,9 @@
         <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8"
               IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Ready}}">
           <Button Classes="primary play" Content="Play" Command="{Binding PlayCommand}" />
-          <Button Grid.Column="1" Classes="plain" Content="Open to friends" Height="64" IsEnabled="False" />
+          <Button Grid.Column="1" Classes="plain" Content="Open to friends" Height="64"
+                  Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).OpenToFriendsCommand}" />
           <TextBlock Grid.Row="1" Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" TextWrapping="Wrap" TextAlignment="Center" />
-          <TextBlock Grid.Row="1" Grid.Column="1" Classes="quiet" Text="Coming Soon" HorizontalAlignment="Center" />
         </Grid>
       </Grid>
     </Border>

@@ -27,6 +27,7 @@ internal sealed partial class MainViewModel : ObservableObject
         Settings = settings;
         Play = play;
         Updates = updates;
+        Multiplayer = multiplayer;
         Pages = [play, multiplayer, profiles, settings];
         CurrentPage = play;
         setup.PropertyChanged += (_, change) =>
@@ -45,6 +46,8 @@ internal sealed partial class MainViewModel : ObservableObject
     public PlayViewModel Play { get; }
 
     public UpdatesViewModel Updates { get; }
+
+    public MultiplayerViewModel Multiplayer { get; }
 
     public string Version { get; } = $"Version {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 
@@ -65,6 +68,46 @@ internal sealed partial class MainViewModel : ObservableObject
         await _setup.RunAsync();
         await checking;
     }
+
+    /// <summary>Asking whether to close the server as well, because friends would be sent home.</summary>
+    [ObservableProperty]
+    public partial bool IsAskingToQuit { get; set; }
+
+    /// <summary>The player wants to go, and the server is closed.</summary>
+    public event Action? ReadyToQuit;
+
+    [RelayCommand]
+    private async Task OpenToFriends()
+    {
+        CurrentPage = Multiplayer;
+        await Multiplayer.OpenHostAsync();
+        if (Multiplayer.Host.Door.OpenCommand.CanExecute(null))
+        {
+            await Multiplayer.Host.Door.OpenCommand.ExecuteAsync(null);
+        }
+    }
+
+    /// <summary>From the page of the own server: the Singleplayer page shows how the start goes.</summary>
+    [RelayCommand]
+    private void PlayHere()
+    {
+        CurrentPage = Play;
+        if (Play.PlayCommand.CanExecute(null))
+        {
+            Play.PlayCommand.Execute(null);
+        }
+    }
+
+    [RelayCommand]
+    private async Task Quit()
+    {
+        IsAskingToQuit = false;
+        await Multiplayer.Host.Door.CloseAsync();
+        ReadyToQuit?.Invoke();
+    }
+
+    [RelayCommand]
+    private void Stay() => IsAskingToQuit = false;
 
     [RelayCommand]
     private void Dismiss() => Fault = null;

@@ -6,7 +6,6 @@ using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Settings;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
-using Phylum.Launcher.Desktop.Updates;
 
 namespace Phylum.Launcher.Desktop.Play;
 
@@ -14,13 +13,13 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
 {
     private readonly PlayService _service;
     private readonly ProfileService _profileService;
-    private readonly UpdatesViewModel _updates;
+    private readonly InUse _inUse;
 
-    public PlayViewModel(PlayService service, ProfileService profileService, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates)
+    public PlayViewModel(PlayService service, ProfileService profileService, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, InUse inUse)
     {
         _service = service;
         _profileService = profileService;
-        _updates = updates;
+        _inUse = inUse;
         Profiles = profiles;
         Settings = settings;
         Setup = setup;
@@ -57,7 +56,7 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
             return;
         }
         IsProblem = false;
-        Setup.IsLocked = Profiles.IsLocked = _updates.IsLocked = true;
+        using var use = _inUse.Enter();
         try
         {
             // Progress hands the reports to this thread in their order
@@ -69,10 +68,6 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
         {
             Notice = null;  // The window shows the fault itself
             throw;
-        }
-        finally
-        {
-            Setup.IsLocked = Profiles.IsLocked = _updates.IsLocked = false;
         }
         await Profiles.RefreshAsync();
     }

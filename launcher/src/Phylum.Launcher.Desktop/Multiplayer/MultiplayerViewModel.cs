@@ -5,12 +5,14 @@ using Phylum.Launcher.Desktop.Shell;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
-/// <summary>Only the card of the player's own server works yet. Everything else waits for the connection between launchers.</summary>
-internal sealed partial class MultiplayerViewModel(HostViewModel host) : ObservableObject, IPage
+/// <summary>Playing with others: on a friend's server or on one's own. The list of servers comes later.</summary>
+internal sealed partial class MultiplayerViewModel(HostViewModel host, JoinViewModel join) : ObservableObject, IPage
 {
     public string Title => "Multiplayer";
 
     public HostViewModel Host { get; } = host;
+
+    public JoinViewModel Join { get; } = join;
 
     /// <summary>Empty until launchers can ask servers for their card.</summary>
     public ObservableCollection<ServerRowViewModel> Servers { get; } = [];
@@ -20,7 +22,7 @@ internal sealed partial class MultiplayerViewModel(HostViewModel host) : Observa
     public partial bool IsHosting { get; private set; }
 
     [RelayCommand]
-    private async Task OpenHost()
+    public async Task OpenHostAsync()
     {
         await Host.LoadAsync();
         IsHosting = true;

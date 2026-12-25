@@ -7,13 +7,15 @@ using Phylum.Launcher.Domain.Servers;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
-/// <summary>The card of the player's own server. Opening the server itself comes later (NOTE-MULTIPLAYER.md).</summary>
-internal sealed partial class HostViewModel(IServerCardStore cards, IIconMaker icons, IFilePicker files) : ObservableObject
+/// <summary>The player's own server: its card while it is closed, the door to it once it is open.</summary>
+internal sealed partial class HostViewModel(IServerCardStore cards, IIconMaker icons, IFilePicker files, DoorViewModel door) : ObservableObject
 {
     private const string Unnamed = "Your server";
 
     private bool _isLoaded;
     private ServerIcon? _icon;
+
+    public DoorViewModel Door { get; } = door;
 
     [ObservableProperty]
     public partial string Name { get; set; } = "";
@@ -88,7 +90,7 @@ internal sealed partial class HostViewModel(IServerCardStore cards, IIconMaker i
         else
         {
             await cards.SaveAsync(new ServerCard(name, description, _icon), CancellationToken.None);
-            Tell("Saved. Others will see it once servers can be opened.");
+            Tell("Saved. The list of servers, where others will see it, comes later.");
         }
     }
 
