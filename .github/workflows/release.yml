@@ -64,7 +64,8 @@ jobs:
         run: |
           cmake . -B build -G "Visual Studio 17 2022"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cmake --build build --config Release --target recap_server --parallel 4
+          # --parallel is for whole projects. The settings after it also compile the files of one project side by side
+          cmake --build build --config Release --target recap_server --parallel 4 -- /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true
       - uses: actions/upload-artifact@v4
         with:
           name: server-windows
