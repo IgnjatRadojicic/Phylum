@@ -211,9 +211,9 @@ namespace Game {
 	void Player::Setup() {
 		SetStatus(0, 0.f);
 
-		mbDataSetup = false;
 		const auto* arena = mInstance.GetArena();
 		mTeam = static_cast<uint8_t>(arena ? arena->GetTeams().GetTeam(mUser->get_id()).value_or(ArenaTeams::Team::First) : ArenaTeams::Team::First);
+		mbDataSetup = arena != nullptr;
 		mPlayerOnlineId = mUser->get_id();
 		mLockCamera = false;
 

@@ -225,7 +225,7 @@ namespace Game {
 			uint8_t mPlayerIndex = 0;
 			uint8_t mTeam = 0;
 
-			bool mbDataSetup = false; // if true then game thinks your lvl/xp is capped (demo mode?)
+			bool mbDataSetup = false; // The PvP lobby and its victory animation wait until all players have it (0x9BF0E0). In the campaign the level then looks capped.
 			bool mLockCamera = false;
 
 			std::bitset<PlayerDataBits::Count> mDataBits;

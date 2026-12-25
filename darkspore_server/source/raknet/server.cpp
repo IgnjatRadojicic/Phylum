@@ -1582,6 +1582,14 @@ namespace RakNet {
 	void Server::MergeParty() {
 		mGame.GetRoster().Close();
 		SetPatience();
+		if (mGame.GetArena()) {
+			// The lobby draws three heroes of everybody and crashes without them (0x4035BA). What they pick there comes after.
+			for (const auto& [_, client] : mClients) {
+				const auto& user = client->GetUser();
+				const auto lock = user->Lock();
+				client->GetPlayer()->SetSquad(user->GetSquadById(user->get_account().defaultDeckPvpId));
+			}
+		}
 		if (mClients.size() > 1) {
 			// What was sent before the last of them came, that one has missed.
 			for (const auto& [_, player] : mGame.GetPlayers()) {
