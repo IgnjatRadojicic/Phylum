@@ -1,0 +1,208 @@
+
+// Include
+#include "botbrain.h"
+
+#include <algorithm>
+#include <ranges>
+
+// Game
+namespace Game {
+	// What sets one skill apart from another. Darkspin's bots look every 250 ms, use an ability every 4 s, swap below 25 % and
+	// flee below 15 % (NOTE-BOTS.md): between Normal and Hard here.
+	struct BotBrain::Habits {
+		uint64_t lookEvery;    // ms
+		uint64_t abilityEvery; // ms
+		float healBelow;       // Share of health
+		float swapBelow;       // 0 for never
+		float fleeBelow;
+		bool finishesWeak;     // Prefers a foe who is nearly down
+		bool keepsDistance;    // Steps back from a foe who is too close for a ranged hero
+	};
+
+	namespace {
+		constexpr uint64_t fleeEvery = 4000; // ms
+		constexpr float fleeDistance = 7.f;
+		constexpr float betterBy = 0.2f;     // How much healthier another hero has to be to be worth a swap
+		constexpr float nearlyDown = 0.2f;
+		constexpr float finishWithin = 10.f;
+		constexpr float meleeRange = 5.f;    // Heroes who reach further keep away from their foe
+		constexpr float comfortable = 0.7f;  // Of the range
+		constexpr float tooClose = 0.4f;
+		constexpr float friendWithin = 6.f;
+
+		using Fighter = BotBrain::Fighter;
+		using Order = BotBrain::Order;
+
+		float Gap(const Fighter& a, const Fighter& b) {
+			return std::max(0.f, glm::distance(a.position, b.position) - a.radius - b.radius);
+		}
+
+		// Straight away from the other, or anywhere when they stand on the same spot.
+		glm::vec3 Away(const Fighter& self, const Fighter& other) {
+			auto offset = self.position - other.position;
+			offset.z = 0;
+			return glm::length(offset) > 0.01f ? glm::normalize(offset) : glm::vec3(1, 0, 0);
+		}
+
+		const Fighter* Nearest(const Fighter& self, const std::vector<Fighter>& others) {
+			const auto nearest = std::ranges::min_element(others, {}, [&](const auto& other) { return Gap(self, other); });
+			return nearest != others.end() ? &*nearest : nullptr;
+		}
+
+		Order Walk(const glm::vec3& place) { return { .kind = Order::Kind::Walk, .place = place }; }
+		Order Press(uint8_t button, uint32_t target) { return { .kind = Order::Kind::Press, .target = target, .index = button }; }
+	}
+
+	const BotBrain::Habits& BotBrain::Of(Skill skill) {
+		static constexpr Habits easy { 900, 8000, 0.3f, 0.f, 0.f, false, false };
+		static constexpr Habits normal { 450, 4500, 0.5f, 0.2f, 0.1f, true, false };
+		static constexpr Habits hard { 200, 2500, 0.65f, 0.3f, 0.15f, true, true };
+		switch (skill) {
+			case Skill::Easy: return easy;
+			case Skill::Hard: return hard;
+			default: return normal;
+		}
+	}
+
+	BotBrain::BotBrain(Skill skill) : mHabits(Of(skill)) {}
+
+	BotBrain::Order BotBrain::Decide(const View& view) {
+		if (view.now < mNextLook) {
+			return {};
+		}
+		mNextLook = view.now + mHabits.lookEvery;
+
+		if (view.self.health <= 0) {
+			return BringInNext(view).value_or(Order {});
+		}
+		if (!view.canAct) {
+			return {};
+		}
+		if (const auto order = Heal(view)) {
+			return *order;
+		}
+		if (const auto* foe = ChooseFoe(view)) {
+			if (const auto order = SwapHurt(view)) {
+				return *order;
+			}
+			if (const auto order = Flee(view)) {
+				return *order;
+			}
+			if (const auto order = UseAbility(view, *foe)) {
+				return *order;
+			}
+			return Attack(view, *foe);
+		}
+		return Follow(view).value_or(Order {});
+	}
+
+	std::optional<BotBrain::Order> BotBrain::BringInNext(const View& view) const {
+		std::optional<Order> best;
+		float health = 0;
+		for (uint8_t i = 0; i < view.squad.size(); ++i) {
+			if (i != view.onField && view.squad[i].canCome && view.squad[i].health > health) {
+				health = view.squad[i].health;
+				best = Order { .kind = Order::Kind::Swap, .index = i };
+			}
+		}
+		return best;
+	}
+
+	std::optional<BotBrain::Order> BotBrain::SwapHurt(const View& view) const {
+		if (!view.canSwap || view.self.health >= mHabits.swapBelow) {
+			return std::nullopt;
+		}
+		const auto next = BringInNext(view);
+		return next && view.squad[next->index].health >= view.self.health + betterBy ? next : std::nullopt;
+	}
+
+	std::optional<BotBrain::Order> BotBrain::Heal(const View& view) const {
+		for (const auto& button : view.buttons) {
+			if (button.use != Button::Use::Heal || !button.isReady) {
+				continue;
+			}
+			const auto needsIt = [&](const Fighter& one) { return one.health > 0 && one.health < mHabits.healBelow; };
+			if (needsIt(view.self)) {
+				return Press(button.index, view.self.id);
+			}
+			for (const auto& one : view.friends) {
+				if (needsIt(one) && Gap(view.self, one) <= button.range) {
+					return Press(button.index, one.id);
+				}
+			}
+		}
+		return std::nullopt;
+	}
+
+	std::optional<BotBrain::Order> BotBrain::Flee(const View& view) {
+		if (view.self.health >= mHabits.fleeBelow || view.now < mNextFlight) {
+			return std::nullopt;
+		}
+		mNextFlight = view.now + fleeEvery;
+		const auto* foe = Nearest(view.self, view.foes);
+		return Walk(view.self.position + Away(view.self, *foe) * fleeDistance);
+	}
+
+	const BotBrain::Fighter* BotBrain::ChooseFoe(const View& view) const {
+		const auto* nearest = Nearest(view.self, view.foes);
+		if (!nearest || !mHabits.finishesWeak) {
+			return nearest;
+		}
+		const Fighter* weakest = nullptr;
+		for (const auto& foe : view.foes) {
+			if (foe.health < nearlyDown && Gap(view.self, foe) <= finishWithin && (!weakest || foe.health < weakest->health)) {
+				weakest = &foe;
+			}
+		}
+		return weakest ? weakest : nearest;
+	}
+
+	std::optional<BotBrain::Order> BotBrain::UseAbility(const View& view, const Fighter& foe) {
+		if (view.now < mNextAbility) {
+			return std::nullopt;
+		}
+		const float gap = Gap(view.self, foe);
+		const auto isUseful = [&](const Button& button) {
+			if (button.index == 0 || !button.isReady || button.use == Button::Use::Heal) {
+				return false;
+			}
+			return gap <= (button.range > 0 ? button.range : meleeRange);
+		};
+		// In turn, so that it does not press the same one over and over.
+		const Button* next = nullptr;
+		const auto turn = [&](const Button& button) { return static_cast<uint8_t>(button.index - mLastAbility - 1); };
+		for (const auto& button : view.buttons) {
+			if (isUseful(button) && (!next || turn(button) < turn(*next))) {
+				next = &button;
+			}
+		}
+		if (!next) {
+			return std::nullopt;
+		}
+		mLastAbility = next->index;
+		mNextAbility = view.now + mHabits.abilityEvery;
+		return Press(next->index, next->use == Button::Use::Boost ? view.self.id : foe.id);
+	}
+
+	BotBrain::Order BotBrain::Attack(const View& view, const Fighter& foe) const {
+		const auto basic = std::ranges::find(view.buttons, 0, &Button::index);
+		const float range = basic != view.buttons.end() && basic->range > 0 ? basic->range : meleeRange;
+		const float gap = Gap(view.self, foe);
+		const bool isRanged = range > meleeRange;
+		if (isRanged && mHabits.keepsDistance && gap < range * tooClose) {
+			return Walk(foe.position + Away(view.self, foe) * (range * comfortable + view.self.radius + foe.radius));
+		}
+		if (gap <= range) {
+			return basic != view.buttons.end() && basic->isReady ? Press(0, foe.id) : Order {};
+		}
+		return Walk(foe.position + Away(view.self, foe) * (range * comfortable + view.self.radius + foe.radius));
+	}
+
+	std::optional<BotBrain::Order> BotBrain::Follow(const View& view) const {
+		const auto* leader = Nearest(view.self, view.friends);
+		if (!leader || Gap(view.self, *leader) <= friendWithin) {
+			return std::nullopt;
+		}
+		return Walk(leader->position + Away(view.self, *leader) * (friendWithin / 2 + view.self.radius + leader->radius));
+	}
+}

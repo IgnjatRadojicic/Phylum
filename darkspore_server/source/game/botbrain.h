@@ -1,0 +1,91 @@
+
+#ifndef _GAME_BOTBRAIN_HEADER
+#define _GAME_BOTBRAIN_HEADER
+
+// Include
+#include <array>
+#include <cstdint>
+#include <glm/glm.hpp>
+#include <optional>
+#include <span>
+#include <vector>
+
+// Game
+namespace Game {
+	// BotBrain
+	// Decides what a player without a person does next. It sees what a person would, and gives one order at a time; whether
+	// the order is allowed is checked where a person's are. It knows nothing of the match around it (see Bot).
+	class BotBrain {
+		public:
+			// Better ones look more often and choose better. None hits harder or lasts longer than a person with the same hero.
+			enum class Skill : uint8_t { Easy, Normal, Hard };
+
+			struct Fighter {
+				uint32_t id = 0;
+				glm::vec3 position {};
+				float radius = 0;
+				float health = 1; // Share, 0 to 1
+			};
+
+			struct Button {
+				enum class Use : uint8_t { Attack, Heal, Boost };
+
+				uint8_t index = 0; // As on the ability bar; 0 is the basic attack
+				Use use = Use::Attack;
+				float range = 0; // 0 when it works around the hero
+				bool isReady = false;
+			};
+
+			struct Reserve {
+				bool canCome = false;
+				float health = 0;
+			};
+
+			struct View {
+				uint64_t now = 0; // ms
+				Fighter self;
+				bool canAct = true; // Not stunned, thrown or in the middle of a cast
+				bool canSwap = true;
+				uint32_t onField = 0;
+				std::array<Reserve, 3> squad {};
+				std::vector<Fighter> foes; // Only who can be fought now
+				std::vector<Fighter> friends;
+				std::vector<Button> buttons;
+			};
+
+			struct Order {
+				enum class Kind : uint8_t { Nothing, Walk, Press, Swap };
+
+				Kind kind = Kind::Nothing;
+				uint32_t target = 0;  // Whom to press it on, 0 for nobody
+				uint8_t index = 0;    // The button, or the hero to swap to
+				glm::vec3 place {};   // Where to walk to
+			};
+
+			explicit BotBrain(Skill skill);
+
+			Order Decide(const View& view);
+
+		private:
+			struct Habits;
+			static const Habits& Of(Skill skill);
+
+			std::optional<Order> BringInNext(const View& view) const;
+			std::optional<Order> Heal(const View& view) const;
+			std::optional<Order> SwapHurt(const View& view) const;
+			std::optional<Order> Flee(const View& view);
+			std::optional<Order> UseAbility(const View& view, const Fighter& foe);
+			Order Attack(const View& view, const Fighter& foe) const;
+			std::optional<Order> Follow(const View& view) const;
+			const Fighter* ChooseFoe(const View& view) const;
+
+		private:
+			const Habits& mHabits;
+			uint64_t mNextLook = 0;
+			uint64_t mNextAbility = 0;
+			uint64_t mNextFlight = 0;
+			uint8_t mLastAbility = 0;
+	};
+}
+
+#endif

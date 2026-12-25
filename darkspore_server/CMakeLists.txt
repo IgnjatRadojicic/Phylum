@@ -219,6 +219,7 @@ add_executable(recap_tests
     tests/elites_test.cpp
     tests/spawnpoints_test.cpp
     tests/matchroster_test.cpp
+    tests/botbrain_test.cpp
     tests/arenalimits_test.cpp
     tests/arenamessages_test.cpp
     tests/arenaround_test.cpp
@@ -233,6 +234,7 @@ add_executable(recap_tests
     tests/partystrength_test.cpp
     source/game/matchroster.cpp
     source/raknet/arenamessages.cpp
+    source/game/botbrain.cpp
     source/game/arenalimits.cpp
     source/game/arenaround.cpp
     source/game/arenascore.cpp
