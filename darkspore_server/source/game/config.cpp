@@ -46,6 +46,8 @@ namespace Game {
 				mConfig[CONFIG_SINGLEPLAYER_ONLY] = value;
 			} else if (name == "SERVER_HOST") {
 				mConfig[CONFIG_SERVER_HOST] = value;
+			} else if (name == "SERVER_WEB_NAME") {
+				mConfig[CONFIG_SERVER_WEB_NAME] = value;
 			} else if (name == "SERVER_REDIRECTOR_PORT") {
 				mConfig[CONFIG_SERVER_REDIRECTOR_PORT] = value;
 			} else if (name == "SERVER_BLAZE_PORT") {
@@ -103,6 +105,7 @@ namespace Game {
 		mConfig[CONFIG_VERSION_LOCKED] = "false";
 		mConfig[CONFIG_SINGLEPLAYER_ONLY] = "true";
 		mConfig[CONFIG_SERVER_HOST] = "127.0.0.1";
+		mConfig[CONFIG_SERVER_WEB_NAME] = "";
 		mConfig[CONFIG_SERVER_REDIRECTOR_PORT] = "42127";
 		mConfig[CONFIG_SERVER_BLAZE_PORT] = "10041";
 		mConfig[CONFIG_SERVER_PSS_PORT] = "8443";
@@ -188,6 +191,7 @@ namespace Game {
 				case CONFIG_VERSION_LOCKED: return "VERSION_LOCKED";
 				case CONFIG_SINGLEPLAYER_ONLY: return "SINGLEPLAYER_ONLY";
 				case CONFIG_SERVER_HOST: return "SERVER_HOST";
+				case CONFIG_SERVER_WEB_NAME: return "SERVER_WEB_NAME";
 				case CONFIG_SERVER_REDIRECTOR_PORT: return "SERVER_REDIRECTOR_PORT";
 				case CONFIG_SERVER_BLAZE_PORT: return "SERVER_BLAZE_PORT";
 				case CONFIG_SERVER_PSS_PORT: return "SERVER_PSS_PORT";

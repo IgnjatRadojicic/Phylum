@@ -919,6 +919,9 @@ namespace Game {
 		const auto& host = Config::Get(CONFIG_SERVER_HOST);
 		const auto& port = Config::Get(CONFIG_SERVER_HTTP_PORT);
 		const auto hostaddr = std::format("{}:{}", host, port);
+		// The game asks there on port 80, whatever the port is. A name lets the helper in the game lead it elsewhere.
+		const auto& name = Config::Get(CONFIG_SERVER_WEB_NAME);
+		const auto& webHost = name.empty() ? host : name;
 
 		auto build = request.uri.parameter("build");
 		if (build.empty()) { build = "5.3.0.127"; }
@@ -931,12 +934,12 @@ namespace Game {
 				utils::xml_add_text_node(config, "blaze_service_name", "darkspore"); // Directly linked to BlazeServiceName
 				utils::xml_add_text_node(config, "blaze_secure", "N"); // Directly linked to BlazeSecure
 				utils::xml_add_text_node(config, "blaze_env", "prod"); // Directly linked to BlazeEnvironment, can be { prod, beta, cert, test, dev }
-				utils::xml_add_text_node(config, "sporenet_cdn_host", host);
-				utils::xml_add_text_node(config, "sporenet_db_host", host);
+				utils::xml_add_text_node(config, "sporenet_cdn_host", webHost);
+				utils::xml_add_text_node(config, "sporenet_db_host", webHost);
 				utils::xml_add_text_node(config, "sporenet_db_name", "darkspore");
-				utils::xml_add_text_node(config, "sporenet_host", host);
+				utils::xml_add_text_node(config, "sporenet_host", webHost);
 				utils::xml_add_text_node(config, "http_secure", "N");
-				utils::xml_add_text_node(config, "liferay_host", host);
+				utils::xml_add_text_node(config, "liferay_host", webHost);
 				utils::xml_add_text_node(config, "launcher_action", 2);
 				utils::xml_add_text_node(config, "launcher_url", "http://" + hostaddr + "/bootstrap/launcher/?version=" + build);
 			}
