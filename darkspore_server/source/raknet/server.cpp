@@ -693,6 +693,9 @@ namespace RakNet {
 			WelcomeBack(client, absent);
 			return;
 		}
+		if (!mPartySteps.HasBegun()) {
+			mPartySteps.Forget(*place); // This one has chosen no squad yet, whatever an earlier connection did
+		}
 		client->SetUser(user);
 		mClients.insert_or_assign(client->mSystemAddress, client);
 
@@ -1516,18 +1519,19 @@ namespace RakNet {
 
 	void Server::TakeSteps() {
 		using Step = Game::PartySteps::Step;
+		const auto now = utils::get_milliseconds();
 		const auto places = mGame.GetRoster().GetPlaces();
 		const bool isComplete = !mGame.GetRoster().IsOpen() || std::popcount(places) >= static_cast<int>(Game::Config::GetU32(Game::CONFIG_TEST_PARTY_SIZE));
-		if (isComplete && mPartySteps.TakeComplete(Step::Connected, places)) {
+		if (isComplete && mPartySteps.TakeComplete(Step::Connected, places, now)) {
 			MergeParty();
 		}
-		if (mPartySteps.TakeComplete(Step::SquadChosen, places)) {
+		if (mPartySteps.TakeComplete(Step::SquadChosen, places, now)) {
 			PrepareLevel();
 		}
-		if (mPartySteps.TakeComplete(Step::LevelLoaded, places)) {
+		if (mPartySteps.TakeComplete(Step::LevelLoaded, places, now)) {
 			StartLevel();
 		}
-		if (mPartySteps.TakeComplete(Step::InLevel, places)) {
+		if (mPartySteps.TakeComplete(Step::InLevel, places, now)) {
 			EnterLevel();
 		}
 	}

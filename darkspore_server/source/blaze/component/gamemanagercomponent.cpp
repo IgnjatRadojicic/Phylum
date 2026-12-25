@@ -1263,6 +1263,7 @@ namespace Blaze {
 		const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
 		if (user && user->get_game() && user->get_game()->GetId() == gameId) {
 			user->set_game(nullptr);
+			PlaygroupsComponent::StayBehind(userId);
 		}
 		if (user && user->GetKeptGame() == gameId) {
 			user->SetKeptGame(0);

@@ -10,7 +10,9 @@ namespace Game {
 		}
 		auto& [places, countdown] = mReached[static_cast<size_t>(step)];
 		places |= 1 << place;
-		countdown.Start(now);
+		if (step == mAwaited) {
+			countdown.Start(now);
+		}
 		return true;
 	}
 
@@ -23,7 +25,7 @@ namespace Game {
 		}
 	}
 
-	bool PartySteps::TakeComplete(Step step, uint8_t neededPlaces) {
+	bool PartySteps::TakeComplete(Step step, uint8_t neededPlaces, uint64_t now) {
 		auto& [places, countdown] = mReached[static_cast<size_t>(step)];
 		if (step != mAwaited || neededPlaces == 0 || (places & neededPlaces) != neededPlaces) {
 			return false;
@@ -32,6 +34,10 @@ namespace Game {
 		countdown.Stop();
 		// After the level the squad for the next one is chosen
 		mAwaited = step == Step::InLevel ? Step::SquadChosen : static_cast<Step>(static_cast<uint8_t>(step) + 1);
+		// Who was early has kept nobody waiting until now
+		if (auto& next = mReached[static_cast<size_t>(mAwaited)]; next.places != 0) {
+			next.countdown.Start(now);
+		}
 		return true;
 	}
 

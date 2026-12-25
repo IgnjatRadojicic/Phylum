@@ -29,6 +29,8 @@ namespace Blaze {
 		bool isOpen = true; // Its players may invite others
 		std::map<std::string, std::string> attributes;
 		std::vector<PartyMember> members;
+		// Who has left without these members knowing it.
+		std::map<int64_t, std::vector<int64_t>> untold;
 
 		const PartyMember* Find(int64_t userId) const;
 		bool Sees(int64_t viewerId, int64_t memberId) const;
@@ -66,6 +68,11 @@ namespace Blaze {
 			JoinResult Join(uint32_t partyId, int64_t userId, uint32_t now);
 			// The one who has been there longest leads next. An empty party is gone.
 			void Leave(int64_t userId);
+
+			// This member is not told that the other one leaves, as they are about to leave too.
+			void KeepUntold(int64_t memberId, int64_t leaverId);
+			// They stay after all: whom they still have to hear of. Each is given once.
+			std::vector<int64_t> TakeUntold(int64_t memberId);
 
 			// This member leads their party from now on.
 			void SetLeader(int64_t userId);

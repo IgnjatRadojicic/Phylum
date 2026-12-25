@@ -114,3 +114,34 @@ TEST_CASE("The host of a match leads its party, whoever asked for it first") {
 	parties.SetLeader(99); // In no party
 	CHECK(parties.Get(id)->leaderId == 10);
 }
+
+TEST_CASE("Who stays behind hears once of those who left without a word") {
+	Parties parties;
+	const auto id = parties.Create(10, 0, "party", 0)->id;
+	for (const auto user : { 20, 30 }) {
+		REQUIRE(parties.Invite(10, user, 0));
+		REQUIRE(parties.Join(id, user, 0) == Parties::JoinResult::Joined);
+	}
+	parties.KeepUntold(20, 10);
+	parties.KeepUntold(30, 10);
+	parties.Leave(10);
+	CHECK(parties.TakeUntold(20) == std::vector<int64_t> { 10 });
+	CHECK(parties.TakeUntold(20).empty());
+
+	// Who leaves as well has nothing more to hear, and neither has anybody else.
+	parties.Leave(30);
+	CHECK(parties.TakeUntold(30).empty());
+	CHECK(parties.TakeUntold(99).empty());
+}
+
+TEST_CASE("Who came back has not left") {
+	Parties parties;
+	const auto id = parties.Create(10, 0, "party", 0)->id;
+	REQUIRE(parties.Invite(10, 20, 0));
+	parties.Join(id, 20, 0);
+	parties.KeepUntold(10, 20);
+	parties.Leave(20);
+	REQUIRE(parties.Invite(10, 20, 0));
+	parties.Join(id, 20, 0);
+	CHECK(parties.TakeUntold(10).empty());
+}

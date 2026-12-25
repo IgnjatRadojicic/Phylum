@@ -351,12 +351,13 @@ namespace Blaze {
 		const auto hears = [&](int64_t memberId) { return !isMovingOn || GameOf(memberId) != game; };
 
 		for (const auto& member : party->members) {
-			if (party->Sees(member.userId, userId) && hears(member.userId)) {
-				Tell(member.userId, PacketID::NotifyMemberRemovedFromPlaygroup, [&](TDF::Packet& packet) {
-					packet.put_integer("MLST", userId);
-					packet.put_integer("PGID", partyId);
-					packet.put_integer("REAS", static_cast<uint64_t>(reason));
-				});
+			if (!party->Sees(member.userId, userId)) {
+				continue;
+			}
+			if (hears(member.userId)) {
+				TellRemoved(member.userId, partyId, userId, reason);
+			} else if (member.userId != userId) {
+				parties.KeepUntold(member.userId, userId);
 			}
 		}
 		parties.Leave(userId);
@@ -370,6 +371,27 @@ namespace Blaze {
 				TellLeader(member.userId, *left);
 			}
 		}
+	}
+
+	void PlaygroupsComponent::StayBehind(int64_t userId) {
+		auto& parties = Parties::Instance();
+		const auto leavers = parties.TakeUntold(userId);
+		if (leavers.empty()) {
+			return;
+		}
+		const auto party = parties.GetOf(userId);
+		for (const auto leaver : leavers) {
+			TellRemoved(userId, party->id, leaver, LeaveReason::Left);
+		}
+		TellLeader(userId, *party);
+	}
+
+	void PlaygroupsComponent::TellRemoved(int64_t userId, uint32_t partyId, int64_t memberId, LeaveReason reason) {
+		Tell(userId, PacketID::NotifyMemberRemovedFromPlaygroup, [&](TDF::Packet& packet) {
+			packet.put_integer("MLST", memberId);
+			packet.put_integer("PGID", partyId);
+			packet.put_integer("REAS", static_cast<uint64_t>(reason));
+		});
 	}
 
 	void PlaygroupsComponent::DestroyPlaygroup(Request& request) {

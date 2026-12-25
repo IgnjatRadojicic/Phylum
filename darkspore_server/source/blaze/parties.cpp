@@ -121,6 +121,9 @@ namespace Blaze {
 	bool Parties::Add(Party& party, int64_t userId, uint32_t now) {
 		for (uint8_t place = 0; place < mostMembers; ++place) {
 			if (!std::ranges::contains(party.members, place, &PartyMember::place)) {
+				for (auto& [_, leavers] : party.untold) {
+					std::erase(leavers, userId); // Back again
+				}
 				party.members.push_back({ .userId = userId, .place = place, .joinedAt = now, .attributes = {} });
 				return true;
 			}
@@ -136,11 +139,24 @@ namespace Blaze {
 		// What they promised goes with them.
 		std::erase_if(mInvitations, [&](const Invitation& invitation) { return invitation.inviterId == userId; });
 		std::erase_if(party->members, [&](const PartyMember& member) { return member.userId == userId; });
+		party->untold.erase(userId);
 		if (party->members.empty()) {
 			mParties.erase(party->id);
 		} else if (party->leaderId == userId) {
 			party->leaderId = party->members.front().userId;
 		}
+	}
+
+	void Parties::KeepUntold(int64_t memberId, int64_t leaverId) {
+		if (const auto party = FindOf(memberId)) {
+			party->untold[memberId].push_back(leaverId);
+		}
+	}
+
+	std::vector<int64_t> Parties::TakeUntold(int64_t memberId) {
+		const auto party = FindOf(memberId);
+		const auto untold = party ? party->untold.extract(memberId) : decltype(Party::untold)::node_type {};
+		return untold ? std::move(untold.mapped()) : std::vector<int64_t> {};
 	}
 
 	void Parties::SetLeader(int64_t userId) {

@@ -31,13 +31,17 @@ namespace Blaze {
 
 			bool ParsePacket(Request& request) override;
 
-			// Tells everybody, the one who leaves too. Does nothing for a player without a party.
+			// Tells everybody, the one who leaves too, but not those who move on into a match together. Does nothing for a
+			// player without a party.
 			static void Leave(int64_t userId, LeaveReason reason);
 
 			// Shows a player who is in the level again and their party to each other. For any thread.
 			static void ComeBack(int64_t userId, uint32_t gameId);
 			// Their level ended before they were back in it: they never met the party. Only on the network's thread.
 			static void StayAway(int64_t userId);
+			// Their match is over for them. If they never came as far as its party, they hear now who has left the ship's. Only
+			// on the network's thread.
+			static void StayBehind(int64_t userId);
 
 		private:
 			static void CreatePlaygroup(Request& request);
@@ -59,6 +63,7 @@ namespace Blaze {
 			static void TellOfEachOther(const SporeNet::User& user, const Party& party);
 			static void TellMemberJoined(int64_t userId, const Party& party, const PartyMember& member);
 			static void TellLeader(int64_t userId, const Party& party);
+			static void TellRemoved(int64_t userId, uint32_t partyId, int64_t memberId, LeaveReason reason);
 
 			static void WriteInfo(TDF::Packet& packet, const Party& party);
 			static void WriteMember(TDF::Packet& packet, const Party& party, const PartyMember& member);
