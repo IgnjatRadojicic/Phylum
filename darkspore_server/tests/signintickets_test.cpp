@@ -17,7 +17,10 @@ namespace {
 TEST_CASE("A ticket signs its account in once") {
 	SignInTickets tickets;
 	tickets.Add({ "me@phylum", code, 300s, "Lunar Raptor" }, now);
-	CHECK(tickets.Use("me@phylum", code, now + 299s) == "Lunar Raptor");
+	const auto ticket = tickets.Use("me@phylum", code, now + 299s);
+	REQUIRE(ticket);
+	CHECK(ticket->player == "Lunar Raptor");
+	CHECK_FALSE(ticket->picture);
 	CHECK_FALSE(tickets.Use("me@phylum", code, now + 299s));
 }
 
@@ -39,4 +42,16 @@ TEST_CASE("A new ticket replaces the account's old one") {
 	tickets.Add({ "me@phylum", otherCode, 300s, "Me" }, now);
 	CHECK_FALSE(tickets.Use("me@phylum", code, now));
 	CHECK(tickets.Use("me@phylum", otherCode, now));
+}
+
+TEST_CASE("A picture goes with the tickets of its account") {
+	SignInTickets tickets;
+	tickets.SetPicture("me@phylum", 4);
+	tickets.Add({ "me@phylum", code, 300s, "Me" }, now);
+	tickets.Add({ "you@phylum", code, 300s, "You" }, now);
+	CHECK(tickets.Use("me@phylum", code, now)->picture == 4u);
+	CHECK_FALSE(tickets.Use("you@phylum", code, now)->picture);
+
+	tickets.Add({ "me@phylum", code, 300s, "Me" }, now); // After a lost connection
+	CHECK(tickets.Use("me@phylum", code, now)->picture == 4u);
 }

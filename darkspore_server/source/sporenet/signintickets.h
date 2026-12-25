@@ -4,6 +4,7 @@
 
 // Include
 #include <chrono>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -17,6 +18,7 @@ namespace SporeNet {
 		std::string code; // What the game sends in place of a password
 		std::chrono::seconds lifetime {};
 		std::string player; // The name a new account gets
+		std::optional<uint32_t> picture; // The one the player chose in the launcher, if it told
 	};
 
 	// SignInTickets
@@ -28,16 +30,19 @@ namespace SporeNet {
 
 			void Add(const SignInTicket& ticket, Time now);
 
-			// The player's name if the code is this account's ticket, which is then used up.
-			std::optional<std::string> Use(const std::string& account, std::string_view code, Time now);
+			// Goes with every ticket this account gets from now on.
+			void SetPicture(const std::string& account, uint32_t picture);
+
+			// The ticket if the code is this account's. It is then used up.
+			std::optional<SignInTicket> Use(const std::string& account, std::string_view code, Time now);
 
 		private:
 			struct Held {
-				std::string code;
-				std::string player;
+				SignInTicket ticket;
 				Time expiresAt;
 			};
 			std::map<std::string, Held> mTickets;
+			std::map<std::string, uint32_t> mPictures;
 	};
 }
 

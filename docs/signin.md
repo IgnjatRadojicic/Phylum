@@ -14,12 +14,16 @@ are UTF-8 without a BOM and end in `\n` or `\r\n`. A line that is not exactly in
 does not repeat it.
 
     ticket <account> <ticket> <seconds> <player name>
+    picture <account> <0-16>
     stop
 
 - **ticket:** 32 lowercase hex characters, good for 1 to 600 seconds and one sign-in (`SignInTickets`). An account has one
   at most: a new one replaces it. A wrong try does not use it up. It is only ever in memory. The player's name is the rest of
   the line. If the account has no save yet, the sign-in makes one with that name, as the registration does. A save that
   cannot be read is refused, not replaced.
+- **picture:** the player's picture, `avatar_id` in the save. It goes with every ticket the account gets after it, and is set at
+  the sign-in, also for a new account. Without it the save keeps the picture it has. The setup puts the pictures themselves
+  into `data/www/static/avatar_png`, out of the player's own game.
 - **stop:** ends the missions, saves everyone signed in, and ends the program. SIGTERM and Ctrl+C do the same.
 
 If the pipe closes without `stop`, the server carries on, so that a running game is not cut off.

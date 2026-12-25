@@ -20,15 +20,15 @@ namespace {
 		return text.size() == length && text.find_first_not_of("0123456789abcdef") == std::string_view::npos;
 	}
 
-	std::optional<std::chrono::seconds> ParseLifetime(std::string_view text) {
-		constexpr int longest = 600;
-		int seconds = 0;
+	// Digits only, and none too many in front.
+	std::optional<uint32_t> ParseNumber(std::string_view text, uint32_t highest) {
+		uint32_t number = 0;
 		const auto* end = text.data() + text.size();
-		const auto [last, error] = std::from_chars(text.data(), end, seconds);
-		if (error != std::errc() || last != end || seconds < 1 || seconds > longest) {
+		const auto [last, error] = std::from_chars(text.data(), end, number);
+		if (error != std::errc() || last != end || number > highest || (text.size() > 1 && text.front() == '0')) {
 			return std::nullopt;
 		}
-		return std::chrono::seconds(seconds);
+		return number;
 	}
 
 	bool IsPlayerName(std::string_view text) {
@@ -45,15 +45,22 @@ std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
 	if (line == "stop") {
 		return StopOrder {};
 	}
-	if (TakeField(line) != "ticket") {
+	const auto kind = TakeField(line);
+	const auto account = TakeField(line);
+	if (!SporeNet::IsAccountName(account)) {
 		return std::nullopt;
+	}
+	if (kind == "picture") {
+		constexpr uint32_t lastPicture = 16;
+		const auto picture = ParseNumber(line, lastPicture);
+		return picture ? std::optional<LauncherOrder>(PictureOrder { std::string(account), *picture }) : std::nullopt;
 	}
 
-	const auto account = TakeField(line);
+	constexpr uint32_t longestLife = 600;
 	const auto code = TakeField(line);
-	const auto lifetime = ParseLifetime(TakeField(line));
-	if (!SporeNet::IsAccountName(account) || !IsCode(code) || !lifetime || !IsPlayerName(line)) {
+	const auto lifetime = ParseNumber(TakeField(line), longestLife);
+	if (kind != "ticket" || !IsCode(code) || !lifetime || *lifetime == 0 || !IsPlayerName(line)) {
 		return std::nullopt;
 	}
-	return SporeNet::SignInTicket { std::string(account), std::string(code), *lifetime, std::string(line) };
+	return SporeNet::SignInTicket { std::string(account), std::string(code), std::chrono::seconds(*lifetime), std::string(line) };
 }
