@@ -57,6 +57,7 @@ uses the same steps (`AttackerDamage`):
    or else `DirectAttackDamagePercent`. For `IsPhysicalDamage` it adds `PhysicalDamageDoneIncrease`,
    plus `PhysicalDamageDoneByAbilityIncrease` when the hit is not basic. Energy works the same way.
    Then, for anything but a hero, × the level's `DamagePercentIncrease` (see Difficulty).
+   Not for `IgnoreDifficulty`, which only thorns have: they throw back a share of a hit that was already that strong.
 4. **Direct attack.** + `DirectAttackDamage`, except for `IsDoT` and `IsHoT` (`0x9e4ef0`).
 5. **AutoCrit.** × (`CriticalDamageIncrease` + `CriticalDamageBonus`, MagicNumbers `+0x30`). The
    tooltip only shows the AutoCrit case; the random critical roll is step 4 above.

@@ -549,6 +549,7 @@ namespace {
 				CheckProtectionsEnd();
 				CheckWeaknesses();
 				CheckOwnTypeHitsHarder();
+				CheckThornsIgnoreTheLevel();
 				CheckDamageSource();
 				CheckRejectedModifiers();
 				CheckStrafeMoves();
@@ -1070,6 +1071,23 @@ namespace {
 				}
 				Report("own-type-hits-harder", toHero == 200.f && fromAlly == 100.f && toAlly == 100.f,
 					std::format("hero={:.1f} from-ally={:.1f} ally={:.1f}", toHero, fromAlly, toAlly));
+			}
+
+			// An enemy hits harder on a later level, but its thorns throw back a share of a hit, not more.
+			void CheckThornsIgnoreTheLevel() {
+				auto& chain = mGame.GetChainData();
+				const auto level = chain.GetLevelIndex();
+				chain.SetLevelInstance(29); // 8-1
+				const auto enemy = Spawn();
+				const auto strongest = [&](Game::Descriptors descriptors) {
+					return std::get<1>(Game::ScaleForAttacker(
+						enemy.get(), nullptr, { 1.f, 1.f }, Game::DamageType::Life, Game::DamageSource::Physical, 0.f, descriptors
+					));
+				};
+				const float hit = strongest(Game::Descriptors::IsMelee), thorns = strongest(Game::Descriptors::IgnoreDifficulty);
+				chain.SetLevelInstance(level);
+				enemy->MarkForDeletion();
+				Report("thorns-ignore-the-level", hit > 5.f && thorns == 1.f, std::format("hit={:.2f} thorns={:.2f}", hit, thorns));
 			}
 
 			// Someone who rejects modifiers, like a charging enemy, takes none.

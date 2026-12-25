@@ -2202,7 +2202,8 @@ namespace Game {
 
 		const auto flags = static_cast<uint32_t>(descriptors);
 		scale *= AttackerDamage::Multiplier(bonuses, flags, type, source);
-		if (attacker) {
+		// Thorns throw back a part of a hit that is as strong as the level already.
+		if (attacker && !(flags & static_cast<uint32_t>(Descriptors::IgnoreDifficulty))) {
 			scale *= attacker->GetDifficultyDamageMultiplier();
 		}
 		const float direct = AttackerDamage::DirectAttack(bonuses, flags);
