@@ -554,7 +554,8 @@ namespace Game {
 			void SetStatShareBase(AttributeType derived, float classBase);
 
 			// Adds a hero's gear to what its class gives, with the class's limits times limitScale, and heals it.
-			void PutOn(const HeroGear& gear, float limitScale);
+			// The extra health comes on top of the limits.
+			void PutOn(const HeroGear& gear, float limitScale, float extraHealth = 0);
 
 			// A change made by a script. The handle takes it off again.
 			uint32_t AddAttributeChange(uint8_t idx, float value, AttributeOp op);
@@ -734,8 +735,6 @@ namespace Game {
 			void RefreshStatShares(AttributeType primary);
 			// Health and power follow a maximum that changed: a hero keeps its share, others are only cut off.
 			void FollowMaximum(AttributeType changed, float before);
-			// The most its class allows of this value before upgrades, 0 without a limit.
-			float GetClassLimit(AttributeType type) const;
 
 		protected:
 			// The width of its class, before any size of its own.

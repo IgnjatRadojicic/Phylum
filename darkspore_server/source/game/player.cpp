@@ -1,6 +1,7 @@
 
 // Include
 #include "player.h"
+#include "arenalimits.h"
 #include "playerlevels.h"
 #include "crystalgrid.h"
 #include "equippeditems.h"
@@ -451,7 +452,12 @@ namespace Game {
 			characterObject->SetAssetId(characterRef.mAssetId);
 			characterRef.mAbilityPoints = 10;
 
-			characterObject->PutOn(gear, HeroGear::LimitScale(mUser->get_account().unlockStats));
+			const float limitScale = HeroGear::LimitScale(mUser->get_account().unlockStats);
+			if (mInstance.GetArena()) {
+				characterObject->PutOn(gear, ArenaLimits::LimitScale(limitScale), ArenaLimits::extraHealth);
+			} else {
+				characterObject->PutOn(gear, limitScale);
+			}
 			for (uint8_t i = 0; i < gear.GetValues().size(); ++i) {
 				characterRef.mPartAttributes.SetValue(i, gear.GetValues()[i]);
 			}
