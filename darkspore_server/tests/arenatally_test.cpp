@@ -56,3 +56,17 @@ TEST_CASE("The heroes of a round keep its kills, and a fourth round is no round"
 	tally.KeepHeroes(0, heroes);
 	CHECK(tally.GetPlayers()[0].kills == 2);
 }
+
+TEST_CASE("The tally knows who a player is, whatever they did") {
+	ArenaTally tally;
+	tally.Introduce(1, 42, 7, 2);
+	tally.Introduce(ArenaTally::nobody, 43, 8, 1);
+	tally.Damaged(0, 1, true, 30.f);
+	tally.EndRound();
+	const auto& player = tally.GetPlayers()[1];
+	CHECK(player.userId == 42);
+	CHECK(player.avatarId == 7);
+	CHECK(player.team == 2);
+	CHECK(player.damageTaken == 30.f);
+	CHECK(tally.GetPlayers()[0].team == 0);
+}

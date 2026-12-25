@@ -20,6 +20,9 @@ namespace Game {
 
 			static constexpr uint8_t nobody = 0xFF;
 
+			// Who they are is kept here too: the results still show a player who has left.
+			void Introduce(uint8_t player, uint64_t userId, uint32_t avatarId, uint8_t team);
+
 			// `victim` and `healed` are nobody when it was not a hero.
 			void Damaged(uint8_t attacker, uint8_t victim, bool isEnemy, float amount);
 			void Healed(uint8_t healer, uint8_t healed, float amount);

@@ -4,6 +4,14 @@
 
 // Game
 namespace Game {
+	void ArenaTally::Introduce(uint8_t player, uint64_t userId, uint32_t avatarId, uint8_t team) {
+		if (auto* introduced = Of(player)) {
+			introduced->userId = userId;
+			introduced->avatarId = avatarId;
+			introduced->team = team;
+		}
+	}
+
 	void ArenaTally::Damaged(uint8_t attacker, uint8_t victim, bool isEnemy, float amount) {
 		if (auto* player = Of(attacker); player && isEnemy) {
 			player->damageDealt += amount;

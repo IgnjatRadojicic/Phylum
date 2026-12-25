@@ -292,15 +292,6 @@ namespace Game {
 		results.matchWinner = NumberOf(mArena->GetScore().GetWinner());
 		results.seconds = static_cast<uint32_t>(mArena->GetTimeFought() / 1000);
 		results.wins = { mArena->GetScore().GetWins(ArenaScore::Team::First), mArena->GetScore().GetWins(ArenaScore::Team::Second) };
-		for (const auto& [userId, player] : mPlayers) {
-			if (player->GetId() >= results.players.size()) {
-				continue;
-			}
-			auto& shown = results.players[player->GetId()];
-			shown.userId = static_cast<uint64_t>(userId);
-			shown.avatarId = player->GetUser()->get_account().avatarId;
-			shown.team = static_cast<uint8_t>(mArena->GetTeams().GetTeam(userId).value_or(ArenaScore::Team::First));
-		}
 		return results;
 	}
 
@@ -392,6 +383,10 @@ namespace Game {
 		auto it = mPlayers.try_emplace(user->get_id());
 		if (it.second) {
 			it.first->second = std::make_shared<Player>(*this, user, index);
+			if (mArena) {
+				const auto team = mArena->GetTeams().GetTeam(user->get_id()).value_or(ArenaScore::Team::First);
+				mArena->GetTally().Introduce(index, static_cast<uint64_t>(user->get_id()), user->get_account().avatarId, static_cast<uint8_t>(team));
+			}
 			if (Config::GetBool(ConfigKey::CONFIG_TEST_FULL_OVERDRIVE)) {
 				it.first->second->UnlockOverdrive();
 			}
