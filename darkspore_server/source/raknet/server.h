@@ -7,6 +7,7 @@
 // Include
 #include "predefined.h"
 #include "types.h"
+#include "arenamessages.h"
 #include "client.h"
 
 #include "game/catalyst.h"
@@ -132,6 +133,10 @@ namespace RakNet {
 			Server(Game::Instance& game);
 			~Server();
 
+			// The next page of a PvP match, for everybody.
+			void SendToArenaLobby();
+			void SendToArenaResults();
+
 			void start(const std::string& address, uint16_t port);
 			void stop();
 			bool is_running();
@@ -201,6 +206,7 @@ namespace RakNet {
 			void OrderPursuit(const ClientPtr& client, uint8_t sequence, uint32_t objectId);
 			void UpdatePursuitReminders();
 			void OnChainPlayerMsgs(const ClientPtr& client);
+			void OnArenaPlayerMsgs(const ClientPtr& client);
 			void OnCrystalDragMessage(const ClientPtr& client);
 			void OnLootDropMessage(const ClientPtr& client);
 			void OnDebugPing(const ClientPtr& client);
@@ -275,7 +281,8 @@ namespace RakNet {
 			void SendObjectGfxState(const ClientPtr& client, const Game::ObjectPtr& object, uint32_t state, uint64_t timestamp);
 			void SendGamePrepareForStart(const ClientPtr& client);
 			void SendGameStart(const ClientPtr& client);
-			void SendArenaGameMessages(const ClientPtr& client);
+			void SendArena(const ClientPtr& client, PacketID message, const ArenaMessages::Body& body);
+			void SendArenaLobby(const ClientPtr& client);
 			bool IsPartyGoingHome() const;
 			void SendChainVoteMessages(const ClientPtr& client, uint8_t value);
 			void ShowMissionResults(const ClientPtr& client);

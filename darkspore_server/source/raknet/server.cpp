@@ -479,6 +479,11 @@ namespace RakNet {
 				break;
 			}
 
+			case PacketID::ArenaPlayerMsgs: {
+				OnArenaPlayerMsgs(client);
+				break;
+			}
+
 			case PacketID::CrystalDragMessage: {
 				OnCrystalDragMessage(client);
 				break;
@@ -1587,6 +1592,9 @@ namespace RakNet {
 		for (const auto& [_, client] : mClients) {
 			SendPartyMergeComplete(client);
 		}
+		if (mGame.GetArena()) {
+			SendToArenaLobby();
+		}
 	}
 
 	void Server::SetPatience() {
@@ -1618,6 +1626,10 @@ namespace RakNet {
 			gameStateData.state = static_cast<uint32_t>(GameState::Dungeon);
 			gameStateData.type = mGame.GetGameType();
 
+			if (mGame.GetArena()) {
+				// The client takes it only while it is still loading
+				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::Countdown(Game::ArenaMatch::countdownSeconds));
+			}
 			SendGameStart(client);
 			client->GetPings().Ask(PingQueue::Question::LevelLoaded);
 			SendDebugPing(client);
@@ -2544,55 +2556,54 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendArenaGameMessages(const ClientPtr& client) {
-		// Packet size: 0x04
-		BitStream outStream(8);
-		outStream.Write(PacketID::ArenaGameMsgs);
+	void Server::SendArena(const ClientPtr& client, PacketID message, const ArenaMessages::Body& body) {
+		BitStream outStream(static_cast<unsigned int>(body.size() + 1));
+		outStream.Write(message);
+		for (const auto byte : body) {
+			Write<uint8_t>(outStream, byte);
+		}
+		Send(outStream, client);
+	}
 
-		GameState gameState = client->GetGameState();
-		if (gameState != GameState::PreDungeon) {
-			Write<uint8_t>(outStream, static_cast<uint8_t>(gameState));
-			switch (gameState) {
-				case GameState::PreDungeon:
-					// if true: [set state ArenaLobby]
-					// else: [set state ArenaRoundResults]
-					Write<bool>(outStream, true);
-					break;
-
-				case GameState::Observer:
-					// same function as SendChainGame with value 2, nothing
-					break;
-
-				case GameState::Spectator:
-				case GameState::Replay:
-					Write<float>(outStream, 1.25f);
-					Write<uint32_t>(outStream, 0x00FA); // team score A?
-					Write<uint32_t>(outStream, 0x00FB); // team score B?
-					break;
-
-				case GameState::Dungeon:
-					WriteDebugData(outStream, 0x18);
-					break;
-			}
-		} else {
-			// PreDungeon
-			
-			uint8_t value = 0x09;
-			Write<uint8_t>(outStream, value);
-
-			if (value == 0x09) {
-				// Read 0x0C bytes
-
-				// used in sub_41BC00, 
-				Write<float>(outStream, 1.25f);
-
-
-				Write<uint32_t>(outStream, 0x00FA); // team score A? +4
-				Write<uint32_t>(outStream, 0x00FB); // team score B? +6
+	void Server::SendToArenaLobby() {
+		for (const auto& [_, client] : mClients) {
+			if (client->SetGameState(GameState::ArenaLobby)) {
+				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::GoToLobby());
 			}
 		}
+	}
 
-		Send(outStream, client);
+	void Server::SendToArenaResults() {
+		for (const auto& [_, client] : mClients) {
+			if (client->SetGameState(GameState::ArenaRoundResults)) {
+				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::GoToResults());
+			}
+		}
+	}
+
+	void Server::SendArenaLobby(const ClientPtr& client) {
+		// The lobby stays empty until the client has every player's record, and one may still be on its way.
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			player->Introduce();
+			mGame.SendLabsPlayerUpdate(player);
+		}
+		SendArena(client, PacketID::ArenaLobbyMsgs, ArenaMessages::Lobby(mGame.DescribeArena(), true));
+	}
+
+	void Server::OnArenaPlayerMsgs(const ClientPtr& client) {
+		ArenaMessages::Body body(mInStream.GetNumberOfUnreadBits() / 8);
+		for (auto& byte : body) {
+			Read<uint8_t>(mInStream, byte);
+		}
+		const auto command = ArenaMessages::Read(body);
+		if (!command || !mGame.GetArena() || !client->GetPlayer()) {
+			return;
+		}
+		switch (command->kind) {
+			case ArenaPlayerCommand::Kind::InLobby: SendArenaLobby(client); break;
+			case ArenaPlayerCommand::Kind::InResults: SendArena(client, PacketID::ArenaResultsMsgs, ArenaMessages::Results(mGame.DescribeArena())); break;
+			case ArenaPlayerCommand::Kind::ChoseSquad: ChooseSquad(client, command->squadId); break;
+		}
 	}
 
 	void Server::SendChainVoteMessages(const ClientPtr& client, uint8_t value) {

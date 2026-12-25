@@ -205,6 +205,71 @@ namespace Game {
 		std::cout << "PvP map " << mArena->GetLevelName() << std::endl;
 	}
 
+	void Instance::UpdateArena() {
+		std::vector<ArenaScore::Squad> squads;
+		for (const auto& [userId, player] : mPlayers) {
+			auto& squad = squads.emplace_back();
+			squad.team = mArena->GetTeams().GetTeam(userId).value_or(ArenaScore::Team::First);
+			for (uint32_t i = 0; i < 3; ++i) {
+				if (const auto& hero = player->GetCharacterObject(i)) {
+					squad.living += !hero->IsDead();
+					squad.health += hero->GetHealth();
+					squad.mostHealth += hero->GetMaxHealth();
+				}
+			}
+		}
+		const auto coin = utils::random::get(0, 1) == 0 ? ArenaScore::Team::First : ArenaScore::Team::Second;
+		const auto event = mArena->UpdateRound(mGameTime, squads, coin);
+		if (!event) {
+			return;
+		}
+		mLua->Trace(std::format("ARENA event={} wins={},{}", static_cast<int>(*event), mArena->GetScore().GetWins(ArenaScore::Team::First),
+			mArena->GetScore().GetWins(ArenaScore::Team::Second)));
+		switch (*event) {
+			case ArenaRound::Event::Fight:
+				for (const auto& [userId, player] : mPlayers) {
+					const auto start = mArena->GetStart(ArenaStarts::Part::Fight, userId);
+					if (const auto hero = player->GetDeployedCharacterObject(); start && hero) {
+						TeleportObject(hero, start->position);
+					}
+				}
+				break;
+
+			case ArenaRound::Event::Over:
+				break; // The client plays the victory and the defeat by itself (0x41BAC0)
+
+			case ArenaRound::Event::NextRound:
+				// Ends the world that is being updated here
+				AddServerTask([this] {
+					FlyOn();
+					mServer->SendToArenaLobby();
+				});
+				break;
+
+			case ArenaRound::Event::ShowResults:
+				mServer->SendToArenaResults();
+				break;
+		}
+	}
+
+	RakNet::ArenaResults Instance::DescribeArena() const {
+		RakNet::ArenaResults results;
+		if (!mArena) {
+			return results;
+		}
+		results.wins = { mArena->GetScore().GetWins(ArenaScore::Team::First), mArena->GetScore().GetWins(ArenaScore::Team::Second) };
+		for (const auto& [userId, player] : mPlayers) {
+			if (player->GetId() >= results.players.size()) {
+				continue;
+			}
+			auto& shown = results.players[player->GetId()];
+			shown.userId = static_cast<uint64_t>(userId);
+			shown.avatarId = player->GetUser()->get_account().avatarId;
+			shown.team = static_cast<uint8_t>(mArena->GetTeams().GetTeam(userId).value_or(ArenaScore::Team::First));
+		}
+		return results;
+	}
+
 	Blaze::GameType Instance::GetGameType() const {
 		if (mArena) {
 			return Blaze::GameType::Arena;
@@ -562,7 +627,7 @@ namespace Game {
 
 	// The client shows its game over screen, whose button goes back to the ship.
 	void Instance::FailMission() {
-		if (mMissionEnd->IsWon()) {
+		if (mArena || mMissionEnd->IsWon()) { // A PvP round has its own end
 			return;
 		}
 		mLua->Trace("MISSION failed");
@@ -641,6 +706,9 @@ namespace Game {
 
 			for (const auto& [_, player] : mPlayers) {
 				SpawnTestEnemies(player);
+			}
+			if (mArena) {
+				mArena->BeginRound(utils::get_milliseconds());
 			}
 		}
 
@@ -955,6 +1023,9 @@ namespace Game {
 			mGameTime = newGameTime;
 			mModifiers->Update();
 			SendPendingCreates();
+			if (mGameStarted && mArena) {
+				UpdateArena();
+			}
 			if (mGameStarted && !mMissionEnd->HasEnded()) {
 				mEncounters->Update();
 				mEnemySpawner->Update();
