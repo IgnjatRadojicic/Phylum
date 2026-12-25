@@ -2712,6 +2712,9 @@ namespace RakNet {
 		if (!command || !mGame.GetArena() || !client->GetPlayer()) {
 			return;
 		}
+		if (command->kind != ArenaPlayerCommand::Kind::ChoseSquad && !client->TakePageQuestion()) {
+			return;
+		}
 		switch (command->kind) {
 			case ArenaPlayerCommand::Kind::InLobby: SendArenaLobby(client); break;
 			case ArenaPlayerCommand::Kind::InResults: SendArena(client, PacketID::ArenaResultsMsgs, ArenaMessages::Results(mGame.DescribeArena())); break;

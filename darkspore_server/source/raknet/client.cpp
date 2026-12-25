@@ -164,4 +164,14 @@ namespace RakNet {
 	PingQueue& Client::GetPings() {
 		return mPings;
 	}
+
+	bool Client::TakePageQuestion() {
+		using namespace std::chrono_literals;
+		const auto now = std::chrono::steady_clock::now();
+		if (mPageAnsweredAt && now - *mPageAnsweredAt < 250ms) {
+			return false;
+		}
+		mPageAnsweredAt = now;
+		return true;
+	}
 }

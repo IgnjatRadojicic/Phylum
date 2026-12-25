@@ -79,8 +79,12 @@ namespace Game {
 
 	BotBrain::BotBrain(Skill skill) : mHabits(Of(skill)) {}
 
+	bool BotBrain::IsLooking(uint64_t now) const {
+		return now >= mNextLook;
+	}
+
 	BotBrain::Order BotBrain::Decide(const View& view) {
-		if (view.now < mNextLook) {
+		if (!IsLooking(view.now)) {
 			return {};
 		}
 		mNextLook = view.now + mHabits.lookEvery;

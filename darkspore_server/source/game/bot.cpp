@@ -63,6 +63,9 @@ namespace Game {
 		if (CatchUp(hero, now)) {
 			return;
 		}
+		if (!mBrain.IsLooking(now)) {
+			return;
+		}
 		const auto order = mBrain.Decide(Look(hero, now));
 		switch (order.kind) {
 			case BotBrain::Order::Kind::Nothing: break;

@@ -76,6 +76,8 @@ namespace Game {
 
 			explicit BotBrain(Skill skill);
 
+			// Between two looks it decides nothing, so there is no need to gather a view.
+			bool IsLooking(uint64_t now) const;
 			Order Decide(const View& view);
 
 		private:

@@ -232,3 +232,12 @@ TEST_CASE("The crowd that is worth a big ability stands around the foe, not arou
 	}
 	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).index == 2);
 }
+
+TEST_CASE("A bot has to be shown the fight only when it looks") {
+	BotBrain brain(BotBrain::Skill::Normal);
+	auto view = Fight(12.f);
+	CHECK(brain.IsLooking(view.now));
+	brain.Decide(view);
+	CHECK_FALSE(brain.IsLooking(view.now + 449));
+	CHECK(brain.IsLooking(view.now + 450));
+}

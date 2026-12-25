@@ -10,6 +10,7 @@
 #include "types.h"
 
 #include <RakPeerInterface.h>
+#include <chrono>
 #include <memory>
 #include <optional>
 
@@ -83,6 +84,9 @@ namespace RakNet {
 			std::optional<uint8_t> TakeInteractionSequence();
 			PingQueue& GetPings();
 
+			// Whether to answer its question for a PvP page. Each answer tells everybody everything, so not without end.
+			bool TakePageQuestion();
+
 		private:
 			// Client To Server
 			
@@ -110,6 +114,7 @@ namespace RakNet {
 			PursuitReminder mPursuitReminder;
 			std::optional<uint8_t> mInteractionSequence;
 			PingQueue mPings;
+			std::optional<std::chrono::steady_clock::time_point> mPageAnsweredAt;
 
 			friend class Server;
 	};
