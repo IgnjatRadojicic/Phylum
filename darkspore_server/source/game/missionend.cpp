@@ -46,6 +46,7 @@ namespace Game {
 		if (mResultsAt && mGame.GetTime() >= *mResultsAt) {
 			mResultsAt.reset();
 			mIsOver = true;
+			mGame.KeepPlayerStats(); // Before the players are saved
 			if (mGame.IsTutorial()) {
 				EndTutorial();
 			} else {

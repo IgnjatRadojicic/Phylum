@@ -151,6 +151,7 @@ namespace SporeNet {
 			rapidjson::Value WriteJson(rapidjson::Document::AllocatorType& allocator) const;
 
 			const std::string& GetName() const;
+			const std::string& GetNameTextId() const { return mNameLocaleId; }
 
 			uint32_t GetNoun() const;
 			uint32_t GetAbility(uint8_t index) const;
@@ -209,6 +210,7 @@ namespace SporeNet {
 			void Update(float gearScore, float itemPoints, const std::string& stats, const std::string& abilityStats);
 
 			std::string GetName() const;
+			std::string GetNameTextId() const;
 
 			uint32_t GetNoun() const;
 			uint32_t GetAbility(uint8_t index) const;

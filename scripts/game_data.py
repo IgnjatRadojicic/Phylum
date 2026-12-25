@@ -18,6 +18,7 @@ STEPS = {
     "challenge_values.py": "what each enemy costs in a horde, and its rank",
     "elite_nouns.py": "enemies that were cut off",
     "hero_pictures.py": "the heroes' pictures, which a new player's game waits for at the login",
+    "player_pictures.py": "the players' portraits, for the profile page",
 }
 
 

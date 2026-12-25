@@ -16,6 +16,7 @@
 #include "sporenet/creature.h"
 #include "sporenet/vendor.h"
 #include "sporenet/heropictures.h"
+#include "sporenet/profilepage.h"
 #include "sporenet/shipupgrades.h"
 
 #include "utils/functions.h"
@@ -265,6 +266,32 @@ namespace {
 		};
 		hero.SetVersion(version);
 		hero.SetImageURLs(address("large"), address("thumb"));
+	}
+
+	SporeNet::ProfileHero DescribeHero(const SporeNet::Creature& hero) {
+		// One that was never edited has no picture of its own, but the one of its kind (scripts/hero_pictures.py).
+		const auto original = std::format("http://{}:{}/template_png/{}_thumb.png",
+			Game::Config::Get(Game::CONFIG_SERVER_HOST), Game::Config::Get(Game::CONFIG_SERVER_HTTP_PORT), hero.GetNoun());
+		const auto& large = hero.GetLargeImageURL();
+		const auto& thumb = hero.GetThumbImageURL();
+		return {
+			.id = hero.GetId(), .nameKey = SporeNet::ProfilePage::TextKey(hero.GetName(), hero.GetNameTextId()),
+			.type = to_string(hero.GetType()), .heroClass = to_string(hero.GetClass()),
+			.gearScore = hero.GetGearScore(), .itemPoints = hero.GetItemPoints(),
+			.largePicture = large.empty() ? original : large, .smallPicture = thumb.empty() ? original : thumb
+		};
+	}
+
+	SporeNet::UserPtr FindProfile(const SporeNet::UserPtr& asker, int64_t id, const std::string& name) {
+		if (id == 0 && name.empty()) {
+			return asker;
+		}
+		for (const auto& user : SporeNet::Get().GetUserManager().GetUsers()) {
+			if (id != 0 ? user->get_id() == id : user->get_name() == name) {
+				return user;
+			}
+		}
+		return nullptr;
 	}
 }
 
@@ -581,13 +608,10 @@ namespace Game {
 			std::string storagePath = Config::Get(CONFIG_STORAGE_PATH);
 			std::string path;
 			if (auto account_id = request.uri.parameter<int64_t>("account_id"); account_id != 0) {
-				/*
-				std::string path = std::format(
-					"{}www/{}index.html",
-					Config::Get(CONFIG_STORAGE_PATH),
-					Config::Get(CONFIG_DARKSPORE_LAUNCHER_THEMES_PATH)
-				);
-				*/
+				// The portraits come from the player's own game (scripts/player_pictures.py).
+				if (const auto user = SporeNet::Get().GetUserManager().GetUserById(account_id)) {
+					path = std::format("{}avatar_png/{}.png", Config::Get(CONFIG_WWW_STATIC_PATH), user->get_account().avatarId);
+				}
 			} else {
 				auto template_id = request.uri.parameter<uint32_t>("template_id");
 				auto size = request.uri.parameter("size");
@@ -1368,6 +1392,10 @@ namespace Game {
 		}
 
 		const auto& request = session.get_request();
+		if (request.uri.parameter<bool>("include_stats")) {
+			account_profile(session, response);
+			return;
+		}
 		const auto& account = user->get_account();
 
 		auto [document, docResponse] = create_xml_response();
@@ -1389,9 +1417,8 @@ namespace Game {
 				bool include_creatures = request.uri.parameter<bool>("include_creatures");
 				bool include_decks = request.uri.parameter<bool>("include_decks");
 				bool include_feed = request.uri.parameter<bool>("include_feed");
-				bool include_stats = request.uri.parameter<bool>("include_stats");
 
-				if (include_creatures || include_decks || include_feed || include_stats) {
+				if (include_creatures || include_decks || include_feed) {
 					if (auto docAccount = docResponse.append_child("account")) {
 						account.Write(docAccount);
 					}
@@ -1407,33 +1434,6 @@ namespace Game {
 					if (include_feed) {
 						user->get_feed().Write(docResponse);
 					}
-
-					if (include_stats) {
-						auto stats = docResponse.append_child("stats");
-						auto stat = stats.append_child("stat");
-						utils::xml_add_text_node(stat, "wins", 0);
-
-						/*
-							if(detailstats.childNodes[i].tagName != 'pve_swaps'
-							  && detailstats.childNodes[i].tagName != 'pve_overcharges'
-							  && detailstats.childNodes[i].tagName != 'pve_dna'
-							  && detailstats.childNodes[i].tagName != 'pve_abilitiesUsed'
-							  && detailstats.childNodes[i].tagName != 'pve_healthCollected'
-							  && detailstats.childNodes[i].tagName != 'pve_powerCollected'
-							  && detailstats.childNodes[i].tagName != 'pve_obelisks'
-							  && detailstats.childNodes[i].tagName != 'pve_catalysts'
-							  && detailstats.childNodes[i].tagName != 'pvp_xp'
-							  && detailstats.childNodes[i].tagName != 'pvp_swaps'
-							  && detailstats.childNodes[i].tagName != 'pvp_overcharges'
-							  && detailstats.childNodes[i].tagName != 'pvp_abilitiesUsed'
-							  && detailstats.childNodes[i].tagName != 'pvp_healthCollected'
-							  && detailstats.childNodes[i].tagName != 'pvp_powerCollected'
-							  && detailstats.childNodes[i].tagName != 'wins'
-							  && detailstats.childNodes[i].tagName != 'pvp_glickoSkill'
-							  && detailstats.childNodes[i].tagName != 'pvp_glickoRD'
-							  && detailstats.childNodes[i].tagName != 'pve_progression'
-						*/
-					}
 				} else {
 					utils::xml_add_text_node(docResponse, "blaze_id", account.id);
 					utils::xml_add_text_node(docResponse, "name", user->get_name());
@@ -1445,6 +1445,44 @@ namespace Game {
 				break;
 			}
 		}
+	}
+
+	// The game's profile page asks for it (Data/Web.package). A friend's has an id or a name in the request.
+	void API::account_profile(HTTP::Session& session, HTTP::Response& response) {
+		const auto& request = session.get_request();
+		const auto user = FindProfile(session.get_user(), request.uri.parameter<int64_t>("id"), request.uri.parameter("name"));
+
+		auto [document, docResponse] = create_xml_response();
+		add_common_keys(docResponse, user != nullptr);
+		if (user) {
+			const auto lock = user->Lock();
+			const auto& account = user->get_account();
+			auto accountNode = docResponse.append_child("account");
+			account.Write(accountNode);
+			utils::xml_add_text_node(accountNode, "blaze_id", account.id);
+			utils::xml_add_text_node(accountNode, "name", user->get_name());
+
+			std::vector<SporeNet::ProfileHero> heroes;
+			for (const auto& hero : user->get_creatures()) {
+				heroes.push_back(DescribeHero(*hero));
+			}
+			std::vector<SporeNet::ProfileHero> squad;
+			if (const auto lastPlayed = user->GetSquadById(account.defaultDeckPveId)) {
+				for (const auto heroId : lastPlayed->GetCreatureIds()) {
+					if (const auto hero = user->GetCreatureById(heroId)) {
+						squad.push_back(DescribeHero(*hero));
+					}
+				}
+			}
+			SporeNet::ProfilePage::WriteHeroes(docResponse, heroes);
+			SporeNet::ProfilePage::WriteSquad(docResponse, std::format("Squad {}", account.defaultDeckPveId), squad);
+			user->get_feed().Write(docResponse);
+
+			auto stats = docResponse.append_child("stats"); // Last: the page takes the last one there is
+			user->get_stats().WriteProfile(stats, account.xp);
+		}
+		// Without line breaks: the page counts the heroes by the nodes between the tags.
+		set_response_body(response, document, boost::beast::http::status::ok, pugi::format_raw);
 	}
 
 	void API::game_account_logout(HTTP::Session& session, HTTP::Response& response) {
@@ -2009,9 +2047,9 @@ version = 1
 		*/
 	}
 
-	void API::set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result) const {
+	void API::set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result, unsigned int format) const {
 		xml_string_writer writer;
-		xmlDocument.save(writer, "\t", pugi::format_default | pugi::format_write_bom, pugi::encoding_latin1);
+		xmlDocument.save(writer, "\t", format | pugi::format_write_bom, pugi::encoding_latin1);
 
 		const auto httpServer = GetApp().get_http_server();
 		const auto address = httpServer->get_address().to_string();

@@ -51,6 +51,7 @@ namespace Game {
 
 			void game_account_auth(HTTP::Session& session, HTTP::Response& response);
 			void game_account_getAccount(HTTP::Session& session, HTTP::Response& response);
+			void account_profile(HTTP::Session& session, HTTP::Response& response);
 			void game_account_logout(HTTP::Session& session, HTTP::Response& response);
 			void game_account_unlock(HTTP::Session& session, HTTP::Response& response);
 			void game_account_setSettings(HTTP::Session& session, HTTP::Response& response);
@@ -82,7 +83,7 @@ namespace Game {
 			void add_common_keys(pugi::xml_node& node, bool success = true, uint32_t successStatus = 200);
 			void add_common_keys(rapidjson::Document& document);
 
-			void set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result) const;
+			void set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result, unsigned int format = pugi::format_default) const;
 		
 		private:
 			std::string mVersion;

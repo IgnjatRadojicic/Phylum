@@ -316,6 +316,7 @@ namespace SporeNet {
 			}
 
 			mFeed.Read(docUser);
+			mStats.Read(docUser);
 			mParts.Read(docUser);
 			mParts.ForgetSold();
 		}
@@ -345,6 +346,7 @@ namespace SporeNet {
 			}
 
 			mFeed.Write(docUser);
+			mStats.Write(docUser);
 			mParts.Write(docUser);
 		}
 

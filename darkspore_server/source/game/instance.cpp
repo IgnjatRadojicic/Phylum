@@ -45,6 +45,9 @@
 namespace {
 	// Who is near enough to notice a death or a hit. Approximate: 20 m is the distance modifier_arborealmight checks.
 	constexpr float nearbyEventRadius = 20.f;
+
+	// How often what the players did goes into their own statistics; who leaves in between loses no more than this.
+	constexpr uint64_t statsInterval = 5000;
 }
 
 // Game
@@ -362,9 +365,18 @@ namespace Game {
 		mMissionStats.FoundDNA(player.GetId(), amount);
 	}
 
+	void Instance::KeepPlayerStats() {
+		mStatsKeptAt = mGameTime;
+		const auto seconds = static_cast<uint32_t>(GetLevelTime() / 1000);
+		for (const auto& [_, player] : mPlayers) {
+			const auto deeds = mMissionStats.Take(player->GetId(), seconds);
+			const auto lock = player->GetUser()->Lock();
+			player->GetUser()->get_stats().Add(deeds);
+		}
+	}
+
 	void Instance::ReportObjectiveDeath(const Object& victim) {
 		const auto killer = mObjectManager->Get(victim.GetLastHit().attacker);
-		mMissionStats.Killed(killer.get(), victim);
 		mObjectives.Send({ ObjectiveEventType::Death,
 			{ 0, double(victim.GetId()), killer ? double(killer->GetId()) : 0, double(MissionStats::PlayerOf(killer.get())) } });
 		if (!mIsLevelCleared && mEnemySpawner->GetKillShare() >= 1.f) {
@@ -463,6 +475,7 @@ namespace Game {
 		}
 
 		mLua->Trace(std::format("DEATH object={}", object->GetId()));
+		mMissionStats.Killed(mObjectManager->Get(object->GetLastHit().attacker).get(), *object); // Before the level can end by it
 		mModifiers->OnAgentDeath(object->GetId());
 		if (object->IsPlayerControlled()) {
 			mSquadOverdrive->HeroGone(object->GetPlayer());
@@ -542,6 +555,10 @@ namespace Game {
 			return;
 		}
 		mLua->Trace("MISSION failed");
+		KeepPlayerStats();
+		for (const auto& [_, player] : mPlayers) {
+			player->GetUser()->Save();
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendChainGame(client, 1);
 		}
@@ -749,6 +766,9 @@ namespace Game {
 				mOrbDrops->Update();
 				mRewardDrops->Update();
 				SendPendingCreates();
+				if (mGameTime - mStatsKeptAt >= statsInterval) {
+					KeepPlayerStats();
+				}
 			}
 			mGravityFields->Update();
 			mNewcomers->Update();

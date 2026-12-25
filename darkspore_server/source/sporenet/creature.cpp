@@ -494,6 +494,10 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 		return mTemplate != nullptr ? mTemplate->GetName() : std::string();
 	}
 
+	std::string Creature::GetNameTextId() const {
+		return mTemplate != nullptr ? mTemplate->GetNameTextId() : std::string();
+	}
+
 	uint32_t Creature::GetNoun() const {
 		return mTemplate != nullptr ? mTemplate->GetNoun() : 0;
 	}
