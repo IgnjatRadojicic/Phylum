@@ -548,6 +548,7 @@ namespace {
 				CheckBlockingModifiers();
 				CheckProtectionsEnd();
 				CheckWeaknesses();
+				CheckOwnTypeHitsHarder();
 				CheckDamageSource();
 				CheckRejectedModifiers();
 				CheckStrafeMoves();
@@ -1042,6 +1043,33 @@ namespace {
 				Report("weaknesses-raise-damage", moreDamage > 101.f && front == 100.f && std::abs(back - 125.f) < 0.1f && debuff == 0, std::format(
 					"weakened={:.1f} front={:.1f} back={:.1f} debuff={}", moreDamage, front, back, debuff
 				));
+			}
+
+			// An enemy of the hero's own genesis type hits it twice as hard, but not one of the hero's side or another enemy.
+			void CheckOwnTypeHitsHarder() {
+				const auto damageTo = [&](const Game::ObjectPtr& victim, const Game::ObjectPtr& attacker) {
+					const auto attributes = std::make_shared<Game::Attributes>(*attacker->GetAttributeData());
+					attributes->SetValue(Game::AttributeType::CriticalRating, 0.f);
+					victim->SetAttributeValue(Game::AttributeType::PhysicalDefense, 0.f);
+					return victim->TakeDamage(
+						attributes, { 100.f, 100.f }, Game::DamageType::Life, Game::DamageSource::Physical, 0.f, Game::Descriptors::IsMelee, 1.f, glm::vec3(0.f, 1.f, 0.f)
+					).damage;
+				};
+				const auto hero = Spawn(); // The same creature as the enemy, so of its type
+				hero->SetTeam(1);
+				hero->SetPlayerIndex(0);
+				const auto ally = Spawn();
+				ally->SetTeam(1);
+				const auto enemy = Spawn();
+				enemy->SetTeam(2);
+
+				const float toHero = damageTo(hero, enemy), fromAlly = damageTo(hero, ally), toAlly = damageTo(ally, enemy);
+				hero->SetPlayerIndex(0xFF);
+				for (const auto& object : { hero, ally, enemy }) { // Later checks have bosses looking for enemies
+					object->MarkForDeletion();
+				}
+				Report("own-type-hits-harder", toHero == 200.f && fromAlly == 100.f && toAlly == 100.f,
+					std::format("hero={:.1f} from-ally={:.1f} ally={:.1f}", toHero, fromAlly, toAlly));
 			}
 
 			// Someone who rejects modifiers, like a charging enemy, takes none.

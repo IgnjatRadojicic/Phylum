@@ -2052,6 +2052,12 @@ namespace Game {
 		return (side == HitSide::Back ? behind : 0.f) + (side != HitSide::Front ? behindOrSide : 0.f);
 	}
 
+	bool Object::IsHeroHitByItsType(const AttributesPtr& attackerAttributes) const {
+		const auto attacker = attackerAttributes ? attackerAttributes->GetOwnerObject() : nullptr;
+		return attacker && IsPlayerControlled() && !attacker->IsPlayerControlled() && attacker->GetTeam() != GetTeam() &&
+			VictimDamage::IsSameType(attacker->GetCreatureType(), GetCreatureType());
+	}
+
 	DamageResult Object::TakeDamage(
 		const AttributesPtr& attackerAttributes,
 		const std::tuple<float, float>& damageRange,
@@ -2099,6 +2105,7 @@ namespace Game {
 		if (const auto resistance = VictimDamage::ResistanceTo(damageType); resistance) {
 			traits.typeResistance = GetAttributeValue(*resistance);
 		}
+		traits.isOfEnemysType = IsHeroHitByItsType(attackerAttributes);
 		damage = VictimDamage::Apply(damage, traits);
 
 		// Reductions are fractions (a full physical shield sets 1). Approximate: each one

@@ -670,6 +670,7 @@ namespace Game {
 			float ShareWithSquad(float amount, const std::function<float(std::span<SquadSharing::Reserve>, float)>& share);
 			// The bonus of an attacker that hits harder from behind, or from the side. `direction` is where the hit goes.
 			float BonusFromBehind(const AttributesPtr& attacker, const glm::vec3& direction) const;
+			bool IsHeroHitByItsType(const AttributesPtr& attackerAttributes) const;
 
 			// The last hit that landed, and nothing for one a script kills outright.
 			const HitDescription& GetLastHit() const;

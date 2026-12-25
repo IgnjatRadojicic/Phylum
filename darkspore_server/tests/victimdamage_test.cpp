@@ -25,3 +25,15 @@ TEST_CASE("Each genesis type has its own resistance, and generic damage none") {
 	CHECK(VictimDamage::ResistanceTo(DamageType::Technology) == AttributeType::TechnologyTypeResistance);
 	CHECK_FALSE(VictimDamage::ResistanceTo(DamageType::Generic).has_value());
 }
+
+TEST_CASE("An enemy of the hero's genesis type hits twice as hard") {
+	CHECK(VictimDamage::Apply(20.f, { .isOfEnemysType = true }) == doctest::Approx(40.f));
+	CHECK(VictimDamage::Apply(20.f, { .increase = 0.5f, .flat = 4.f, .isOfEnemysType = true }) == doctest::Approx(72.f));
+}
+
+TEST_CASE("Only the five genesis types can be shared") {
+	CHECK(VictimDamage::IsSameType(0, 0));
+	CHECK(VictimDamage::IsSameType(4, 4));
+	CHECK_FALSE(VictimDamage::IsSameType(1, 2));
+	CHECK_FALSE(VictimDamage::IsSameType(5, 5));
+}
