@@ -525,7 +525,12 @@ namespace SporeNet {
 		mTickets.Add(ticket, std::chrono::steady_clock::now());
 	}
 
-	std::optional<std::string> UserManager::UseTicket(const std::string& username, const std::string& code) {
+	void UserManager::SetPicture(const std::string& username, uint32_t picture) {
+		const std::scoped_lock lock(mMutex);
+		mTickets.SetPicture(username, picture);
+	}
+
+	std::optional<SignInTicket> UserManager::UseTicket(const std::string& username, const std::string& code) {
 		const std::scoped_lock lock(mMutex);
 		return mTickets.Use(username, code, std::chrono::steady_clock::now());
 	}

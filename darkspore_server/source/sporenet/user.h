@@ -194,7 +194,8 @@ namespace SporeNet {
 			UserPtr Open(const std::string& username);
 
 			void AddTicket(const SignInTicket& ticket);
-			std::optional<std::string> UseTicket(const std::string& username, const std::string& code);
+			void SetPicture(const std::string& username, uint32_t picture);
+			std::optional<SignInTicket> UseTicket(const std::string& username, const std::string& code);
 
 			std::vector<UserPtr> GetUsers() const;
 

@@ -263,6 +263,8 @@ void Application::ObeyLauncher() {
 				std::cout << "The launcher sent a line that was not understood." << std::endl;
 			} else if (const auto* ticket = std::get_if<SporeNet::SignInTicket>(&*order)) {
 				mSporeNet->GetUserManager().AddTicket(*ticket);
+			} else if (const auto* picture = std::get_if<PictureOrder>(&*order)) {
+				mSporeNet->GetUserManager().SetPicture(picture->account, picture->picture);
 			} else {
 				mIoService.stop();
 			}

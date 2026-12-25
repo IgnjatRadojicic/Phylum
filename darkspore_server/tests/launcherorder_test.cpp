@@ -24,6 +24,17 @@ TEST_CASE("The launcher sends a ticket") {
 	}
 }
 
+TEST_CASE("The launcher sends the player's picture") {
+	for (const uint32_t number : { 0, 4, 16 }) {
+		const auto order = ParseLauncherOrder("picture me-1@phylum.local " + std::to_string(number));
+		REQUIRE(order);
+		const auto* picture = std::get_if<PictureOrder>(&*order);
+		REQUIRE(picture);
+		CHECK(picture->account == "me-1@phylum.local");
+		CHECK(picture->picture == number);
+	}
+}
+
 TEST_CASE("The launcher asks the server to stop") {
 	const auto order = ParseLauncherOrder("stop");
 	REQUIRE(order);
@@ -35,7 +46,8 @@ TEST_CASE("A line in any other form is no order") {
 		"ticket me " + code, "ticket me " + code + " 300", "ticket me " + code + " 300 ", "ticket  me " + code + " 300 Me",
 		"ticket ../me " + code + " 300 Me", "ticket me " + code + "0 300 Me", "ticket me ABCDEF6789abcdef0123456789abcdef 300 Me",
 		"ticket me " + code + " 0 Me", "ticket me " + code + " 601 Me", "ticket me " + code + " -5 Me",
-		"ticket me " + code + " 3x Me", "ticket me " + code + " 300 M\te" }) {
+		"ticket me " + code + " 3x Me", "ticket me " + code + " 300 M\te",
+		"picture", "picture me", "picture me ", "picture me 17", "picture me -1", "picture me 04", "picture me 4 ", "picture me x", "picture ../me 4" }) {
 		CAPTURE(line);
 		CHECK_FALSE(ParseLauncherOrder(line));
 	}

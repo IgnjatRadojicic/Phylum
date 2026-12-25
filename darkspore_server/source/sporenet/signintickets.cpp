@@ -5,10 +5,17 @@
 // SporeNet
 namespace SporeNet {
 	void SignInTickets::Add(const SignInTicket& ticket, Time now) {
-		mTickets.insert_or_assign(ticket.account, Held { ticket.code, ticket.player, now + ticket.lifetime });
+		auto& held = mTickets.insert_or_assign(ticket.account, Held { ticket, now + ticket.lifetime }).first->second;
+		if (const auto picture = mPictures.find(ticket.account); picture != mPictures.end()) {
+			held.ticket.picture = picture->second;
+		}
 	}
 
-	std::optional<std::string> SignInTickets::Use(const std::string& account, std::string_view code, Time now) {
+	void SignInTickets::SetPicture(const std::string& account, uint32_t picture) {
+		mPictures.insert_or_assign(account, picture);
+	}
+
+	std::optional<SignInTicket> SignInTickets::Use(const std::string& account, std::string_view code, Time now) {
 		const auto it = mTickets.find(account);
 		if (it == mTickets.end()) {
 			return std::nullopt;
@@ -17,11 +24,11 @@ namespace SporeNet {
 			mTickets.erase(it);
 			return std::nullopt;
 		}
-		if (it->second.code != code) {
+		if (it->second.ticket.code != code) {
 			return std::nullopt;
 		}
-		auto player = std::move(it->second.player);
+		auto ticket = std::move(it->second.ticket);
 		mTickets.erase(it);
-		return player;
+		return ticket;
 	}
 }

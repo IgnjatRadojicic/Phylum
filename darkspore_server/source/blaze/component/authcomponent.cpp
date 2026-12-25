@@ -555,24 +555,28 @@ namespace Blaze {
 
 	SporeNet::UserPtr AuthComponent::SignIn(const std::string& username, const std::string& password) {
 		auto& users = SporeNet::Get().GetUserManager();
-		const auto player = users.UseTicket(username, password);
-		if (!player) {
+		const auto ticket = users.UseTicket(username, password);
+		if (!ticket) {
 			const auto [user, success, alreadyLoggedIn] = users.Login(username, password);
 			return success || alreadyLoggedIn ? user : nullptr;
 		}
 
-		if (auto user = users.Open(username)) {
-			return user;
+		auto user = users.Open(username);
+		if (!user) {
+			try {
+				// The launcher's player plays for the first time.
+				Game::NewPlayer::Register(ticket->player, username, "");
+			} catch (const std::runtime_error& error) {
+				// Not made over a save that cannot be read.
+				std::cout << "No new account: " << error.what() << std::endl;
+				return nullptr;
+			}
+			user = users.Open(username);
 		}
-		try {
-			// The launcher's player plays for the first time.
-			Game::NewPlayer::Register(*player, username, "");
-		} catch (const std::runtime_error& error) {
-			// Not made over a save that cannot be read.
-			std::cout << "No new account: " << error.what() << std::endl;
-			return nullptr;
+		if (user && ticket->picture) {
+			user->get_account().avatarId = *ticket->picture;
 		}
-		return users.Open(username);
+		return user;
 	}
 
 	void AuthComponent::Login(Request& request) {
