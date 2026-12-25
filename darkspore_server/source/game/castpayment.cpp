@@ -9,10 +9,17 @@
 
 #include "utils/functions.h"
 
+#include <algorithm>
 #include <format>
 
 // Game
 namespace Game {
+	namespace {
+		// 0x9dd6f0: the first is in the client's code, the second in LabsTuning (0x85f15b0c).
+		constexpr uint32_t sharedCooldownMs = 500;
+		constexpr uint32_t sharedCooldownInArenaMs = 1000;
+	}
+
 	CastPayment::CastPayment(Object& caster, const Ability& ability, uint32_t abilityId, int32_t rank) :
 		mCaster(caster), mAbilityId(abilityId)
 	{
@@ -30,10 +37,15 @@ namespace Game {
 		if (Config::GetBool(ConfigKey::CONFIG_TEST_FREE_MANA)) {
 			mCost.mana = 0;
 		}
-		if (caster.IsPlayerControlled() && caster.GetGame().GetCheats().castsAreFree) {
+		const bool isFree = caster.IsPlayerControlled() && caster.GetGame().GetCheats().castsAreFree;
+		if (isFree) {
 			mCost.mana = 0;
 			mCost.cooldownMs = 0;
 		}
+
+		// EA has enemies wait too. Ours do not yet: it changes how hard they are.
+		mStartsShared = caster.IsPlayerControlled() && !isFree && ability.HasGlobalCooldown();
+		mWaitsForShared = mStartsShared && !utils::enum_wrapper { ability.GetDescriptors() }.test(Descriptors::IsBasic);
 	}
 
 	const CastCost& CastPayment::GetCost() const {
@@ -41,12 +53,23 @@ namespace Game {
 	}
 
 	bool CastPayment::CanPay() const {
-		return !mCaster.HasCooldown(mAbilityId) && mCaster.GetMana() >= mCost.mana;
+		return GetCooldownLeft() == 0 && mCaster.GetMana() >= mCost.mana;
+	}
+
+	uint32_t CastPayment::GetCooldownLeft() const {
+		const auto shared = mWaitsForShared ? mCaster.GetCooldowns().SharedLeft(mCaster.GetGame().GetTime()) : 0;
+		return std::max(mCaster.GetCooldownLeft(mAbilityId), shared);
 	}
 
 	CooldownSpan CastPayment::Pay(uint32_t castForMs) {
 		if (mCost.mana > 0) {
 			mCaster.SetMana(mCaster.GetMana() - mCost.mana);
+		}
+
+		if (mStartsShared) {
+			const auto now = mCaster.GetGame().GetTime();
+			mCaster.GetCooldowns().StartShared(now - std::min<uint64_t>(now, castForMs),
+				mCaster.GetGame().GetArena() ? sharedCooldownInArenaMs : sharedCooldownMs);
 		}
 
 		const auto cooldownMs = mCost.cooldownMs > castForMs ? mCost.cooldownMs - castForMs : 0;

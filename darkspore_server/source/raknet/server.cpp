@@ -1114,6 +1114,7 @@ namespace RakNet {
 		AbilityCommandResponse actionResponse {};
 		actionResponse.abilityId = combatData.abilityId;
 		actionResponse.cooldown = answer.cooldownMs;
+		actionResponse.sharedCooldown = object->GetCooldowns().SharedLeft(mGame.GetTime());
 		actionResponse.timeImmobilized = 0;
 		actionResponse.userData = command.ability.userData;
 		SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
@@ -1163,6 +1164,7 @@ namespace RakNet {
 		AbilityCommandResponse actionResponse {};
 		actionResponse.abilityId = combatData.abilityId;
 		actionResponse.cooldown = answer.cooldownMs;
+		actionResponse.sharedCooldown = object->GetCooldowns().SharedLeft(mGame.GetTime());
 		actionResponse.timeImmobilized = 0;
 		actionResponse.userData = command.ability.userData;
 		SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
@@ -2211,7 +2213,7 @@ namespace RakNet {
 		Write<uint64_t>(outStream, time); // start of the cast ([esi+20h], [esi+24h]) sub_4E1FE0
 		Write<uint64_t>(outStream, time + data.timeImmobilized); // ([esi+28h], [esi+2Ch])
 		Write<uint64_t>(outStream, time + data.cooldown); // arg_0 -> sub_9D7A00_3 (packed as 64 bit)
-		Write<uint64_t>(outStream, time); // arg_0 -> sub_9D7A00_4 (packed as 64 bit)
+		Write<uint64_t>(outStream, time + data.sharedCooldown); // arg_0 -> sub_9D7A00_4 (packed as 64 bit)
 
 		Write<uint32_t>(outStream, 0); // unused
 		Write<uint32_t>(outStream, data.userData);

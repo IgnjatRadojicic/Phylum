@@ -77,4 +77,12 @@ namespace Game {
 		}
 		return changes;
 	}
+
+	void CooldownTable::StartShared(uint64_t start, uint32_t milliseconds) {
+		mSharedEnd = std::max(mSharedEnd, start + milliseconds);
+	}
+
+	uint32_t CooldownTable::SharedLeft(uint64_t now) const {
+		return mSharedEnd > now ? static_cast<uint32_t>(mSharedEnd - now) : 0;
+	}
 }

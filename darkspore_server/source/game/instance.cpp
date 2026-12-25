@@ -1439,8 +1439,8 @@ namespace Game {
 		const auto& cost = payment.GetCost();
 		if (!payment.CanPay()) {
 			mLua->Trace(std::format("REFUSED ability={} object={} mana={:.0f}/{:.0f} cooling={}",
-				abilityId, object->GetId(), object->GetMana(), cost.mana, object->HasCooldown(abilityId)));
-			const auto left = object->GetCooldownLeft(abilityId);
+				abilityId, object->GetId(), object->GetMana(), cost.mana, payment.GetCooldownLeft() > 0));
+			const auto left = payment.GetCooldownLeft();
 			const bool waits = left > 0 && object->GetMana() >= cost.mana;
 			return { false, 0, waits ? std::optional(left) : std::nullopt };
 		}

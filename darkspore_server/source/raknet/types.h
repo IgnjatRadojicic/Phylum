@@ -874,6 +874,7 @@ namespace RakNet {
 	struct AbilityCommandResponse {
 		uint64_t cooldown;
 		uint64_t timeImmobilized;
+		uint64_t sharedCooldown; // Until its other abilities can go
 		uint32_t abilityId;
 		uint32_t userData;
 	};
