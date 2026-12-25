@@ -169,6 +169,14 @@ namespace Blaze {
 		TellPresence(recipientId, user);
 	}
 
+	void UserSessionComponent::TellUserLeft(int64_t recipientId, const SporeNet::User& user) {
+		constexpr uint32_t known = 1; // And not online any more (see LookupUser)
+		const auto updated = std::make_shared<TDF::Packet>();
+		updated->put_integer("FLGS", known);
+		updated->put_integer("ID", user.get_id());
+		OnlineClients::Instance().Notify(recipientId, updated, Id, PacketID::UserUpdated);
+	}
+
 	void UserSessionComponent::TellPresence(int64_t recipientId, const SporeNet::User& user) {
 		const auto packet = std::make_shared<TDF::Packet>();
 		packet->push_struct("DATA");

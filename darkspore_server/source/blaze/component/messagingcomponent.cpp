@@ -209,6 +209,9 @@ namespace Blaze {
 		if (message.type == partyInvite) {
 			const auto partyId = message.attributes.find(partyAttribute);
 			const auto party = parties.GetOf(senderId);
+			if (IsIgnored(targetId, senderId)) {
+				return true; // The sender is not told, and nobody hears of it (Deliver)
+			}
 			return partyId != message.attributes.end() && party && partyId->second == std::to_string(party->id)
 				&& parties.Invite(senderId, targetId, static_cast<uint32_t>(utils::get_unix_time()));
 		}
@@ -226,7 +229,19 @@ namespace Blaze {
 		return status->second == "6" ? parties.EndInvite(senderId, targetId) : parties.EndInvite(targetId, senderId);
 	}
 
+	bool MessagingComponent::IsIgnored(int64_t userId, int64_t senderId) {
+		const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+		if (!user) {
+			return false;
+		}
+		const auto lock = user->Lock();
+		return user->GetContacts().Has(SporeNet::Contacts::List::Ignored, senderId);
+	}
+
 	void MessagingComponent::Deliver(int64_t userId, const SporeNet::User& sender, const ClientMessage& message) {
+		if (message.type != inviteStatus && IsIgnored(userId, sender.get_id())) {
+			return;
+		}
 		ServerMessage delivered;
 		delivered.name = sender.get_name();
 		delivered.messageId = 1;

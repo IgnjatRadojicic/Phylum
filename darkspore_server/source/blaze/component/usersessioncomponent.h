@@ -28,6 +28,7 @@ namespace Blaze {
 			static void NotifyUserAdded(Request& request, const SporeNet::UserPtr& user);
 			// Makes another player known to this one, whose name and state the client then shows.
 			static void TellUserAdded(int64_t recipientId, const SporeNet::User& user);
+			static void TellUserLeft(int64_t recipientId, const SporeNet::User& user);
 			// Where the player is and what they have reached.
 			static void TellPresence(int64_t recipientId, const SporeNet::User& user);
 			static void NotifyUserUpdated(Request& request, const SporeNet::UserPtr& user, SessionState state);

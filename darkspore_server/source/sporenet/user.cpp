@@ -6,7 +6,6 @@
 #include "accountname.h"
 
 #include "game/config.h"
-#include "blaze/component/associationcomponent.h"
 #include "utils/functions.h"
 
 #include <algorithm>
@@ -333,6 +332,7 @@ namespace SporeNet {
 				}
 			}
 
+			mContacts.Read(docUser);
 			mFeed.Read(docUser);
 			mParts.Read(docUser);
 			mParts.ForgetSold();
@@ -361,6 +361,7 @@ namespace SporeNet {
 				}
 			}
 
+			mContacts.Write(docUser);
 			mFeed.Write(docUser);
 			mParts.Write(docUser);
 		}
@@ -373,67 +374,6 @@ namespace SporeNet {
 		std::error_code error;
 		std::filesystem::rename(unfinished, filepath, error);
 		return !error;
-	}
-
-	bool User::IsFriend(const User& user) const {
-		auto it = mAssociationLists.find(Blaze::AssociationListId::Friend);
-		if (it == mAssociationLists.end()) {
-			return false;
-		}
-
-		const auto& friendList = it->second;
-		for (const auto& memberInfo : friendList.memberList) {
-			const auto& memberId = memberInfo.id;
-			if (memberId.id == user.get_account().id) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	void User::AddFriendUser(const User& user) {
-		if (IsFriend(user)) {
-			return;
-		}
-
-		auto& friendList = mAssociationLists[Blaze::AssociationListId::Friend];
-		auto& memberInfo = friendList.memberList.emplace_back();
-
-		memberInfo.id.id = user.get_account().id;
-		memberInfo.id.name = user.get_name();
-
-		memberInfo.time = utils::get_unix_time();
-	}
-
-	void User::RemoveFriendUser(const User& user) {
-		auto& friendList = mAssociationLists[Blaze::AssociationListId::Friend];
-	}
-
-	bool User::IsIgnored(const User& user) const {
-		auto it = mAssociationLists.find(Blaze::AssociationListId::Ignore);
-		if (it == mAssociationLists.end()) {
-			return false;
-		}
-
-		const auto& ignoreList = it->second;
-		for (const auto& memberInfo : ignoreList.memberList) {
-			const auto& memberId = memberInfo.id;
-			if (memberId.id == user.get_account().id) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	void User::AddIgnoredUser(const User& user) {
-		auto& ignoreList = mAssociationLists[Blaze::AssociationListId::Ignore];
-	}
-
-	void User::RemoveIgnoredUser(const User& user) {
-		auto& ignoreList = mAssociationLists[Blaze::AssociationListId::Ignore];
-
 	}
 
 	void User::WriteAccountAPI(pugi::xml_node& node) const {

@@ -6,6 +6,7 @@
 #include "predefined.h"
 
 #include "account.h"
+#include "contacts.h"
 #include "creature.h"
 #include "part.h"
 #include "squad.h"
@@ -89,6 +90,9 @@ namespace SporeNet {
 			auto& get_parts() { return mParts; }
 			const auto& get_parts() const { return mParts; }
 
+			auto& GetContacts() { return mContacts; }
+			const auto& GetContacts() const { return mContacts; }
+
 			const std::string& get_auth_token() const { return mAuthToken; }
 			void set_auth_token(const std::string& authToken) { mAuthToken = authToken; }
 
@@ -146,15 +150,6 @@ namespace SporeNet {
 			bool Load();
 			bool Save();
 
-			// AssociationLists
-			bool IsFriend(const User& user) const;
-			void AddFriendUser(const User& user);
-			void RemoveFriendUser(const User& user);
-
-			bool IsIgnored(const User& user) const;
-			void AddIgnoredUser(const User& user);
-			void RemoveIgnoredUser(const User& user);
-
 			// WebAPI
 			void WriteAccountAPI(pugi::xml_node& node) const;
 			void WriteCreaturesAPI(pugi::xml_node& node) const;
@@ -165,7 +160,7 @@ namespace SporeNet {
 
 			Account mAccount;
 
-			std::map<uint32_t, Blaze::ListMembers> mAssociationLists;
+			Contacts mContacts;
 			std::vector<SquadPtr> mSquads;
 
 			Creatures mCreatures;

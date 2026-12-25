@@ -307,12 +307,8 @@ namespace Blaze {
 
 	// ListIdentification
 	void ListIdentification::Read(const rapidjson::Value& value) {
-		if (!value.IsObject()) {
-			return;
-		}
-
-		name = value["LNM"].GetString();
-		type = value["TYPE"].GetUint();
+		name = RequestFields::Text(value, "LNM");
+		type = static_cast<uint32_t>(RequestFields::Integer(value, "TYPE"));
 	}
 
 	void ListIdentification::Write(TDF::Packet& packet) const {
@@ -322,21 +318,16 @@ namespace Blaze {
 
 	// ListInfo
 	void ListInfo::Read(const rapidjson::Value& value) {
-		if (!value.IsObject()) {
-			return;
-		}
+		identification.Read(RequestFields::Struct(value, "LID"));
 
-		const auto& listIdData = value["LID"];
-		identification.Read(listIdData);
+		const auto& objectId = RequestFields::Struct(value, "BOID");
+		std::get<0>(blazeObjectId) = static_cast<uint16_t>(RequestFields::Integer(objectId, "_X"));
+		std::get<1>(blazeObjectId) = static_cast<uint16_t>(RequestFields::Integer(objectId, "_Y"));
+		std::get<2>(blazeObjectId) = RequestFields::Integer(objectId, "_Z");
 
-		const auto& objectId = value["BOID"];
-		std::get<0>(blazeObjectId) = objectId["_X"].GetUint();
-		std::get<1>(blazeObjectId) = objectId["_Y"].GetUint();
-		std::get<2>(blazeObjectId) = objectId["_Z"].GetUint64();
-
-		flags = value["FLGS"].GetUint();
-		lms = value["LMS"].GetUint();
-		prid = value["PRID"].GetUint();
+		flags = static_cast<uint32_t>(RequestFields::Integer(value, "FLGS"));
+		lms = static_cast<uint32_t>(RequestFields::Integer(value, "LMS"));
+		prid = static_cast<uint32_t>(RequestFields::Integer(value, "PRID"));
 	}
 
 	void ListInfo::Write(TDF::Packet& packet) const {

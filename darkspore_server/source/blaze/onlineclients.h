@@ -12,6 +12,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Blaze
 namespace Blaze {
@@ -31,6 +32,8 @@ namespace Blaze {
 			bool IsOnline(int64_t userId);
 			// Where the player is signed in from. Nothing for one who is not there.
 			std::optional<std::string> GetAddress(int64_t userId);
+
+			std::vector<int64_t> GetUsers();
 
 			// Nothing for a player who is not there.
 			void Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command);

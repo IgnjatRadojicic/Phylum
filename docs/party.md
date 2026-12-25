@@ -71,3 +71,11 @@ level is won or lost. Whoever has no living hero left, or leaves on purpose, doe
 
 A record that is told in full must hold the three heroes in full too (`Player::Describe`). The bar with the heroes crashes the
 client if one of them has no looks (0x41f950).
+
+## Friends, and people one does not want to hear from
+
+Two lists (Blaze component 0x19), kept in the account (`Contacts`). A friend is told when the player signs in or goes. Only
+somebody who is signed in can be put on a list, for the server knows no others by name.
+
+A client drops every chat message from somebody on its ignore list, and it gets its own messages back from the server too. So
+a player must never be on their own: they would not see what they wrote.

@@ -154,6 +154,7 @@ add_executable(recap_tests
     tests/inventory_test.cpp
     tests/heropictures_test.cpp
     tests/accountname_test.cpp
+    tests/contacts_test.cpp
     tests/authtoken_test.cpp
     tests/signintickets_test.cpp
     tests/launcherorder_test.cpp
@@ -235,6 +236,7 @@ add_executable(recap_tests
     source/sporenet/vendor.cpp
     source/sporenet/heropictures.cpp
     source/sporenet/accountname.cpp
+    source/sporenet/contacts.cpp
     source/sporenet/authtoken.cpp
     source/sporenet/signintickets.cpp
     source/launcherorder.cpp

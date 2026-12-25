@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 // Blaze
 namespace Blaze::RequestFields {
@@ -17,6 +18,8 @@ namespace Blaze::RequestFields {
 	std::map<std::string, std::string> Texts(const rapidjson::Value& request, const char* name);
 	// The struct's own fields. An empty one when it is missing.
 	const rapidjson::Value& Struct(const rapidjson::Value& request, const char* name);
+	// The entries of a list. They live as long as the request.
+	std::vector<const rapidjson::Value*> List(const rapidjson::Value& request, const char* name);
 }
 
 #endif

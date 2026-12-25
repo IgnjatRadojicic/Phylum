@@ -4,6 +4,7 @@
 #include "component.h"
 #include "onlineclients.h"
 
+#include "component/associationcomponent.h"
 #include "component/authcomponent.h"
 #include "component/gamemanagercomponent.h"
 #include "component/messagingcomponent.h"
@@ -195,6 +196,7 @@ namespace Blaze {
 		// Not when the same player has signed in again in the meantime: the match is the new connection's.
 		if (mUser && OnlineClients::Instance().IsOnline(*this)) {
 			GiveUpPlaces(*mUser);
+			AssociationComponent::TellSignedOut(*mUser);
 		}
 		delete this;
 	}

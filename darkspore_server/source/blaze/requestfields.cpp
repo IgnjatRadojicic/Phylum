@@ -39,4 +39,14 @@ namespace Blaze::RequestFields {
 		const auto value = Find(request, name);
 		return value && value->IsObject() ? *value : nothing;
 	}
+
+	std::vector<const rapidjson::Value*> List(const rapidjson::Value& request, const char* name) {
+		std::vector<const rapidjson::Value*> entries;
+		if (const auto content = Find(Struct(request, name), "_Content"); content && content->IsArray()) {
+			for (const auto& entry : content->GetArray()) {
+				entries.push_back(&entry);
+			}
+		}
+		return entries;
+	}
 }

@@ -43,6 +43,15 @@ namespace Blaze {
 		return found != mClients.end() ? std::optional(found->second->get_address()) : std::nullopt;
 	}
 
+	std::vector<int64_t> OnlineClients::GetUsers() {
+		const std::scoped_lock lock(mMutex);
+		std::vector<int64_t> users;
+		for (const auto& [userId, _] : mClients) {
+			users.push_back(userId);
+		}
+		return users;
+	}
+
 	void OnlineClients::Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command) {
 		std::scoped_lock lock(mMutex);
 		const auto found = mClients.find(userId);
