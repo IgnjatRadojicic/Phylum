@@ -14,7 +14,10 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore saves, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
 {
     /// <summary>The same each time, so that a port opened by hand stays right. If it is taken, any other does.</summary>
-    private const int UsualPort = 42200;
+    internal int UsualPort { get; init; } = 42200;
+
+    /// <summary>All of this computer's networks. Only itself in tests.</summary>
+    internal IPAddress Networks { get; init; } = IPAddress.Any;
 
     public async Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation)
     {
@@ -29,7 +32,7 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
         {
             places.Add(outside);
         }
-        places.AddRange(HomeAddresses().Select(address => new IPEndPoint(address, listener.Port)));
+        places.AddRange((Networks.Equals(IPAddress.Any) ? HomeAddresses() : [Networks]).Select(address => new IPEndPoint(address, listener.Port)));
         if (places.Count == 0)
         {
             places.Add(new IPEndPoint(IPAddress.Loopback, listener.Port));  // No network at all. Only for a trial on this computer
@@ -41,9 +44,13 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
     {
         foreach (var port in (int[])[UsualPort, 0])
         {
+            if (!IsFree(port))
+            {
+                continue;
+            }
             try
             {
-                return QuicLinkListener.Open(identity, new IPEndPoint(IPAddress.Any, port));
+                return QuicLinkListener.Open(identity, new IPEndPoint(Networks, port));
             }
             catch (Exception fault) when (fault is not OutOfMemoryException)
             {
@@ -51,6 +58,21 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
             }
         }
         return null;
+    }
+
+    /// <summary>The library shares a port with another program that uses it, and then either of them gets a friend's call.</summary>
+    private bool IsFree(int port)
+    {
+        try
+        {
+            using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { ExclusiveAddressUse = true };
+            probe.Bind(new IPEndPoint(Networks, port));
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
     }
 
     /// <summary>For a friend in the same home, or in a private network tool: most routers do not lead back inside.</summary>

@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Xml.Linq;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
@@ -22,11 +22,13 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     private readonly List<Visitor> _asked = [];
     private readonly Profile _hostProfile = Profile.Create(Name("Lunar Raptor")), _friend = Profile.Create(Name("Silver Gecko")) with { Picture = ProfilePicture.All[5] };
     private readonly int _levelPort;
+    private readonly TestLog _log;
     private bool _answer = true;
     private IOpenDoor _door = null!;
 
-    public VisitTests()
+    public VisitTests(Xunit.Abstractions.ITestOutputHelper output)
     {
+        _log = new TestLog(output);
         using var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         _levelPort = ((IPEndPoint)probe.Client.LocalEndPoint!).Port;
     }
@@ -45,14 +47,14 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync() => (await _host.Get<IFriendDoor>().OpenAsync(_hostProfile, _server, (visitor, _) =>
+    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, (visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
     }, _stop.Token)).Value!;
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) =>
-        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<ISaveStore>(), NullLogger<FriendVisit>.Instance) { LevelPort = _levelPort }
+        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
             .StartAsync(_friend, invitation, new Progress<JoinStage>(), _stop.Token);
 
     private string AtHome => _home.SavePath(_friend.Save.Value);
@@ -128,7 +130,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         }
         var other = Profile.Create(Name("Stranger"));
 
-        var second = await new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<ISaveStore>(), NullLogger<FriendVisit>.Instance) { LevelPort = _levelPort }
+        var second = await new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
             .StartAsync(other, invitation, new Progress<JoinStage>(), _stop.Token);
 
         Assert.Equal(JoinError.OldCode, second.Error);
@@ -235,5 +237,31 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
         public void Dispose() => _listener.Dispose();
+    }
+
+    /// <summary>What both launchers write into their logs, shown when a test fails.</summary>
+    private sealed class TestLog(Xunit.Abstractions.ITestOutputHelper output)
+    {
+        public void Write(string text)
+        {
+            try
+            {
+                output.WriteLine($"{TimeProvider.System.GetUtcNow():ss.fff} {text}");
+            }
+            catch (InvalidOperationException)
+            {
+                // The test is over
+            }
+        }
+    }
+
+    private sealed class TestLogger<T>(TestLog log) : ILogger<T>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            log.Write($"{typeof(T).Name}: {formatter(state, exception)} {exception}");
     }
 }
