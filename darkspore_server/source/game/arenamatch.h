@@ -21,9 +21,6 @@ namespace Game {
 	// What a PvP match has besides a mission: a map of its own, two teams and their score.
 	class ArenaMatch {
 		public:
-			// On top of everybody's greatest health, summoned creatures' too, after all that multiplies it (0x9BFCE0; LabsTuning 0xAFA405AA).
-			static constexpr float extraHealth = 1'000.f;
-
 			// The client starts the film of the countdown when 5.17 are left (0x41BA00).
 			static constexpr float countdownSeconds = static_cast<float>(ArenaRound::countdown) / 1000.f;
 

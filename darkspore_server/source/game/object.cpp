@@ -9,6 +9,7 @@
 #include "bodysphere.h"
 #include "hitreaction.h"
 #include "victimdamage.h"
+#include "arenalimits.h"
 #include "attributelimits.h"
 #include "attributemirror.h"
 #include "facing.h"
@@ -1621,12 +1622,16 @@ namespace Game {
 		// some left when a curse takes from it.
 		mAttributeStack.SetBase(idx, value);
 		const bool isOrdinaryEnemy = !IsPlayerControlled() && !IsHeroSummon(*this);
-		value = AttributeLimits::Final(static_cast<AttributeType>(idx), mAttributeStack.Resolve(idx), isOrdinaryEnemy);
+		const auto type = static_cast<AttributeType>(idx);
+		value = AttributeLimits::Final(type, mAttributeStack.Resolve(idx), isOrdinaryEnemy);
+		if (type != AttributeType::MaxHealth && GetGame().GetArena()) { // Health has its own, in GetMaxHealth
+			value = ArenaLimits::Within(value, GetClassLimit(type));
+		}
 
-		const auto before = mAttributes->GetValue(idx);
+		const auto before = type == AttributeType::MaxHealth ? GetMaxHealth() : mAttributes->GetValue(idx);
 		mAttributes->SetValue(idx, value);
 		SetFlags(GetFlags() | Flags::UpdateAttributes);
-		FollowMaximum(static_cast<AttributeType>(idx), before);
+		FollowMaximum(type, before);
 		if (idx == static_cast<uint8_t>(AttributeType::BodyScale)) {
 			// The client only shows the size it is sent; the original set it here too (0x9e3300).
 			SetScale(mMarkerScale + GetAttributeValue(idx));
@@ -1675,6 +1680,19 @@ namespace Game {
 		SetAttributeValue(derived, StatShares::Value(*share, classBase, GetAttributeValue(share->primary)));
 	}
 
+	float Object::GetClassLimit(AttributeType type) const {
+		constexpr std::array<std::pair<AttributeType, ClassAttribute::Key>, 8> keys {{
+			{ AttributeType::Strength, ClassAttribute::Strength }, { AttributeType::Dexterity, ClassAttribute::Dexterity },
+			{ AttributeType::Mind, ClassAttribute::Mind }, { AttributeType::MaxHealth, ClassAttribute::Health },
+			{ AttributeType::MaxMana, ClassAttribute::Mana }, { AttributeType::PhysicalDefense, ClassAttribute::PhysicalDefense },
+			{ AttributeType::EnergyDefense, ClassAttribute::EnergyDefense }, { AttributeType::CriticalRating, ClassAttribute::Critical }
+		}};
+		const auto& hero = mNoun ? mNoun->GetPlayerClassData() : nullptr;
+		const auto& attributes = hero ? hero->GetAttributes() : nullptr;
+		const auto key = std::ranges::find(keys, type, &std::pair<AttributeType, ClassAttribute::Key>::first);
+		return attributes && key != keys.end() ? attributes->GetMaxAttribute(key->second) : 0.f;
+	}
+
 	void Object::PutOn(const HeroGear& gear, float limitScale) {
 		const auto& hero = mNoun ? mNoun->GetPlayerClassData() : nullptr;
 		const auto& attributes = hero ? hero->GetAttributes() : nullptr;
@@ -1705,7 +1723,7 @@ namespace Game {
 		for (const auto& [type, key] : derived) {
 			const float base = attributes->GetBaseAttribute(key) + gear.GetValue(type);
 			SetStatShareBase(type, base);
-			const float total = GetAttributeValue(type);
+			const float total = mAttributeStack.Resolve(static_cast<uint8_t>(type)); // Before the limits of a PvP match
 			SetStatShareBase(type, base + within(total, key) - total);
 		}
 
@@ -1808,7 +1826,7 @@ namespace Game {
 	float Object::GetMaxHealth() const {
 		if (mAttributes) {
 			const float health = mAttributes->GetValue(AttributeType::MaxHealth);
-			return health > 0 && GetGame().GetArena() ? health + ArenaMatch::extraHealth : health;
+			return GetGame().GetArena() ? ArenaLimits::MaxHealth(health, GetClassLimit(AttributeType::MaxHealth), IsPlayerControlled()) : health;
 		}
 		return 100.f;
 	}

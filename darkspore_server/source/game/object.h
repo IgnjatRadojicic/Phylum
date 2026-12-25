@@ -734,6 +734,8 @@ namespace Game {
 			void RefreshStatShares(AttributeType primary);
 			// Health and power follow a maximum that changed: a hero keeps its share, others are only cut off.
 			void FollowMaximum(AttributeType changed, float before);
+			// The most its class allows of this value before upgrades, 0 without a limit.
+			float GetClassLimit(AttributeType type) const;
 
 		protected:
 			// The width of its class, before any size of its own.
