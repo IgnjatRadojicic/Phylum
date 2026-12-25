@@ -3,9 +3,12 @@
 #define _GAME_PARTYSTEPS_HEADER
 
 // Include
+#include "countdown.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 // Game
 namespace Game {
@@ -24,9 +27,6 @@ namespace Game {
 				Count
 			};
 
-			// Milliseconds the first one there waits for the others. Our own rule.
-			static constexpr uint64_t longestWait = 120'000;
-
 			void Reach(Step step, uint8_t place, uint64_t now);
 			// Someone who left is not waited for, and has to begin again.
 			void Forget(uint8_t place);
@@ -37,11 +37,14 @@ namespace Game {
 
 			// Who of those needed has kept the others waiting for too long.
 			uint8_t GetLate(Step step, uint8_t neededPlaces, uint64_t now) const;
+			// The seconds left for those who are missing, each time they should be warned.
+			std::optional<uint32_t> TakeWarning(Step step, uint8_t neededPlaces, uint64_t now);
+			uint8_t GetMissing(Step step, uint8_t neededPlaces) const;
 
 		private:
 			struct Progress {
 				uint8_t places = 0;
-				uint64_t since = 0; // When the first one came
+				Countdown countdown; // From the first one there
 			};
 
 			std::array<Progress, static_cast<size_t>(Step::Count)> mReached {};

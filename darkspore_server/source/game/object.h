@@ -635,6 +635,8 @@ namespace Game {
 			// searches, damage and modifiers.
 			bool IsInSquadReserve() const { return mInSquadReserve; }
 			void SetInSquadReserve(bool reserve);
+			// For a hero who goes back to the ship while the others play on.
+			void Undeploy();
 
 			bool IsDirty() const;
 			void SetDirty(bool dirty);

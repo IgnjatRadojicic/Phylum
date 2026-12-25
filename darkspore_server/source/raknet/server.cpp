@@ -739,6 +739,10 @@ namespace RakNet {
 			return;
 		}
 
+		if (!player->GetDeployedCharacterObject()) {
+			return; // Back on the ship already
+		}
+
 		// The client moves its hero itself and stamps every command with where the hero is.
 		// Between commands the server only times the walk in a straight line, so this corrects it,
 		// and shots start from there. Taken for the player's own hero only, and simulated only, so
@@ -1374,9 +1378,18 @@ namespace RakNet {
 			return; // Friends may take their time to come
 		}
 		const auto now = utils::get_milliseconds();
+		const auto places = roster.GetPlaces();
 		uint8_t late = 0;
-		for (const auto step : { Step::SquadChosen, Step::LevelLoaded, Step::InLevel }) {
-			late |= mPartySteps.GetLate(step, roster.GetPlaces(), now);
+		for (const auto step : { Step::Connected, Step::SquadChosen, Step::LevelLoaded, Step::InLevel }) {
+			late |= mPartySteps.GetLate(step, places, now);
+			if (const auto seconds = mPartySteps.TakeWarning(step, places, now)) {
+				const auto missing = mPartySteps.GetMissing(step, places);
+				for (const auto userId : roster.GetUsers()) {
+					if (const auto place = roster.GetPlace(userId); place && missing & 1 << *place) {
+						mGame.Say(userId, std::format("The others are ready. They go on without you in {} seconds.", *seconds));
+					}
+				}
+			}
 		}
 		if (late == 0) {
 			return;

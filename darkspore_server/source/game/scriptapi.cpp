@@ -1058,7 +1058,7 @@ namespace {
 		function nGameObject.UndeployPlayerObject(id)
 			local object = get(id)
 			if object then
-				object:SetVisible(false)
+				object:Undeploy()
 			end
 		end
 

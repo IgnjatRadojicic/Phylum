@@ -53,9 +53,12 @@ TEST_CASE("Who keeps the others waiting is late after two minutes") {
 	CHECK(steps.GetLate(Step::SquadChosen, 0b111, 1'000'000) == 0); // Nobody waits yet
 	steps.Reach(Step::SquadChosen, 1, 5'000);
 	steps.Reach(Step::SquadChosen, 0, 90'000); // Counted from the first
-	CHECK(steps.GetLate(Step::SquadChosen, 0b111, 5'000 + PartySteps::longestWait - 1) == 0);
-	CHECK(steps.GetLate(Step::SquadChosen, 0b111, 5'000 + PartySteps::longestWait) == 0b100);
+	CHECK(steps.GetLate(Step::SquadChosen, 0b111, 5'000 + Game::Countdown::length - 1) == 0);
+	CHECK(steps.GetLate(Step::SquadChosen, 0b111, 5'000 + Game::Countdown::length) == 0b100);
 	CHECK(steps.GetLate(Step::LevelLoaded, 0b111, 1'000'000) == 0);
+	CHECK(steps.GetMissing(Step::SquadChosen, 0b111) == 0b100);
+	CHECK(steps.TakeWarning(Step::SquadChosen, 0b111, 5'000 + Game::Countdown::length - 60'000) == 60);
+	CHECK_FALSE(steps.TakeWarning(Step::SquadChosen, 0b011, 1'000'000)); // Nobody is missing
 
 	// Without them it goes on, and the next time counts anew.
 	steps.Forget(2);

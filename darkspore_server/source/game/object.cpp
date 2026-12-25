@@ -2012,6 +2012,13 @@ namespace Game {
 		SetHasCollision(!reserve);
 	}
 
+	void Object::Undeploy() {
+		SetInSquadReserve(true);
+		if (const auto player = GetPlayer()) {
+			player->Undeploy();
+		}
+	}
+
 	bool Object::IsDirty() const {
 		return mFlags & Flags::Dirty;
 	}

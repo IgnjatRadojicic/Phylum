@@ -362,6 +362,8 @@ namespace Game {
 			void SendExternalForce(const ObjectPtr& object) const;
 			// The players' cameras look at this place for as long, and nobody can act.
 			void StartCinematic(float seconds, const glm::vec3& focus, float radius) const;
+			// Tells a player something in the chat.
+			void Say(int64_t userId, const std::string& text) const;
 			void LeaveMission(const PlayerPtr& player);
 			void CollectRewards(const PlayerPtr& player);
 			MissionEnd& GetMissionEnd();

@@ -142,6 +142,10 @@ namespace Game {
 			// The heroes' objects go with their world. The next squad brings new ones.
 			void LeaveWorld();
 
+			// The hero has beamed out. Until the next world the player has nobody in the level.
+			void Undeploy();
+			bool HasLivingHero() const;
+
 			void SetSquad(const SporeNet::SquadPtr& squad);
 
 			const Character& GetCharacter(uint32_t index) const;
@@ -189,6 +193,7 @@ namespace Game {
 			SporeNet::SquadPtr mSquad;
 
 			std::array<ObjectPtr, 3> mCharacterObjects;
+			bool mIsUndeployed = false;
 			std::array<Character, 3> mCharacterData;
 			std::array<HeroGear, 3> mGear;
 			std::array<Catalyst, 9> mCatalysts {};

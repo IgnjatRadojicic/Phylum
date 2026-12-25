@@ -23,6 +23,7 @@
 #include "testenemyring.h"
 
 #include "blaze/component/gamemanagercomponent.h"
+#include "blaze/component/messagingcomponent.h"
 #include "raknet/server.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
@@ -526,20 +527,12 @@ namespace Game {
 	}
 
 	bool Instance::IsAnyHeroAlive() const {
-		return std::ranges::any_of(mPlayers, [](const auto& entry) {
-			const auto& player = entry.second;
-			for (uint32_t index = 0; index < 3; ++index) {
-				if (const auto hero = player->GetCharacterObject(index); hero && !hero->IsDead()) {
-					return true;
-				}
-			}
-			return false;
-		});
+		return std::ranges::any_of(mPlayers, [](const auto& entry) { return entry.second->HasLivingHero(); });
 	}
 
 	// The client shows its game over screen, whose button goes back to the ship.
 	void Instance::FailMission() {
-		if (mMissionEnd->HasBegun()) {
+		if (mMissionEnd->IsWon()) {
 			return;
 		}
 		mLua->Trace("MISSION failed");
@@ -768,7 +761,7 @@ namespace Game {
 			mGameTime = newGameTime;
 			mModifiers->Update();
 			SendPendingCreates();
-			if (mGameStarted && !mMissionEnd->HasBegun()) {
+			if (mGameStarted && !mMissionEnd->HasEnded()) {
 				mEncounters->Update();
 				mEnemySpawner->Update();
 				mEnemyDrops->Update();
@@ -1615,6 +1608,10 @@ namespace Game {
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendCinematic(client, seconds, focus, radius);
 		}
+	}
+
+	void Instance::Say(int64_t userId, const std::string& text) const {
+		Blaze::MessagingComponent::Say(userId, GetId(), text);
 	}
 
 	void Instance::LeaveMission(const PlayerPtr& player) {

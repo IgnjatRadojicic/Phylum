@@ -32,17 +32,67 @@ namespace Game {
 	MissionEnd::MissionEnd(Instance& game) : mGame(game) {}
 
 	void MissionEnd::Leave(const PlayerPtr& player) {
-		if (HasBegun() || !player || !mGame.GetEncounters().IsBossDead()) {
+		if (HasEnded() || !player || IsBack(*player) || !mGame.GetEncounters().IsBossDead()) {
 			return;
 		}
 		mGame.GetLua().Trace(std::format("MISSION leave player={}", player->GetId()));
-		if (const auto hero = player->GetDeployedCharacterObject()) {
+		BeamOut(*player);
+		mCountdown.Start(mGame.GetTime());
+
+		const auto isBack = [this](const auto& entry) { return IsBack(*entry.second); };
+		if (std::ranges::all_of(mGame.GetPlayers(), isBack)) {
+			return;
+		}
+		mGame.Say(player->GetUser()->get_id(), "Waiting for the others to return to the ship.");
+		for (const auto& [_, other] : mGame.GetPlayers()) {
+			if (!IsBack(*other)) {
+				mGame.Say(other->GetUser()->get_id(), player->GetUser()->get_name() + " has returned to the ship.");
+			}
+		}
+	}
+
+	void MissionEnd::BeamOut(Player& player) {
+		mReturned.insert(player.GetId());
+		mBeamedOutAt = mGame.GetTime();
+		player.StartSwapWait(mBeamedOutAt); // The hero who leaves is the one on the field
+		if (const auto hero = player.GetDeployedCharacterObject()) {
 			mGame.GetModifiers().RequestByGuid(utils::hash_id("BeamOutModifier"), hero->GetId(), {});
 		}
-		mResultsAt = mGame.GetTime() + beamOutTime;
+	}
+
+	bool MissionEnd::IsBack(const Player& player) const {
+		// Nobody waits for one whose squad is dead.
+		return mReturned.contains(player.GetId()) || !player.HasLivingHero();
+	}
+
+	void MissionEnd::AwaitTheOthers() {
+		const auto now = mGame.GetTime();
+		const auto warning = mCountdown.TakeWarning(now);
+		const bool isTimeUp = mCountdown.IsOver(now);
+		bool isEverybodyBack = true;
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (IsBack(*player)) {
+				continue;
+			}
+			if (isTimeUp) {
+				mGame.GetLua().Trace(std::format("MISSION fetch player={}", player->GetId()));
+				BeamOut(*player);
+				continue;
+			}
+			isEverybodyBack = false;
+			if (warning) {
+				mGame.Say(player->GetUser()->get_id(), std::format("The others are waiting on the ship. You return in {} seconds.", *warning));
+			}
+		}
+		if (isEverybodyBack) {
+			mResultsAt = mBeamedOutAt + beamOutTime;
+		}
 	}
 
 	void MissionEnd::Update() {
+		if (IsWon() && !HasEnded()) {
+			AwaitTheOthers();
+		}
 		if (mResultsAt && mGame.GetTime() >= *mResultsAt) {
 			mResultsAt.reset();
 			mIsOver = true;
@@ -98,7 +148,11 @@ namespace Game {
 		user->Save();
 	}
 
-	bool MissionEnd::HasBegun() const {
+	bool MissionEnd::IsWon() const {
+		return !mReturned.empty();
+	}
+
+	bool MissionEnd::HasEnded() const {
 		return mResultsAt || mIsOver;
 	}
 

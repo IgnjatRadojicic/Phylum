@@ -15,6 +15,8 @@
 
 #include "raknet/types.h"
 
+#include <algorithm>
+
 // Game
 namespace Game {
 	// Player
@@ -195,6 +197,15 @@ namespace Game {
 
 	void Player::LeaveWorld() {
 		mCharacterObjects.fill(nullptr);
+		mIsUndeployed = false;
+	}
+
+	void Player::Undeploy() {
+		mIsUndeployed = true;
+	}
+
+	bool Player::HasLivingHero() const {
+		return std::ranges::any_of(mCharacterObjects, [](const auto& hero) { return hero && !hero->IsDead(); });
 	}
 
 	void Player::Setup() {
@@ -252,7 +263,7 @@ namespace Game {
 	}
 
 	ObjectPtr Player::GetDeployedCharacterObject() const {
-		return GetCharacterObject(GetCurrentDeckIndex());
+		return mIsUndeployed ? nullptr : GetCharacterObject(GetCurrentDeckIndex());
 	}
 
 	bool Player::SwapCharacter(uint32_t index) {

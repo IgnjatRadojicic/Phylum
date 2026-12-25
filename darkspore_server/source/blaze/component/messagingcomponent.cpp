@@ -186,6 +186,22 @@ namespace Blaze {
 		}
 	}
 
+	void MessagingComponent::Say(int64_t userId, uint32_t gameId, const std::string& text) {
+		constexpr uint32_t chat = 2;
+
+		ServerMessage message;
+		message.name = "Server";
+		message.messageId = 1;
+		message.time = static_cast<uint32_t>(utils::get_unix_time());
+		message.message.attributes[0xFF02] = text;
+		message.message.target = { static_cast<uint16_t>(GameManagerComponent::Id), 1, gameId };
+		message.message.type = chat;
+
+		const auto packet = std::make_shared<TDF::Packet>();
+		message.Write(*packet);
+		OnlineClients::Instance().Notify(userId, packet, Id, PacketID::NotifyMessage);
+	}
+
 	std::string MessagingComponent::RunCommand(const Game::InstancePtr& game, const std::string& text) {
 		const std::string_view command = text;
 		if (command.starts_with("packet ")) {

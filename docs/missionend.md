@@ -3,15 +3,22 @@
 What happens from the boss's death until the player is back on the ship.
 
 1. The boss dies. The client shows "Return to ship" ten seconds later ([director.md](director.md)).
-2. The player clicks it, and the client sends PlayerStatusUpdate `0x20`. From then on no new enemies come, and
-   the mission can no longer be lost.
-3. The hero beams out with the game's own `BeamOutModifier`. Half a second later the server sends the medals and
-   the results, and the client goes to the results room.
+2. The player clicks it, and the client sends PlayerStatusUpdate `0x20`. From then on the mission can no longer be lost.
+3. The hero beams out with the game's own `BeamOutModifier`, which ends in `nGameObject.UndeployPlayerObject`. Half a second
+   after the last player's hero the level stands still, the server sends the medals and the results, and the clients go to the
+   results room.
 4. The room asks for its record (ChainPlayerMsgs `0`) and gets it with the countdown.
 5. "Collect reward" is ChainPlayerMsgs `2`, and the rewards screen then asks for its own record with `4`. That is
    when the items are rolled and saved. Asking again gives the same ones.
 
 `MissionEnd` runs these steps.
+
+**With several players** each returns when they like. The others play on and may still fight and pick things up: DNA goes to
+everybody as always, also to those on the ship, and an item to who takes it. The results come for all at once, when everybody
+is back or has no living hero, or two minutes after the first one returned: then the server brings the rest in. It tells them
+in the chat at 60 and at 20 seconds. The client has nothing for those who wait: they look at the place they left from.
+How the original did this is not known. Each going alone is Darkspin's way; the two minutes are ours (`Countdown`, also used for
+those who keep a party waiting before a level).
 
 6. "Continue" shows the next planet with its enemies and the squads, and "Continue" there is ChainPlayerMsgs `1`,
    the same as before a first mission. `Instance::FlyOn` then replaces the world (objects, scripts, level) and

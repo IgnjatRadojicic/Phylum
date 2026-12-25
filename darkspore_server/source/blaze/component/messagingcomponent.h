@@ -28,6 +28,8 @@ namespace Blaze {
 
 			// Notifications
 			static void NotifyMessage(Request& request, const ClientMessage& clientMessage);
+			// Something the server says to a player in the chat of their match. From any thread.
+			static void Say(int64_t userId, uint32_t gameId, const std::string& text);
 
 		private:
 			static void OnSendMessage(Request& request);
