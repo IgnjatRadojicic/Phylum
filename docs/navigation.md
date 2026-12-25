@@ -48,7 +48,9 @@ is fixed, has physics and no locomotion, and the object's collision is on (`Noun
 blocking when it breaks.
 
 `Obstacles` keeps them as upright boxes. A route that meets one goes round it by the corners of the
-boxes in its way (`Navigation::Detour`), or ends in front of it when there is no way round. The map
+boxes in its way (`Detour`). Where they leave no gap it takes another way through the map, if
+there is one (`Navigation::LongWay`): some layouts close a ramp with wreckage and invisible boxes, such as
+one of 10-3. Else it ends in front of the obstacle, and stays there however often it asks again. The map
 does not know the boxes, so the way through a gate can bend at a corner inside it; a leg that ends
 inside a box therefore counts as blocked (`Obstacles::FirstContact`). The client
 cuts the boxes out of its map instead, so its corners may differ a little.

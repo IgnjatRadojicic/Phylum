@@ -33,6 +33,13 @@ namespace Game {
 				uint32_t island = 0;
 			};
 
+			// From one polygon into its neighbour.
+			struct Passage {
+				uint32_t from = none;
+				uint32_t to = none;
+				bool operator==(const Passage&) const = default;
+			};
+
 			NavLayer(std::vector<Polygon> polygons, float radius);
 
 			// The widest creature that fits everywhere on this layer.
@@ -49,6 +56,10 @@ namespace Game {
 			// The corners of the shortest walk, ending at the goal or, when it lies off the island, at
 			// the ground nearest to it. Empty when there is no ground.
 			std::vector<glm::vec3> FindPath(const glm::vec3& from, const glm::vec3& to) const;
+			// The same without these passages. Empty when no other way is left.
+			std::vector<glm::vec3> FindPathWithout(const std::vector<Passage>& shut, const glm::vec3& from, const glm::vec3& to) const;
+			// Of the passages such a walk goes through, the one nearest to a point.
+			std::optional<Passage> NearestPassage(const std::vector<Passage>& shut, const glm::vec3& from, const glm::vec3& to, const glm::vec3& point) const;
 
 		private:
 			struct Circle {
@@ -64,8 +75,12 @@ namespace Game {
 			// Straight from the spot to a point. Gives where it crosses from polygon to polygon and where
 			// it ends, and whether it got there.
 			bool Trace(const Spot& from, const glm::vec3& to, std::vector<glm::vec3>& crossings) const;
-			std::vector<uint32_t> FindCorridor(const Spot& from, const Spot& to) const;
+			// The polygons of the shortest walk. Only the last of them when none is open.
+			std::vector<uint32_t> FindCorridor(const Spot& from, const Spot& to, const std::vector<Passage>& shut = {}) const;
+			// The edge that leads from one polygon into its neighbour.
+			Portal PortalOf(const Passage& passage) const;
 			std::vector<glm::vec3> PullTight(const Spot& from, const Spot& to, const std::vector<uint32_t>& corridor) const;
+			std::vector<glm::vec3> WalkCorners(const Spot& from, const std::vector<glm::vec3>& corners) const;
 			// A straight walk over a slope gets a point wherever the ground bends away from the line.
 			void AddLeg(const glm::vec3& from, const glm::vec3& to, std::vector<glm::vec3>& path) const;
 

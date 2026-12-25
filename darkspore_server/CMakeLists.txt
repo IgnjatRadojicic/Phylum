@@ -312,6 +312,7 @@ add_executable(recap_tests
     source/game/navlayer.cpp
     source/game/navmesh.cpp
     source/game/navigation.cpp
+    source/game/detour.cpp
     source/game/obstacles.cpp
     source/game/enemyroster.cpp
     source/game/enemygroup.cpp

@@ -132,8 +132,44 @@ namespace Game {
 			return path;
 		}
 
-		const auto corners = PullTight(*start, *goal, FindCorridor(*start, *goal));
-		auto at = start->position;
+		return WalkCorners(*start, PullTight(*start, *goal, FindCorridor(*start, *goal)));
+	}
+
+	std::vector<glm::vec3> NavLayer::FindPathWithout(const std::vector<Passage>& shut, const glm::vec3& from, const glm::vec3& to) const {
+		const auto start = Nearest(from);
+		if (!start) {
+			return {};
+		}
+		const auto goal = Nearest(to, anywhere, start->island);
+		const auto corridor = FindCorridor(*start, *goal, shut);
+		return corridor.front() == start->polygon ? WalkCorners(*start, PullTight(*start, *goal, corridor)) : std::vector<glm::vec3> {};
+	}
+
+	std::optional<NavLayer::Passage> NavLayer::NearestPassage(const std::vector<Passage>& shut, const glm::vec3& from, const glm::vec3& to, const glm::vec3& point) const {
+		const auto start = Nearest(from);
+		if (!start) {
+			return {};
+		}
+		const auto corridor = FindCorridor(*start, *Nearest(to, anywhere, start->island), shut);
+		std::optional<Passage> best;
+		float nearest = anywhere;
+		for (size_t i = 0; i + 1 < corridor.size(); ++i) {
+			const Passage passage { corridor[i], corridor[i + 1] };
+			const auto [left, right] = PortalOf(passage);
+			const auto edge = right - left;
+			const float length = glm::dot(edge, edge);
+			const float along = length > 0 ? std::clamp(glm::dot(point - left, edge) / length, 0.f, 1.f) : 0.f;
+			if (const float distance = glm::distance(point, left + edge * along); distance < nearest) {
+				nearest = distance;
+				best = passage;
+			}
+		}
+		return best;
+	}
+
+	std::vector<glm::vec3> NavLayer::WalkCorners(const Spot& from, const std::vector<glm::vec3>& corners) const {
+		std::vector<glm::vec3> path;
+		auto at = from.position;
 		for (const auto& corner : corners) {
 			AddLeg(at, corner, path);
 			at = corner;
@@ -180,7 +216,7 @@ namespace Game {
 		return false;
 	}
 
-	std::vector<uint32_t> NavLayer::FindCorridor(const Spot& from, const Spot& to) const {
+	std::vector<uint32_t> NavLayer::FindCorridor(const Spot& from, const Spot& to, const std::vector<Passage>& shut) const {
 		struct Step {
 			float cost = std::numeric_limits<float>::max();
 			uint32_t previous = none;
@@ -211,7 +247,7 @@ namespace Game {
 			const auto& polygon = mPolygons[next.polygon];
 			for (size_t i = 0; i < polygon.size(); ++i) {
 				const auto neighbour = polygon[i].neighbour;
-				if (neighbour == none) {
+				if (neighbour == none || std::ranges::find(shut, Passage { next.polygon, neighbour }) != shut.end()) {
 					continue;
 				}
 				const auto middle = (polygon[i].position + Next(polygon, i).position) * 0.5f;
@@ -231,17 +267,17 @@ namespace Game {
 		return corridor;
 	}
 
+	NavLayer::Portal NavLayer::PortalOf(const Passage& passage) const {
+		const auto& polygon = mPolygons[passage.from];
+		const auto edge = std::ranges::find(polygon, passage.to, &Corner::neighbour) - polygon.begin();
+		// Counter-clockwise, so walking out through the edge has its start on the right.
+		return { Next(polygon, edge).position, polygon[edge].position };
+	}
+
 	std::vector<glm::vec3> NavLayer::PullTight(const Spot& from, const Spot& to, const std::vector<uint32_t>& corridor) const {
 		std::vector<Portal> portals;
 		for (size_t i = 0; i + 1 < corridor.size(); ++i) {
-			const auto& polygon = mPolygons[corridor[i]];
-			for (size_t edge = 0; edge < polygon.size(); ++edge) {
-				if (polygon[edge].neighbour == corridor[i + 1]) {
-					// Counter-clockwise, so walking out through the edge has its start on the right.
-					portals.push_back({ Next(polygon, edge).position, polygon[edge].position });
-					break;
-				}
-			}
+			portals.push_back(PortalOf({ corridor[i], corridor[i + 1] }));
 		}
 		portals.push_back({ to.position, to.position });
 
