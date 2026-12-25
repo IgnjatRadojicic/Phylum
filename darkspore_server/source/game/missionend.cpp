@@ -248,7 +248,9 @@ namespace Game {
 		// The squad flies as far as its smallest ship.
 		uint32_t most = ChainRun::MostPlanets(~0u);
 		for (const auto& [_, player] : mGame.GetPlayers()) {
-			most = std::min<uint32_t>(most, ChainRun::MostPlanets(player->GetUser()->get_account().unlockFuelTanks));
+			if (!player->IsBot()) {
+				most = std::min<uint32_t>(most, ChainRun::MostPlanets(player->GetUser()->get_account().unlockFuelTanks));
+			}
 		}
 		return mGame.GetRun().GetPlanets() < most ? most : 0;
 	}

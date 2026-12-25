@@ -999,10 +999,6 @@ namespace Blaze {
 		if (const auto user = SporeNet::Get().GetUserManager().GetUserById(userId); user && user->GetKeptGame() == gameId) {
 			user->SetKeptGame(0);
 		}
-		if (const auto bot = SporeNet::Get().GetUserManager().GetUserById(userId); bot && bot->IsBot()) {
-			bot->LeaveGame(gameId);
-			return;
-		}
 		OnlineClients::Instance().Run(userId, [userId, gameId] {
 			const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
 			const auto game = user ? user->get_game() : nullptr;
@@ -1013,6 +1009,7 @@ namespace Blaze {
 			TellPlayerRemoved({ userId }, gameId, userId, PlayerRemovedReason::PlayerJoinTimeout);
 			PlaygroupsComponent::StayAway(userId);
 			PlaygroupsComponent::StayBehind(userId);
+			LeaveGame(userId, gameId); // Ends the match with the last of them
 		});
 	}
 
@@ -1250,7 +1247,10 @@ namespace Blaze {
 		// Everybody may leave, and only the host may send another away.
 		const auto& user = request.get_user();
 		const auto& game = Game::GameManager::GetGame(gameId);
-		if (!user || (user->get_id() != personaId && !(game && game->GetRoster().IsHost(user->get_id())))) {
+		// In a PvP match that would be a way to win.
+		const bool maySendAway = game && game->GetRoster().IsHost(user ? user->get_id() : 0) &&
+			(!game->GetArena() || game->GetRoster().IsBot(personaId));
+		if (!user || (user->get_id() != personaId && !maySendAway)) {
 			request.reply(ErrorCode::GAMEMANAGER_ERR_PERMISSION_DENIED);
 			return;
 		}
@@ -1286,7 +1286,11 @@ namespace Blaze {
 			// Left running it would keep the game port, and the player's next mission would land in it.
 			Game::GameManager::RemoveGame(gameId);
 			for (const auto other : others) {
-				SendHome(other, gameId);
+				if (const auto bot = SporeNet::Get().GetUserManager().GetUserById(other); bot && bot->IsBot()) {
+					bot->LeaveGame(gameId);
+				} else {
+					SendHome(other, gameId);
+				}
 			}
 		} else {
 			// The others play on, so this waits for the level's own thread.

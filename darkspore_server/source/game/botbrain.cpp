@@ -36,7 +36,8 @@ namespace Game {
 		constexpr float meleeRange = 5.f;    // Heroes who reach further keep away from their foe
 		constexpr float comfortable = 0.7f;  // Of the range
 		constexpr float tooClose = 0.4f;
-		constexpr float inTheFight = 12.f;   // Foes this near make a crowd
+		constexpr float inTheFight = 12.f;   // No Overdrive for a foe further off
+		constexpr float together = 8.f;      // Foes this near to each other make a crowd
 		constexpr int crowd = 3;
 		constexpr uint32_t longWait = 15000; // ms
 		constexpr float leaderWithin = 6.f;
@@ -106,7 +107,7 @@ namespace Game {
 			if (const auto order = Flee(view)) {
 				return *order;
 			}
-			if (mHabits.overdrives && view.canOverdrive && IsWorthMuch(view, *foe)) {
+			if (mHabits.overdrives && view.canOverdrive && Gap(view.self, *foe) <= inTheFight && IsWorthMuch(view, *foe)) {
 				return { .kind = Order::Kind::Overdrive };
 			}
 			if (const auto order = UseAbility(view, *foe)) {
@@ -214,8 +215,8 @@ namespace Game {
 	}
 
 	bool BotBrain::IsWorthMuch(const View& view, const Fighter& foe) {
-		const auto isNear = [&](const Fighter& one) { return Gap(view.self, one) <= inTheFight; };
-		return isNear(foe) && (foe.mostHealth >= view.self.mostHealth || std::ranges::count_if(view.foes, isNear) >= crowd);
+		const auto isWithIt = [&](const Fighter& one) { return Gap(foe, one) <= together; };
+		return foe.mostHealth >= view.self.mostHealth || std::ranges::count_if(view.foes, isWithIt) >= crowd;
 	}
 
 	std::optional<BotBrain::Order> BotBrain::UseAbility(const View& view, const Fighter& foe) {
@@ -226,6 +227,9 @@ namespace Game {
 		const bool isWorthMuch = IsWorthMuch(view, foe);
 		const auto isUseful = [&](const Button& button) {
 			if (button.index == 0 || !button.isReady || button.use == Button::Use::Heal) {
+				return false;
+			}
+			if (!foe.isInSight && button.use == Button::Use::Attack && button.range > 0) {
 				return false;
 			}
 			if (mHabits.savesBig && button.cooldown >= longWait && !isWorthMuch) {
@@ -254,6 +258,9 @@ namespace Game {
 		const float range = basic != view.buttons.end() && basic->range > 0 ? basic->range : meleeRange;
 		const float gap = Gap(view.self, foe);
 		const bool isRanged = range > meleeRange;
+		if (!foe.isInSight) {
+			return Walk(foe.position + Away(view.self, foe) * (view.self.radius + foe.radius));
+		}
 		if (isRanged && mHabits.keepsDistance && gap < range * tooClose) {
 			if (const auto order = Retreat(view, foe, range * comfortable - gap)) {
 				return *order;

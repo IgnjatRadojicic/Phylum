@@ -211,3 +211,24 @@ TEST_CASE("A hard bot steps out of a slow blow, sideways, and not out of a quick
 	view.threat->lands = view.now + 300;
 	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).kind == Kind::Press);
 }
+
+TEST_CASE("A bot walks on until it can see whom it shoots at") {
+	auto view = Fight(12.f);
+	view.buttons = { { .index = 0, .range = 20, .isReady = true }, { .index = 2, .range = 20, .isReady = true } };
+	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Press);
+	view.foes[0].isInSight = false;
+	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Walk);
+}
+
+TEST_CASE("The crowd that is worth a big ability stands around the foe, not around the bot") {
+	auto view = Fight(16.f);
+	view.self.mostHealth = 1000;
+	view.foes[0].mostHealth = 100;
+	view.buttons = { { .index = 0, .range = 20, .isReady = true }, { .index = 2, .range = 20, .isReady = true, .cooldown = 24000 } };
+	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).index == 0);
+	for (int i = 0; i < 2; ++i) {
+		view.foes.push_back(view.foes[0]);
+		view.foes.back().position.y = 3.f * (i + 1);
+	}
+	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).index == 2);
+}

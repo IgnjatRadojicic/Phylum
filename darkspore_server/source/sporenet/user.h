@@ -125,6 +125,8 @@ namespace SporeNet {
 			const std::vector<SquadPtr>& GetSquads() const;
 
 			SquadPtr GetSquadById(uint32_t id) const;
+			// That one, or if it has no heroes the first that has. Nothing without any.
+			SquadPtr GetPlayableSquad(uint32_t id) const;
 			// As the ship's editor sends it. A hero the player does not have leaves its place empty.
 			void SetPvpSquad(std::span<const uint32_t> heroIds);
 

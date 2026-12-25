@@ -47,8 +47,10 @@ namespace Blaze {
 
 			// A bot that is in no party and no match.
 			static SporeNet::UserPtr TakeBot(Game::BotBrain::Skill skill);
-			// The bot joins without being asked, and the others are told. False when it cannot.
-			static bool BringBot(const SporeNet::User& bot, uint32_t partyId);
+			// The bot joins without being asked. False when it cannot.
+			static bool SeatBot(const SporeNet::User& bot, uint32_t partyId);
+			// Tells the party that the bot is there.
+			static void ShowBot(const SporeNet::User& bot, uint32_t partyId);
 
 		private:
 			static void CreatePlaygroup(Request& request);

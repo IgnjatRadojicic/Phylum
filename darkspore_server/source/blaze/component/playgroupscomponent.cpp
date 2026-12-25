@@ -212,13 +212,14 @@ namespace Blaze {
 		});
 	}
 
-	bool PlaygroupsComponent::BringBot(const SporeNet::User& bot, uint32_t partyId) {
-		auto& parties = Parties::Instance();
-		if (!parties.Bring(partyId, bot.get_id(), Now())) {
-			return false;
+	bool PlaygroupsComponent::SeatBot(const SporeNet::User& bot, uint32_t partyId) {
+		return Parties::Instance().Bring(partyId, bot.get_id(), Now());
+	}
+
+	void PlaygroupsComponent::ShowBot(const SporeNet::User& bot, uint32_t partyId) {
+		if (const auto party = Parties::Instance().Get(partyId); party && party->Find(bot.get_id())) {
+			TellJoined(bot, *party);
 		}
-		TellJoined(bot, *parties.Get(partyId));
-		return true;
 	}
 
 	void PlaygroupsComponent::BringBotsOf(const Game::Instance& game, uint32_t partyId) {
@@ -227,7 +228,9 @@ namespace Blaze {
 			const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
 			if (user && user->IsBot() && !(own && own->id == partyId)) {
 				Leave(userId, LeaveReason::Left);
-				BringBot(*user, partyId);
+				if (SeatBot(*user, partyId)) {
+					ShowBot(*user, partyId);
+				}
 			}
 		}
 	}

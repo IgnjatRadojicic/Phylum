@@ -224,6 +224,8 @@ namespace RakNet {
 			// nothing, as whether the party flies on.
 			void LetBotsFollow();
 			void MergeParty();
+			// The match ends for all, each with their own ship.
+			void SendEverybodyHome();
 			// How long a silent connection is waited for: with others in the match, not for ever.
 			void SetPatience();
 			// Goes on without those who keep the others waiting for too long.
@@ -328,6 +330,7 @@ namespace RakNet {
 			std::map<SystemAddress, ClientPtr> mReturning;
 			PacketObserver mPacketObserver;
 			Game::PartySteps mPartySteps;
+			bool mIsOver = false; // Nobody is waited for any more
 
 			// Thread
 			std::thread mThread;

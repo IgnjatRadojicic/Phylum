@@ -13,7 +13,10 @@
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <cmath>
 #include <format>
+
+#include <glm/gtc/constants.hpp>
 
 // Game
 namespace Game {
@@ -113,7 +116,10 @@ namespace Game {
 		}
 		mLostSince.reset();
 		mGoal.reset();
-		mGame.TeleportObject(hero, navigation.Closest(place + glm::vec3(hero->GetFootprintRadius() + leader->GetFootprintRadius(), 0, 0)));
+		// Each on a side of their own
+		const auto side = glm::half_pi<float>() * mPlayer->GetId();
+		const auto beside = glm::vec3(std::cos(side), std::sin(side), 0) * (hero->GetFootprintRadius() + leader->GetFootprintRadius());
+		mGame.TeleportObject(hero, navigation.Closest(place + beside));
 		mGame.GetLua().Trace(std::format("BOT catches up object={} with={}", hero->GetId(), leader->GetId()));
 		return true;
 	}
@@ -143,7 +149,9 @@ namespace Game {
 			}
 			const bool isKnown = mGame.GetArena() || glm::distance(object->GetPosition(), hero->GetPosition()) <= sight;
 			if (isKnown && object->IsTargetable() && object->GetAttributeValue(AttributeType::Intangible) <= 0) {
-				view.foes.push_back(Describe(*object));
+				auto foe = Describe(*object);
+				foe.isInSight = mGame.GetObjectManager().IsInLineOfSight(hero, object, object->GetPosition());
+				view.foes.push_back(foe);
 			}
 		}
 		if (const auto leader = FindLeader(hero)) {
@@ -174,7 +182,9 @@ namespace Game {
 
 	void Bot::Walk(const ObjectPtr& hero, const glm::vec3& place) {
 		const auto& locomotion = hero->GetLocomotionData();
-		if (!locomotion || (mGoal && glm::distance(*mGoal, place) < sameGoal)) {
+		// A blow that threw it ends the walk, so then it sets out again.
+		const bool isOnItsWay = mGoal && locomotion && locomotion->GetWalkDistanceLeft() > 0;
+		if (!locomotion || (isOnItsWay && glm::distance(*mGoal, place) < sameGoal)) {
 			return;
 		}
 		mGoal = place;

@@ -360,7 +360,7 @@ namespace {
 				return AbilityApi.ReleaseTime(ability, rank)
 			end
 			local nextStep = (sequenceSteps[objectId] or {})[ability] or 0
-			return steps[(nextStep - 1) % #steps + 1].release or 0
+			return tonumber(steps[(nextStep - 1) % #steps + 1].release) or 0
 		end
 
 		function nAbility.GetAbilityAttributeValue(agentId, abilityId)

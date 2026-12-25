@@ -213,10 +213,12 @@ namespace RakNet {
 					run_one();
 				}
 				DismissStrangers();
-				SeatBots();
-				LetBotsFollow();
-				LeaveLateBehind();
-				TakeSteps(); // Somebody may have left whom the others waited for
+				if (!mIsOver) {
+					SeatBots();
+					LetBotsFollow();
+					LeaveLateBehind();
+					TakeSteps(); // Somebody may have left whom the others waited for
+				}
 				UpdatePendingCasts();
 				UpdatePursuitReminders();
 
@@ -1514,11 +1516,17 @@ namespace RakNet {
 			return;
 		}
 		const auto& user = client->GetUser();
-		if (!user || !user->GetSquadById(squadId)) {
+		if (!user) {
+			return;
+		}
+		auto lock = user->Lock();
+		const auto squad = user->GetSquadById(squadId) ? user->GetPlayableSquad(squadId) : nullptr;
+		lock.unlock(); // The next step may need the accounts of all
+		if (!squad) {
 			std::cout << "Could not prepare the game: no squad " << squadId << std::endl;
 			return;
 		}
-		client->mSquadId = squadId;
+		client->mSquadId = squad->GetId();
 		ReachStep(client, Game::PartySteps::Step::SquadChosen);
 	}
 
@@ -1645,15 +1653,34 @@ namespace RakNet {
 		}
 	}
 
+	void Server::SendEverybodyHome() {
+		mIsOver = true;
+		const auto& roster = mGame.GetRoster();
+		for (const auto userId : roster.GetUsers()) {
+			if (!roster.IsBot(userId)) {
+				Blaze::GameManagerComponent::SendHome(userId, mGame.GetId());
+			}
+		}
+	}
+
 	void Server::MergeParty() {
 		mGame.GetRoster().Close();
 		SetPatience();
-		if (mGame.GetArena()) {
+		if (const auto* arena = mGame.GetArena()) {
 			// The lobby draws three heroes of everybody and crashes without them (0x4035BA). What they pick there comes after.
+			const auto hasHeroes = [](const auto& client) {
+				const auto lock = client->GetUser()->Lock();
+				return client->GetUser()->GetPlayableSquad(SporeNet::Squad::pvpId) != nullptr;
+			};
+			// A team may have gone before the lobby, too.
+			if (arena->GetScore().GetWinner() || !std::ranges::all_of(std::views::values(mClients), hasHeroes)) {
+				SendEverybodyHome();
+				return;
+			}
 			for (const auto& [_, client] : mClients) {
 				const auto& user = client->GetUser();
 				const auto lock = user->Lock();
-				client->GetPlayer()->SetSquad(user->GetSquadById(user->get_account().defaultDeckPvpId));
+				client->GetPlayer()->SetSquad(user->GetPlayableSquad(user->get_account().defaultDeckPvpId));
 			}
 		}
 		if (mClients.size() > 1) {
@@ -1744,9 +1771,7 @@ namespace RakNet {
 		if (const auto* arena = mGame.GetArena(); arena && arena->GetScore().GetWinner() && !mClients.empty() &&
 			std::ranges::all_of(std::views::values(mClients), [](const auto& client) { return client->GetGameState() == GameState::ArenaLobby; })) {
 			// Nobody is left to play against. The way from the lobby to the results is closed in the client.
-			for (const auto& [userId, _] : mGame.GetPlayers()) {
-				Blaze::GameManagerComponent::SendHome(userId, mGame.GetId());
-			}
+			SendEverybodyHome();
 			return;
 		}
 		TakeSteps();

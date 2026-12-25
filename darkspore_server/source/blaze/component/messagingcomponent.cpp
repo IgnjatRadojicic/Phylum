@@ -218,16 +218,18 @@ namespace Blaze {
 		}
 		auto& parties = Parties::Instance();
 		parties.EndInvite(senderId, bot->get_id()); // Said yes
+		const auto partyId = parties.GetOf(senderId)->id;
+		if (!PlaygroupsComponent::SeatBot(*bot, partyId)) { // Now, or the next invite would get the same one
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
 		Game::BotAccounts::Dress(*bot, sender);
 		auto& presence = bot->get_extended_data().presence;
 		presence = sender.get_extended_data().presence;
 		presence.state = PresenceState::Online_Navigation; // Always ready: the leader's client waits for all to be there
 
 		// After the answer to the invite.
-		OnlineClients::Instance().Run(senderId, [senderId, bot, partyId = parties.GetOf(senderId)->id] {
-			if (!PlaygroupsComponent::BringBot(*bot, partyId)) {
-				return;
-			}
+		OnlineClients::Instance().Run(senderId, [senderId, bot, partyId] {
+			PlaygroupsComponent::ShowBot(*bot, partyId);
 			ClientMessage joined;
 			joined.attributes[textAttribute] = "3";
 			joined.target = { static_cast<uint16_t>(UserSessionComponent::Id), 1, static_cast<uint64_t>(senderId) };

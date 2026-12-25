@@ -340,7 +340,8 @@ namespace Game {
 
 	void Player::SetSquad(const SporeNet::SquadPtr& squad) {
 		const auto lock = mUser->Lock();
-		mSquad = squad;
+		// A copy: what is done to the squad on the ship meanwhile is for the next level.
+		mSquad = squad ? std::make_shared<SporeNet::Squad>(*squad) : nullptr;
 
 		mCurrentDeckIndex = 0;
 		mQueuedDeckIndex = 0;

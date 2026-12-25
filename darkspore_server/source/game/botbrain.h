@@ -26,6 +26,7 @@ namespace Game {
 				float radius = 0;
 				float health = 1; // Share, 0 to 1
 				float mostHealth = 0;
+				bool isInSight = true;
 			};
 
 			struct Button {

@@ -849,6 +849,9 @@ namespace Game {
 				mAbsentPlayers.Forget(id);
 				mServer->Dismiss(id);
 			}
+			if (mArena) {
+				GiveUpWithout(id); // Gone before they came
+			}
 			return;
 		}
 		mLua->Trace(std::format("LEFT player={}", player->GetId()));
@@ -879,8 +882,9 @@ namespace Game {
 
 	void Instance::GiveUpWithout(int64_t id) {
 		const auto team = mArena->GetTeams().GetTeam(id);
-		const auto isMate = [&](const auto& other) { return mArena->GetTeams().GetTeam(other.first) == team; };
-		if (team && std::ranges::none_of(mPlayers, isMate)) {
+		// Those on their way to the match count too.
+		const auto isMate = [&](int64_t other) { return other != id && mArena->GetTeams().GetTeam(other) == team; };
+		if (team && std::ranges::none_of(mRoster.GetUsers(), isMate)) {
 			mArena->GiveUp(*team);
 			mLua->Trace(std::format("ARENA given up by team={}", static_cast<int>(*team)));
 		}

@@ -268,6 +268,14 @@ namespace SporeNet {
 		return nullptr;
 	}
 
+	SquadPtr User::GetPlayableSquad(uint32_t id) const {
+		if (const auto squad = GetSquadById(id); squad && !squad->IsEmpty()) {
+			return squad;
+		}
+		const auto other = std::ranges::find_if(mSquads, [](const auto& squad) { return !squad->IsEmpty(); });
+		return other != mSquads.end() ? *other : nullptr;
+	}
+
 	void User::ResetSquads() {
 		constexpr uint32_t count = 3;
 		mSquads.clear();
@@ -294,8 +302,10 @@ namespace SporeNet {
 		if (!squad || heroIds.size() != Squad::places) {
 			return; // The editor had nothing to say about it
 		}
-		for (uint8_t index = 0; index < Squad::places; ++index) {
-			squad->SetCreatureId(index, mCreatures.Get(heroIds[index]) ? heroIds[index] : 0);
+		std::array<uint32_t, Squad::places> owned {};
+		std::ranges::transform(heroIds, owned.begin(), [this](uint32_t id) { return mCreatures.Get(id) ? id : 0; });
+		if (std::ranges::any_of(owned, [](uint32_t id) { return id != 0; })) { // Nobody can play without heroes
+			squad->SetCreatureIds(owned);
 		}
 	}
 

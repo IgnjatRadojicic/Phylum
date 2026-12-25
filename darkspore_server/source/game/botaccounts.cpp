@@ -60,13 +60,13 @@ namespace Game {
 	void BotAccounts::Dress(SporeNet::User& bot, const SporeNet::User& owner) {
 		const std::scoped_lock lock(bot.GetMutex(), owner.GetMutex());
 
+		auto copy = owner.get_account();
+		copy.id = bot.get_account().id; // Before it is the bot's: others look accounts up by it
+		copy.dna = 0;
+		copy.currentGameId = 0;
+		copy.avatarId = utils::random::get<uint32_t>(1, 16);
 		auto& account = bot.get_account();
-		const auto id = account.id;
-		account = owner.get_account();
-		account.id = id;
-		account.dna = 0;
-		account.currentGameId = 0;
-		account.avatarId = utils::random::get<uint32_t>(1, 16);
+		account = std::move(copy);
 
 		auto heroes = owner.get_creatures().data();
 		std::array<uint32_t, SporeNet::Squad::places> squad {};
