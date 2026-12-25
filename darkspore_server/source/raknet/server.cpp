@@ -700,7 +700,14 @@ namespace RakNet {
 		// Between commands the server only times the walk in a straight line, so this corrects it,
 		// and shots start from there. Taken for the player's own hero only, and simulated only, so
 		// nothing is sent back to move the client's pose.
-		if (object == player->GetDeployedCharacterObject()) {
+		// A command sent before the client heard of a teleport still names the old place. It carries the
+		// stamp of then too (0x4ded90). Taken at its word, it put a hero back into the teleporter.
+		const bool knowsPlace = command.data.inputSyncStamp == object->GetInputSyncStamp();
+		if (!knowsPlace) {
+			mGame.GetLua().Trace(std::format("OUTDATED object={} command={} stamp={} now={}", object->GetId(),
+				static_cast<int>(command.data.type), command.data.inputSyncStamp, object->GetInputSyncStamp()));
+		}
+		if (knowsPlace && object == player->GetDeployedCharacterObject()) {
 			if (const auto& locomotion = object->GetLocomotionData(); locomotion && locomotion->EndPlayerWalk()) {
 				mGame.GetLua().Trace(std::format("WALK object={} off={:.1f}", object->GetId(),
 					glm::distance(object->GetPosition(), command.data.position)));
@@ -740,7 +747,7 @@ namespace RakNet {
 				constexpr float noPlace = 0.1f;
 				if (const auto& goal = command.movement.goalPosition; glm::length(goal) < noPlace) {
 					mGame.GetLua().Trace(std::format("STAND object={} no place to walk to ({}, {}, {})", object->GetId(), goal.x, goal.y, goal.z));
-				} else {
+				} else if (knowsPlace) { // The client ends its walk with a teleport, and stands
 					locomotionData->SetGoalPosition(command.movement.goalPosition);
 					locomotionData->SetPartialGoalPosition(command.data.position);
 					locomotionData->SetGoalFlags(locomotionData->GetGoalFlags() | command.movement.goalFlags);
