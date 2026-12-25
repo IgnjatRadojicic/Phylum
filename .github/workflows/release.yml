@@ -150,3 +150,4 @@ jobs:
           cd ../release
           sha256sum *Setup.exe *.AppImage *.zip > checksums.txt
           gh release upload "v$VERSION" checksums.txt --repo "$GITHUB_REPOSITORY"
+          gh release edit "v$VERSION" --notes-file ../launcher/RELEASE.md --repo "$GITHUB_REPOSITORY"
