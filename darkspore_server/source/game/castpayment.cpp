@@ -9,6 +9,8 @@
 
 #include "utils/functions.h"
 
+#include <format>
+
 // Game
 namespace Game {
 	CastPayment::CastPayment(Object& caster, const Ability& ability, uint32_t abilityId, int32_t rank) :
@@ -47,9 +49,12 @@ namespace Game {
 			mCaster.SetMana(mCaster.GetMana() - mCost.mana);
 		}
 
-		if (mCost.cooldownMs <= castForMs) {
+		const auto cooldownMs = mCost.cooldownMs > castForMs ? mCost.cooldownMs - castForMs : 0;
+		mCaster.GetGame().GetLua().Trace(std::format("PAID ability={} object={} mana={:.0f} cooldown={}",
+			mAbilityId, mCaster.GetId(), mCost.mana, cooldownMs));
+		if (cooldownMs == 0) {
 			return {};
 		}
-		return mCaster.GetCooldowns().Start(mAbilityId, mCaster.GetGame().GetTime(), mCost.cooldownMs - castForMs);
+		return mCaster.GetCooldowns().Start(mAbilityId, mCaster.GetGame().GetTime(), cooldownMs);
 	}
 }
