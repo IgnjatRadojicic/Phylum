@@ -73,7 +73,7 @@ namespace Game {
 			{ "hurt", "hurt PERCENT [RADIUS]: takes that much of their health from every enemy, or those that near", &DevCommands::Hurt },
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
 			{ "modify", "modify MODIFIER: puts it on the nearest enemy, such as EliteCreateModifier", &DevCommands::Modify },
-			{ "drop", "drop item|crystal|dna [COUNT]: as an enemy of this level would", &DevCommands::Drop },
+			{ "drop", "drop item|crystal|dna|revival [COUNT]: as an enemy of this level would", &DevCommands::Drop },
 			{ "unlock", "unlock: all abilities, crystals and Overdrive, which a new player gets on the first levels", &DevCommands::Unlock },
 			{ "use", "use: goes to the nearest obelisk, switch or item that is not used up, and uses it", &DevCommands::Use },
 			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
@@ -251,11 +251,17 @@ namespace Game {
 
 	std::string DevCommands::Drop(const DevCommandLine& line) {
 		const auto what = line.GetArgument(0);
+		const auto count = static_cast<uint32_t>(std::clamp(line.GetNumber(1).value_or(1.f), 1.f, mostSpawned));
+		if (what == "revival") {
+			for (uint32_t i = 0; i < count; ++i) {
+				mGame.GetOrbDrops().DropObject(utils::hash_id("ResurrectOrb.Noun"), *GetHero());
+			}
+			return std::format("dropped {}", count);
+		}
 		const auto type = what == "item" ? DropType::Loot : what == "crystal" ? DropType::Catalysts : what == "dna" ? DropType::DNA : DropType::None;
 		if (type == DropType::None) {
-			return "drop what: item, crystal or dna";
+			return "drop what: item, crystal, dna or revival";
 		}
-		const auto count = static_cast<uint32_t>(std::clamp(line.GetNumber(1).value_or(1.f), 1.f, mostSpawned));
 		for (uint32_t i = 0; i < count; ++i) {
 			mGame.GetRewardDrops().DropOne(*GetHero(), type);
 		}
