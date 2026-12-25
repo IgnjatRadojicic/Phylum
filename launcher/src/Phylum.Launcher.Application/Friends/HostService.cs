@@ -14,13 +14,19 @@ public sealed class HostService(ServerRunner runner, IFriendDoor door)
         {
             return start.Error == PlayError.AlreadyPlaying ? HostError.AlreadyPlaying : HostError.ServerDidNotStart;
         }
-        var open = await door.OpenAsync(host, start.Value.Session, ask, cancellation);
-        if (!open.IsSuccess)
+        OpenServer? opened = null;
+        try
         {
-            await start.Value.DisposeAsync();
-            return open.Error.Value;
+            var open = await door.OpenAsync(host, start.Value.Session, ask, cancellation);
+            return open.IsSuccess ? opened = new OpenServer(start.Value, open.Value) : open.Error.Value;
         }
-        return new OpenServer(start.Value, open.Value);
+        finally
+        {
+            if (opened is null)
+            {
+                await start.Value.DisposeAsync();
+            }
+        }
     }
 }
 
@@ -30,7 +36,13 @@ public sealed class OpenServer(ServerUse server, IOpenDoor door) : IAsyncDisposa
 
     public async ValueTask DisposeAsync()
     {
-        await door.DisposeAsync();
-        await server.DisposeAsync();
+        try
+        {
+            await door.DisposeAsync();
+        }
+        finally
+        {
+            await server.DisposeAsync();
+        }
     }
 }

@@ -20,7 +20,14 @@ struct PictureOrder {
 	uint32_t picture = 0; // avatar_id in the save
 };
 
-using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, StopOrder>;
+// ReleaseOrder
+// The player goes to another computer: save them, and forget them, so that the next sign-in reads the file again.
+struct ReleaseOrder {
+	std::string account;
+	std::string answer; // The name of the file that tells the launcher when it is done
+};
+
+using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, StopOrder>;
 
 // What a line from the launcher asks for (docs/signin.md). Nothing if it is not exactly in the agreed form.
 std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line);

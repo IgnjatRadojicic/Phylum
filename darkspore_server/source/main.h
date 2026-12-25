@@ -49,6 +49,9 @@ class Application {
 
 		SporeNet::Instance& GetSporeNet() const;
 
+		// Nobody can register then: the launcher makes the accounts.
+		bool IsRunByLauncher() const;
+
 		Game::API* get_game_api() const;
 		Blaze::Server* get_redirector_server() const;
 		Blaze::Server* get_blaze_server() const;
@@ -61,6 +64,7 @@ class Application {
 
 	private:
 		void ObeyLauncher();
+		void Release(const std::string& account, const std::string& answer);
 
 	private:
 		static Application* sApplication;

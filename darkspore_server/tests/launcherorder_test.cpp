@@ -35,6 +35,15 @@ TEST_CASE("The launcher sends the player's picture") {
 	}
 }
 
+TEST_CASE("The launcher asks the server to let go of a player") {
+	const auto order = ParseLauncherOrder("release me-1@friends.local " + code);
+	REQUIRE(order);
+	const auto* release = std::get_if<ReleaseOrder>(&*order);
+	REQUIRE(release);
+	CHECK(release->account == "me-1@friends.local");
+	CHECK(release->answer == code);
+}
+
 TEST_CASE("The launcher asks the server to stop") {
 	const auto order = ParseLauncherOrder("stop");
 	REQUIRE(order);
@@ -47,7 +56,7 @@ TEST_CASE("A line in any other form is no order") {
 		"ticket ../me " + code + " 300 Me", "ticket me " + code + "0 300 Me", "ticket me ABCDEF6789abcdef0123456789abcdef 300 Me",
 		"ticket me " + code + " 0 Me", "ticket me " + code + " 601 Me", "ticket me " + code + " -5 Me",
 		"ticket me " + code + " 3x Me", "ticket me " + code + " 300 M\te",
-		"picture", "picture me", "picture me ", "picture me 17", "picture me -1", "picture me 04", "picture me 4 ", "picture me x", "picture ../me 4" }) {
+		"release me", "release me ../../x", "release ../me " + code, "picture", "picture me", "picture me ", "picture me 17", "picture me -1", "picture me 04", "picture me 4 ", "picture me x", "picture ../me 4" }) {
 		CAPTURE(line);
 		CHECK_FALSE(ParseLauncherOrder(line));
 	}

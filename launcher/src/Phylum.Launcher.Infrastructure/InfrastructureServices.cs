@@ -39,6 +39,7 @@ public static class InfrastructureServices
         .AddSingleton<SteamLibraries>()
         .AddSingleton<IGameFolders, SteamGameFolders>()
         .AddSingleton<SavesLock>()
+        .AddSingleton<LeftoverServers>()
         .AddSingleton<IGameServer, GameServer>()
         .AddSingleton<IFriendDoor, FriendDoor>()
         .AddSingleton<IFriendVisit, FriendVisit>()

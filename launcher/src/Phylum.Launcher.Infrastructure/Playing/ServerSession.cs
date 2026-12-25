@@ -1,17 +1,20 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Infrastructure.Playing;
 
 /// <summary>Talks to the server through its standard input (docs/signin.md). Nobody else can write or read there.</summary>
-internal sealed class ServerSession(Process process, ServerPorts ports, IDisposable savesLock, TimeSpan saveTime) : IServerSession
+internal sealed class ServerSession(Process process, ServerPorts ports, string folder, IDisposable savesLock, TimeSpan saveTime) : IServerSession
 {
     /// <summary>
     /// The server does not say when it has read a line. Without a pause, the game can use its ticket before the server
     /// knows it, and is refused: often there was less than a millisecond between the two.
     /// </summary>
     private static readonly TimeSpan ReadingTime = TimeSpan.FromMilliseconds(250);
+
+    private static readonly TimeSpan ReleaseTime = TimeSpan.FromSeconds(10);
 
     private readonly SemaphoreSlim _oneLine = new(1);
     private bool? _endedWell;
@@ -23,6 +26,23 @@ internal sealed class ServerSession(Process process, ServerPorts ports, IDisposa
         await TellAsync(FormattableString.Invariant($"picture {player.Save.Value} {player.Picture?.Number ?? 0}"));
         await TellAsync(FormattableString.Invariant($"ticket {player.Save.Value} {ticket.Value} {SignInTicket.Validity.TotalSeconds:0} {player.Name.Value}"));
         await Task.Delay(ReadingTime);
+    }
+
+    public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
+    {
+        var answer = RandomNumberGenerator.GetHexString(32, lowercase: true);
+        var path = Path.Combine(folder, "storage", "released", answer);
+        await TellAsync($"release {save.Value} {answer}");
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed < ReleaseTime && !process.HasExited;)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+                return true;
+            }
+            await Task.Delay(50, cancellation);
+        }
+        return false;
     }
 
     public async Task<bool> StopAsync()

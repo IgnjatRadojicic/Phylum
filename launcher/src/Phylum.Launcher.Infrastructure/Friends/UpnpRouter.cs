@@ -34,7 +34,7 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         {
             door = await OpenDoorAsync(port, cancellation);
         }
-        catch (Exception fault) when (fault is HttpRequestException or SocketException or IOException or XmlException or UriFormatException || fault is OperationCanceledException && !cancellation.IsCancellationRequested)
+        catch (Exception fault) when (IsTheirs(fault, cancellation))
         {
             LogFailed(fault);
         }
@@ -43,8 +43,9 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         {
             return new RouterDoor(RouterAnswer.ByHand, seen is null ? null : new IPEndPoint(seen, port), null);
         }
-        // Behind a second router the first one's own address is no place on the internet, or not the one that others see
-        if (door.Outside is { } told && (IsPrivate(told) || seen is not null && !seen.Equals(told)))
+        // Behind a second router the first one's own address is no place on the internet. What the public server saw may differ
+        // for another reason, such as a VPN on this computer: then the router's word counts
+        if (door.Outside is { } told && IsPrivate(told))
         {
             await door.DisposeAsync();
             return new RouterDoor(RouterAnswer.Shared, null, null);
@@ -67,18 +68,28 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         {
             foreach (var description in await SearchAsync(cancellation))
             {
-                var device = Read(await http.GetStringAsync(description, cancellation));
+                if (await DescribeAsync(http, description, cancellation) is not { } device)
+                {
+                    continue;  // Another device may be the router
+                }
                 foreach (var service in device.Descendants().Where(element => element.Name.LocalName == "service"))
                 {
                     var type = ValueOf(service, "serviceType");
-                    if (!Services.Contains(type) || !Uri.TryCreate(description, ValueOf(service, "controlURL"), out var control) || control.Host != description.Host)
+                    if (!Services.Contains(type) || !Uri.TryCreate(description, ValueOf(service, "controlURL"), out var control) || control.Scheme != Uri.UriSchemeHttp || control.Host != description.Host)
                     {
                         continue;
                     }
                     var attempt = new Door(http, control, type, port, await OwnAddressAsync(description, cancellation), logger);
-                    if (await attempt.TryOpenAsync(cancellation))
+                    try
                     {
-                        return door = attempt;
+                        if (await attempt.TryOpenAsync(cancellation))
+                        {
+                            return door = attempt;
+                        }
+                    }
+                    catch (Exception fault) when (IsTheirs(fault, cancellation))
+                    {
+                        LogFailed(fault);
                     }
                 }
             }
@@ -90,6 +101,23 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
             {
                 http.Dispose();
             }
+        }
+    }
+
+    private static bool IsTheirs(Exception fault, CancellationToken cancellation) =>
+        fault is HttpRequestException or SocketException or IOException or XmlException or UriFormatException or NotSupportedException or InvalidOperationException
+        || fault is OperationCanceledException && !cancellation.IsCancellationRequested;
+
+    private async Task<XElement?> DescribeAsync(HttpClient http, Uri description, CancellationToken cancellation)
+    {
+        try
+        {
+            return Read(await http.GetStringAsync(description, cancellation));
+        }
+        catch (Exception fault) when (IsTheirs(fault, cancellation))
+        {
+            LogFailed(fault);
+            return null;
         }
     }
 
@@ -182,9 +210,16 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
                 LogRefused(answer.Value.Trim());
                 return false;
             }
-            var (hasTold, told) = await CallAsync("GetExternalIPAddress", [], cancellation);
-            var text = told.Descendants().FirstOrDefault(element => element.Name.LocalName == "NewExternalIPAddress")?.Value;
-            Outside = hasTold && IPAddress.TryParse(text, out var address) && address.AddressFamily == AddressFamily.InterNetwork ? address : null;
+            try
+            {
+                var (hasTold, told) = await CallAsync("GetExternalIPAddress", [], cancellation);
+                var text = told.Descendants().FirstOrDefault(element => element.Name.LocalName == "NewExternalIPAddress")?.Value;
+                Outside = hasTold && IPAddress.TryParse(text, out var address) && address.AddressFamily == AddressFamily.InterNetwork ? address : null;
+            }
+            catch (Exception fault) when (IsTheirs(fault, cancellation))
+            {
+                LogNoAddress(fault);  // The port is open all the same, and the public server knows our address
+            }
             return true;
         }
 
@@ -246,6 +281,9 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         }
 
         private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+        [LoggerMessage(LogLevel.Information, "The router did not tell its address")]
+        private partial void LogNoAddress(Exception fault);
 
         [LoggerMessage(LogLevel.Information, "The router said no: {Answer}")]
         private partial void LogRefused(string answer);

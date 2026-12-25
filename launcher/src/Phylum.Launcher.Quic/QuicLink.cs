@@ -152,6 +152,34 @@ public sealed class QuicLink : IAsyncDisposable
         return false;
     }
 
+    /// <summary>How many streams the other side may have open at once. One until this is called, so that a stranger cannot keep us busy.</summary>
+    public unsafe void AllowStreams(ushort count)
+    {
+        var settings = new QUIC_SETTINGS { PeerBidiStreamCount = count };
+        settings.IsSet.PeerBidiStreamCount = 1;
+        lock (_gate)
+        {
+            if (_handle is not null && !_closed.Task.IsCompleted)
+            {
+                QuicLibrary.Table.SetParam(_handle, MsQuic.QUIC_PARAM_CONN_SETTINGS, (uint)sizeof(QUIC_SETTINGS), &settings);
+            }
+        }
+    }
+
+    /// <summary>Ends it for both sides. Everything that waits for the other side ends with an error.</summary>
+    public void Close() => ShutDown();
+
+    /// <summary>The library keeps this one for itself: it could not be taken in.</summary>
+    internal unsafe void Forget()
+    {
+        lock (_gate)
+        {
+            _handle = null;
+        }
+        _ready.TrySetResult(false);
+        _closed.TrySetResult();
+    }
+
     /// <summary>How long an answer takes, as the connection has measured it.</summary>
     public unsafe TimeSpan RoundTrip
     {

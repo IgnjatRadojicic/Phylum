@@ -15,7 +15,7 @@ internal enum MessageKind : byte
     /// <summary>A player's progress. Empty for one who has none yet.</summary>
     Save = 3,
 
-    /// <summary>The friend: your copy is stored here. With the hash of the file as it is here now.</summary>
+    /// <summary>The friend: what you sent is stored here.</summary>
     Kept = 4,
 
     /// <summary>The friend: my game wants to sign in.</summary>
@@ -39,8 +39,9 @@ internal enum AnswerKind
 }
 
 /// <param name="Version">Of these messages. The connection itself has one as well.</param>
-/// <param name="Save">SHA-256 of the progress as the friend has it, null for none. The host may have a newer one of theirs.</param>
-internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save);
+/// <param name="Save">The hash of the progress as the friend has it (<see cref="KnownSaves.HashOf"/>).</param>
+/// <param name="Last">The hash of what this host sent last, if nothing has changed since. The host may have a newer one.</param>
+internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last);
 
 /// <param name="NeedsSave">Whether the friend should send theirs now.</param>
 internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, bool NeedsSave = false);
@@ -95,7 +96,7 @@ internal sealed class Wire(Stream stream) : IDisposable
         var length = BinaryPrimitives.ReadInt32BigEndian(head.AsSpan(1));
         if (!Enum.IsDefined(kind) || length < 0 || length > (kind == MessageKind.Save ? Largest : LargestWord))
         {
-            throw new InvalidDataException("The other launcher does not make sense.");
+            throw new WireException("The other launcher does not make sense.");
         }
         // In parts: the length alone must not make us take memory for what never comes
         using var content = new MemoryStream();
@@ -114,7 +115,7 @@ internal sealed class Wire(Stream stream) : IDisposable
     public async Task<byte[]> ReceiveAsync(MessageKind expected, CancellationToken cancellation)
     {
         var (kind, content) = await ReceiveAsync(cancellation);
-        return kind == expected ? content : throw new InvalidDataException($"The other launcher sent {kind} in place of {expected}.");
+        return kind == expected ? content : throw new WireException($"The other launcher sent {kind} in place of {expected}.");
     }
 
     public async Task<Hello> ReceiveHelloAsync(CancellationToken cancellation) => Read(await ReceiveAsync(MessageKind.Hello, cancellation), WireJson.Default.Hello);
@@ -125,11 +126,11 @@ internal sealed class Wire(Stream stream) : IDisposable
     {
         try
         {
-            return JsonSerializer.Deserialize(content, type) ?? throw new InvalidDataException("The other launcher sent nothing.");
+            return JsonSerializer.Deserialize(content, type) ?? throw new WireException("The other launcher sent nothing.");
         }
         catch (JsonException fault)
         {
-            throw new InvalidDataException("The other launcher does not make sense.", fault);
+            throw new WireException("The other launcher does not make sense.", fault);
         }
     }
 }

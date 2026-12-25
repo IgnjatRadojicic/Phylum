@@ -20,6 +20,8 @@
 #include "game/lua.h"
 #include "game/scriptcheck.h"
 
+#include "blaze/component/gamemanagercomponent.h"
+
 #include "utils/net.h"
 
 #include "installer.h"
@@ -282,11 +284,44 @@ void Application::ObeyLauncher() {
 				mSporeNet->GetUserManager().AddTicket(*ticket);
 			} else if (const auto* picture = std::get_if<PictureOrder>(&*order)) {
 				mSporeNet->GetUserManager().SetPicture(picture->account, picture->picture);
+			} else if (const auto* release = std::get_if<ReleaseOrder>(&*order)) {
+				Release(release->account, release->answer);
 			} else {
 				mIoService.stop();
 			}
 		});
 	});
+}
+
+void Application::Release(const std::string& account, const std::string& answer) {
+	const auto letGo = [this, account, answer] {
+		if (const auto user = mSporeNet->GetUserManager().GetUserByEmail(account)) {
+			user->Logout();
+		}
+		const auto folder = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "released/";
+		std::error_code error;
+		std::filesystem::create_directories(folder, error);
+		std::ofstream(folder + answer).put('\n');
+	};
+	const auto user = mSporeNet->GetUserManager().GetUserByEmail(account);
+	const auto game = user ? Game::GameManager::GetGame(user->get_game() ? user->get_game()->GetId() : user->GetKeptGame()) : nullptr;
+	if (!game) {
+		letGo();
+		return;
+	}
+	// Out of their level first, also when their place is being kept. The level has a thread of its own, and may still give them something.
+	const auto gameId = game->GetId();
+	Blaze::GameManagerComponent::LeaveGame(user->get_id(), gameId);
+	Blaze::GameManagerComponent::TellPlayerRemoved(game->GetRoster().GetUsers(), gameId, user->get_id(), Blaze::PlayerRemovedReason::PlayerLeft);
+	if (Game::GameManager::GetGame(gameId) && game->HasStarted()) {
+		game->AddServerTask([this, letGo] { boost::asio::post(mIoService, letGo); });
+	} else {
+		letGo(); // It was the last one there, and the level is gone
+	}
+}
+
+bool Application::IsRunByLauncher() const {
+	return mLauncher.has_value();
 }
 
 const std::string& Application::GetHostAddress() const {

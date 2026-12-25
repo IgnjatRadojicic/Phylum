@@ -10,13 +10,13 @@ namespace Phylum.Launcher.Quic;
 public sealed class QuicLinkListener : IAsyncDisposable
 {
     /// <summary>Strangers can knock as fast as they like. Those above it are turned away before any work is done for them.</summary>
-    private const int MostWaiting = 16;
+    private const int MostWaiting = 64, MostFromOnePlace = 4;
 
     private readonly Channel<QuicLink> _arrived = Channel.CreateBounded<QuicLink>(new BoundedChannelOptions(MostWaiting) { FullMode = BoundedChannelFullMode.Wait });
     private readonly GCHandle _self;
     private readonly unsafe QUIC_HANDLE* _configuration;
     private readonly unsafe QUIC_HANDLE* _listener;
-    private int _shaking;
+    private readonly Dictionary<IPAddress, int> _shaking = [];
     private int _isClosed;
 
     private unsafe QuicLinkListener(PeerIdentity identity, IPEndPoint place)
@@ -86,15 +86,18 @@ public sealed class QuicLinkListener : IAsyncDisposable
         try
         {
             var self = (QuicLinkListener)GCHandle.FromIntPtr((nint)context).Target!;
-            if (Interlocked.Increment(ref self._shaking) > MostWaiting)
+            var from = QuicAddress.Read(what->NEW_CONNECTION.Info->RemoteAddress);
+            if (!self.TryBegin(from.Address))
             {
-                Interlocked.Decrement(ref self._shaking);
                 return MsQuic.QUIC_STATUS_CONNECTION_REFUSED;
             }
-            var from = QuicAddress.Read(what->NEW_CONNECTION.Info->RemoteAddress);
             var link = QuicLink.TakeIn(what->NEW_CONNECTION.Connection, from);
             var status = QuicLibrary.Table.ConnectionSetConfiguration(what->NEW_CONNECTION.Connection, self._configuration);
-            _ = self.WaitForAsync(link);
+            if (MsQuic.StatusFailed(status))
+            {
+                link.Forget();  // Refused by our answer, so the library closes it
+            }
+            _ = self.WaitForAsync(link, from.Address);
             return status;
         }
         catch (Exception)
@@ -103,10 +106,30 @@ public sealed class QuicLinkListener : IAsyncDisposable
         }
     }
 
-    private async Task WaitForAsync(QuicLink link)
+    private bool TryBegin(IPAddress from)
+    {
+        lock (_shaking)
+        {
+            var before = _shaking.GetValueOrDefault(from);
+            if (before >= MostFromOnePlace || _shaking.Values.Sum() >= MostWaiting)
+            {
+                return false;
+            }
+            _shaking[from] = before + 1;
+            return true;
+        }
+    }
+
+    private async Task WaitForAsync(QuicLink link, IPAddress from)
     {
         var isKept = await link.Ready.ConfigureAwait(false) && _arrived.Writer.TryWrite(link);
-        Interlocked.Decrement(ref _shaking);
+        lock (_shaking)
+        {
+            if (--_shaking[from] == 0)
+            {
+                _shaking.Remove(from);
+            }
+        }
         if (!isKept)
         {
             await link.DisposeAsync().ConfigureAwait(false);

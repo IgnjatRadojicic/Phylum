@@ -51,7 +51,6 @@ public sealed class UpnpRouterTests : IDisposable
     [Theory]
     [InlineData("100.70.1.2")]
     [InlineData("192.168.1.2")]
-    [InlineData("8.8.4.4")]  // Another one than the internet sees
     public async Task A_second_router_in_the_way_is_noticed(string told)
     {
         _router.Told = IPAddress.Parse(told);
@@ -60,6 +59,16 @@ public sealed class UpnpRouterTests : IDisposable
 
         Assert.Equal((RouterAnswer.Shared, null), (door.Answer, door.Outside));
         Assert.Contains(_router.Calls, call => call.Contains("DeletePortMapping", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_routers_word_counts_when_a_VPN_hides_this_computer()
+    {
+        _router.Told = IPAddress.Parse("8.8.4.4");
+
+        await using var door = await OpenAsync();
+
+        Assert.Equal((RouterAnswer.Open, new IPEndPoint(_router.Told, 42200)), (door.Answer, door.Outside));
     }
 
     [Fact]

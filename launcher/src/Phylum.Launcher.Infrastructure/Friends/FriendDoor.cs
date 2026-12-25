@@ -25,7 +25,16 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
         {
             return HostError.NoEncryption;
         }
-        var way = await router.OpenAsync(listener.Port, cancellation);
+        RouterDoor way;
+        try
+        {
+            way = await router.OpenAsync(listener.Port, cancellation);
+        }
+        catch
+        {
+            await listener.DisposeAsync();
+            throw;
+        }
         LogOpen(listener.Port, way.Answer);
         var places = new List<IPEndPoint>();
         if (way.Outside is { } outside)
@@ -37,7 +46,7 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
         {
             places.Add(new IPEndPoint(IPAddress.Loopback, listener.Port));  // No network at all. Only for a trial on this computer
         }
-        return new OpenDoor(listener, way, places, host, server, ask, saves, new KeptSaves(folders), clock, logger);
+        return new OpenDoor(listener, way, places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
     }
 
     private QuicLinkListener? OpenListener(PeerIdentity identity)

@@ -12,7 +12,7 @@ namespace Phylum.Launcher.Infrastructure.Playing;
 /// Runs the server that came with the launcher, as a copy in the launcher's server folder. The launcher's own folder is
 /// not there to stay: an update replaces it, and on Linux it goes when the launcher ends. The server may go on longer.
 /// </summary>
-internal sealed partial class GameServer(LauncherFolders folders, SavesLock saves, IPlatformPrograms platform, ILogger<GameServer> logger) : IGameServer
+internal sealed partial class GameServer(LauncherFolders folders, SavesLock saves, LeftoverServers leftovers, IPlatformPrograms platform, ILogger<GameServer> logger) : IGameServer
 {
     private static readonly TimeSpan StartTime = TimeSpan.FromSeconds(30), SaveTime = TimeSpan.FromSeconds(60);
 
@@ -32,12 +32,12 @@ internal sealed partial class GameServer(LauncherFolders folders, SavesLock save
         }
         try
         {
-            await CloseLeftoversAsync(cancellation);
+            await leftovers.CloseAsync(cancellation);
             FolderCopy.Update(_source, folders.Server);
             var ports = ServerConfig.Write(Path.Combine(folders.Server, "config.xml"));
             if (Launch() is { } process)
             {
-                var session = new ServerSession(process, ports, savesLock, SaveTime);
+                var session = new ServerSession(process, ports, folders.Server, savesLock, SaveTime);
                 savesLock = null;  // The session's from here on
                 var isReady = false;
                 try
@@ -62,38 +62,6 @@ internal sealed partial class GameServer(LauncherFolders folders, SavesLock save
         finally
         {
             savesLock?.Dispose();
-        }
-    }
-
-    /// <summary>A launcher that crashed leaves its server running, so that the game could go on. Now it has to save and end.</summary>
-    private async Task CloseLeftoversAsync(CancellationToken cancellation)
-    {
-        foreach (var process in Process.GetProcesses())
-        {
-            using (process)
-            {
-                if (!IsOurs(process))
-                {
-                    continue;
-                }
-                LogLeftover(process.Id);
-                platform.AskToEnd(process);
-                await process.EndWithinAsync(SaveTime, cancellation);
-            }
-        }
-    }
-
-    // By its file, not its name: another recap_server on this computer is none of our business
-    private bool IsOurs(Process process)
-    {
-        try
-        {
-            return process.ProcessName.StartsWith("recap_server", StringComparison.Ordinal)
-                && string.Equals(process.MainModule?.FileName, _program, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-        }
-        catch (Exception fault) when (fault is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            return false;  // Ended just now, or another user's
         }
     }
 
@@ -142,7 +110,4 @@ internal sealed partial class GameServer(LauncherFolders folders, SavesLock save
 
     [LoggerMessage(LogLevel.Error, "The server did not open its ports. Exit code: {ExitCode}")]
     private partial void LogNotReady(int? exitCode);
-
-    [LoggerMessage(LogLevel.Warning, "Closing a server that was left running, process {Id}")]
-    private partial void LogLeftover(int id);
 }

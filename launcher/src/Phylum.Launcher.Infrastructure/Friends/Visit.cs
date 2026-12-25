@@ -1,12 +1,11 @@
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
-using Phylum.Launcher.Infrastructure.Files;
 using Phylum.Launcher.Quic;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
@@ -21,6 +20,7 @@ internal sealed partial class Visit : IVisit
     private readonly Wire _wire;
     private readonly GuestRelay _relay;
     private readonly Profile _profile;
+    private readonly KeyFingerprint _host;
     private readonly ISaveStore _saves;
     private readonly LauncherFolders _folders;
     private readonly IDisposable _alone;
@@ -32,9 +32,9 @@ internal sealed partial class Visit : IVisit
     private bool _hasBackup;
     private bool _isDisposed;
 
-    public Visit(QuicLink link, QuicByteStream stream, Wire wire, GuestRelay relay, SaveKey account, Profile profile, ISaveStore saves, LauncherFolders folders, IDisposable alone, ILogger logger)
+    public Visit(QuicLink link, QuicByteStream stream, Wire wire, GuestRelay relay, SaveKey account, Profile profile, KeyFingerprint host, ISaveStore saves, LauncherFolders folders, IDisposable alone, ILogger logger)
     {
-        (_link, _stream, _wire, _relay, Account, _profile, _saves, _folders, _alone, _logger) = (link, stream, wire, relay, account, profile, saves, folders, alone, logger);
+        (_link, _stream, _wire, _relay, Account, _profile, _host, _saves, _folders, _alone, _logger) = (link, stream, wire, relay, account, profile, host, saves, folders, alone, logger);
         _reading = ReadAsync();
     }
 
@@ -48,6 +48,10 @@ internal sealed partial class Visit : IVisit
         time.CancelAfter(TicketTime);
         try
         {
+            while (_tickets.Reader.TryRead(out _))
+            {
+                // One that came too late for the last question. The server has forgotten it by now
+            }
             await _wire.SendAsync(MessageKind.TicketPlease, ReadOnlyMemory<byte>.Empty, time.Token);
             return await _tickets.Reader.ReadAsync(time.Token);
         }
@@ -110,17 +114,27 @@ internal sealed partial class Visit : IVisit
                         _goodbye.TrySetResult(true);
                         return;
                     default:
-                        throw new InvalidDataException($"The host's launcher sent {kind} at the wrong time.");
+                        throw new WireException($"The host's launcher sent {kind} at the wrong time.");
                 }
             }
         }
         catch (Exception fault) when (fault is IOException or OperationCanceledException or ObjectDisposedException)
         {
-            _goodbye.TrySetResult(false);
+            // Over
         }
+#pragma warning disable CA1031  // Such as a full disk. Nobody waits for this task, so it must tell and end the visit itself
+        catch (Exception fault)
+        {
+            LogCannotStore(fault);
+        }
+#pragma warning restore CA1031
         finally
         {
             _tickets.Writer.TryComplete();
+            if (_goodbye.TrySetResult(false))
+            {
+                _link.Close();  // The host must not wait for an answer that never comes
+            }
         }
     }
 
@@ -129,18 +143,22 @@ internal sealed partial class Visit : IVisit
         var ours = await _saves.ReadAsync(_profile.Save, _stop.Token);
         if (FriendSave.ForHome(returned, ours, _profile.Name) is not { } save)
         {
-            throw new InvalidDataException("The host's launcher sent progress that is none.");
+            throw new WireException("The host's launcher sent progress that is none.");
         }
         if (!_hasBackup && ours is not null)
         {
             // The host could send anything, and has the game's word for it. So what we came with is kept
-            await SafeFile.WriteAsync(Path.Combine(_folders.Data, "before-visit", _profile.Save.Value + ".xml"), ours, _stop.Token);
+            await Backups.KeepAsync(_folders, "before-visit", _profile.Save, ours, _stop.Token);
             _hasBackup = true;
         }
         await _saves.WriteAsync(_profile.Save, save, _stop.Token);
         var stored = await _saves.ReadAsync(_profile.Save, _stop.Token);
-        await _wire.SendAsync(MessageKind.Kept, SHA256.HashData(stored!), _stop.Token);
+        await new LastVisit(_folders).RememberAsync(_profile.Id, _host, returned, stored!, _stop.Token);
+        await _wire.SendAsync(MessageKind.Kept, ReadOnlyMemory<byte>.Empty, _stop.Token);
     }
+
+    [LoggerMessage(LogLevel.Error, "The progress from the host could not be stored")]
+    private partial void LogCannotStore(Exception fault);
 
     [LoggerMessage(LogLevel.Warning, "The host gave no ticket")]
     private partial void LogNoTicket(Exception fault);

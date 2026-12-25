@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Friends;
@@ -13,7 +12,7 @@ using Phylum.Launcher.Quic;
 namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>The friend's side, until they are in. From then on it is <see cref="Visit"/>.</summary>
-internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
+internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
 {
     private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
 
@@ -32,6 +31,8 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
         try
         {
             progress.Report(JoinStage.Connecting);
+            // One that a crashed launcher left would write our progress of before over what we win now
+            await leftovers.CloseAsync(cancellation);
             try
             {
                 link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), invitation, cancellation);
@@ -48,7 +49,8 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
             var ours = await saves.ReadAsync(profile.Save, cancellation);
-            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), ours is null ? null : SHA256.HashData(ours)), cancellation);
+            var last = new LastVisit(folders);
+            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), KnownSaves.HashOf(ours), await last.FindAsync(profile.Id, invitation.Host, ours, cancellation)), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(AnswerTime);
@@ -73,12 +75,12 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             {
                 await wire.SendAsync(MessageKind.Save, ours ?? [], cancellation);
             }
-            var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections], Quality = answer.Quality };
+            var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections.Distinct()], Quality = answer.Quality };
             if (await GuestRelay.OpenAsync(link, ports, LevelPort) is not { } relay)
             {
                 return JoinError.AlreadyPlaying;
             }
-            visit = new Visit(link, stream, wire, relay, account, profile, saves, folders, alone, logger);
+            visit = new Visit(link, stream, wire, relay, account, profile, invitation.Host, saves, folders, alone, logger);
             return visit;
         }
         catch (Exception fault) when (fault is IOException || fault is OperationCanceledException && !cancellation.IsCancellationRequested)

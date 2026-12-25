@@ -337,6 +337,11 @@ namespace Game {
 		if (name.ends_with("/")) {
 			name = name + "index.html";
 		}
+		// Only files below the folder: a second lock, as the web server refuses ".." already.
+		if (std::ranges::contains(std::filesystem::path(name), std::filesystem::path(".."))) {
+			response.result() = boost::beast::http::status::not_found;
+			return;
+		}
 		std::string wholePath = path + name;
 		if (!std::filesystem::exists(wholePath) || std::filesystem::is_directory(wholePath)) {
 			if (std::filesystem::exists(wholePath + "/index.html")) {
@@ -400,6 +405,11 @@ namespace Game {
 
 		// ReCap
 		router->add("/recap/api", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {
+			// The launcher alone makes accounts. Here a friend who visits could take the name of another one's.
+			if (GetApp().IsRunByLauncher()) {
+				response.result() = boost::beast::http::status::forbidden;
+				return;
+			}
 			response.result() = boost::beast::http::status::ok;
 			const auto& request = session.get_request();
 

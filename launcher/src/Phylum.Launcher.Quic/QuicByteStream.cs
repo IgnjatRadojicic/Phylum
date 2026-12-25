@@ -140,6 +140,19 @@ public sealed class QuicByteStream : Stream
         }
     }
 
+    /// <summary>Breaks off both ways at once. What waits for the other side ends with an error.</summary>
+    public unsafe void Abort()
+    {
+        lock (_gate)
+        {
+            _hasEnded = true;
+            if (_handle is not null)
+            {
+                QuicLibrary.Table.StreamShutdown(_handle, QUIC_STREAM_SHUTDOWN_FLAGS.ABORT, 0);
+            }
+        }
+    }
+
     protected override unsafe void Dispose(bool disposing)
     {
         if (disposing && Interlocked.Exchange(ref _isDisposed, 1) == 0)
@@ -231,15 +244,16 @@ public sealed class QuicByteStream : Stream
         {
             System.Buffers.BuffersExtensions.Write(_received.Writer, arrived.Buffers[i].Span);
         }
+        bool isHeld;
         lock (_gate)
         {
             _unread += (long)arrived.TotalBufferLength;
-            if (_unread > MostUnread)
+            isHeld = _unread > MostUnread;
+            if (isHeld)
             {
                 _held = arrived.TotalBufferLength;  // The library brings no more until it hears of these
             }
         }
-        var isHeld = _held > 0;
         _ = _received.Writer.FlushAsync().AsTask();  // Done at once: this pipe has no limit of its own
         return isHeld ? MsQuic.QUIC_STATUS_PENDING : MsQuic.QUIC_STATUS_SUCCESS;
     }

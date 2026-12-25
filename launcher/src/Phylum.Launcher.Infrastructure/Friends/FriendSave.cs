@@ -1,8 +1,6 @@
-using System.Buffers.Binary;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Xml.Linq;
-using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Infrastructure.Profiles;
 
@@ -15,15 +13,18 @@ internal static class FriendSave
     /// As it is stored at the host's. The number is a new one: each computer gives its own, and two players on one server
     /// must not have the same. Without a password only a ticket opens it.
     /// </summary>
+    /// <param name="before">Our copy of an earlier visit, whose number they keep. Null for the first.</param>
     /// <returns>Null if this is no save. It comes from another computer.</returns>
-    public static byte[]? ForHost(byte[] sent, KeyFingerprint friend, ProfileName name)
+    public static byte[]? ForHost(byte[] sent, byte[]? before, ProfileName name)
     {
         if (ServerSave.Read(sent) is not { } user)
         {
             return null;
         }
         Set(user, "name", name.Value);
-        Set(user.Element("account")!, "id", NumberOf(friend).ToString(CultureInfo.InvariantCulture));
+        // By chance, as the server does it: one that a player could choose might be another one's
+        var number = before is null ? null : ServerSave.Read(before)?.Element("account")?.Element("id")?.Value;
+        Set(user.Element("account")!, "id", number ?? RandomNumberGenerator.GetInt32(1_000_000_000, int.MaxValue).ToString(CultureInfo.InvariantCulture));
         return ServerSave.WithoutPassword(user);
     }
 
@@ -50,10 +51,6 @@ internal static class FriendSave
         }
         return ServerSave.WithoutPassword(user);
     }
-
-    /// <summary>Always the same for one player. The server's own are drawn by chance, so one like it is as good as impossible.</summary>
-    private static uint NumberOf(KeyFingerprint friend) =>
-        1_000_000_000 + BinaryPrimitives.ReadUInt32BigEndian(SHA256.HashData(friend.Value)) % 1_000_000_000;
 
     private static void Set(XElement parent, string name, string value)
     {

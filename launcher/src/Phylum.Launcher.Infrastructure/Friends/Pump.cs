@@ -11,6 +11,8 @@ internal static class Pump
         near.NoDelay = true;
         await using var stream = new NetworkStream(near, ownsSocket: true);
         using var broken = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        // A write waits until the other side reads, and hears of nothing else. So the stream itself has to break
+        await using var breaking = broken.Token.Register(far.Abort);
         await Task.WhenAll(
             CopyAsync(stream, far, far.EndWriting),
             CopyAsync(far, stream, () => near.Shutdown(SocketShutdown.Send)));

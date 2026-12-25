@@ -54,6 +54,8 @@ namespace Blaze {
 			// The match goes on without them, or is over: their place is no longer kept, and their game returns to the ship if it is
 			// in the match or still loading it. For any thread.
 			static void SendHome(int64_t userId, uint32_t gameId);
+			// Takes a player out of a match, which ends with its last one.
+			static void LeaveGame(int64_t userId, uint32_t gameId);
 			static void NotifyGameReset(Request& request, ReplicatedGameData& gameData);
 			static void NotifyGameSessionUpdated(Request& request, uint32_t gameId);
 			static void NotifyGamePlayerStateChange(Request& request, uint32_t gameId, uint32_t personaId, PlayerState playerState);
@@ -72,8 +74,6 @@ namespace Blaze {
 			static void SetPlayerAttributes(Request& request);
 			static void JoinGame(Request& request);
 			static void RemovePlayer(Request& request);
-			// Takes a player out of a match, which ends with its last one.
-			static void LeaveGame(int64_t userId, uint32_t gameId);
 			// Brings the asking player into a match, and tells everybody in it.
 			static void Join(Request& request, const Game::InstancePtr& game);
 			// The others of the leader's party get places in it too. Who came.

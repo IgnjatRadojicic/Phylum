@@ -47,7 +47,7 @@ internal static unsafe class QuicLibrary
             IdleTimeoutMs = 30_000,
             DisconnectTimeoutMs = 15_000,
             KeepAliveIntervalMs = 5_000,      // Routers forget a quiet connection
-            PeerBidiStreamCount = 64,         // The game's own connections. More than it ever has open
+            PeerBidiStreamCount = 1,          // For the launchers' own talk. The game's come once somebody is let in (QuicLink.AllowStreams)
             DatagramReceiveEnabled = 1,
             PacingEnabled = 0,                // A level's packets are few and small, and must not wait
         };

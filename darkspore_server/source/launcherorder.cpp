@@ -55,6 +55,9 @@ std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
 		const auto picture = ParseNumber(line, lastPicture);
 		return picture ? std::optional<LauncherOrder>(PictureOrder { std::string(account), *picture }) : std::nullopt;
 	}
+	if (kind == "release") {
+		return IsCode(line) ? std::optional<LauncherOrder>(ReleaseOrder { std::string(account), std::string(line) }) : std::nullopt;
+	}
 
 	constexpr uint32_t longestLife = 600;
 	const auto code = TakeField(line);

@@ -15,6 +15,7 @@ does not repeat it.
 
     ticket <account> <ticket> <seconds> <player name>
     picture <account> <0-16>
+    release <account> <answer>
     stop
 
 - **ticket:** 32 lowercase hex characters, good for 1 to 600 seconds and one sign-in (`SignInTickets`). An account has one
@@ -24,6 +25,8 @@ does not repeat it.
 - **picture:** the player's picture, `avatar_id` in the save. It goes with every ticket the account gets after it, and is set at
   the sign-in, also for a new account. Without it the save keeps the picture it has. The setup puts the pictures themselves
   into `data/www/static/avatar_png`, out of the player's own game.
+- **release:** the player goes to another computer. They leave their level, are saved and forgotten, so that the next sign-in reads
+  the file again. Then `storage/released/<answer>` appears; the answer is 32 lowercase hex characters.
 - **stop:** ends the missions, saves everyone signed in, and ends the program. SIGTERM and Ctrl+C do the same.
 
 If the pipe closes without `stop`, the server carries on, so that a running game is not cut off.

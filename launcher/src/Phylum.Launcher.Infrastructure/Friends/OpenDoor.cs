@@ -16,6 +16,8 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <summary>A party has four places, and one is the host's.</summary>
     private const int MostVisitors = 3;
 
+    private const int MostCalls = 24;
+
     private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
     private readonly QuicLinkListener _listener;
@@ -26,7 +28,8 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly IServerSession _server;
     private readonly Func<Visitor, CancellationToken, Task<bool>> _ask;
     private readonly ISaveStore _saves;
-    private readonly KeptSaves _kept;
+    private readonly KnownSaves _known;
+    private readonly LauncherFolders _folders;
     private readonly TimeProvider _clock;
     private readonly ILogger _logger;
 
@@ -39,9 +42,9 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly Task _running;
 
     public OpenDoor(QuicLinkListener listener, RouterDoor router, IReadOnlyList<IPEndPoint> places, Profile host, IServerSession server,
-        Func<Visitor, CancellationToken, Task<bool>> ask, ISaveStore saves, KeptSaves kept, TimeProvider clock, ILogger logger)
+        Func<Visitor, CancellationToken, Task<bool>> ask, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
     {
-        (_listener, _router, _places, _server, _ask, _saves, _kept, _clock, _logger) = (listener, router, places, server, ask, saves, kept, clock, logger);
+        (_listener, _router, _places, _server, _ask, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, ask, saves, known, folders, clock, logger);
         (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
         _running = TakeCallsAsync();
     }
@@ -101,11 +104,17 @@ internal sealed partial class OpenDoor : IOpenDoor
             stays = [.. _stays.Values];
         }
         // First everybody gets their progress, then the door closes
-        await Task.WhenAll(stays.Select(stay => stay.EndAsync()));
-        await _stop.CancelAsync();
-        await _listener.DisposeAsync();
+        try
+        {
+            await Task.WhenAll(stays.Select(stay => stay.EndAsync()));
+        }
+        finally
+        {
+            await _stop.CancelAsync();
+            await _listener.DisposeAsync();
+            await _router.DisposeAsync();
+        }
         await _running;
-        await _router.DisposeAsync();
         _stop.Dispose();
     }
 
@@ -117,6 +126,11 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 var link = await _listener.AcceptAsync(_stop.Token);
                 _calls.RemoveAll(call => call.IsCompleted);
+                if (_calls.Count >= MostCalls)
+                {
+                    await link.DisposeAsync();  // Friends knock one at a time. This is somebody else
+                    continue;
+                }
                 _calls.Add(AnswerAsync(link));
             }
         }
@@ -143,6 +157,12 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 LogEnded(link.Remote, fault.Message);
             }
+#pragma warning disable CA1031  // One call must never take the door and the others with it, whatever is wrong with it
+            catch (Exception fault)
+            {
+                LogBroken(fault, link.Remote);
+            }
+#pragma warning restore CA1031
         }
     }
 
@@ -181,6 +201,11 @@ internal sealed partial class OpenDoor : IOpenDoor
         Stay stay;
         lock (_gate)
         {
+            // Again: the host may have sent them away while we waited, or closed, or they called twice at once
+            if (!_mayReturn.Contains(key) || _stays.ContainsKey(key))
+            {
+                return;
+            }
             if (_stays.Count >= MostVisitors)
             {
                 stay = null!;
@@ -188,7 +213,7 @@ internal sealed partial class OpenDoor : IOpenDoor
             else
             {
                 var place = Enumerable.Range(2, MostVisitors).First(place => _stays.Values.All(other => other.Place != place));
-                stay = new Stay(link, wire, new Visitor(key, FreeName(name), picture), place, _server, _saves, _kept, _logger);
+                stay = new Stay(link, wire, new Visitor(key, FreeName(name), picture), place, _server, _saves, _known, _folders, _logger);
                 _stays.Add(key, stay);
             }
         }
@@ -200,7 +225,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         LogIn(stay.Visitor.Name.Value, link.Remote);
         try
         {
-            await stay.RunAsync(hello.Save, () => Changed?.Invoke(), _stop.Token);
+            await stay.RunAsync(hello, () => Changed?.Invoke(), _stop.Token);
         }
         finally
         {
@@ -277,6 +302,9 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     [LoggerMessage(LogLevel.Information, "{Name} from {Remote} was not let in: {Reason}")]
     private partial void LogRefused(string name, IPEndPoint remote, AnswerKind reason);
+
+    [LoggerMessage(LogLevel.Error, "A call from {Remote} broke")]
+    private partial void LogBroken(Exception fault, IPEndPoint remote);
 
     [LoggerMessage(LogLevel.Information, "A call from {Remote} ended: {Reason}")]
     private partial void LogEnded(IPEndPoint remote, string reason);
