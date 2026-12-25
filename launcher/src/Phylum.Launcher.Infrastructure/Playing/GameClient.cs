@@ -43,7 +43,8 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         var reading = Task.WhenAll(ListenAsync(process.StandardOutput), ListenAsync(process.StandardError));
         await process.WaitForExitAsync();
         // What was said last is still under way. But a program of Wine's that stays on may hold the output open
-        await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(2)));
+        await reading.WaitAsync(TimeSpan.FromSeconds(2))
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         return isOther ? PlayError.OtherGameVersion : isReady ? null : PlayError.GameDidNotStart;
 
         async Task ListenAsync(StreamReader output)
