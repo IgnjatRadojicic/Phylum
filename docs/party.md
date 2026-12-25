@@ -78,6 +78,9 @@ Two things about a network that fails while the game goes on:
   record must stay loaded then (`User::IsInMatch`). It was read again from the file, so the kept place was noted in one
   record, and the client was shown the other.
 
+The host of the match comes back in the same way, but their client then also asks to start the match (`finalizeGameCreation`).
+A match is started once only (`Instance::Start`): a second start threw away the level in which the others were playing.
+
 A record that is told in full must hold the three heroes in full too (`Player::Describe`). The bar with the heroes crashes the
 client if one of them has no looks (0x41f950).
 

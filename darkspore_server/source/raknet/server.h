@@ -134,6 +134,8 @@ namespace RakNet {
 			void start(const std::string& address, uint16_t port);
 			void stop();
 			bool is_running();
+			// For the thread that starts it.
+			bool HasStarted() const { return mThread.joinable(); }
 
 			void run_one();
 

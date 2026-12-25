@@ -67,8 +67,9 @@ namespace Game {
 	}
 
 	bool Instance::Start() {
-		if (mServer && mServer->is_running()) {
-			Stop();
+		// The client of a host who comes back asks for it again, while the others are playing.
+		if (mServer && mServer->HasStarted()) {
+			return false;
 		}
 		// Its level may have been chosen already.
 		if (!mServer) {
