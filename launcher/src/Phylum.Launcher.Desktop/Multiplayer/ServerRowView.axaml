@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
+             x:Class="Phylum.Launcher.Desktop.Multiplayer.ServerRowView" x:DataType="multiplayer:ServerRowViewModel">
+  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
+    <Border Width="64" Height="64" CornerRadius="4" ClipToBounds="True" Background="{StaticResource Raised}" VerticalAlignment="Center">
+      <Panel>
+        <TextBlock Text="{Binding Initial}" FontFamily="{StaticResource Lettering}" FontSize="26" Foreground="{StaticResource Accent}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNull}}" />
+        <Image Source="{Binding Icon}" Width="64" Height="64" RenderOptions.BitmapInterpolationMode="HighQuality" />
+      </Panel>
+    </Border>
+    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+      <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+      <TextBlock Classes="quiet" Text="{Binding Description}" MaxLines="2" TextTrimming="CharacterEllipsis"
+                 IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+    <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
+      <TextBlock Text="{Binding Players}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Right" />
+      <TextBlock Classes="quiet" FontSize="14" Text="{Binding Entry}" HorizontalAlignment="Right" />
+      <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+        <TextBlock Classes="quiet" FontSize="14" Text="{Binding Version}" />
+        <TextBlock Classes="quiet" FontSize="14" Text="{Binding Delay}" IsVisible="{Binding Delay, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</UserControl>
