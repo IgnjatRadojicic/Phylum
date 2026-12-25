@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Infrastructure.Games;
@@ -17,7 +18,8 @@ internal sealed class TemporaryFolders : IDisposable
     {
         Folders = new LauncherFolders(Path.Combine(_root, "launcher"), Path.Combine(_root, "server"), Path.Combine(_root, "programs"));
         _services = new ServiceCollection().AddLogging().AddSingleton(Folders).AddSingleton<ISteamFolders>(new OneSteam(Steam)).AddInfrastructure()
-            .AddSingleton<IPlatformPrograms>(Programs).AddSingleton(TimeProvider.System).AddSingleton<ProfileService>().AddSingleton<GameService>()
+            .AddSingleton<IPlatformPrograms>(Programs).AddSingleton(TimeProvider.System).AddSingleton<IRouter, NoRouter>()  // Never this home's real one
+            .AddSingleton<ProfileService>().AddSingleton<GameService>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 
@@ -69,6 +71,11 @@ internal sealed class TemporaryFolders : IDisposable
         _services.Dispose();
         Directory.Delete(_root, recursive: true);
     }
+}
+
+internal sealed class NoRouter : IRouter
+{
+    public Task<RouterDoor> OpenAsync(int port, CancellationToken cancellation) => Task.FromResult(new RouterDoor(RouterAnswer.ByHand, null, null));
 }
 
 internal sealed class OneSteam(string folder) : ISteamFolders

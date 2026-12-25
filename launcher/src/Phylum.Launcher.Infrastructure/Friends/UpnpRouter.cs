@@ -1,8 +1,259 @@
+using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text;
+using System.Xml;
+using System.Xml.Linq;
+using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Friends;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
 
-internal sealed class UpnpRouter : IRouter
+/// <summary>Asks the home's router to let friends in on one port (UPnP). Closed again at the end, and by the router itself after an hour if we cannot.</summary>
+internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<UpnpRouter> logger) : IRouter
 {
-    public Task<RouterDoor> OpenAsync(int port, CancellationToken cancellation) => Task.FromResult(new RouterDoor(RouterAnswer.ByHand, null, null));
+    private const int LeaseSeconds = 3600, LargestAnswer = 256 * 1024;
+
+    private static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(3), AnswerTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>What a router calls the part of it that leads to the internet.</summary>
+    private static readonly string[] Services = ["urn:schemas-upnp-org:service:WANIPConnection:2", "urn:schemas-upnp-org:service:WANIPConnection:1", "urn:schemas-upnp-org:service:WANPPPConnection:1"];
+
+    /// <summary>No document type, and nothing from elsewhere: the answer comes from some device.</summary>
+    private static readonly XmlReaderSettings Strict = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+
+    /// <summary>Where all devices of a home listen for questions. Another place only in tests.</summary>
+    internal IPEndPoint Everybody { get; init; } = new(IPAddress.Parse("239.255.255.250"), 1900);
+
+    public async Task<RouterDoor> OpenAsync(int port, CancellationToken cancellation)
+    {
+        var asking = publicAddress.FindAsync(cancellation);
+        Door? door = null;
+        try
+        {
+            door = await OpenDoorAsync(port, cancellation);
+        }
+        catch (Exception fault) when (fault is HttpRequestException or SocketException or IOException or XmlException or UriFormatException || fault is OperationCanceledException && !cancellation.IsCancellationRequested)
+        {
+            LogFailed(fault);
+        }
+        var seen = await asking;
+        if (door is null)
+        {
+            return new RouterDoor(RouterAnswer.ByHand, seen is null ? null : new IPEndPoint(seen, port), null);
+        }
+        // Behind a second router the first one's own address is no place on the internet, or not the one that others see
+        if (door.Outside is { } told && (IsPrivate(told) || seen is not null && !seen.Equals(told)))
+        {
+            await door.DisposeAsync();
+            return new RouterDoor(RouterAnswer.Shared, null, null);
+        }
+        return (door.Outside ?? seen) is { } outside
+            ? new RouterDoor(RouterAnswer.Open, new IPEndPoint(outside, port), door)
+            : new RouterDoor(RouterAnswer.ByHand, null, door);
+    }
+
+    /// <summary>Not on the internet: a home's, a provider's inner network (100.64.0.0/10), or none.</summary>
+    internal static bool IsPrivate(IPAddress address) => address.GetAddressBytes() is
+        [0 or 10 or 127, ..] or [172, >= 16 and <= 31, ..] or [192, 168, ..] or [169, 254, ..] or [100, >= 64 and <= 127, ..];
+
+    private async Task<Door?> OpenDoorAsync(int port, CancellationToken cancellation)
+    {
+        // Straight to the router, whatever proxy the computer uses, and never led elsewhere by it
+        var http = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }) { Timeout = AnswerTime, MaxResponseContentBufferSize = LargestAnswer };
+        Door? door = null;
+        try
+        {
+            foreach (var description in await SearchAsync(cancellation))
+            {
+                var device = Read(await http.GetStringAsync(description, cancellation));
+                foreach (var service in device.Descendants().Where(element => element.Name.LocalName == "service"))
+                {
+                    var type = ValueOf(service, "serviceType");
+                    if (!Services.Contains(type) || !Uri.TryCreate(description, ValueOf(service, "controlURL"), out var control) || control.Host != description.Host)
+                    {
+                        continue;
+                    }
+                    var attempt = new Door(http, control, type, port, await OwnAddressAsync(description, cancellation), logger);
+                    if (await attempt.TryOpenAsync(cancellation))
+                    {
+                        return door = attempt;
+                    }
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            if (door is null)
+            {
+                http.Dispose();
+            }
+        }
+    }
+
+    /// <summary>The descriptions of all routers that answer. Only from devices of this home, and only their own.</summary>
+    private async Task<IReadOnlyList<Uri>> SearchAsync(CancellationToken cancellation)
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        socket.Bind(new IPEndPoint(Everybody.Address.Equals(IPAddress.Loopback) ? IPAddress.Loopback : OutwardAddress() ?? IPAddress.Any, 0));
+        foreach (var version in (int[])[1, 2])
+        {
+            var question = $"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: urn:schemas-upnp-org:device:InternetGatewayDevice:{version}\r\n\r\n";
+            await socket.SendToAsync(Encoding.ASCII.GetBytes(question), Everybody, cancellation);
+        }
+        var found = new List<Uri>();
+        var buffer = new byte[2048];
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        time.CancelAfter(SearchTime);
+        try
+        {
+            while (found.Count < 4)
+            {
+                var received = await socket.ReceiveFromAsync(buffer, new IPEndPoint(IPAddress.Any, 0), time.Token);
+                var from = ((IPEndPoint)received.RemoteEndPoint).Address;
+                var place = Encoding.ASCII.GetString(buffer, 0, received.ReceivedBytes).Split("\r\n")
+                    .FirstOrDefault(line => line.StartsWith("LOCATION:", StringComparison.OrdinalIgnoreCase))?["LOCATION:".Length..].Trim();
+                if (Uri.TryCreate(place, UriKind.Absolute, out var description) && description.Scheme == Uri.UriSchemeHttp && description.Host == from.ToString() && IsPrivate(from) && !found.Contains(description))
+                {
+                    found.Add(description);
+                    time.CancelAfter(TimeSpan.FromMilliseconds(500));  // The router is found. Others may still be on their way
+                }
+            }
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            // That was all
+        }
+        return found;
+    }
+
+    private static IPAddress? OutwardAddress() =>
+        NetworkInterface.GetAllNetworkInterfaces()
+            .Where(network => network.OperationalStatus == OperationalStatus.Up)
+            .Select(network => network.GetIPProperties())
+            .Where(network => network.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork))
+            .SelectMany(network => network.UnicastAddresses)
+            .FirstOrDefault(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
+
+    /// <summary>Which of this computer's addresses the router knows it by.</summary>
+    private static async Task<IPAddress> OwnAddressAsync(Uri router, CancellationToken cancellation)
+    {
+        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        await probe.ConnectAsync(IPAddress.Parse(router.Host), router.Port, cancellation);
+        return ((IPEndPoint)probe.LocalEndPoint!).Address;
+    }
+
+    private static XElement Read(string text)
+    {
+        using var reader = XmlReader.Create(new StringReader(text), Strict);
+        return XElement.Load(reader);
+    }
+
+    private static string ValueOf(XElement parent, string name) => parent.Elements().FirstOrDefault(element => element.Name.LocalName == name)?.Value.Trim() ?? "";
+
+    [LoggerMessage(LogLevel.Information, "The router could not be asked")]
+    private partial void LogFailed(Exception fault);
+
+    /// <summary>The router's promise to lead one port to this computer.</summary>
+    private sealed partial class Door(HttpClient http, Uri control, string service, int port, IPAddress here, ILogger logger) : IAsyncDisposable
+    {
+        private const string OnlyForever = "725";
+
+        private readonly CancellationTokenSource _stop = new();
+        private Task _renewing = Task.CompletedTask;
+
+        public IPAddress? Outside { get; private set; }
+
+        public async Task<bool> TryOpenAsync(CancellationToken cancellation)
+        {
+            var (isDone, answer) = await MapAsync(LeaseSeconds, cancellation);
+            if (!isDone && answer.Descendants().Any(element => element.Name.LocalName == "errorCode" && element.Value == OnlyForever))
+            {
+                (isDone, answer) = await MapAsync(0, cancellation);  // Then it stays until we close it
+            }
+            else if (isDone)
+            {
+                _renewing = RenewAsync();
+            }
+            if (!isDone)
+            {
+                LogRefused(answer.Value.Trim());
+                return false;
+            }
+            var (hasTold, told) = await CallAsync("GetExternalIPAddress", [], cancellation);
+            var text = told.Descendants().FirstOrDefault(element => element.Name.LocalName == "NewExternalIPAddress")?.Value;
+            Outside = hasTold && IPAddress.TryParse(text, out var address) && address.AddressFamily == AddressFamily.InterNetwork ? address : null;
+            return true;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            await _renewing;
+            try
+            {
+                using var time = new CancellationTokenSource(AnswerTime);
+                await CallAsync("DeletePortMapping", [("NewRemoteHost", ""), ("NewExternalPort", Number(port)), ("NewProtocol", "UDP")], time.Token);
+            }
+            catch (Exception fault) when (fault is HttpRequestException or OperationCanceledException or XmlException)
+            {
+                LogNotClosed(fault);
+            }
+            http.Dispose();
+            _stop.Dispose();
+        }
+
+        private async Task RenewAsync()
+        {
+            try
+            {
+                using var timer = new PeriodicTimer(TimeSpan.FromSeconds(LeaseSeconds / 2));
+                while (await timer.WaitForNextTickAsync(_stop.Token))
+                {
+                    try
+                    {
+                        await MapAsync(LeaseSeconds, _stop.Token);
+                    }
+                    catch (Exception fault) when (fault is HttpRequestException or XmlException || fault is OperationCanceledException && !_stop.IsCancellationRequested)
+                    {
+                        LogNotRenewed(fault);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Closed
+            }
+        }
+
+        private Task<(bool IsDone, XElement Answer)> MapAsync(int seconds, CancellationToken cancellation) => CallAsync("AddPortMapping",
+        [
+            ("NewRemoteHost", ""), ("NewExternalPort", Number(port)), ("NewProtocol", "UDP"), ("NewInternalPort", Number(port)),
+            ("NewInternalClient", here.ToString()), ("NewEnabled", "1"), ("NewPortMappingDescription", "Phylum"), ("NewLeaseDuration", Number(seconds)),
+        ], cancellation);
+
+        private async Task<(bool IsDone, XElement Answer)> CallAsync(string action, IReadOnlyList<(string Name, string Value)> arguments, CancellationToken cancellation)
+        {
+            XNamespace envelope = "http://schemas.xmlsoap.org/soap/envelope/", target = service;
+            var call = new XElement(envelope + "Envelope", new XAttribute(XNamespace.Xmlns + "s", envelope), new XAttribute(envelope + "encodingStyle", "http://schemas.xmlsoap.org/soap/encoding/"),
+                new XElement(envelope + "Body", new XElement(target + action, new XAttribute(XNamespace.Xmlns + "u", target), arguments.Select(argument => new XElement(argument.Name, argument.Value)))));
+            using var request = new HttpRequestMessage(HttpMethod.Post, control) { Content = new StringContent("<?xml version=\"1.0\"?>\r\n" + call.ToString(SaveOptions.DisableFormatting), Encoding.UTF8, "text/xml") };
+            request.Headers.Add("SOAPAction", $"\"{service}#{action}\"");
+            using var response = await http.SendAsync(request, cancellation);
+            return (response.IsSuccessStatusCode, Read(await response.Content.ReadAsStringAsync(cancellation)));
+        }
+
+        private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+        [LoggerMessage(LogLevel.Information, "The router said no: {Answer}")]
+        private partial void LogRefused(string answer);
+
+        [LoggerMessage(LogLevel.Warning, "The router did not close the port. It does so by itself within the hour")]
+        private partial void LogNotClosed(Exception fault);
+
+        [LoggerMessage(LogLevel.Warning, "The router did not renew the port")]
+        private partial void LogNotRenewed(Exception fault);
+    }
 }

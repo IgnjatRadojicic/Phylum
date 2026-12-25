@@ -42,6 +42,7 @@ public static class InfrastructureServices
         .AddSingleton<IGameServer, GameServer>()
         .AddSingleton<IFriendDoor, FriendDoor>()
         .AddSingleton<IFriendVisit, FriendVisit>()
+        .AddSingleton<PublicAddress>()
         .AddSingleton<IRouter, UpnpRouter>()
         .AddSingleton<IGameClient, GameClient>()
         .AddGameDataStep<GameDataUnpacker>()
