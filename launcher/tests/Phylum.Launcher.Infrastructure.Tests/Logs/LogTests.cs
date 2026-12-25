@@ -1,0 +1,73 @@
+using System.IO.Compression;
+using Phylum.Launcher.Application.Games;
+using Phylum.Launcher.Application.Logs;
+using Phylum.Launcher.Application.Settings;
+using Phylum.Launcher.Infrastructure.Logs;
+
+namespace Phylum.Launcher.Infrastructure.Tests.Logs;
+
+public sealed class LogTests : IDisposable
+{
+    private readonly TemporaryFolders _home = new();
+
+    public void Dispose() => _home.Dispose();
+
+    [Fact]
+    public void Nothing_in_a_log_tells_who_the_player_is()
+    {
+        var clean = new LogScrubber("/home/mirelle", "mirelle", "MyHome").Clean("""
+            Loading /home/mirelle/Games/x
+            App path: Z:\home\mirelle\Games\Darkspore.exe
+            Computer name: other.example.com
+            User name: steamuser
+            Welcome Mirelle on MYHOME
+            	PASS = hunter2
+            token = abc
+            api.account.getAccount
+            """);
+        Assert.Equal("""
+            Loading (home)/Games/x
+            App path: Z:(home)\Games\Darkspore.exe
+            Computer name: (removed)
+            User name: (removed)
+            Welcome (user) on (computer)
+            	PASS = (removed)
+            token = (removed)
+            api.account.getAccount
+            """, clean);
+    }
+
+    [Fact]
+    public async Task The_pack_holds_the_logs_and_the_latest_crash_reports_only()
+    {
+        var game = Path.Combine(TemporaryFolders.AddGame(_home.Steam), "DarksporeBin");
+        await _home.Get<GameService>().FindAsync();
+        for (var k = 1; k <= 4; k++)
+        {
+            var report = Path.Combine(game, $"Exception Report {k}.txt");
+            await File.WriteAllTextAsync(report, "crash");
+            File.SetLastWriteTimeUtc(report, DateTime.UtcNow.AddDays(k));
+        }
+        await File.WriteAllTextAsync(Path.Combine(game, "Exception Report 4 minidump.mdmp"), "memory");
+        _home.AddServerSave("someone@example.com", "Oskren");
+        await File.WriteAllTextAsync(LogFile.StartNew(_home.Folders.Logs, "server"), "first");
+        await File.WriteAllTextAsync(LogFile.StartNew(_home.Folders.Logs, "server"), "second");
+
+        using var file = new MemoryStream();
+        await _home.Get<ILogPack>().WriteAsync(file, CancellationToken.None);
+        using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+        var names = zip.Entries.Select(e => e.Name).Except(["launcher.log"]).Order(StringComparer.Ordinal);
+        Assert.Equal(["Exception Report 2.txt", "Exception Report 3.txt", "Exception Report 4.txt", "about.txt", "server.log", "server.previous.log"], names);
+        Assert.Equal("second", await new StreamReader(zip.GetEntry("server.log")!.Open()).ReadToEndAsync());
+    }
+
+    [Fact]
+    public async Task Settings_that_change_at_once_are_all_kept()
+    {
+        var store = _home.Get<ISettingsStore>();
+        await Task.WhenAll(
+            store.ChangeAsync(s => s with { GameFolder = "here" }, CancellationToken.None),
+            store.ChangeAsync(s => s with { IsAnimated = false }, CancellationToken.None));
+        Assert.Equal(new LauncherSettings("here", IsAnimated: false), await store.LoadAsync(CancellationToken.None));
+    }
+}

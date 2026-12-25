@@ -108,7 +108,7 @@ namespace Game {
 		mConfig[CONFIG_SERVER_PSS_PORT] = "8443";
 		mConfig[CONFIG_SERVER_TICK_PORT] = "8999";
 		mConfig[CONFIG_SERVER_TELEMETRY_PORT] = "9988";
-		mConfig[CONFIG_SERVER_QOS_PORT] = "3659";
+		mConfig[CONFIG_SERVER_QOS_PORT] = "3660"; // Not 3659, where the game asks for its level
 		mConfig[CONFIG_SERVER_HTTP_PORT] = "8081";
 		mConfig[CONFIG_SERVER_HTTP_TELEMETRY_PORT] = "8080";
 		mConfig[CONFIG_SERVER_HTTP_QOS_PORT] = "17502";

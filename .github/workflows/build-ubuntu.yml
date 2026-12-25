@@ -12,7 +12,9 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    env:
+      CPM_SOURCE_CACHE: /tmp/cpm
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
@@ -27,7 +29,17 @@ jobs:
       - name: Set LDFLAGS environment
         run: echo "LDFLAGS=-Wl,--copy-dt-needed-entries" >> $GITHUB_ENV
 
+      - name: Keep the downloaded libraries  # RakNet comes from web.archive.org, which is down at times
+        uses: actions/cache@v4
+        with:
+          path: /tmp/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
+          restore-keys: cpm-${{ runner.os }}-  # An older copy still has most libraries, each under its version's hash
+
       - name: Configure
+        env:
+          CC: gcc-13  # Newer ones refuse the server's Lua library, sol2
+          CXX: g++-13
         run: |
           cd darkspore_server
           cmake . -B build -DCMAKE_INSTALL_PREFIX=./AppDir/usr -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations -Wno-narrowing"
@@ -35,7 +47,7 @@ jobs:
       - name: Build
         run: |
           cd darkspore_server
-          cmake --build build
+          cmake --build build --parallel 4
           cmake -DCOMPONENT=recap_server -Pbuild/cmake_install.cmake
 
       - uses: actions/upload-artifact@v4

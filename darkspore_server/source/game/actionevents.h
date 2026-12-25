@@ -28,6 +28,8 @@ namespace Game {
 	//     its own agent). GUID 1 is the one that was hit, by analogy: no script reads it.
 	//   ModifierInstanceAdded: to an agent that got a modifier. No slots. The Citadel shielder's shield goes when its
 	//     agent is now stunned, silenced or banished.
+	//   ModifierInstanceRemoved: to an agent that lost a modifier, GUID 1 that modifier's id (0x9dfba0). The Nomad
+	//     turtle can be hurt again once its shell is gone, and the reviving Nomads get ready for the next time.
 	//   StartedNewAction: to an agent that starts a cast or is given somewhere to go. No slots.
 	//     Sleeping Cloud's channel ends on it.
 	//   BreakRoot: to an object that is teleported, before it moves (0xa09b2c). No slots. No root
@@ -45,6 +47,7 @@ namespace Game {
 			void NearbyDeath(uint32_t dead, const std::vector<DeathWitness>& witnesses);
 			void NearbyDamage(uint32_t victim, uint32_t attacker, const std::vector<uint32_t>& witnesses);
 			void ModifierInstanceAdded(uint32_t agent);
+			void ModifierInstanceRemoved(uint32_t agent, uint32_t modifier);
 			void StartedNewAction(uint32_t agent);
 			void BreakRoot(uint32_t object);
 			void LostModifierOfType(uint32_t agent, uint32_t guid);

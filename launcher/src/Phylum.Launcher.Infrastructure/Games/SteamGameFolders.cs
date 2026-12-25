@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Domain.Games;
@@ -5,7 +6,7 @@ using Phylum.Launcher.Domain.Games;
 namespace Phylum.Launcher.Infrastructure.Games;
 
 /// <summary>Looks for the game in every library of every Steam on this computer.</summary>
-internal sealed partial class SteamGameFolders(ISteamFolders steam) : IGameFolders
+internal sealed partial class SteamGameFolders(SteamLibraries libraries) : IGameFolders
 {
     private const string VersionFile = "DarksporeBin/version_bin.txt";
 
@@ -20,21 +21,21 @@ internal sealed partial class SteamGameFolders(ISteamFolders steam) : IGameFolde
         "Data/ServerData.package",
     ];
 
-    public async Task<IReadOnlyList<string>> SuggestAsync(CancellationToken cancellation)
-    {
-        var libraries = new List<string>();
-        foreach (var folder in steam.List())
-        {
-            libraries.Add(folder);
-            var list = Path.Combine(folder, "steamapps", "libraryfolders.vdf");
-            if (File.Exists(list))
-            {
-                libraries.AddRange(LibrariesIn(await File.ReadAllTextAsync(list, cancellation)));
-            }
-        }
-        // The demo and the full game both install into this folder
-        return [.. libraries.Select(library => Path.Combine(library, "steamapps", "common", "Darkspore")).Distinct()];
-    }
+    /// <summary>Steam's numbers for the full game and for the demo. Both install into the same folder.</summary>
+    private static readonly string[] Apps = ["99890", "102830"];
+
+    /// <summary>In Steam's note about an app, the bit that says it is all there.</summary>
+    private const int Installed = 4;
+
+    /// <summary>Leaves out a game that Steam is still downloading: its files may be there before they are complete.</summary>
+    public Task<IReadOnlyList<string>> SuggestAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<string>>(
+        [.. libraries.List().Where(library => !IsUnfinished(library.Path)).Select(library => Path.Combine(library.Path, "steamapps", "common", "Darkspore")).Distinct()]);
+
+    private static bool IsUnfinished(string library) => Apps
+        .Select(app => Path.Combine(library, "steamapps", $"appmanifest_{app}.acf"))
+        .Where(File.Exists)
+        .Select(note => State().Match(File.ReadAllText(note)))
+        .Any(state => state.Success && (int.Parse(state.Groups[1].Value, CultureInfo.InvariantCulture) & Installed) == 0);
 
     public async Task<GameInstallation?> ReadAsync(string folder, CancellationToken cancellation)
     {
@@ -47,11 +48,8 @@ internal sealed partial class SteamGameFolders(ISteamFolders steam) : IGameFolde
         return version.Length > 0 ? new GameInstallation(path, version) : null;
     }
 
-    private static IEnumerable<string> LibrariesIn(string list) =>
-        LibraryPath().Matches(list).Select(match => match.Groups[1].Value.Replace(@"\\", @"\", StringComparison.Ordinal));
-
     [GeneratedRegex("""
-        "path"\s+"([^"]+)"
+        "StateFlags"\s+"(\d{1,9})"
         """)]
-    private static partial Regex LibraryPath();
+    private static partial Regex State();
 }

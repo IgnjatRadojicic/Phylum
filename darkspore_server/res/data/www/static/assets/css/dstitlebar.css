@@ -1,45 +1,27 @@
 
-.dstitlebar-min-button {
-    width: 36px;
-    height: 27px;
-    Position: absolute;
-    top: 9px;
-    right: 46px;
-    background: url(../images/titlebar/titlebar-min-button-on-click.png)no-repeat 0 0;
-    background: url(../images/titlebar/titlebar-min-button-on.png)no-repeat 0 0;
-    background: url(../images/titlebar/titlebar-min-button-off.png)no-repeat 0 0;
-}
-.dstitlebar-min-button:hover:not(:active) {
-    background: url(../images/titlebar/titlebar-min-button-on.png)no-repeat 0 0;
-}
-.dstitlebar-min-button:active {
-    background: url(../images/titlebar/titlebar-min-button-on-click.png)no-repeat 0 0;
-}
-.dstitlebar-min-button:hover:not(:active) {
-    -moz-user-select: none;
-    -webkit-user-select: none;
-    -ms-user-select: none;
-    user-select: none;
-    cursor: pointer;
-}
-
+.dstitlebar-min-button,
 .dstitlebar-close-button {
     width: 35px;
     height: 27px;
-    Position: absolute;
+    line-height: 27px;
+    position: absolute;
     top: 9px;
+    color: #b4b7b9;
+    background-color: #1c2b35;
+    font-family: Arial;
+    font-size: 16px;
+    text-align: center;
+}
+.dstitlebar-min-button {
+    right: 46px;
+}
+.dstitlebar-close-button {
     right: 10px;
-    background: url(../images/titlebar/titlebar-close-button-on-click.png)no-repeat 0 0;
-    background: url(../images/titlebar/titlebar-close-button-on.png)no-repeat 0 0;
-    background: url(../images/titlebar/titlebar-close-button-off.png)no-repeat 0 0;
 }
+.dstitlebar-min-button:hover:not(:active),
 .dstitlebar-close-button:hover:not(:active) {
-    background: url(../images/titlebar/titlebar-close-button-on.png)no-repeat 0 0;
-}
-.dstitlebar-close-button:active {
-    background: url(../images/titlebar/titlebar-close-button-on-click.png)no-repeat 0 0;
-}
-.dstitlebar-close-button:hover:not(:active) {
+    color: #fff;
+    background-color: #2f4757;
     -moz-user-select: none;
     -webkit-user-select: none;
     -ms-user-select: none;

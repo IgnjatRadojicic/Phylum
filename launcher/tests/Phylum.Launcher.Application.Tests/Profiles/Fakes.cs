@@ -1,3 +1,4 @@
+using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Campaign;
 using Phylum.Launcher.Domain.Profiles;
@@ -40,6 +41,12 @@ internal sealed class MemorySaveStore : ISaveStore
         Saves[save] = ("", content);
         return Task.CompletedTask;
     }
+
+    public Task DeleteAsync(SaveKey save, CancellationToken cancellation)
+    {
+        Saves.Remove(save);
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>Remembers what was written instead of making a file of it.</summary>
@@ -47,13 +54,14 @@ internal sealed class MemoryProfileFile : IProfileFile
 {
     public ExportedProfile? Content { get; set; }
 
-    public Task WriteAsync(Stream target, ExportedProfile profile, CancellationToken cancellation)
+    public Task WriteAsync(Stream target, ExportedProfile profile, string? password, CancellationToken cancellation)
     {
         Content = profile;
         return Task.CompletedTask;
     }
 
-    public Task<ExportedProfile?> ReadAsync(Stream source, CancellationToken cancellation) => Task.FromResult(Content);
+    public Task<Result<ExportedProfile, ProfileError>> ReadAsync(Stream source, string? password, CancellationToken cancellation) =>
+        Task.FromResult<Result<ExportedProfile, ProfileError>>(Content is { } profile ? profile : ProfileError.UnreadableFile);
 }
 
 internal sealed class FixedName(string name) : INameSuggester

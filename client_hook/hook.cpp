@@ -1,0 +1,226 @@
+// Runs inside the game. Leads its connections to our server on this computer, signs the player in, and mends one button.
+// Nothing of the game's files is changed: all of this is in the running game's memory only.
+//
+// PHYLUM_PORTS in the environment tells which port to use in place of which, such as "80=8081,42127=42127".
+// The launcher is at the other end of the standard input and output. Lines to it:
+//   phylum ready | phylum other-game | phylum ticket?
+// and the answer to the last one is "<account> <ticket>".
+// The game writes there as well, in blocks that end in the middle of a line. So ours begin with a line end of their own.
+#include <winsock2.h>
+#include <windows.h>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+namespace {
+
+// The login screen of the Darkspore.exe that Steam has, version 5.3.0.103.
+constexpr uintptr_t OnConnectedEntry = 0xfdf9a4;  // The screen's table of functions, the one for "the server is there"
+constexpr uintptr_t OnConnected = 0x514530;
+constexpr uintptr_t LoginPressed = 0x5148b0;      // What the form's button does. SignIn() below does the same
+constexpr uintptr_t AnyCertificate = 0xe4771e;    // The jump taken when the game was told to accept any certificate
+constexpr uintptr_t InviteByNumber = 0x447395;    // The invite button of the Social window: reads the name as a number
+constexpr size_t LoginSent = 0x2a;                // In the screen: the button was pressed, take no second press
+
+constexpr DWORD LauncherAnswers = 10'000;         // Milliseconds. After that the player gets the form
+constexpr DWORD QuickRepeat = 20'000;             // A sign-in this soon after the last one means that one was refused
+
+struct PortChange { u_short from, to; };
+PortChange ports[8];
+int portCount;
+
+decltype(&gethostbyname) realGetHostByName;
+decltype(&connect) realConnect;
+
+void Tell(const char* line) {
+	DWORD written;
+	WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), line, static_cast<DWORD>(strlen(line)), &written, nullptr);
+}
+
+void ReadPorts() {
+	char text[256];
+	const DWORD length = GetEnvironmentVariableA("PHYLUM_PORTS", text, sizeof text);
+	if (length == 0 || length >= sizeof text) return;
+	for (char* at = text; *at && portCount < 8;) {
+		const auto from = strtoul(at, &at, 10);
+		if (*at++ != '=') return;
+		const auto to = strtoul(at, &at, 10);
+		if (from == 0 || from > 65535 || to == 0 || to > 65535) return;
+		ports[portCount++] = { static_cast<u_short>(from), static_cast<u_short>(to) };
+		if (*at == ',') ++at;
+	}
+}
+
+// Every name the game asks for belonged to EA's servers, which are gone.
+hostent* WSAAPI OurGetHostByName(const char*) {
+	return realGetHostByName("127.0.0.1");
+}
+
+int WSAAPI OurConnect(SOCKET socket, const sockaddr* to, int length) {
+	if (to && to->sa_family == AF_INET && length >= static_cast<int>(sizeof(sockaddr_in))) {
+		sockaddr_in changed = *reinterpret_cast<const sockaddr_in*>(to);
+		if ((ntohl(changed.sin_addr.s_addr) >> 24) == 127) {
+			for (int k = 0; k < portCount; ++k) {
+				if (ntohs(changed.sin_port) != ports[k].from) continue;
+				changed.sin_port = htons(ports[k].to);
+				return realConnect(socket, reinterpret_cast<const sockaddr*>(&changed), sizeof changed);
+			}
+		}
+	}
+	return realConnect(socket, to, length);
+}
+
+bool Replace(void* place, const void* value) {
+	DWORD before;
+	if (!VirtualProtect(place, sizeof value, PAGE_READWRITE, &before)) return false;
+	memcpy(place, &value, sizeof value);
+	return VirtualProtect(place, sizeof value, before, &before);
+}
+
+bool FillCode(uintptr_t address, uint8_t with, size_t size) {
+	auto* code = reinterpret_cast<uint8_t*>(address);
+	DWORD before;
+	if (!VirtualProtect(code, size, PAGE_EXECUTE_READWRITE, &before)) return false;
+	memset(code, with, size);
+	FlushInstructionCache(GetCurrentProcess(), code, size);
+	return VirtualProtect(code, size, before, &before);
+}
+
+// Our server cannot have EA's certificate, and the game knows no other. The connection stays on this computer.
+bool AcceptOurCertificate() {
+	return FillCode(AnyCertificate, 0xeb, 1);  // From "jump if" to "jump"
+}
+
+// EA shipped the button broken: it turns the player's name into a number, gets 0, and sends nothing, but says "You have
+// invited". Without that step it sends the name, as /invite in the chat does. If this fails, only the button stays broken.
+void MendInviteButton() {
+	static const uint8_t toNumber[] = {
+		0x6a, 0x0a, 0x6a, 0, 0x50, 0xe8, 0x41, 0x78, 0x69, 0, 0x8b, 0xc8, 0x83, 0xc4, 0x0c, 0x0b, 0xca, 0x0f, 0x84, 0x49, 0x0b, 0, 0
+	};
+	if (memcmp(reinterpret_cast<const void*>(InviteByNumber), toNumber, sizeof toNumber) == 0)
+		FillCode(InviteByNumber, 0x90, sizeof toNumber);  // Instructions that do nothing
+}
+
+// The game names these two functions by number only: 52 is gethostbyname and 4 is connect.
+template <typename Function>
+bool ReplaceSocketFunction(WORD number, Function ours, Function& real) {
+	auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+	auto* head = reinterpret_cast<IMAGE_NT_HEADERS32*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+	const auto imports = head->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+	if (!imports) return false;
+	for (auto* library = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + imports); library->Name; ++library) {
+		if (_stricmp(reinterpret_cast<char*>(base + library->Name), "WS2_32.dll") != 0) continue;
+		auto* names = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + library->OriginalFirstThunk);
+		auto* functions = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + library->FirstThunk);
+		for (; names->u1.AddressOfData; ++names, ++functions) {
+			if (!IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal) || IMAGE_ORDINAL32(names->u1.Ordinal) != number) continue;
+			real = reinterpret_cast<Function>(functions->u1.Function);
+			return Replace(&functions->u1.Function, reinterpret_cast<const void*>(ours));
+		}
+	}
+	return false;
+}
+
+struct Answer {
+	char text[320];  // "<account>\0<ticket>": the server takes accounts of up to 200 characters
+	const char* ticket;
+};
+
+DWORD WINAPI AskLauncher(void* into) {
+	auto* answer = static_cast<Answer*>(into);
+	Tell("\nphylum ticket?\n");
+	const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+	size_t length = 0;
+	for (char letter; length < sizeof answer->text - 1;) {
+		DWORD read;
+		if (!ReadFile(input, &letter, 1, &read, nullptr) || read == 0) return 0;
+		if (letter == '\n') break;
+		if (letter != '\r') answer->text[length++] = letter;
+	}
+	answer->text[length] = '\0';
+	char* space = strchr(answer->text, ' ');
+	if (!space || space == answer->text || !space[1]) return 0;
+	*space = '\0';
+	answer->ticket = space + 1;
+	return 1;
+}
+
+// The answer is read on a thread of its own, so that a launcher that hangs does not hang the game.
+bool GetTicket(Answer& result) {
+	static Answer answer;
+	static HANDLE asking;
+	if (asking) {  // An earlier question was not answered in time. Two readers would share one line between them
+		if (WaitForSingleObject(asking, 0) != WAIT_OBJECT_0) return false;
+		CloseHandle(asking);
+	}
+	answer = {};
+	asking = CreateThread(nullptr, 0, AskLauncher, &answer, 0, nullptr);
+	DWORD good = 0;
+	if (!asking || WaitForSingleObject(asking, LauncherAnswers) != WAIT_OBJECT_0) return false;
+	GetExitCodeThread(asking, &good);
+	if (!good) return false;
+	result = answer;
+	result.ticket = result.text + (answer.ticket - answer.text);
+	SecureZeroMemory(&answer, sizeof answer);
+	return true;
+}
+
+// Hands name and ticket to the game's own login, as its form does, but without the form: that one has its boxes only
+// after its opening film, and a login before then crashes the game.
+void SignIn(uint8_t* screen, void* login) {
+	using MayLogIn = bool(__thiscall*)(void*);
+	using LogIn = void(__thiscall*)(void*, const char*, const char*);
+	if (!login || screen[LoginSent]) return;
+	void** functions = *static_cast<void***>(login);
+	if (!reinterpret_cast<MayLogIn>(functions[1])(login)) return;
+
+	static DWORD last;
+	const DWORD now = GetTickCount();
+	if (last && now - last < QuickRepeat) return;  // Refused: the player sees the form and its message
+	last = now | 1;
+
+	Answer answer;
+	if (!GetTicket(answer)) return;
+	reinterpret_cast<LogIn>(functions[2])(login, answer.text, answer.ticket);  // It makes its own copies
+	screen[LoginSent] = 1;
+	SecureZeroMemory(&answer, sizeof answer);
+}
+
+// A member function of the game: it wants its object in ecx, and __fastcall gives us that one as the first value.
+void __fastcall OurOnConnected(uint8_t* screen, void*, void* login) {
+	reinterpret_cast<void(__thiscall*)(void*, void*)>(OnConnected)(screen, login);
+	SignIn(screen, login);
+}
+
+bool IsTheKnownGame() {
+	static const uint8_t onConnected[] = { 0x64, 0xa1, 0, 0, 0, 0, 0x6a, 0xff, 0x68, 0xff, 0x9f, 0xe9, 0 };
+	static const uint8_t loginPressed[] = { 0x64, 0xa1, 0, 0, 0, 0, 0x6a, 0xff, 0x68, 0x52, 0xa0, 0xe9, 0 };
+	static const uint8_t anyCertificate[] = { 0x80, 0xbf, 0x2c, 0x01, 0, 0, 0, 0x75, 0x48 };  // From 7 bytes before the jump
+	const auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+	const auto* head = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+	return reinterpret_cast<uintptr_t>(base) == 0x400000
+		&& head->OptionalHeader.SizeOfImage > OnConnectedEntry - 0x400000 + sizeof(uintptr_t)
+		&& memcmp(reinterpret_cast<const void*>(OnConnected), onConnected, sizeof onConnected) == 0
+		&& memcmp(reinterpret_cast<const void*>(LoginPressed), loginPressed, sizeof loginPressed) == 0
+		&& memcmp(reinterpret_cast<const void*>(AnyCertificate - 7), anyCertificate, sizeof anyCertificate) == 0
+		&& *reinterpret_cast<const uintptr_t*>(OnConnectedEntry) == OnConnected;
+}
+
+}  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
+	if (reason != DLL_PROCESS_ATTACH) return TRUE;
+	DisableThreadLibraryCalls(self);
+	if (!IsTheKnownGame()) {
+		Tell("\nphylum other-game\n");
+		return FALSE;
+	}
+	ReadPorts();
+	const bool ready = ReplaceSocketFunction(52, &OurGetHostByName, realGetHostByName)
+		&& ReplaceSocketFunction(4, &OurConnect, realConnect)
+		&& AcceptOurCertificate()
+		&& Replace(reinterpret_cast<void*>(OnConnectedEntry), reinterpret_cast<const void*>(&OurOnConnected));
+	MendInviteButton();
+	Tell(ready ? "\nphylum ready\n" : "\nphylum other-game\n");
+	return ready;
+}

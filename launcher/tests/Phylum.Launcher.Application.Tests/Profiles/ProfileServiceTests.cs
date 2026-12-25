@@ -49,6 +49,21 @@ public class ProfileServiceTests
     }
 
     [Fact]
+    public async Task A_deleted_profile_and_its_progress_do_not_come_back()
+    {
+        var first = (await _home.Service.CreateAsync("Mirelle")).Value!;
+        var second = (await _home.Service.CreateAsync("Tovan")).Value!;
+        _home.Saves.Saves[second.Save] = ("Tovan", []);
+
+        Assert.Equal(second, (await _home.Service.DeleteAsync(second.Id)).Value);
+        Assert.Empty(await _home.Service.AdoptSavesAsync());
+        var roster = await _home.Service.GetAsync();
+        Assert.Equal([first], roster.Profiles);
+        Assert.Equal(first, roster.Current);
+        Assert.Equal(ProfileError.NotFound, (await _home.Service.DeleteAsync(second.Id)).Error);
+    }
+
+    [Fact]
     public async Task A_suggested_name_is_free()
     {
         await _home.Service.CreateAsync("Newcomer");

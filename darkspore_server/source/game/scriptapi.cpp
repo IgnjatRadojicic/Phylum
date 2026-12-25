@@ -1042,7 +1042,12 @@ namespace {
 			return object and object:GetHealth() or 0
 		end
 
-		function nGameObject.GetLinearVelocity()
+		-- Shots that aim ahead ask how their target moves (InterceptPoint of TargetUtils.lua).
+		function nGameObject.GetLinearVelocity(id)
+			local object = get(id)
+			if object then
+				return unpackVector(object:GetVelocity())
+			end
 			return 0, 0, 0
 		end
 
@@ -1726,17 +1731,17 @@ namespace {
 			return toIds(alongLine(vector(x1, y1, z1), vector(x2, y2, z2), radius, type(types) == "table" and types or {}))
 		end
 
-		-- CreateCreature(noun, creatureId, x, y, z, [value, dx, dy, dz, extra]). The noun is a name or
-		-- the id nUtil.GetAsset gives. The client reads the creature id as a 64-bit number, uses the
-		-- value only when it is not 0, and the extra only for a player's creature; none is used here yet.
+		-- CreateCreature(noun, creatureId, x, y, z, [value, dx, dy, dz, health]). The noun is a name or
+		-- the id nUtil.GetAsset gives. The client reads the creature id as a 64-bit number and uses the
+		-- value only when it is not 0; neither is used here yet.
 		local createCreature = nObjectManager.CreateCreature
-		function nObjectManager.CreateCreature(noun, creatureId, x, y, z, value, dx, dy, dz, extra)
+		function nObjectManager.CreateCreature(noun, creatureId, x, y, z, value, dx, dy, dz, health)
 			local nounId = type(noun) == "string" and nUtil.SPID(noun) or tonumber(noun)
 			if not nounId then
 				return kObjIDNone
 			end
 			local direction = dx and vector(dx, dy, dz) or nil
-			local id = createCreature(nounId, vector(x, y, z), direction)
+			local id = createCreature(nounId, vector(x, y, z), direction, tonumber(health))
 			if id == 0 then
 				return kObjIDNone
 			end

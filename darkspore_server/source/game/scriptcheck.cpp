@@ -44,6 +44,7 @@ namespace Game {
 				local object = {}
 				function object:GetId() return id end
 				function object:GetPosition() return { x = x, y = 0, z = 0 } end
+				function object:GetVelocity() return { x = 0, y = 5, z = 0 } end
 				function object:GetFacing() return { x = 1, y = 0, z = 0 } end
 				function object:GetCenterPoint() return { x = x, y = 0, z = 1 } end
 				function object:GetOrientation() return { x = 0, y = 0, z = 0, w = 1 } end

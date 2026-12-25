@@ -18,6 +18,8 @@
         <Image Source="avares://Phylum/Assets/phylum-logo.png" Width="64" Height="65" RenderOptions.BitmapInterpolationMode="HighQuality" />
         <TextBlock Classes="quiet" Text="{Binding Version}" FontSize="14" Width="60" VerticalAlignment="Center" />
       </StackPanel>
+      <Button Classes="plain primary" DockPanel.Dock="Bottom" Content="Restart to update" Margin="24,0" HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Center" Padding="8,0" Command="{Binding Updates.RestartCommand}" IsVisible="{Binding Updates.IsReady}" />
       <ListBox Classes="menu" Margin="0,24,0,0" ItemsSource="{Binding Pages}" SelectedItem="{Binding CurrentPage}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="shell:IPage"><TextBlock Text="{Binding Title}" VerticalAlignment="Center" /></DataTemplate>

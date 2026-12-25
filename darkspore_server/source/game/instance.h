@@ -44,6 +44,7 @@
 #include "experience.h"
 #include "orbdrops.h"
 #include "rewarddrops.h"
+#include "interaction.h"
 #include "interactionuse.h"
 #include "interactionwalk.h"
 #include "recentdamage.h"
@@ -342,14 +343,6 @@ namespace Game {
 			void FaceCast(const ObjectPtr& caster, const ObjectPtr& target, const glm::vec3& cursor);
 			void WeaponAttack(const ObjectPtr& attacker, uint32_t targetId, uint32_t abilityId, const std::tuple<float, float>& damageRange);
 			void SwapCharacter(const PlayerPtr& player, uint32_t creatureIndex);
-			// What became of a player's order to use an object: the ability it uses it with, and how long that holds the hero.
-			struct Interaction {
-				enum class State { Refused, Walking, Using };
-
-				State state = State::Refused;
-				uint32_t abilityId = 0;
-				uint64_t holdMs = 0;
-			};
 			Interaction InteractWithObject(const PlayerPtr& player, uint32_t objectId);
 			// The same as the player orders it: from too far off the hero walks there first.
 			Interaction WalkToInteract(const PlayerPtr& player, uint32_t objectId);

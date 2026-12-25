@@ -58,6 +58,16 @@ namespace Game {
 		mSink.SendEvent(agent, event);
 	}
 
+	void ActionEvents::ModifierInstanceRemoved(uint32_t agent, uint32_t modifier) {
+		if (agent == 0) {
+			return;
+		}
+
+		AbilityEvent event(AbilityEventType::ModifierInstanceRemoved);
+		event.SetGUID(1, modifier);
+		mSink.SendEvent(agent, event);
+	}
+
 	void ActionEvents::PlayerSwap(uint32_t outgoing) {
 		SendPlain(outgoing, AbilityEventType::PlayerSwap);
 	}

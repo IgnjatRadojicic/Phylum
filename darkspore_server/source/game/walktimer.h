@@ -31,6 +31,7 @@ namespace Game {
 			glm::vec3 GetGoal() const;
 			// The way it goes now, with a length of 1. No length when it stands.
 			glm::vec3 GetDirection() const;
+			glm::vec3 GetVelocity() const { return GetDirection() * mSpeed; }
 
 			// The corner to walk to now, once for each. It comes a moment before the one in front of it is
 			// reached, so the message is there in time and the client does not stop at the corner.

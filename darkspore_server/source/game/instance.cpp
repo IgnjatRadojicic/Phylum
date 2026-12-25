@@ -1268,7 +1268,6 @@ namespace Game {
 		}
 
 		const auto duration = payment.Pay().Duration();
-		mLua->Trace(std::format("PAID ability={} object={} mana={:.0f} cooldown={}", abilityId, object->GetId(), cost.mana, duration));
 		return { true, duration };
 	}
 
@@ -1381,8 +1380,15 @@ namespace Game {
 		auto events = std::move(mEventsAwaitingCreate);
 		mEventsAwaitingCreate.clear();
 		for (const auto& object : pending) {
+			// Its passive is older than its create, and so is what the script that made it put on it.
+			const auto modifiers = object ? mModifiers->GetManager().GetAll(object->GetId()) : std::vector<uint32_t>();
 			if (!object || object->IsMarkedForDeletion() || !SendObjectCreate(object)) {
 				continue;
+			}
+			for (const auto id : modifiers) {
+				if (const auto modifier = mModifiers->GetManager().Get(id)) {
+					SendModifierCreated(object, *modifier);
+				}
 			}
 			// The create sets no movement goal on the client. Darkspin follows a pet's create with a
 			// stop at its spot (zone/companion/raknet103/create.go).
@@ -1612,7 +1618,7 @@ namespace Game {
 		return cast;
 	}
 
-	Instance::Interaction Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
+	Interaction Instance::InteractWithObject(const PlayerPtr& player, uint32_t objectId) {
 		const auto cast = MakeInteraction(player, objectId);
 		const auto& ability = cast ? mLua->GetAbility(cast->abilityId) : nullptr;
 		if (!ability) {
@@ -1639,7 +1645,7 @@ namespace Game {
 			ability->GetRange(cast.abilityRank);
 	}
 
-	Instance::Interaction Instance::WalkToInteract(const PlayerPtr& player, uint32_t objectId) {
+	Interaction Instance::WalkToInteract(const PlayerPtr& player, uint32_t objectId) {
 		const auto cast = MakeInteraction(player, objectId);
 		if (!cast) {
 			return {};
@@ -1669,14 +1675,20 @@ namespace Game {
 			if (!objectId) {
 				continue;
 			}
+
+			// The client asks again on arrival only for the hero's own abilities (0x4d5f50). For this it waits up to
+			// 3 s for the answer to its first order, so that comes at the end of the walk, whichever way it ends.
 			const auto cast = MakeInteraction(player, *objectId);
 			if (!cast) {
 				mInteractionWalk.Forget(hero->GetId()); // Used up, gone, or the hero fell
+				mServer->EndInteractionWalk(*player, hero->GetId(), {});
 				continue;
 			}
 			const bool isInRange = GetWayToRange(*hero, *mObjectManager->Get(*objectId), *cast) <= CastPursuit::slack;
 			if (mInteractionWalk.Arrive(hero->GetId(), isInRange, GetTime())) {
-				InteractWithObject(player, *objectId);
+				mServer->EndInteractionWalk(*player, hero->GetId(), InteractWithObject(player, *objectId));
+			} else if (!mInteractionWalk.GetTargetId(hero->GetId())) {
+				mServer->EndInteractionWalk(*player, hero->GetId(), {}); // It took too long
 			}
 		}
 	}
@@ -2056,13 +2068,21 @@ namespace Game {
 		}
 	}
 
+	// The client cannot place a modifier on a creature it was not told of yet. SendPendingCreates tells of both.
 	void Instance::SendModifierCreated(const ObjectPtr& object, const ModifierInstance& modifier) {
+		if (IsAwaitingCreate(object->GetId())) {
+			return;
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendModifierCreated(client, object, modifier);
 		}
 	}
 
 	void Instance::SendModifierUpdated(const ObjectPtr& object, const ModifierInstance& modifier, bool restarted) {
+		if (IsAwaitingCreate(object->GetId())) {
+			return;
+		}
+
 		// This start time tells the client to keep the one it has.
 		constexpr uint64_t keepStart = 0xFFFFFFFFFFFFFFFFULL;
 
@@ -2072,6 +2092,9 @@ namespace Game {
 	}
 
 	void Instance::SendModifierDeleted(const ObjectPtr& object, uint32_t id) {
+		if (IsAwaitingCreate(object->GetId())) {
+			return;
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendModifierDeleted(client, object, id);
 		}

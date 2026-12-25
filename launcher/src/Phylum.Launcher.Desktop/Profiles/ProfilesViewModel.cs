@@ -13,10 +13,17 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
 {
     public string Title => "Profiles";
 
+    /// <summary>The file that waits for its password.</summary>
+    private Stream? _toImport;
+
     public ObservableCollection<ProfileItemViewModel> Items { get; } = [];
 
     [ObservableProperty]
     public partial ProfileItemViewModel? Current { get; private set; }
+
+    /// <summary>While the game runs, the server would write the progress of a deleted profile back.</summary>
+    [ObservableProperty]
+    public partial bool IsLocked { get; set; }
 
     /// <summary>What came of the last thing the player did here.</summary>
     [ObservableProperty]
@@ -26,7 +33,18 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
     public partial bool IsProblem { get; private set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
     public partial bool IsCreating { get; set; }
+
+    /// <summary>Asking for the password of a file to import.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial bool IsUnlocking { get; private set; }
+
+    [ObservableProperty]
+    public partial string ImportPassword { get; set; } = "";
+
+    public bool IsIdle => !IsCreating && !IsUnlocking;
 
     [ObservableProperty]
     public partial string NewName { get; set; } = "";
@@ -46,12 +64,28 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
 
     public async Task RenameAsync(ProfileId id, string name) => await ShowAsync(await service.RenameAsync(id, name), p => $"Renamed to {p.Name}.");
 
-    public async Task ExportAsync(ProfileId id, string name)
+    /// <returns>Whether a file was written.</returns>
+    public async Task<bool> ExportAsync(ProfileId id, string name, string password)
     {
         await using var target = await files.SaveProfileAsync(name);
-        if (target is not null)
+        if (target is null)
         {
-            await ShowAsync(await service.ExportAsync(id, target), p => $"{p.Name} is exported. Whoever has the file can play as this profile.");
+            return false;
+        }
+        // Making the password hard to guess takes a moment of work, so not on this thread
+        var result = await Task.Run(() => service.ExportAsync(id, target, password));
+        await ShowAsync(result, p => password.Length > 0
+            ? $"{p.Name} is exported. The file opens with your password only, and nobody can recover it."
+            : $"{p.Name} is exported. Whoever has the file can play as this profile.");
+        return result.IsSuccess;
+    }
+
+    public async Task DeleteAsync(ProfileId id)
+    {
+        await ShowAsync(await service.DeleteAsync(id), p => $"{p.Name} is deleted.");
+        if (Current is null)
+        {
+            await LoadAsync();  // It was the last one
         }
     }
 
@@ -72,10 +106,43 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
     [RelayCommand]
     private async Task Import()
     {
-        await using var source = await files.OpenProfileAsync();
-        if (source is not null)
+        if (await files.OpenProfileAsync() is { } source)
         {
-            await ShowAsync(await service.ImportAsync(source), p => $"{p.Name} is imported.");
+            _toImport = source;
+            await ContinueImport();
+        }
+    }
+
+    /// <summary>Tries again with the password, once the player has typed one.</summary>
+    [RelayCommand]
+    private async Task ContinueImport()
+    {
+        if (_toImport is not { } source)
+        {
+            return;
+        }
+        source.Position = 0;
+        var password = ImportPassword;
+        var result = await Task.Run(() => service.ImportAsync(source, password));
+        if (result.Error is ProfileError.PasswordNeeded or ProfileError.WrongPassword)
+        {
+            IsUnlocking = true;
+        }
+        else
+        {
+            await CancelImport();
+        }
+        await ShowAsync(result, p => $"{p.Name} is imported.");
+    }
+
+    [RelayCommand]
+    private async Task CancelImport()
+    {
+        (ImportPassword, IsUnlocking, Message) = ("", false, null);
+        if (_toImport is { } source)
+        {
+            _toImport = null;
+            await source.DisposeAsync();
         }
     }
 
@@ -89,7 +156,8 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
         }
     }
 
-    private async Task RefreshAsync()
+    /// <summary>Reads everything again, such as the progress after a game.</summary>
+    public async Task RefreshAsync()
     {
         var roster = await service.GetAsync();
         var progress = await service.GetProgressAsync();
@@ -108,6 +176,8 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
         ProfileError.NotFound => "This profile is no longer there.",
         ProfileError.AlreadyHere => "This profile is already on this computer. Nothing was changed.",
         ProfileError.UnreadableFile => "This is not a Phylum profile, or the file is damaged.",
+        ProfileError.PasswordNeeded => "This file has a password.",
+        ProfileError.WrongPassword => "The password is wrong, or the file is damaged.",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
 }

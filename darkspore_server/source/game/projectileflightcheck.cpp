@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 namespace {
@@ -205,6 +206,52 @@ namespace {
 		}
 		report << "FLIGHT every-miss-ends " << (ended.size() == shotCount ? "good" : "wrong")
 			<< " ended=" << ended.size() << " of=" << shotCount << "\n";
+	}
+
+	// The game's own script finds where a shot meets a target that walks on, so the server must say how it walks.
+	void CheckAimsAhead(Game::Instance& game, Game::Lua& lua, uint32_t mobNoun, std::ostream& report) {
+		constexpr float shotSpeed = 20;
+		const glm::vec3 from(0, -5200, 0);
+		const auto spawn = [&](const glm::vec3& place) {
+			const auto object = game.GetObjectManager().Create(mobNoun);
+			object->SetPosition(place);
+			return object;
+		};
+		const auto shooter = spawn(from);
+		const auto target = spawn(from + glm::vec3(10, 0, 0));
+
+		sol::state_view state(lua.GetState());
+		lua.LoadBuffer(R"lua(require("Lua!TargetUtils.lua"))lua");
+		sol::protected_function intercept = state["nTargetUtils"]["InterceptPoint"];
+		const auto aim = [&] {
+			const std::tuple<bool, float, float, float> meets = intercept(shooter->GetId(), target->GetId(), shotSpeed);
+			return glm::vec3(std::get<1>(meets), std::get<2>(meets), std::get<3>(meets));
+		};
+		const auto standing = aim();
+		const auto start = target->GetPosition();
+		target->GetLocomotionData()->StartWalk({ start + glm::vec3(0, 50, 0) });
+		const auto walking = aim();
+
+		const float shotTime = glm::distance(from, walking) / shotSpeed;
+		const float walkTime = glm::distance(start, walking) / target->GetWalkingSpeed();
+		const bool good = standing == start && walking.y > start.y + 1 && std::abs(shotTime - walkTime) < 0.01f;
+		report << "FLIGHT aims-ahead-of-a-walk " << (good ? "good" : "wrong") << " ahead=" << walking.y - start.y
+			<< " shot=" << shotTime << " walk=" << walkTime << "\n";
+
+		// Too fast to be met: the shot goes the greatest angle ahead of it, to the side it walks to.
+		constexpr float slowShot = 1, greatestAngle = 20;
+		sol::protected_function interceptWithin = state["nTargetUtils"]["InterceptPointMaxAngle"];
+		shooter->SetOrientation(glm::angleAxis(glm::radians(-90.f), glm::vec3(0, 0, 1))); // Forward is +Y, the target at +X
+		const auto aimAside = [&](float side) {
+			target->SetPosition(start);
+			target->GetLocomotionData()->StartWalk({ start + glm::vec3(0, side * 50, 0) });
+			const std::tuple<float, float, float> meets = interceptWithin(shooter->GetId(), target->GetId(), slowShot, greatestAngle);
+			// Only the way there counts: EA's script measures the distance from the middle of the map (nVector.len with six numbers).
+			return glm::degrees(std::atan2(std::get<1>(meets) - from.y, std::get<0>(meets) - from.x));
+		};
+		const float left = aimAside(1), right = aimAside(-1);
+		report << "FLIGHT aims-to-the-side-it-walks-to " << (std::abs(left - greatestAngle) < 0.01f && std::abs(right + greatestAngle) < 0.01f ? "good" : "wrong")
+			<< " left=" << left << " right=" << right << "\n";
 	}
 
 	// Thrown 12 far, 4 high, past or into a mob. Which of them meet it, and how far they bounce, is the client's rule
@@ -394,6 +441,8 @@ namespace Game {
 					<< " landedX=" << landedX << " highest=" << highest << "\n";
 			}
 		}
+
+		CheckAimsAhead(game, lua, mobNoun, report);
 
 		float lane = 0;
 		for (const auto& shot : GetShots()) {

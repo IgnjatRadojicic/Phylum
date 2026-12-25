@@ -548,6 +548,7 @@ namespace {
 				CheckBlockingModifiers();
 				CheckProtectionsEnd();
 				CheckWeaknesses();
+				CheckOwnTypeHitsHarder();
 				CheckDamageSource();
 				CheckRejectedModifiers();
 				CheckStrafeMoves();
@@ -561,6 +562,9 @@ namespace {
 				CheckTeleportBreaksRoot();
 				CheckChannelEndsOnNewAction();
 				CheckLostModifierEndsWatcher(slow);
+				CheckTurtleOpensAgain();
+				CheckCopyMakesNoCopies();
+				CheckEndsWithItsTick();
 				CheckSwapEndsFieldMedicBuff();
 				CheckThornsHitsMeleeAttackerBack();
 				CheckMobPassiveStartsOnce();
@@ -1041,6 +1045,33 @@ namespace {
 				));
 			}
 
+			// An enemy of the hero's own genesis type hits it twice as hard, but not one of the hero's side or another enemy.
+			void CheckOwnTypeHitsHarder() {
+				const auto damageTo = [&](const Game::ObjectPtr& victim, const Game::ObjectPtr& attacker) {
+					const auto attributes = std::make_shared<Game::Attributes>(*attacker->GetAttributeData());
+					attributes->SetValue(Game::AttributeType::CriticalRating, 0.f);
+					victim->SetAttributeValue(Game::AttributeType::PhysicalDefense, 0.f);
+					return victim->TakeDamage(
+						attributes, { 100.f, 100.f }, Game::DamageType::Life, Game::DamageSource::Physical, 0.f, Game::Descriptors::IsMelee, 1.f, glm::vec3(0.f, 1.f, 0.f)
+					).damage;
+				};
+				const auto hero = Spawn(); // The same creature as the enemy, so of its type
+				hero->SetTeam(1);
+				hero->SetPlayerIndex(0);
+				const auto ally = Spawn();
+				ally->SetTeam(1);
+				const auto enemy = Spawn();
+				enemy->SetTeam(2);
+
+				const float toHero = damageTo(hero, enemy), fromAlly = damageTo(hero, ally), toAlly = damageTo(ally, enemy);
+				hero->SetPlayerIndex(0xFF);
+				for (const auto& object : { hero, ally, enemy }) { // Later checks have bosses looking for enemies
+					object->MarkForDeletion();
+				}
+				Report("own-type-hits-harder", toHero == 200.f && fromAlly == 100.f && toAlly == 100.f,
+					std::format("hero={:.1f} from-ally={:.1f} ally={:.1f}", toHero, fromAlly, toAlly));
+			}
+
 			// Someone who rejects modifiers, like a charging enemy, takes none.
 			void CheckRejectedModifiers() {
 				const auto caster = Spawn();
@@ -1310,6 +1341,86 @@ namespace {
 				Report("lost-modifier-ends-watcher", running && ended && watcher.get_or("heard", 0) == 1,
 					"id=" + std::to_string(id) + " running=" + std::to_string(running) + " ended=" + std::to_string(ended) +
 					" heard=" + std::to_string(watcher.get_or("heard", 0)));
+			}
+
+			// Overdrive's modifier waits until the player's Overdrive is over, and the stealthy boss's sense until it
+			// has an enemy. Both are bound to their agent's life, but done when their tick returns.
+			void CheckEndsWithItsTick() {
+				const auto hero = Spawn();
+				const auto overdrive = Request(hero, hero, utils::hash_id("OverdriveModifier")); // Its player has none running
+				const bool isOn = hero->GetAttributeValue(Game::AttributeType::ImmuneToSlow) > 0;
+				const auto boss = Spawn();
+				const auto sense = Request(boss, boss, utils::hash_id("BossStealthDetect"));
+				Wait(200);
+				const bool isOverdriveOver = Manager().Get(overdrive) == nullptr && hero->GetAttributeValue(Game::AttributeType::ImmuneToSlow) == 0;
+				const bool stillSenses = Manager().Get(sense) != nullptr; // Nobody found yet
+				Report("ends-with-its-tick", isOn && isOverdriveOver && stillSenses,
+					std::format("on={} over={} senses={}", isOn, isOverdriveOver, stillSenses));
+			}
+
+			// Nashira's script marks her copy right after making it, and gives it the health she has left. Without the
+			// mark the copies split as well, and the fight never ended.
+			void CheckCopyMakesNoCopies() {
+				const auto bossNoun = utils::hash_id("ShadowBoss.Noun");
+				const auto boss = mGame.SpawnCreature(bossNoun, { 500.f, 500.f, 0.f }, glm::identity<glm::quat>());
+				if (!boss) {
+					Report("copy-makes-no-copies", false, "no boss");
+					return;
+				}
+				Game::PassiveModifiers(mLua).Start(boss);
+				const auto split = [this](const Game::ObjectPtr& object) {
+					object->SetHealth(object->GetMaxHealth() * 0.5f);
+					mGame.SendAbilityEvent(object->GetId(), Game::AbilityEvent(Game::AbilityEventType::TookDamage));
+					Wait(100);
+					RakNet::CombatData cast {};
+					cast.abilityId = utils::hash_id("ShadowBossDuplicate");
+					cast.abilityRank = 1;
+					mGame.UseAbility(object, cast);
+					Wait(2000);
+				};
+				const auto getCopies = [&] {
+					std::vector<Game::ObjectPtr> copies;
+					for (const auto& object : mGame.GetObjectManager().GetActiveObjects()) {
+						if (object != boss && object->GetNoun() && object->GetNoun()->GetId() == bossNoun) {
+							copies.push_back(object);
+						}
+					}
+					return copies;
+				};
+
+				Wait(100);
+				split(boss);
+				const auto copies = getCopies();
+				const auto health = copies.empty() ? 0.f : copies.front()->GetHealth();
+				if (!copies.empty()) {
+					split(copies.front());
+				}
+				const auto later = getCopies().size();
+				Report("copy-makes-no-copies", copies.size() == 1 && health == boss->GetHealth() && later == 1,
+					std::format("copies={} health={} of={} later={}", copies.size(), health, boss->GetHealth(), later));
+				for (const auto& copy : getCopies()) {
+					copy->MarkForDeletion();
+				}
+				boss->MarkForDeletion();
+			}
+
+			// The Nomad turtle takes no debuff in its shell, and must again once the shell is gone (ModifierInstanceRemoved).
+			void CheckTurtleOpensAgain() {
+				auto turtle = Spawn();
+				auto& modifiers = mGame.GetModifiers();
+				Request(turtle, turtle, utils::hash_id("NomadSpecialThreePassiveModifier"));
+				Wait(100);
+				turtle->SetHealth(mobHealth * 0.4f);
+				mGame.SendAbilityEvent(turtle->GetId(), Game::AbilityEvent(Game::AbilityEventType::TookDamage));
+				Wait(100);
+				const auto* shell = modifiers.GetManager().FindFirst(turtle->GetId(), utils::hash_id("NomadSpecialThreeTurtleModifier"));
+				const bool isClosed = shell && turtle->GetAttributeValue(Game::AttributeType::ImmuneToDebuffs) > 0;
+				if (shell) {
+					modifiers.MarkForDelete(shell->id);
+				}
+				Wait(100);
+				const bool isOpen = turtle->GetAttributeValue(Game::AttributeType::ImmuneToDebuffs) == 0;
+				Report("turtle-opens-again", isClosed && isOpen, "closed=" + std::to_string(isClosed) + " open=" + std::to_string(isOpen));
 			}
 
 			// The game's FieldMedicHealthBuff ends when its hero leaves the field (PlayerSwap).

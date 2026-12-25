@@ -27,7 +27,23 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
     public partial string NewName { get; set; } = profile.Name.Value;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
     public partial bool IsRenaming { get; set; }
+
+    /// <summary>Asking whether the exported file shall have a password.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial bool IsExporting { get; set; }
+
+    /// <summary>Asking whether the player means it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial bool IsDeleting { get; set; }
+
+    [ObservableProperty]
+    public partial string ExportPassword { get; set; } = "";
+
+    public bool IsIdle => !IsRenaming && !IsExporting && !IsDeleting;
 
     [RelayCommand]
     private Task Use() => owner.UseAsync(Id);
@@ -42,5 +58,26 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
     private Task Rename() => owner.RenameAsync(Id, NewName);
 
     [RelayCommand]
-    private Task Export() => owner.ExportAsync(Id, Name);
+    private void StartDelete() => IsDeleting = true;
+
+    [RelayCommand]
+    private void CancelDelete() => IsDeleting = false;
+
+    [RelayCommand]
+    private Task Delete() => owner.DeleteAsync(Id);
+
+    [RelayCommand]
+    private void StartExport() => (ExportPassword, IsExporting) = ("", true);
+
+    [RelayCommand]
+    private void CancelExport() => (ExportPassword, IsExporting) = ("", false);
+
+    [RelayCommand]
+    private async Task Export()
+    {
+        if (await owner.ExportAsync(Id, Name, ExportPassword))
+        {
+            CancelExport();
+        }
+    }
 }

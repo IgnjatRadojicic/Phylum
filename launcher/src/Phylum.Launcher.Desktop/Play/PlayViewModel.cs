@@ -1,27 +1,103 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Settings;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Desktop.Updates;
 
 namespace Phylum.Launcher.Desktop.Play;
 
-internal sealed partial class PlayViewModel(ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup) : ObservableObject, IPage
+internal sealed partial class PlayViewModel : ObservableObject, IPage
 {
+    private readonly PlayService _service;
+    private readonly ProfileService _profileService;
+    private readonly UpdatesViewModel _updates;
+
+    public PlayViewModel(PlayService service, ProfileService profileService, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates)
+    {
+        _service = service;
+        _profileService = profileService;
+        _updates = updates;
+        Profiles = profiles;
+        Settings = settings;
+        Setup = setup;
+        profiles.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(ProfilesViewModel.Current))
+            {
+                PlayCommand.NotifyCanExecuteChanged();
+            }
+        };
+    }
+
     public string Title => "Singleplayer";
 
-    public ProfilesViewModel Profiles { get; } = profiles;
+    public ProfilesViewModel Profiles { get; }
 
-    public SettingsViewModel Settings { get; } = settings;
+    public SettingsViewModel Settings { get; }
 
-    public SetupViewModel Setup { get; } = setup;
+    public SetupViewModel Setup { get; }
 
-    public string Notice { get; } = "Starting the game is not built yet";
+    /// <summary>What is going on, or what went wrong the last time.</summary>
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
 
-    /// <summary>Waits for the rest of the first-time setup and the sign-in (PLAN.md, stage 7).</summary>
-    [RelayCommand(CanExecute = nameof(CanPlay))]
-    private void Play() => throw new NotSupportedException();
+    [ObservableProperty]
+    public partial bool IsProblem { get; private set; }
 
-    private static bool CanPlay() => false;
+    /// <summary>Runs until the game is closed and everything is saved. The command cannot be used again before that.</summary>
+    [RelayCommand(CanExecute = nameof(HasProfile))]
+    private async Task Play()
+    {
+        if ((await _profileService.GetAsync()).Current is not { } profile)
+        {
+            return;
+        }
+        IsProblem = false;
+        Setup.IsLocked = Profiles.IsLocked = _updates.IsLocked = true;
+        try
+        {
+            // Progress hands the reports to this thread in their order
+            var error = await _service.PlayAsync(profile, new Progress<PlayStage>(stage => Notice = Describe(stage)));
+            IsProblem = error is not null;
+            Notice = error is { } reason ? Explain(reason) : null;
+        }
+        catch
+        {
+            Notice = null;  // The window shows the fault itself
+            throw;
+        }
+        finally
+        {
+            Setup.IsLocked = Profiles.IsLocked = _updates.IsLocked = false;
+        }
+        await Profiles.RefreshAsync();
+    }
+
+    // There is none while the launcher still starts
+    private bool HasProfile() => Profiles.Current is not null;
+
+    private static string Describe(PlayStage stage) => stage switch
+    {
+        PlayStage.StartingServer or PlayStage.StartingGame => "Starting the game",
+        PlayStage.Playing => "The game is running",
+        PlayStage.Saving => "Saving your progress",
+        _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null),
+    };
+
+    private static string Explain(PlayError error) => error switch
+    {
+        PlayError.GameNotFound => "Darkspore is no longer in its folder. Restart the launcher to look for it again.",
+        PlayError.AlreadyPlaying => "Phylum is already playing in another window.",
+        PlayError.ProgramsMissing => "Some of Phylum's own files are missing. Install Phylum again.",
+        PlayError.ServerDidNotStart => "The game server did not start. Try again, or restart the computer.",
+        PlayError.ServerBroke => "The game server stopped unexpectedly. The last minutes of progress may be missing.",
+        PlayError.ProtonMissing => "Darkspore needs Proton on Linux. Install \"Proton Experimental\" in Steam, under Tools.",
+        PlayError.GameDidNotStart => "Darkspore did not start. Try again, or let Steam check the game's files.",
+        PlayError.OtherGameVersion => "Phylum does not know this version of Darkspore. It works with the one from Steam.",
+        _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
+    };
 }

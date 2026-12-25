@@ -12,6 +12,7 @@
     <Setter Property="FontSize" Value="15" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <Style Selector="TextBlock.problem"><Setter Property="Foreground" Value="{StaticResource Warning}" /></Style>
 
   <Style Selector="Button.plain">
     <Setter Property="MinHeight" Value="44" />

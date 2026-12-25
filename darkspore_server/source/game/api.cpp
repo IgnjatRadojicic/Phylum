@@ -646,7 +646,6 @@ namespace Game {
 
 			auto version = request.uri.parameter<int32_t>("vers");
 			auto type = request.uri.parameter<int32_t>("qtyp");
-			auto port = request.uri.parameter<uint16_t>("prpt");
 
 			if (type == 1 || type == 2) {
 				auto [document, docResponse] = create_xml_response();
@@ -654,17 +653,12 @@ namespace Game {
 
 				utils::xml_add_text_node(docResponse, "numprobes", 2);
 				utils::xml_add_text_node(docResponse, "probesize", 8);
-				utils::xml_add_text_node(docResponse, "qosport", port);
+				// Ours, not the "prpt" it sends, which is its own: probing that, it waited 5 s at the login.
+				utils::xml_add_text_node(docResponse, "qosport", GetApp().get_qos_server()->get_port());
 				utils::xml_add_text_node(docResponse, "requestid", type);
 				utils::xml_add_text_node(docResponse, "reqsecret", 0x1337);
 
 				set_response_body(response, document, boost::beast::http::status::ok);
-
-				// Try to connect to port via udp
-				{
-
-					// boost::asio::ip::udp::socket s();
-				}
 			} else {
 				response.set(boost::beast::http::field::content_type, "text/plain");
 				response.body() = "";

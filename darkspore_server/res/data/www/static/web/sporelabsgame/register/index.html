@@ -19,32 +19,15 @@
     <body>
         <script>
             var selectedAvatar = 0;
-            var avatarsById = [
-                {id:15, code:'98187F20'},
-                {id:14, code:'98187F21'},
-                {id:16, code:'98187F23'},
-                {id:11, code:'98187F24'},
-                {id:10, code:'98187F25'},
-                {id:13, code:'98187F26'},
-                {id:12, code:'98187F27'},
-                {id:6,  code:'626285B0'},
-                {id:7,  code:'626285B1'},
-                {id:4,  code:'626285B2'},
-                {id:5,  code:'626285B3'},
-                {id:2,  code:'626285B4'},
-                {id:3,  code:'626285B5'},
-                {id:0,  code:'626285B6'},
-                {id:1,  code:'626285B7'},
-                {id:8,  code:'626285BE'},
-                {id:9,  code:'626285BF'}
-            ];
+            // The game has a portrait for each of these numbers. They are the game's own, so this page shows the numbers
+            var avatarIds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
-            function imgTagForAvatar(avatar) {
-                return '<img src="/assets/images/avatars/' + encodeURIComponent(avatar.code) + '.png"/>';
+            function tagForAvatar(avatarId) {
+                return '<div class="avatar darkspore-font">' + avatarId + '</div>';
             }
             function selectAvatar(avatarId) {
                 selectedAvatar = avatarId;
-                $("#selected-avatar-div").html(imgTagForAvatar(avatarsById.filter(function(a){return a.id === avatarId;})[0]));
+                $("#selected-avatar-div").html(tagForAvatar(avatarId));
                 reloadAvatarsList();
             }
             function reloadAvatarsList() {
@@ -53,11 +36,11 @@
                     avatarsList[0].removeChild(avatarOldIconEl);
                 });
                 avatarsList.append(
-                    avatarsById.map(function(avatarWithId){
+                    avatarIds.map(function(avatarId){
                         var el = $('<div>')
-                            .mouseUp(function(){ selectAvatar(avatarWithId.id); })
-                            .html(imgTagForAvatar(avatarWithId));
-                        if (avatarWithId.id === selectedAvatar) {
+                            .mouseUp(function(){ selectAvatar(avatarId); })
+                            .html(tagForAvatar(avatarId));
+                        if (avatarId === selectedAvatar) {
                             el.addClass("selected");
                         }
                         return el[0];
@@ -115,7 +98,6 @@
         </script>
         <div class="body">
             <div class="fullscreen-window">
-                <img src="/web/sporelabsgame/register/background.png" class="fullscreen-background"/>
                 <div class="view">
                     <form method="POST" id="signup-form">
 						<div class="form-group form-group-title">
@@ -158,7 +140,6 @@
         </div>
         <div id="avatar-dialog" class="body modal">
             <div class="modal-window">
-                <img src="/web/sporelabsgame/register/background.png" class="fullscreen-background"/>
                 <div class="modal-title darkspore-font">Choose your avatar</div>
                 <div id="signup-select-avatar-form"></div>
                 <div class="form-group form-group-button">
@@ -172,7 +153,6 @@
         </div>
         <div id="message-dialog" class="body modal">
             <div class="modal-window">
-                <img src="/web/sporelabsgame/register/background.png" class="fullscreen-background"/>
                 <div class="modal-title darkspore-font" id="modal-title">Error</div>
                 <div class="modal-message" id="message">x</div>
                 <div class="form-group form-group-button">

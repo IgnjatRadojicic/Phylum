@@ -35,8 +35,11 @@
                         IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Running}}" />
         <StackPanel Grid.Column="1" Spacing="8"
                     IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.GameMissing}}">
-          <Button Classes="primary play" Content="Choose folder" Command="{Binding Setup.ChooseGameCommand}" />
-          <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextAlignment="Center" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Button Classes="primary play" Content="Get it from Steam" Command="{Binding Setup.GetGameCommand}" />
+            <Button Grid.Column="1" Classes="plain" Content="Choose folder" Height="64" Command="{Binding Setup.ChooseGameCommand}" />
+          </Grid>
+          <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextWrapping="Wrap" TextAlignment="Center" />
         </StackPanel>
         <StackPanel Grid.Column="1" Spacing="8"
                     IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Failed}}">
@@ -47,7 +50,7 @@
               IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Ready}}">
           <Button Classes="primary play" Content="Play" Command="{Binding PlayCommand}" />
           <Button Grid.Column="1" Classes="plain" Content="Open to friends" Height="64" IsEnabled="False" />
-          <TextBlock Grid.Row="1" Classes="quiet" Text="{Binding Notice}" HorizontalAlignment="Center" />
+          <TextBlock Grid.Row="1" Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" TextWrapping="Wrap" TextAlignment="Center" />
           <TextBlock Grid.Row="1" Grid.Column="1" Classes="quiet" Text="Coming Soon" HorizontalAlignment="Center" />
         </Grid>
       </Grid>

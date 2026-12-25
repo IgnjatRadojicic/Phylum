@@ -8,6 +8,7 @@
 #include "sporenet/user.h"
 
 #include <iostream>
+#include <utility>
 
 bool IsValidStateChange(GameState fromState, GameState toState) {
 	if (toState == GameState::Login && fromState != GameState::Login) {
@@ -140,8 +141,20 @@ namespace RakNet {
 		mPendingCast = std::move(pending);
 	}
 
+	LastCast& Client::GetLastCast() {
+		return mLastCast;
+	}
+
 	PursuitReminder& Client::GetPursuitReminder() {
 		return mPursuitReminder;
+	}
+
+	void Client::SetInteractionSequence(std::optional<uint8_t> sequence) {
+		mInteractionSequence = sequence;
+	}
+
+	std::optional<uint8_t> Client::TakeInteractionSequence() {
+		return std::exchange(mInteractionSequence, std::nullopt);
 	}
 
 	PingQueue& Client::GetPings() {

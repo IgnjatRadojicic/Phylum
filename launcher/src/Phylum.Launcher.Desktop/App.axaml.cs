@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Games;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Desktop.Multiplayer;
@@ -14,6 +15,7 @@ using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Settings;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Desktop.Updates;
 using Phylum.Launcher.Infrastructure;
 using Phylum.Launcher.Linux;
 using Phylum.Launcher.Windows;
@@ -50,15 +52,18 @@ internal sealed partial class App : Avalonia.Application
         .AddInfrastructure()
         .AddSingleton<ProfileService>()
         .AddSingleton<GameService>()
+        .AddSingleton<PlayService>()
         .AddSingleton<ISetupStep, FindGameStep>()
         .AddSingleton<SetupService>()
         .AddSingleton<IFilePicker, WindowFilePicker>()
+        .AddSingleton<ILinkOpener, WindowLinkOpener>()
         .AddSingleton<MainViewModel>()
         .AddSingleton<PlayViewModel>()
         .AddSingleton<MultiplayerViewModel>()
         .AddSingleton<ProfilesViewModel>()
         .AddSingleton<SettingsViewModel>()
         .AddSingleton<SetupViewModel>()
+        .AddSingleton<UpdatesViewModel>()
         .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
     private static IServiceCollection AddPlatform(IServiceCollection services)

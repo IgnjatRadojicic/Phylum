@@ -3,6 +3,7 @@
 #define _RAKNET_CLIENT_HEADER
 
 // Include
+#include "lastcast.h"
 #include "pingqueue.h"
 #include "predefined.h"
 #include "pursuitreminder.h"
@@ -72,7 +73,12 @@ namespace RakNet {
 			const std::optional<PendingCast>& GetPendingCast() const;
 			void SetPendingCast(std::optional<PendingCast> pending);
 
+			LastCast& GetLastCast();
 			PursuitReminder& GetPursuitReminder();
+
+			// The number of the order to use something that the hero is still walking to: the client waits for its answer.
+			void SetInteractionSequence(std::optional<uint8_t> sequence);
+			std::optional<uint8_t> TakeInteractionSequence();
 			PingQueue& GetPings();
 
 		private:
@@ -97,7 +103,9 @@ namespace RakNet {
 
 			uint32_t mSquadId = 0; // The one chosen for the next level
 			std::optional<PendingCast> mPendingCast;
+			LastCast mLastCast;
 			PursuitReminder mPursuitReminder;
+			std::optional<uint8_t> mInteractionSequence;
 			PingQueue mPings;
 
 			friend class Server;

@@ -247,6 +247,8 @@ namespace Game {
 			// A new way to the same place, as something now stands in the old one.
 			void RerouteWalk();
 			float GetWalkDistanceLeft() const;
+			// Nothing when it does not walk.
+			glm::vec3 GetWalkVelocity() const { return mWalk.GetVelocity(); }
 
 			void WriteTo(RakNet::BitStream& stream) const;
 			void WriteReflection(RakNet::BitStream& stream) const;

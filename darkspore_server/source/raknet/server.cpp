@@ -844,6 +844,7 @@ namespace RakNet {
 #endif
 		mGame.ForgetInteraction(object->GetId()); // Every order replaces a walk to an obelisk
 		client->GetPursuitReminder().Stop();
+		client->SetInteractionSequence(std::nullopt);
 		switch (command.data.type) {
 			// Movement
 			case ActionCommand::Movement: {
@@ -857,11 +858,19 @@ namespace RakNet {
 					command.movement.goalFlags = 0x020;
 				}
 
-				locomotionData->SetGoalPosition(command.movement.goalPosition);
-				locomotionData->SetPartialGoalPosition(command.data.position);
-				locomotionData->SetGoalFlags(locomotionData->GetGoalFlags() | command.movement.goalFlags);
+				// The client names no place while its hero has no body to walk with, as on the first click after
+				// a swap, and stands still. Walking on here would put the hero elsewhere for its enemies.
+				// Seen in game: mostly exact zeros, sometimes a hair off.
+				constexpr float noPlace = 0.1f;
+				if (const auto& goal = command.movement.goalPosition; glm::length(goal) < noPlace) {
+					mGame.GetLua().Trace(std::format("STAND object={} no place to walk to ({}, {}, {})", object->GetId(), goal.x, goal.y, goal.z));
+				} else {
+					locomotionData->SetGoalPosition(command.movement.goalPosition);
+					locomotionData->SetPartialGoalPosition(command.data.position);
+					locomotionData->SetGoalFlags(locomotionData->GetGoalFlags() | command.movement.goalFlags);
 
-				mGame.MoveObject(object, *locomotionData, Game::Instance::MoveOrigin::Player);
+					mGame.MoveObject(object, *locomotionData, Game::Instance::MoveOrigin::Player);
+				}
 
 				// A move ends a held attack, and a request still waiting is answered.
 				RejectPendingCast(client);
@@ -921,6 +930,7 @@ namespace RakNet {
 			// Ability
 			case ActionCommand::UseCharacterAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);
+				client->GetLastCast().Ordered(command.data.unk[0], command.ability.index == 0);
 				UseCharacterAbility(client, object, command);
 				break;
 			}
@@ -928,6 +938,7 @@ namespace RakNet {
 			// Squad ability
 			case ActionCommand::UseSquadAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);
+				client->GetLastCast().Ordered(command.data.unk[0], false);
 				UseSquadAbility(client, object, command);
 				break;
 			}
@@ -945,6 +956,10 @@ namespace RakNet {
 				Read<ActionCommandMovementData>(mInStream, command.movement);
 
 				RejectPendingCast(client);
+				if (const auto sequence = client->GetLastCast().GetCancelled()) {
+					SendActionReject(client, *sequence, command.data.objectId);
+					mGame.GetLua().Trace(std::format("CANCEL object={} answered order {}", object->GetId(), *sequence));
+				}
 				mGame.CancelAction(player, object);
 				break;
 			}
@@ -1116,19 +1131,23 @@ namespace RakNet {
 	}
 
 	void Server::OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId) {
-		using State = Game::Instance::Interaction::State;
+		const auto interaction = mGame.WalkToInteract(client->GetPlayer(), objectId);
+		AnswerInteraction(client, command.data.unk[0], command.data.objectId, interaction);
+	}
+
+	void Server::AnswerInteraction(const ClientPtr& client, uint8_t sequence, uint32_t heroId, const Game::Interaction& interaction) {
+		using State = Game::Interaction::State;
 
 		// The client holds the hero still until it is answered: unanswered, it stood for seconds after each item.
-		const auto sequence = command.data.unk[0];
-		const auto interaction = mGame.WalkToInteract(client->GetPlayer(), objectId);
 		switch (interaction.state) {
 			case State::Refused:
-				SendActionReject(client, sequence, command.data.objectId);
+				SendActionReject(client, sequence, heroId);
 				break;
 
 			case State::Walking:
 				RejectPendingCast(client);
-				OrderPursuit(client, sequence, command.data.objectId);
+				client->SetInteractionSequence(sequence);
+				OrderPursuit(client, sequence, heroId);
 				break;
 
 			case State::Using: {
@@ -1142,6 +1161,16 @@ namespace RakNet {
 				break;
 			}
 		}
+	}
+
+	void Server::EndInteractionWalk(const Game::Player& player, uint32_t heroId, const Game::Interaction& interaction) {
+		const auto& client = GetClient(player.GetId());
+		const auto sequence = client ? client->TakeInteractionSequence() : std::nullopt;
+		if (!sequence) {
+			return;
+		}
+		client->GetPursuitReminder().Stop();
+		AnswerInteraction(client, *sequence, heroId, interaction);
 	}
 
 	void Server::RejectPendingCast(const ClientPtr& client) {

@@ -12,13 +12,13 @@ internal sealed record StoredProfile(Guid Id, string? Name, string? Key, string?
     /// <summary>Null if a part is missing or not allowed.</summary>
     public Profile? ToProfile()
     {
-        Span<byte> key = stackalloc byte[ProfileKey.Size];
+        Span<byte> bytes = stackalloc byte[512];  // A key has about 140
         return Id != Guid.Empty
             && ProfileName.TryCreate(Name, out var name)
             && SaveKey.TryCreate(Save, out var save)
-            && Convert.TryFromBase64String(Key ?? "", key, out var length)
-            && length == ProfileKey.Size
-                ? new Profile(new ProfileId(Id), name, ProfileKey.From(key), save)
+            && Convert.TryFromBase64String(Key ?? "", bytes, out var length)
+            && ProfileKey.TryRead(bytes[..length], out var key)
+                ? new Profile(new ProfileId(Id), name, key, save)
                 : null;
     }
 }

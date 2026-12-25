@@ -6,6 +6,7 @@
 #include "squadoverdrive.h"
 #include "nearbyspot.h"
 #include "objectmanager.h"
+#include "passivemodifiers.h"
 #include "projectilemotion.h"
 #include "castpayment.h"
 #include "damageevents.h"
@@ -157,7 +158,7 @@ namespace LuaFunction {
 		}
 
 		auto RotateVectorByAxisAngle(const glm::vec3& v, const glm::vec3& axis, float angle) {
-			return v * glm::angleAxis(angle, axis);
+			return glm::angleAxis(angle, axis) * v; // Counterclockwise, as the client (0xa0eb50). glm turns v * q the other way.
 		}
 
 		auto CircleIntersectsArc(const glm::vec3& position, float radius, float arcX, float arcY, float arcFacingX, float arcFacingY, float arcLength, float arcAngle) {
@@ -310,7 +311,7 @@ namespace LuaFunction {
 
 	// The new creature's id, or 0. A direction turns it to face that way, taking +Y as forward
 	// (approximate); without one it keeps the default orientation.
-	auto nObjectManager_CreateCreature(sol::this_state L, uint32_t nounId, glm::vec3 position, sol::optional<glm::vec3> direction) {
+	auto nObjectManager_CreateCreature(sol::this_state L, uint32_t nounId, glm::vec3 position, sol::optional<glm::vec3> direction, sol::optional<float> health) {
 		auto& game = LuaGetGame(L);
 
 		glm::quat orientation = glm::identity<glm::quat>();
@@ -322,7 +323,16 @@ namespace LuaFunction {
 		}
 
 		const auto object = game.SpawnCreature(nounId, position, orientation);
-		return object ? object->GetId() : 0u;
+		if (!object) {
+			return 0u;
+		}
+
+		// Scripts look for it right after this call: Nashira marks her copies through it, so that they make none.
+		Game::PassiveModifiers(game.GetLua()).Start(object);
+		if (health) {
+			object->SetHealth(*health);
+		}
+		return object->GetId();
 	}
 
 	auto nObjectManager_GetObjectsInRadius_SortedByDistance(sol::this_state L, glm::vec3 position, float radius, sol::table objectTypes) {
@@ -2673,6 +2683,7 @@ namespace Game {
 		object["GetTeam"] = &Object::GetTeam;
 		object["SetTeam"] = &Object::SetTeam;
 		object["SetLinearVelocity"] = &Object::SetLinearVelocity;
+		object["GetVelocity"] = &Object::GetVelocity;
 
 		object["IsPlayerControlled"] = &Object::IsPlayerControlled;
 		object["GetPlayerIndex"] = &Object::GetPlayerIndex;

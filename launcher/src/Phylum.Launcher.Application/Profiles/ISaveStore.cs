@@ -12,6 +12,9 @@ public interface ISaveStore
     Task<byte[]?> ReadAsync(SaveKey save, CancellationToken cancellation);
 
     Task WriteAsync(SaveKey save, byte[] content, CancellationToken cancellation);
+
+    /// <summary>Gone for good. No error if there is none.</summary>
+    Task DeleteAsync(SaveKey save, CancellationToken cancellation);
 }
 
 /// <param name="PlayerName">The name inside the save, as the player once typed it.</param>

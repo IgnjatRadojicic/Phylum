@@ -344,7 +344,8 @@ namespace SporeNet {
 
 	bool User::Save() {
 		const auto lock = Lock();
-		std::string filepath = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/" + mUsername + ".xml";
+		const std::string folder = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/";
+		const std::string filepath = folder + mUsername + ".xml";
 
 		pugi::xml_document document;
 		if (auto docUser = document.append_child("user")) {
@@ -368,11 +369,12 @@ namespace SporeNet {
 		}
 
 		// Written beside the old file first, so a server that is closed meanwhile leaves the account whole.
+		std::error_code error;
+		std::filesystem::create_directories(folder, error);
 		const std::string unfinished = filepath + ".new";
 		if (!document.save_file(unfinished.c_str(), "\t", 1U, pugi::encoding_latin1)) {
 			return false;
 		}
-		std::error_code error;
 		std::filesystem::rename(unfinished, filepath, error);
 		return !error;
 	}

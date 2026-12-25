@@ -10,9 +10,9 @@ internal sealed class MemorySettingsStore : ISettingsStore
 
     public Task<LauncherSettings> LoadAsync(CancellationToken cancellation) => Task.FromResult(Settings);
 
-    public Task SaveAsync(LauncherSettings settings, CancellationToken cancellation)
+    public Task ChangeAsync(Func<LauncherSettings, LauncherSettings> change, CancellationToken cancellation)
     {
-        Settings = settings;
+        Settings = change(Settings);
         return Task.CompletedTask;
     }
 }

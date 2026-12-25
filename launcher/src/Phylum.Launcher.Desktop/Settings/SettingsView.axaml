@@ -16,7 +16,7 @@
       <StackPanel>
         <Border Classes="row">
           <DockPanel>
-            <CheckBox DockPanel.Dock="Right" Content="Animate" IsChecked="{Binding IsAnimated}" />
+            <CheckBox DockPanel.Dock="Right" Content="Animate" IsChecked="{Binding IsAnimated}" Command="{Binding RememberCommand}" />
             <StackPanel Spacing="4">
               <TextBlock Classes="strong" FontSize="17" Text="Background" />
               <TextBlock Classes="quiet" Text="Lets the cells on the Singleplayer page drift" />
@@ -40,10 +40,22 @@
           </StackPanel>
         </Border>
         <Border Classes="row">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="strong" FontSize="17" Text="Updates and log packing" />
-            <TextBlock Classes="quiet" Text="Not built yet" />
-          </StackPanel>
+          <DockPanel>
+            <Button Classes="plain" DockPanel.Dock="Right" Content="Save logs" Margin="24,0,0,0" Command="{Binding SaveLogsCommand}" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" FontSize="17" Text="Bug reports" />
+              <TextBlock Classes="quiet" Text="{Binding LogsMessage, TargetNullValue='Puts the logs into one file, without saves, passwords or your name'}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Classes="row">
+          <DockPanel DataContext="{Binding Updates}">
+            <Button Classes="plain" DockPanel.Dock="Right" Content="Look now" Margin="24,0,0,0" Command="{Binding CheckCommand}" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" FontSize="17" Text="Updates" />
+              <TextBlock Classes="quiet" Text="{Binding Status}" />
+            </StackPanel>
+          </DockPanel>
         </Border>
       </StackPanel>
     </ScrollViewer>

@@ -1,18 +1,18 @@
 
 @font-face {
-    font-family: 'PirulenRg-Regular';
-    src: url("../fonts/PirulenRg-Regular.ttf") format('truetype');
+    font-family: 'Michroma';
+    src: url("../fonts/Michroma-Regular.ttf") format('truetype');
     font-weight: normal;
     font-style: normal;
 }
 
 .darkspore-font {
     /* 
-        The default font name is "EA Pirulen Rg DS",
-        only use "PirulenRg-Regular" if the former 
+        The game brings the font "EA Pirulen Rg DS" itself,
+        only use "Michroma", a free one, if the former 
         does not work in your specific webview. 
     */
-    font-family: 'EA Pirulen Rg DS', 'PirulenRg-Regular';
+    font-family: 'EA Pirulen Rg DS', 'Michroma';
 
     /*
        "EA Pirulen Rg DS" requires font-weight: normal, and some tags, 

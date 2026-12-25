@@ -7,14 +7,22 @@ using Phylum.Launcher.Desktop.Services;
 namespace Phylum.Launcher.Desktop.Setup;
 
 /// <summary>Getting ready to play. The Singleplayer page and the settings both show parts of it.</summary>
-internal sealed partial class SetupViewModel(SetupService setup, GameService games, IFilePicker files) : ObservableObject
+internal sealed partial class SetupViewModel(SetupService setup, GameService games, IFilePicker files, ILinkOpener links) : ObservableObject
 {
+    /// <summary>Opens Steam's own window for installing the free demo, which is the whole game.</summary>
+    private static readonly Uri InstallWithSteam = new("steam://install/102830");
+
     public IReadOnlyList<SetupPartViewModel> Parts { get; } = [.. setup.Stages.Select(stage => new SetupPartViewModel(stage))];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(State))]
     [NotifyCanExecuteChangedFor(nameof(ChooseGameCommand))]
     public partial bool IsRunning { get; private set; }
+
+    /// <summary>While the game runs, its data must stay as it is.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ChooseGameCommand))]
+    public partial bool IsLocked { get; set; }
 
     /// <summary>What is being done right now, for the line below the bar.</summary>
     [ObservableProperty]
@@ -58,6 +66,26 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
         }
     }
 
+    /// <summary>Leaves the download to Steam, and goes on with the setup once the game is there.</summary>
+    [RelayCommand]
+    private async Task GetGame(CancellationToken cancellation)
+    {
+        if (!await links.OpenAsync(InstallWithSteam))
+        {
+            Problem = "Steam could not be opened. Install it from store.steampowered.com, then try again.";
+            return;
+        }
+        Problem = "Install Darkspore in the Steam window. The setup goes on by itself after that.";
+        while (State == SetupState.GameMissing)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), cancellation);
+            if (State == SetupState.GameMissing && (await games.FindAsync(cancellation)).IsSuccess)
+            {
+                await RunAsync();
+            }
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanChooseGame))]
     private async Task ChooseGame()
     {
@@ -76,7 +104,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     }
 
     // Another game in the middle of unpacking would mix the two
-    private bool CanChooseGame() => !IsRunning;
+    private bool CanChooseGame() => !IsRunning && !IsLocked;
 
     private void Show(SetupProgress progress)
     {
@@ -92,7 +120,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
 
     private static string Explain(SetupError error) => error switch
     {
-        SetupError.GameNotFound => "Darkspore was not found. Install it with Steam, or choose its folder if you have it.",
+        SetupError.GameNotFound => "Darkspore was not found. Its demo on Steam is free and holds the whole game (6 GB).",
         SetupError.GameDamaged => "One of Darkspore's files cannot be read. Let Steam check the game's files, then try again.",
         SetupError.CannotWrite => "The game's data could not be saved. Check that the disk has 1 GB free, then try again.",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),

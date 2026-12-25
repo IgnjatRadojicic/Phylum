@@ -117,11 +117,13 @@ namespace Game {
 
 	void MissionEnd::Collect(const PlayerPtr& player) {
 		auto& cashOut = mGame.GetCashOutData();
-		if (!mIsOver || !player || player->GetId() >= cashOut.players.size() || !mPaidPlayers.insert(player->GetId()).second) {
+		// The tutorial ends without a result, and pays nothing here.
+		const auto& result = mGame.GetChainData().GetResult();
+		if (!mIsOver || !result || !player || player->GetId() >= cashOut.players.size() || !mPaidPlayers.insert(player->GetId()).second) {
 			return;
 		}
 		auto& reward = cashOut.players[player->GetId()];
-		const auto completed = mGame.GetChainData().GetResult()->levelIndex;
+		const auto completed = result->levelIndex;
 		const MedalCount medals {
 			.bronze = static_cast<uint8_t>(reward.bronzeMedals),
 			.silver = static_cast<uint8_t>(reward.silverMedals),

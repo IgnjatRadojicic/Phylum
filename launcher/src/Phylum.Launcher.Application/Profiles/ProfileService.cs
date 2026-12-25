@@ -67,8 +67,23 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         return profile;
     }
 
-    /// <summary>Writes the profile with its key and progress. Whoever has this file can play as this profile.</summary>
-    public async Task<Result<Profile, ProfileError>> ExportAsync(ProfileId id, Stream target, CancellationToken cancellation = default)
+    /// <summary>Removes the profile and its progress for good.</summary>
+    public async Task<Result<Profile, ProfileError>> DeleteAsync(ProfileId id, CancellationToken cancellation = default)
+    {
+        var roster = await profiles.LoadAsync(cancellation);
+        if (roster.Find(id) is not { } profile)
+        {
+            return ProfileError.NotFound;
+        }
+        roster.Remove(id);
+        await profiles.SaveAsync(roster, cancellation);
+        // The progress last: if this fails, the save gets a profile again (AdoptSavesAsync) and nothing is half gone
+        await saves.DeleteAsync(profile.Save, cancellation);
+        return profile;
+    }
+
+    /// <summary>Writes the profile with its private key and progress. Whoever can open this file can play as this profile.</summary>
+    public async Task<Result<Profile, ProfileError>> ExportAsync(ProfileId id, Stream target, string? password = null, CancellationToken cancellation = default)
     {
         var roster = await profiles.LoadAsync(cancellation);
         if (roster.Find(id) is not { } profile)
@@ -76,17 +91,19 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
             return ProfileError.NotFound;
         }
         var progress = await saves.ReadAsync(profile.Save, cancellation);
-        await file.WriteAsync(target, new ExportedProfile(profile.Id, profile.Name, profile.Key, progress), cancellation);
+        await file.WriteAsync(target, new ExportedProfile(profile.Id, profile.Name, profile.Key, progress), password, cancellation);
         return profile;
     }
 
     /// <summary>Adds a profile from another computer. It never replaces one that is here, nor its progress.</summary>
-    public async Task<Result<Profile, ProfileError>> ImportAsync(Stream source, CancellationToken cancellation = default)
+    public async Task<Result<Profile, ProfileError>> ImportAsync(Stream source, string? password = null, CancellationToken cancellation = default)
     {
-        if (await file.ReadAsync(source, cancellation) is not { } exported)
+        var read = await file.ReadAsync(source, password, cancellation);
+        if (!read.IsSuccess)
         {
-            return ProfileError.UnreadableFile;
+            return read.Error.Value;
         }
+        var exported = read.Value;
         var roster = await profiles.LoadAsync(cancellation);
         var save = SaveKey.For(exported.Id);
         if (roster.Find(exported.Id) is not null || roster.HasSave(save))

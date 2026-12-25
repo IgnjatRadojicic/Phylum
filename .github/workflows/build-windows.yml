@@ -12,7 +12,9 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    env:
+      CPM_SOURCE_CACHE: D:/cpm
+    runs-on: windows-2022  # The newest image has no Visual Studio 2022
     defaults:
       run:
         shell: msys2 {0}
@@ -40,6 +42,13 @@ jobs:
           pacman -Syu --noconfirm
           pacman -S --needed --noconfirm git
 
+      - name: Keep the downloaded libraries  # RakNet comes from web.archive.org, which is down at times
+        uses: actions/cache@v4
+        with:
+          path: D:/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
+          restore-keys: cpm-${{ runner.os }}-  # An older copy still has most libraries, each under its version's hash
+
       - name: Configure
         run: |
           cd darkspore_server
@@ -50,7 +59,7 @@ jobs:
         run: |
           cd darkspore_server/build
           export PATH=/c/Users/runneradmin/nasm:$PATH
-          cmake --build . --config Release
+          cmake --build . --config Release --parallel 4
           cmake -DCOMPONENT=recap_server -Pcmake_install.cmake
 
       - name: Adding needed files
@@ -63,4 +72,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: recap-server-windows-x64
-          path: ${{runner.workspace}}/recap_server/darkspore_server/dist
+          path: darkspore_server/dist
