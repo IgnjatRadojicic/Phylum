@@ -106,6 +106,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: servers
+      - name: Refuse a version that is already there
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::There is a release or a draft of $VERSION already. Delete the draft, or choose a higher version."
+            exit 1
+          fi
       - name: Install what the packages need
         run: |
           sudo apt-get update
@@ -116,11 +122,17 @@ jobs:
         run: |
           for system in linux win; do
             # The last release, so that players who have it download only what changed. There is none the first time
-            (cd launcher && dotnet tool restore && dotnet vpk "[$system]" download github --repoUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --token "$GH_TOKEN" --outputDir ../release) || true
+            (cd launcher && dotnet tool restore && dotnet vpk "[$system]" download github --channel "$system" --repoUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --token "$GH_TOKEN" --outputDir ../release) || true
           done
           chmod +x servers/server-linux/recap_server
           bash launcher/pack.sh linux "$VERSION" servers/server-linux/recap_server hook release
           bash launcher/pack.sh win "$VERSION" servers/server-windows/recap_server.exe hook release
+      - uses: actions/upload-artifact@v4  # So that they are not lost if something below fails
+        with:
+          name: packages
+          path: release
+          retention-days: 7
+          overwrite: true
       # Anybody can check it: gh attestation verify FILE --repo IgnjatRadojicic/Phylum
       - name: Prove that the files were built here, from this code
         uses: actions/attest-build-provenance@v2
@@ -133,7 +145,7 @@ jobs:
         working-directory: launcher
         run: |
           for system in linux win; do
-            dotnet vpk "[$system]" upload github --repoUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --token "$GH_TOKEN" --outputDir ../release --tag "v$VERSION" --releaseName "Phylum $VERSION" --targetCommitish "$GITHUB_SHA" --merge
+            dotnet vpk "[$system]" upload github --channel "$system" --repoUrl "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --token "$GH_TOKEN" --outputDir ../release --tag "v$VERSION" --releaseName "Phylum $VERSION" --targetCommitish "$GITHUB_SHA" --merge
           done
           cd ../release
           sha256sum *Setup.exe *.AppImage *.zip > checksums.txt
