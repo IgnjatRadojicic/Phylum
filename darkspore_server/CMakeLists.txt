@@ -129,6 +129,7 @@ CPMAddPackage(
     DOWNLOAD_ONLY YES)
 add_executable(recap_tests
     tests/main.cpp
+    tests/qosport_test.cpp
     tests/scriptsource_test.cpp
     tests/scriptgaps_test.cpp
     tests/projectilesweep_test.cpp

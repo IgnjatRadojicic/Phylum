@@ -10,6 +10,7 @@
 #include "sporenet/user.h"
 
 #include "http/uri.h"
+#include "qos/port.h"
 
 #include "game/config.h"
 #include "game/gamemanager.h"
@@ -166,7 +167,7 @@ bool Application::OnInit() {
 	const auto pss_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_PSS_PORT);
 	const auto tick_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_TICK_PORT);
 	const auto telemetry_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_TELEMETRY_PORT);
-	const auto qos_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_QOS_PORT);
+	const auto qos_port = QoS::PortBesideLevel(Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_QOS_PORT));
 	const auto http_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_HTTP_PORT);
 	const auto http_telemetry_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_HTTP_TELEMETRY_PORT);
 	const auto http_qos_port = Game::Config::GetU16(Game::ConfigKey::CONFIG_SERVER_HTTP_QOS_PORT);
