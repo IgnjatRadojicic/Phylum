@@ -169,3 +169,20 @@ Approximate: the strengths use the shares of the hero's sounds, and damage over 
 Approximate:
 - Heroes and things that are not creatures do not run that behavior; their animation comes at once and they stay.
 - No hit counts as knockback, so those variants never show. What decided it was only on EA's servers.
+
+## More players, stronger enemies
+
+`PartyStrength` holds EA's numbers, from the tuning file 0x3B01D7F6 in `ServerData.package`. The client picks one by the number of
+players in the match:
+
+| Players | 1 | 2 | 3 | 4 | Property |
+| --- | --- | --- | --- | --- | --- |
+| Health, shares added | 0 | 1 | 2 | 3 | 0xE9EB96D1 |
+| Damage and healing, times | 1 | 1.4 | 1.8 | 2.2 | 0xDD13D570 |
+
+- **Health** (read in the client, 0x9e2d20): times 1 + share x the enemy's `playerCountHealthScale`. That is 1 for nearly all, and 0 for
+  what only stands there to be broken. It is set when the enemy comes, and stays when a player leaves.
+- **Healing** by anything but a hero (read in the client, 0x9e5d10): times the second row.
+- **Damage** by anything but a hero: times the second row too, unless the attack says `IgnorePlayerCount`. That part is inferred: damage was
+  worked out on EA's servers only, but the scripts' `IgnorePlayerCount` has no other use.
+- Not used yet: a third list by the same count, 1, 1.1, 1.2, 1.3 (0x4D2AB06F). The client loads it and never reads it.

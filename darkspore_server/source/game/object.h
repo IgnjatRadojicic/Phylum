@@ -664,8 +664,8 @@ namespace Game {
 			bool CheckCritical(const AttributesPtr& attackerAttributes) const;
 			// Rating per percent of dodge, resist and critical chance at this level.
 			float GetRatingPerPercent() const;
-			// What this level does to the damage and healing it deals: 1 for heroes.
-			float GetDifficultyDamageMultiplier() const;
+			// What this level and the number of players do to the damage and healing it deals: 1 for heroes.
+			float GetDamageMultiplier(Descriptors descriptors) const;
 			// For Soul Link: shares with the living heroes in reserve and returns what is left for this one.
 			float ShareWithSquad(float amount, const std::function<float(std::span<SquadSharing::Reserve>, float)>& share);
 			// The bonus of an attacker that hits harder from behind, or from the side. `direction` is where the hit goes.

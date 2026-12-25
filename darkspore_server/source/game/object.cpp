@@ -22,6 +22,7 @@
 #include "difficultytuning.h"
 #include "magicnumbers.h"
 #include "modifiersystem.h"
+#include "partystrength.h"
 #include "squadsharing.h"
 #include "statshares.h"
 
@@ -1039,6 +1040,7 @@ namespace Game {
 				auto health = attributes->GetBaseAttribute(ClassAttribute::Health);
 				if (health > 0) {
 					health *= DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
+					health *= PartyStrength::Health(GetGame().GetPlayers().size(), data->GetPlayerCountHealthScale());
 
 					// Zero leaves mobs as they are. Otherwise they survive being tested on in the real game.
 					if (const auto testHealth = Config::GetU32(ConfigKey::CONFIG_TEST_MOB_HEALTH); testHealth > 0 && mNoun->IsCreature()) {
@@ -2192,7 +2194,7 @@ namespace Game {
 		const auto flags = static_cast<uint32_t>(descriptors);
 		scale *= AttackerDamage::Multiplier(bonuses, flags, type, source);
 		if (attacker) {
-			scale *= attacker->GetDifficultyDamageMultiplier();
+			scale *= attacker->GetDamageMultiplier(descriptors);
 		}
 		const float direct = AttackerDamage::DirectAttack(bonuses, flags);
 		const auto scaled = [&](float amount) {
@@ -2227,11 +2229,13 @@ namespace Game {
 		return flags;
 	}
 
-	float Object::GetDifficultyDamageMultiplier() const {
+	float Object::GetDamageMultiplier(Descriptors descriptors) const {
 		if (GetPlayerIndex() != 0xFF) {
 			return 1.f;
 		}
-		return DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex());
+		const bool ignoresPlayers = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnorePlayerCount);
+		return DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex())
+			* (ignoresPlayers ? 1.f : PartyStrength::Damage(GetGame().GetPlayers().size()));
 	}
 
 	float Object::GetRatingPerPercent() const {
@@ -2260,7 +2264,7 @@ namespace Game {
 			if (attackerAttributes) {
 				const auto& attackerOwner = attackerAttributes->GetOwnerObject();
 				if (attackerOwner) {
-					value *= attackerOwner->GetDifficultyDamageMultiplier();
+					value *= attackerOwner->GetDamageMultiplier(descriptors);
 					attackerPlayerIndex = attackerOwner->GetPlayerIndex();
 					if (attackerPlayerIndex != 0xFF) {
 						healCoefficient *= attackerOwner->GetPrimaryAttributeValue() - MagicNumbers::Game().primaryAttributeIgnoreAmount;
