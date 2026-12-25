@@ -143,6 +143,12 @@ namespace Blaze {
 		}
 	}
 
+	void Parties::SetLeader(int64_t userId) {
+		if (const auto party = FindOf(userId)) {
+			party->leaderId = userId;
+		}
+	}
+
 	void Parties::SetArriving(int64_t userId, bool isArriving) {
 		if (const auto party = FindOf(userId)) {
 			std::ranges::find(party->members, userId, &PartyMember::userId)->isArriving = isArriving;

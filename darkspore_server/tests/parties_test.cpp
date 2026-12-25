@@ -103,3 +103,14 @@ TEST_CASE("One who is on the way back and the others do not see each other") {
 	CHECK(party->SeenBy(30).members.size() == 3);
 	CHECK(party->SeenBy(30).leaderId == 10);
 }
+
+TEST_CASE("The host of a match leads its party, whoever asked for it first") {
+	Parties parties;
+	const auto id = parties.Create(20, 7, "party", 0)->id;
+	CHECK(parties.Create(10, 7, "party", 0)->id == id);
+	CHECK(parties.Get(id)->leaderId == 20);
+	parties.SetLeader(10);
+	CHECK(parties.Get(id)->leaderId == 10);
+	parties.SetLeader(99); // In no party
+	CHECK(parties.Get(id)->leaderId == 10);
+}

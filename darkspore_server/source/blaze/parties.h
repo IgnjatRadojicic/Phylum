@@ -67,6 +67,8 @@ namespace Blaze {
 			// The one who has been there longest leads next. An empty party is gone.
 			void Leave(int64_t userId);
 
+			// This member leads their party from now on.
+			void SetLeader(int64_t userId);
 			void SetArriving(int64_t userId, bool isArriving);
 			void SetOpen(uint32_t partyId, bool isOpen);
 			void SetAttributes(uint32_t partyId, const std::map<std::string, std::string>& attributes);

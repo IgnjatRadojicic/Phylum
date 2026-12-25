@@ -33,6 +33,7 @@ follow. After that nobody else can come in.
 
 In the match each client leaves the party and makes a new one with the match's number, and all end up in the same one.
 Which one a player is in they tell with the attribute `PlaygroupKey`, and the server passes that on.
+Whose client asks first is chance, so the host of the match is made its leader (`Parties::SetLeader`).
 
 The host's client asks for that party twice in the same moment. The second time the answer is "already in one"
 (`PLAYGROUPS_ERR_ALREADY_IN_GROUP`). With every yes the client keeps one more party of the same number, writes into the one

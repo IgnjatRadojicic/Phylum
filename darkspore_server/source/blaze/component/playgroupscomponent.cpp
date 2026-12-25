@@ -181,7 +181,20 @@ namespace Blaze {
 			parties.SetAttributes(party->id, { { "PlaygroupKey", key } });
 		}
 		parties.SetArriving(user->get_id(), isComingBack);
+
+		// Whose client asks first is chance. The one who led the party into the match goes on leading it.
+		const bool isTakingTheLead = isOfMatch && !isComingBack && party->leaderId != user->get_id() && game->GetRoster().IsHost(user->get_id());
+		if (isTakingTheLead) {
+			parties.SetLeader(user->get_id());
+		}
 		ReplyJoined(request, *party);
+		if (isTakingTheLead) {
+			for (const auto& member : party->members) {
+				if (member.userId != user->get_id()) {
+					TellLeader(member.userId, *party);
+				}
+			}
+		}
 	}
 
 	void PlaygroupsComponent::JoinPlaygroup(Request& request) {
