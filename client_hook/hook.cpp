@@ -1,4 +1,4 @@
-// Runs inside the game. Leads its connections to our server on this computer, and signs the player in.
+// Runs inside the game. Leads its connections to our server on this computer, signs the player in, and mends one button.
 // Nothing of the game's files is changed: all of this is in the running game's memory only.
 //
 // PHYLUM_PORTS in the environment tells which port to use in place of which, such as "80=8081,42127=42127".
@@ -19,6 +19,7 @@ constexpr uintptr_t OnConnectedEntry = 0xfdf9a4;  // The screen's table of funct
 constexpr uintptr_t OnConnected = 0x514530;
 constexpr uintptr_t LoginPressed = 0x5148b0;      // What the form's button does. SignIn() below does the same
 constexpr uintptr_t AnyCertificate = 0xe4771e;    // The jump taken when the game was told to accept any certificate
+constexpr uintptr_t InviteByNumber = 0x447395;    // The invite button of the Social window: reads the name as a number
 constexpr size_t LoginSent = 0x2a;                // In the screen: the button was pressed, take no second press
 
 constexpr DWORD LauncherAnswers = 10'000;         // Milliseconds. After that the player gets the form
@@ -76,14 +77,28 @@ bool Replace(void* place, const void* value) {
 	return VirtualProtect(place, sizeof value, before, &before);
 }
 
+bool FillCode(uintptr_t address, uint8_t with, size_t size) {
+	auto* code = reinterpret_cast<uint8_t*>(address);
+	DWORD before;
+	if (!VirtualProtect(code, size, PAGE_EXECUTE_READWRITE, &before)) return false;
+	memset(code, with, size);
+	FlushInstructionCache(GetCurrentProcess(), code, size);
+	return VirtualProtect(code, size, before, &before);
+}
+
 // Our server cannot have EA's certificate, and the game knows no other. The connection stays on this computer.
 bool AcceptOurCertificate() {
-	auto* jump = reinterpret_cast<uint8_t*>(AnyCertificate);
-	DWORD before;
-	if (!VirtualProtect(jump, 1, PAGE_EXECUTE_READWRITE, &before)) return false;
-	*jump = 0xeb;  // From "jump if" to "jump"
-	FlushInstructionCache(GetCurrentProcess(), jump, 1);
-	return VirtualProtect(jump, 1, before, &before);
+	return FillCode(AnyCertificate, 0xeb, 1);  // From "jump if" to "jump"
+}
+
+// EA shipped the button broken: it turns the player's name into a number, gets 0, and sends nothing, but says "You have
+// invited". Without that step it sends the name, as /invite in the chat does. If this fails, only the button stays broken.
+void MendInviteButton() {
+	static const uint8_t toNumber[] = {
+		0x6a, 0x0a, 0x6a, 0, 0x50, 0xe8, 0x41, 0x78, 0x69, 0, 0x8b, 0xc8, 0x83, 0xc4, 0x0c, 0x0b, 0xca, 0x0f, 0x84, 0x49, 0x0b, 0, 0
+	};
+	if (memcmp(reinterpret_cast<const void*>(InviteByNumber), toNumber, sizeof toNumber) == 0)
+		FillCode(InviteByNumber, 0x90, sizeof toNumber);  // Instructions that do nothing
 }
 
 // The game names these two functions by number only: 52 is gethostbyname and 4 is connect.
@@ -205,6 +220,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
 		&& ReplaceSocketFunction(4, &OurConnect, realConnect)
 		&& AcceptOurCertificate()
 		&& Replace(reinterpret_cast<void*>(OnConnectedEntry), reinterpret_cast<const void*>(&OurOnConnected));
+	MendInviteButton();
 	Tell(ready ? "\nphylum ready\n" : "\nphylum other-game\n");
 	return ready;
 }
