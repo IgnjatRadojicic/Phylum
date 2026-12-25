@@ -32,7 +32,11 @@ namespace Game {
 			void KeepHeroes(uint8_t player, const Round& heroes);
 			void EndRound() { ++mRound; }
 
+			// What the match has paid them.
+			void Earned(uint8_t player, uint32_t dna);
+
 			const Players& GetPlayers() const { return mPlayers; }
+			const auto& GetDNA() const { return mDNA; }
 
 		private:
 			RakNet::ArenaPlayerResult* Of(uint8_t player);
@@ -40,6 +44,7 @@ namespace Game {
 
 		private:
 			Players mPlayers {};
+			std::array<uint32_t, RakNet::ArenaResults::mostPlayers> mDNA {};
 			size_t mRound = 0;
 	};
 }

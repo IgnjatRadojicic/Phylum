@@ -10,6 +10,7 @@
 #include "hitreaction.h"
 #include "facing.h"
 #include "actionevents.h"
+#include "arenareward.h"
 #include "abilityeventdelivery.h"
 #include "passivemodifiers.h"
 #include "fightwatch.h"
@@ -259,6 +260,7 @@ namespace Game {
 				break;
 
 			case ArenaRound::Event::ShowResults:
+				PayArena();
 				mServer->SendToArenaResults();
 				break;
 		}
@@ -273,13 +275,30 @@ namespace Game {
 					round.heroes[i] = hero->GetAssetId();
 					round.health[i] = share(hero->GetHealth(), hero->GetMaxHealth());
 					round.power[i] = share(hero->GetMana(), hero->GetMaxMana());
-				// The client counts the living from these, and then plays the victory or the defeat (0x9C23F0)
-				player->SyncCharacterData(i);
+					// The client counts the living from these, and then plays the victory or the defeat (0x9C23F0)
+					player->SyncCharacterData(i);
 				}
 			}
 			mArena->GetTally().KeepHeroes(player->GetId(), round);
 		}
 		mArena->GetTally().EndRound();
+	}
+
+	void Instance::PayArena() {
+		for (const auto& [userId, player] : mPlayers) {
+			if (player->IsBot()) {
+				continue;
+			}
+			const auto& user = player->GetUser();
+			const auto lock = user->Lock();
+			auto& account = user->get_account();
+			const bool hasWon = mArena->GetTeams().GetTeam(userId) == mArena->GetScore().GetWinner();
+			const auto dna = ArenaReward::DNA(account.level, hasWon, mArena->GetTeams().GetSize(), mArena->GetTimeFought());
+			account.dna += dna;
+			mArena->GetTally().Earned(player->GetId(), dna);
+			mLua->Trace(std::format("ARENA pays player={} dna={}", player->GetId(), dna));
+			user->Save();
+		}
 	}
 
 	RakNet::ArenaResults Instance::DescribeArena() const {
@@ -288,6 +307,7 @@ namespace Game {
 			return results;
 		}
 		results.players = mArena->GetTally().GetPlayers();
+		results.dna = mArena->GetTally().GetDNA();
 		results.winner = NumberOf(mArena->GetScore().GetLastWinner());
 		results.matchWinner = NumberOf(mArena->GetScore().GetWinner());
 		results.seconds = static_cast<uint32_t>(mArena->GetTimeFought() / 1000);

@@ -47,6 +47,12 @@ namespace Game {
 		}
 	}
 
+	void ArenaTally::Earned(uint8_t player, uint32_t dna) {
+		if (player < mDNA.size()) {
+			mDNA[player] = dna;
+		}
+	}
+
 	void ArenaTally::KeepHeroes(uint8_t player, const Round& heroes) {
 		if (auto* round = RoundOf(player)) {
 			round->heroes = heroes.heroes;
