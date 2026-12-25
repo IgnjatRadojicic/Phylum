@@ -86,7 +86,7 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
             }
         });
         await asking.WriteAsync(question, _stop.Token);
-        ((QuicByteStream)asking).EndWriting();
+        asking.EndWriting();
         await reading.WaitAsync(Patience);
 
         Assert.Equal(question, received.ToArray());

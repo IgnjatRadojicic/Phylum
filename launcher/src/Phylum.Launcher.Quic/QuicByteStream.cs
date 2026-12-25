@@ -6,7 +6,7 @@ using Microsoft.Quic;
 namespace Phylum.Launcher.Quic;
 
 /// <summary>One stream of a <see cref="QuicLink"/>. One reader and one writer at a time, as with a network stream.</summary>
-internal sealed class QuicByteStream : Stream
+public sealed class QuicByteStream : Stream
 {
     /// <summary>So much may wait here for the reader. Then the other side has to wait, too.</summary>
     private const int MostUnread = 256 * 1024;
@@ -28,7 +28,7 @@ internal sealed class QuicByteStream : Stream
         _self = GCHandle.Alloc(this);
     }
 
-    public Task Started => _started.Task;
+    internal Task Started => _started.Task;
 
     private nint Self
     {
@@ -39,7 +39,7 @@ internal sealed class QuicByteStream : Stream
         }
     }
 
-    public static unsafe QuicByteStream Open(QUIC_HANDLE* connection)
+    internal static unsafe QuicByteStream Open(QUIC_HANDLE* connection)
     {
         var stream = new QuicByteStream();
         QUIC_HANDLE* handle;
@@ -59,7 +59,7 @@ internal sealed class QuicByteStream : Stream
         return stream;
     }
 
-    public static unsafe QuicByteStream TakeIn(QUIC_HANDLE* handle)
+    internal static unsafe QuicByteStream TakeIn(QUIC_HANDLE* handle)
     {
         var stream = new QuicByteStream { _handle = handle };
         stream._started.TrySetResult();

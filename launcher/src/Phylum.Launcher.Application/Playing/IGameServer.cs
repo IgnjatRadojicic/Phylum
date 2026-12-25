@@ -24,4 +24,26 @@ public interface IServerSession : IAsyncDisposable
 }
 
 /// <summary>The two ports the game looks for by itself. All others it learns from the server.</summary>
-public sealed record ServerPorts(int Web, int Redirector);
+public sealed record ServerPorts(int Web, int Redirector)
+{
+    /// <summary>All that the server takes connections on, for a friend's launcher to have the same. <see cref="Web"/> and <see cref="Redirector"/> are among them.</summary>
+    public IReadOnlyList<int> Connections { get; init; } = [Web, Redirector];
+
+    /// <summary>Where the game asks how far away the server is (UDP).</summary>
+    public int Quality { get; init; }
+
+    /// <summary>Where the game has to go in place of a port that another program on this computer has.</summary>
+    public IReadOnlyDictionary<int, int> Moved { get; init; } = new Dictionary<int, int>();
+
+    /// <summary>Which port the game should use in place of which, for our hook in it.</summary>
+    public IReadOnlyDictionary<int, int> Changes
+    {
+        get
+        {
+            const int gamesWeb = 80, gamesRedirector = 42127;
+            return new Dictionary<int, int>(Moved) { [gamesWeb] = Place(Web), [gamesRedirector] = Place(Redirector) };
+
+            int Place(int port) => Moved.GetValueOrDefault(port, port);
+        }
+    }
+}

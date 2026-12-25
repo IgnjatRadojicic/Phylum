@@ -10,7 +10,7 @@ namespace Phylum.Launcher.Infrastructure.Playing;
 /// <summary>The server's <c>config.xml</c>, written anew at every start.</summary>
 internal static class ServerConfig
 {
-    private const string Web = "SERVER_HTTP_PORT", Redirector = "SERVER_REDIRECTOR_PORT";
+    private const string Web = "SERVER_HTTP_PORT", Redirector = "SERVER_REDIRECTOR_PORT", Quality = "SERVER_QOS_PORT";
 
     /// <summary>The ports that the server opens, and where we would like them.</summary>
     private static readonly (string Name, int Port)[] Wanted =
@@ -21,7 +21,7 @@ internal static class ServerConfig
         ("SERVER_TICK_PORT", 8999),
         ("SERVER_TELEMETRY_PORT", 9988),
         // Usually 3659, but the game wants its levels there. On Windows it does not notice that the port is taken
-        ("SERVER_QOS_PORT", 3660),
+        (Quality, 3660),
         (Web, 8081),  // The game wants port 80, but on Linux that one is for administrators. Our hook leads it here
         ("SERVER_HTTP_TELEMETRY_PORT", 8080),
         ("SERVER_HTTP_QOS_PORT", 17502),
@@ -43,7 +43,11 @@ internal static class ServerConfig
         }
         new XElement("configs", values.Select(value =>
             new XElement("config", new XAttribute("key", value.Key), new XAttribute("value", value.Value)))).Save(path);
-        return new ServerPorts(ports[Web], ports[Redirector]);
+        return new ServerPorts(ports[Web], ports[Redirector])
+        {
+            Connections = [.. ports.Where(port => port.Key != Quality).Select(port => port.Value)],
+            Quality = ports[Quality],
+        };
     }
 
     /// <summary>Another program may have a port already. Then any free one does.</summary>

@@ -22,7 +22,7 @@ public sealed class QuicLink : IAsyncDisposable
 
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Channel<Stream> _streams = Channel.CreateUnbounded<Stream>();
+    private readonly Channel<QuicByteStream> _streams = Channel.CreateUnbounded<QuicByteStream>();
     private readonly Lock _gate = new();
     private readonly byte[]? _expectedKeyHash;
     private readonly GCHandle _self;
@@ -64,7 +64,7 @@ public sealed class QuicLink : IAsyncDisposable
         return link;
     }
 
-    /// <param name="expectedKeyHash">SHA-256 of the public key that the other side must have.</param>
+    /// <param name="expectedKeyHash">SHA-256 of the public key that the other side must have, or its first 16 bytes at least.</param>
     /// <returns>Null if nobody answered there, or somebody else did.</returns>
     public static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, IPEndPoint host, byte[] expectedKeyHash, CancellationToken cancellation)
     {
@@ -81,7 +81,7 @@ public sealed class QuicLink : IAsyncDisposable
 
     private static unsafe QuicLink Start(PeerIdentity identity, IPEndPoint host, byte[] expectedKeyHash)
     {
-        ArgumentOutOfRangeException.ThrowIfNotEqual(expectedKeyHash.Length, SHA256.HashSizeInBytes);
+        ArgumentOutOfRangeException.ThrowIfLessThan(expectedKeyHash.Length, 16);
         var configuration = QuicLibrary.OpenConfiguration(identity, isClient: true);
         var link = new QuicLink(null, host, expectedKeyHash) { _configuration = configuration };
         QUIC_HANDLE* handle;
@@ -103,7 +103,7 @@ public sealed class QuicLink : IAsyncDisposable
     }
 
     /// <exception cref="IOException">The connection is over.</exception>
-    public async Task<Stream> OpenStreamAsync(CancellationToken cancellation = default)
+    public async Task<QuicByteStream> OpenStreamAsync(CancellationToken cancellation = default)
     {
         var stream = OpenStream();
         await stream.Started.WaitAsync(cancellation).ConfigureAwait(false);
@@ -121,7 +121,7 @@ public sealed class QuicLink : IAsyncDisposable
 
     /// <summary>The next stream that the other side opened.</summary>
     /// <exception cref="ChannelClosedException">The connection is over.</exception>
-    public ValueTask<Stream> AcceptStreamAsync(CancellationToken cancellation = default) => _streams.Reader.ReadAsync(cancellation);
+    public ValueTask<QuicByteStream> AcceptStreamAsync(CancellationToken cancellation = default) => _streams.Reader.ReadAsync(cancellation);
 
     /// <returns>Whether it is on its way. False if it is too large, too many wait, or the connection is over.</returns>
     public unsafe bool TrySend(ReadOnlySpan<byte> head, ReadOnlySpan<byte> packet)
@@ -290,7 +290,7 @@ public sealed class QuicLink : IAsyncDisposable
         {
             using var shown = X509CertificateLoader.LoadCertificate(certificate->Span);
             var key = shown.PublicKey.ExportSubjectPublicKeyInfo();
-            if (_expectedKeyHash is not null && !CryptographicOperations.FixedTimeEquals(SHA256.HashData(key), _expectedKeyHash))
+            if (_expectedKeyHash is not null && !CryptographicOperations.FixedTimeEquals(SHA256.HashData(key).AsSpan(.._expectedKeyHash.Length), _expectedKeyHash))
             {
                 return false;
             }

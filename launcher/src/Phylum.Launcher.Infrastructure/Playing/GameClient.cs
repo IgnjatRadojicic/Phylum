@@ -31,7 +31,7 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         }
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
         start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        start.Environment["PHYLUM_PORTS"] = FormattableString.Invariant($"80={ports.Web},42127={ports.Redirector}");
+        start.Environment["PHYLUM_PORTS"] = string.Join(',', ports.Changes.Select(change => FormattableString.Invariant($"{change.Key}={change.Value}")));
         using var process = Launch(start);
         if (process is null)
         {
