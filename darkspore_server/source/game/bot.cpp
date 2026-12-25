@@ -31,6 +31,7 @@ namespace Game {
 		constexpr float atItsFeet = 3.f;
 		// Further away than this, or on ground it cannot walk to, its leader is lost to it.
 		constexpr float lostBeyond = 60.f;
+		constexpr float besideLeader = 12.f;
 		constexpr uint64_t catchUpAfter = 3000; // ms
 
 		BotBrain::Fighter Describe(const Object& object) {
@@ -109,7 +110,9 @@ namespace Game {
 		}
 		const auto& place = leader->GetPosition();
 		const auto& navigation = mGame.GetNavigation();
-		if (glm::distance(place, hero->GetPosition()) <= lostBeyond && navigation.IsReachable({ hero->GetPosition(), hero->GetFootprintRadius() }, place)) {
+		const auto distance = glm::distance(place, hero->GetPosition());
+		// Beside the leader nobody is lost, even when the leader stands where the map has no ground, such as the edge of a pad.
+		if (distance <= besideLeader || (distance <= lostBeyond && navigation.IsReachable({ hero->GetPosition(), hero->GetFootprintRadius() }, place))) {
 			mLostSince.reset();
 			return false;
 		}
