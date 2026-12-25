@@ -15,6 +15,7 @@ esac
 files="$(mktemp -d)"
 trap 'rm -rf "$files"' EXIT
 
+./quic.sh
 dotnet publish src/Phylum.Launcher.Desktop -c Release -r "$system-x64" --self-contained -p:Version="$version" -p:DebugType=none -o "$files" -v q
 mkdir -p "$files/server" "$files/game"
 cp "$server" "$files/server/$server_name"

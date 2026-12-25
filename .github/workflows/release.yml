@@ -84,7 +84,9 @@ jobs:
           global-json-file: launcher/global.json  # The same as at home: a newer one finds new warnings
       - name: Build
         working-directory: launcher
-        run: dotnet build Phylum.Launcher.slnx
+        run: |
+          ./quic.sh
+          dotnet build Phylum.Launcher.slnx
       - name: Test
         working-directory: launcher
         run: |

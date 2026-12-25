@@ -9,5 +9,6 @@ mkdir -p .try/programs/server .try/programs/game
 cp -Lu "$1" .try/programs/server/recap_server
 cp -ru ../darkspore_server/res/data .try/programs/server/
 ../client_hook/build.sh "$PWD/.try/programs/game"
+./quic.sh
 dotnet build src/Phylum.Launcher.Desktop -v q
 PHYLUM_DATA="$PWD/.try/data" PHYLUM_PROGRAMS="$PWD/.try/programs" exec src/Phylum.Launcher.Desktop/bin/Debug/net10.0/Phylum
