@@ -1008,6 +1008,7 @@ namespace Blaze {
 			user->set_game(nullptr);
 			TellPlayerRemoved({ userId }, gameId, userId, PlayerRemovedReason::PlayerJoinTimeout);
 			PlaygroupsComponent::StayAway(userId);
+			PlaygroupsComponent::StayBehind(userId);
 		});
 	}
 

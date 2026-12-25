@@ -34,7 +34,7 @@ the match can give commands. Still leave them off on a server that others play o
 | `where` | The hero's place and the nearest enemies, with those that cannot be touched yet or do not hold a teleporter shut |
 | `find NAME` | Objects with that in their name |
 | `help` | The list |
-| `as NAME COMMAND` | The command for the hero of that player, such as `as friend where`. Without it, it is for whoever connected first. Only for names without a space, spelled exactly |
+| `as NAME COMMAND` | The command for the hero of that player, such as `as friend where`. Without it, it is for the player with the lowest account number. Only for names without a space, spelled exactly |
 
 `god`, `free` and `freeze` flip without `on` or `off`, and end with the game. Each command leaves a `DEV` line
 in the script log, so a log shows when a run was helped. A new command is a method of `DevCommands` and a line in
