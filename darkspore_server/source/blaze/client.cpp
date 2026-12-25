@@ -44,6 +44,12 @@ namespace Blaze {
 		}
 	}
 
+	std::optional<uint32_t> Client::get_server_address() const {
+		boost::system::error_code error;
+		const auto address = mSocket.lowest_layer().local_endpoint(error).address();
+		return !error && address.is_v4() ? std::optional(address.to_v4().to_uint()) : std::nullopt;
+	}
+
 	void Client::start() {
 		mSocket.async_handshake(boost::asio::ssl::stream_base::server,
 			boost::bind(&Client::handle_handshake, this, boost::asio::placeholders::error));

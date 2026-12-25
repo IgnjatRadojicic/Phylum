@@ -29,6 +29,9 @@ namespace Blaze {
 
 			auto get_id() const { return mId; }
 
+			// Where the game has reached this server: the same place its level is at.
+			std::optional<uint32_t> get_server_address() const;
+
 			const SporeNet::UserPtr& get_user() const { return mUser; }
 			void set_user(const SporeNet::UserPtr& user);
 
