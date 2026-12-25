@@ -196,6 +196,22 @@ namespace Game {
 		return true;
 	}
 
+	void Instance::ChooseArena(ArenaTeams teams) {
+		mArena = std::make_unique<ArenaMatch>(std::move(teams), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
+		// Its difficulty is that of the first level. The heroes' own numbers are what counts.
+		mChainData.SetLevelByIndex(1);
+		mChainData.SetLevel(utils::hash_id(mArena->GetLevelName() + ".Level"));
+		mChainData.SetLayoutSeed(LevelLayout::RollSeed());
+		std::cout << "PvP map " << mArena->GetLevelName() << std::endl;
+	}
+
+	Blaze::GameType Instance::GetGameType() const {
+		if (mArena) {
+			return Blaze::GameType::Arena;
+		}
+		return IsTutorial() ? Blaze::GameType::Tutorial : Blaze::GameType::Chain;
+	}
+
 	void Instance::FlyOn() {
 		DestroyWorld();
 		CreateWorld();
@@ -208,11 +224,16 @@ namespace Game {
 			return true;
 		}
 
-		std::string levelName = mChainData.GetName().data();
+		const std::string levelName(mArena ? std::string_view(mArena->GetLevelName()) : mChainData.GetName());
 		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
 			mNavigation.Load(levelName);
 			mGeometry.Load(levelName);
+
+			if (mArena) {
+				mArena->ReadStarts(mLevel);
+				return true;
+			}
 
 			mEnemySpawner->Load(mLevel, mChainData.GetLevelIndex(), !mChainData.IsCompleted(), mChainData.GetLayoutSeed());
 			mEnemySpawner->Describe(mChainData);
@@ -854,6 +875,15 @@ namespace Game {
 	}
 
 	void Instance::PlaceAtStart(const Player& player) {
+		if (mArena) {
+			const auto start = mArena->GetStart(ArenaStarts::Part::Waiting, player.GetUser()->get_id());
+			for (uint32_t i = 0; start && i < 3; ++i) {
+				if (const auto& hero = player.GetCharacterObject(i)) {
+					hero->SetPosition(start->position);
+				}
+			}
+			return;
+		}
 		if (mPlayerSpawnpoints.empty()) {
 			return;
 		}

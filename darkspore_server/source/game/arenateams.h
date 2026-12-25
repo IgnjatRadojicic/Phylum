@@ -23,6 +23,8 @@ namespace Game {
 			static std::optional<ArenaTeams> Read(const std::map<std::string, std::string>& attributes, const std::vector<int64_t>& players);
 
 			std::optional<Team> GetTeam(int64_t userId) const;
+			// 0 or 1: the first or second of their team.
+			uint32_t GetPlaceInTeam(int64_t userId) const;
 
 		private:
 			std::map<int64_t, Team> mTeams;

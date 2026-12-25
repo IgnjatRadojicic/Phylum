@@ -28,6 +28,7 @@
 #include "campaign.h"
 #include "cashout.h"
 #include "absentplayers.h"
+#include "arenamatch.h"
 #include "castpursuit.h"
 #include "chainrun.h"
 #include "devcommands.h"
@@ -144,6 +145,11 @@ namespace Game {
 			void CreateWorld();
 			// Goes to a level of the campaign, with new enemies and paths. False when there is no such level.
 			bool ChooseLevel(uint32_t index);
+			// A PvP match between these teams, on one of its own maps.
+			void ChooseArena(ArenaTeams teams);
+			// Nothing in a mission.
+			ArenaMatch* GetArena() { return mArena.get(); }
+			const ArenaMatch* GetArena() const { return mArena.get(); }
 			// From the results to the planet on offer. The players and their connection stay.
 			void FlyOn();
 			void StartOffline(const SporeNet::UserPtr& user, std::function<void(std::string_view)> observer);
@@ -217,7 +223,7 @@ namespace Game {
 			auto& GetChainData() { return mChainData; }
 			const auto& GetChainData() const { return mChainData; }
 			bool IsTutorial() const { return mChainData.GetLevelIndex() == Campaign::tutorial; }
-			Blaze::GameType GetGameType() const { return IsTutorial() ? Blaze::GameType::Tutorial : Blaze::GameType::Chain; }
+			Blaze::GameType GetGameType() const;
 
 			auto& GetStateData() { return mStateData; }
 			const auto& GetStateData() const { return mStateData; }
@@ -466,6 +472,7 @@ namespace Game {
 
 			std::vector<ObjectPtr> mObjects;
 			std::vector<glm::vec3> mPlayerSpawnpoints;
+			std::unique_ptr<ArenaMatch> mArena;
 
 			RakNet::ChainVoteData mChainData {};
 			RakNet::GameStateData mStateData {};

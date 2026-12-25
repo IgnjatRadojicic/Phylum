@@ -46,4 +46,9 @@ namespace Game {
 		const auto found = mTeams.find(userId);
 		return found != mTeams.end() ? std::optional(found->second) : std::nullopt;
 	}
+
+	uint32_t ArenaTeams::GetPlaceInTeam(int64_t userId) const {
+		const auto team = GetTeam(userId);
+		return static_cast<uint32_t>(std::ranges::count_if(mTeams, [&](const auto& entry) { return entry.first < userId && entry.second == team; }));
+	}
 }

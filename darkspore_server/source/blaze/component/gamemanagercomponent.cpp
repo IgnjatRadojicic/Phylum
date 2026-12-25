@@ -1460,7 +1460,23 @@ namespace Blaze {
 
 		auto& chainData = game->GetChainData();
 		game->CreateWorld();
-		game->ChooseLevel(levelId);
+		if (gameType == GameType::Arena) {
+			auto teams = Game::ArenaTeams::Read(gameInfo.attributes, game->GetRoster().GetUsers());
+			if (!teams) {
+				std::cout << "A PvP match was refused: its teams do not fit its players." << std::endl;
+				const auto gameId = game->GetId();
+				for (const auto companionId : companions) {
+					SporeNet::Get().GetUserManager().GetUserById(companionId)->set_game(nullptr);
+				}
+				user->set_game(nullptr);
+				Game::GameManager::RemoveGame(gameId);
+				request.reply(ErrorCode::GAMEMANAGER_ERR_INVALID_GAME_ID);
+				return;
+			}
+			game->ChooseArena(std::move(*teams));
+		} else {
+			game->ChooseLevel(levelId);
+		}
 		if (const auto* level = Game::Campaign::Instance().Get(levelId); level && user->get_account().chainProgression < levelId) {
 			chainData.SetIntroduction(level->film, level->voice);
 		}
