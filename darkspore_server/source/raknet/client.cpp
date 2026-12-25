@@ -136,6 +136,10 @@ namespace RakNet {
 		mPendingCast = std::move(pending);
 	}
 
+	LastCast& Client::GetLastCast() {
+		return mLastCast;
+	}
+
 	PursuitReminder& Client::GetPursuitReminder() {
 		return mPursuitReminder;
 	}

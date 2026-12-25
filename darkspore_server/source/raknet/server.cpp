@@ -780,6 +780,7 @@ namespace RakNet {
 					break;
 				}
 				RejectPendingCast(client);
+				client->GetLastCast().Forget();
 				player->StartSwapWait(mGame.GetTime());
 				mGame.SwapCharacter(player, command.value);
 				break;
@@ -804,6 +805,7 @@ namespace RakNet {
 			// Ability
 			case ActionCommand::UseCharacterAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);
+				client->GetLastCast().Ordered(command.data.unk[0], command.ability.index == 0);
 				UseCharacterAbility(client, object, command);
 				break;
 			}
@@ -811,6 +813,7 @@ namespace RakNet {
 			// Squad ability
 			case ActionCommand::UseSquadAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);
+				client->GetLastCast().Ordered(command.data.unk[0], false);
 				UseSquadAbility(client, object, command);
 				break;
 			}
@@ -828,6 +831,10 @@ namespace RakNet {
 				Read<ActionCommandMovementData>(mInStream, command.movement);
 
 				RejectPendingCast(client);
+				if (const auto sequence = client->GetLastCast().TakeCancelled()) {
+					SendActionReject(client, *sequence, command.data.objectId);
+					mGame.GetLua().Trace(std::format("CANCEL object={} answered order {}", object->GetId(), *sequence));
+				}
 				mGame.CancelAction(player, object);
 				break;
 			}
