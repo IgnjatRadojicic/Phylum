@@ -33,6 +33,9 @@ namespace Game {
 			// Each event once. `coin` decides a round that nobody has won.
 			std::optional<Event> Update(uint64_t now, std::span<const ArenaScore::Squad> squads, ArenaScore::Team coin, ArenaScore& score);
 
+			// For tests: this much of the fight is left. The client's clock does not follow.
+			void EndFightIn(uint64_t now, uint64_t milliseconds);
+
 			// Nobody can be hurt before it, nor after.
 			bool IsFighting() const { return mPhase == Phase::Fight; }
 			// Of this round's fight. The client's clock shows 600 seconds minus it (0x423120).

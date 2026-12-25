@@ -66,6 +66,7 @@ namespace Game {
 			{ "god", "god [on|off]: hits land on heroes, but take no health", &DevCommands::God },
 			{ "tough", "tough [TIMES]: the squad has that many times its health (10), and can still die; 1 ends it", &DevCommands::Tough },
 			{ "bot", "bot easy|normal|hard|off: a bot plays this player's heroes", &DevCommands::LetBotPlay },
+			{ "round", "round SECONDS: so much is left of a PvP round", &DevCommands::ShortenRound },
 			{ "free", "free [on|off]: no power cost and no cooldown", &DevCommands::Free },
 			{ "freeze", "freeze [on|off]: enemies stop thinking", &DevCommands::Freeze },
 			{ "heal", "heal: the whole squad to full, the dead too", &DevCommands::Heal },
@@ -140,6 +141,15 @@ namespace Game {
 		}
 		mGame.SetBot(GetHero()->GetPlayer(), choice->second);
 		return std::format("bot {}", choice->first);
+	}
+
+	std::string DevCommands::ShortenRound(const DevCommandLine& line) {
+		const auto seconds = line.GetNumber(0);
+		if (!mGame.GetArena() || !seconds || *seconds < 0) {
+			return "round SECONDS, in a PvP match";
+		}
+		mGame.GetArena()->EndFightIn(mGame.GetTime(), static_cast<uint64_t>(*seconds * 1000));
+		return std::format("{:g} s left", *seconds);
 	}
 
 	std::string DevCommands::Tough(const DevCommandLine& line) {

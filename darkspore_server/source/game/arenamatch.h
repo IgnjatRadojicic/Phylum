@@ -38,6 +38,7 @@ namespace Game {
 			uint64_t GetTimeFought() const { return mRound.GetTimeFought(); }
 			uint64_t GetClock(uint64_t now) const { return mRound.GetClock(now); }
 			void BeginRound(uint64_t now) { mRound.Begin(now, mScore); }
+			void EndFightIn(uint64_t now, uint64_t milliseconds) { mRound.EndFightIn(now, milliseconds); }
 			void GiveUp(ArenaScore::Team team) { mScore.GiveUp(team); }
 			std::optional<ArenaRound::Event> UpdateRound(uint64_t now, std::span<const ArenaScore::Squad> squads, ArenaScore::Team coin) {
 				return mRound.Update(now, squads, coin, mScore);

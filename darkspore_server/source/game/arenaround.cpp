@@ -2,12 +2,20 @@
 // Include
 #include "arenaround.h"
 
+#include <algorithm>
+
 // Game
 namespace Game {
 	void ArenaRound::Begin(uint64_t now, const ArenaScore& score) {
 		mPhase = score.GetWinner() ? Phase::Rest : Phase::Countdown;
 		mEnd = score.GetWinner() ? now : now + countdown;
 		mClock = 0;
+	}
+
+	void ArenaRound::EndFightIn(uint64_t now, uint64_t milliseconds) {
+		if (mPhase == Phase::Fight) {
+			mEnd = now + std::min(milliseconds, ArenaScore::roundLength);
+		}
 	}
 
 	uint64_t ArenaRound::GetClock(uint64_t now) const {
