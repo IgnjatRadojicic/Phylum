@@ -12,6 +12,28 @@
     <Style Selector="TextBox.password">
       <Setter Property="MaxLength" Value="200" />
     </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Padding" Value="0,2" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Accent}" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#BDF55A" />
+    </Style>
+    <Style Selector="Button.picture">
+      <Setter Property="Padding" Value="2" />
+      <Setter Property="Background" Value="Black" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="Button.picture:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Black" />
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    </Style>
   </UserControl.Styles>
   <DockPanel Margin="48,44">
     <TextBlock Classes="title" DockPanel.Dock="Top" Text="Profiles" Margin="0,0,0,24" />
@@ -49,11 +71,13 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="profiles:ProfileItemViewModel">
             <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,18">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22">
-                <controls:CellAvatar Width="84" Height="84" Seed="{Binding Id}" />
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22" RowDefinitions="Auto,Auto">
+                <profiles:ProfileImage Width="84" Height="84" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" IsVisible="{Binding !IsRenaming}">
                   <TextBlock Classes="strong" FontSize="20" Text="{Binding Name}" />
                   <TextBlock Classes="quiet" Text="{Binding Progress}" />
+                  <Button Classes="link" Content="Change picture" Command="{Binding TogglePicturesCommand}"
+                          IsVisible="{Binding !!$parent[UserControl].((profiles:ProfilesViewModel)DataContext).Pictures.Count}" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsRenaming}">
                   <TextBox Text="{Binding NewName}" AutomationProperties.Name="New name" controls:Focus.When="{Binding IsRenaming}">
@@ -88,6 +112,21 @@
                           IsEnabled="{Binding !$parent[UserControl].((profiles:ProfilesViewModel)DataContext).IsLocked}" />
                   <Button Classes="plain primary" Content="In use" IsHitTestVisible="False" Focusable="False" IsVisible="{Binding IsCurrent}" />
                   <Button Classes="plain" Content="Use" Command="{Binding UseCommand}" IsVisible="{Binding !IsCurrent}" />
+                </StackPanel>
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="12" Margin="0,18,0,0" IsVisible="{Binding IsChoosingPicture}">
+                  <ItemsControl ItemsSource="{Binding $parent[UserControl].((profiles:ProfilesViewModel)DataContext).Pictures}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="profiles:PictureChoice">
+                        <Button Classes="picture" AutomationProperties.Name="{Binding Name}" CommandParameter="{Binding}"
+                                Command="{Binding $parent[ItemsControl].((profiles:ProfileItemViewModel)DataContext).ChoosePictureCommand}">
+                          <Image Source="{Binding Image}" Width="64" Height="64" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <Button Classes="plain" Content="Use the cell" Command="{Binding RemovePictureCommand}"
+                          IsVisible="{Binding Picture, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 </StackPanel>
               </Grid>
             </Border>

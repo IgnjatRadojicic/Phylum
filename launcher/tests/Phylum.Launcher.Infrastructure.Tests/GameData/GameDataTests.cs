@@ -1,6 +1,8 @@
 using System.Xml.Linq;
 using Phylum.Launcher.Application.Games;
+using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Application.Setup;
+using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Infrastructure.Tests.GameData;
 
@@ -29,6 +31,7 @@ public sealed class GameDataTests : IDisposable
         Assert.Equal(60, Files("*.bfx").Length);
         Assert.Equal(60, Files("*.walls").Length);
         Assert.Equal(100, Directory.GetFiles(Path.Combine(_folders.Folders.Server, "data", "www", "static", "template_png")).Length);
+        Assert.Equal(ProfilePicture.All, (await _folders.Get<IPlayerPictures>().ReadAsync(default)).Keys);
         Assert.True(File.Exists(In("markerset", "nocturna_2_AI _1.Markerset.xml")), "Names with a space are cut.");
         Assert.False(Directory.Exists(_folders.Folders.ServerData + ".unfinished"));
 

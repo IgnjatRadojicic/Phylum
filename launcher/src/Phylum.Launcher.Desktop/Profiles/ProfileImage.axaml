@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             x:Class="Phylum.Launcher.Desktop.Profiles.ProfileImage" x:DataType="profiles:ProfileItemViewModel">
+  <Panel>
+    <controls:CellAvatar Seed="{Binding Id}" IsVisible="{Binding Image, Converter={x:Static ObjectConverters.IsNull}}" />
+    <Border CornerRadius="4" ClipToBounds="True" Background="Black" IsVisible="{Binding Image, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Image Source="{Binding Image}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+    </Border>
+  </Panel>
+</UserControl>

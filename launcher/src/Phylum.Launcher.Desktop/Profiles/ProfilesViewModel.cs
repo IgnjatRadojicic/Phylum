@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Phylum.Launcher.Application.Common;
@@ -9,7 +10,7 @@ using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Desktop.Profiles;
 
-internal sealed partial class ProfilesViewModel(ProfileService service, IFilePicker files) : ObservableObject, IPage
+internal sealed partial class ProfilesViewModel(ProfileService service, IPlayerPictures pictures, IFilePicker files) : ObservableObject, IPage
 {
     public string Title => "Profiles";
 
@@ -17,6 +18,10 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
     private Stream? _toImport;
 
     public ObservableCollection<ProfileItemViewModel> Items { get; } = [];
+
+    /// <summary>All pictures of the game. Empty until the setup has taken them out of it.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<PictureChoice> Pictures { get; private set; } = [];
 
     [ObservableProperty]
     public partial ProfileItemViewModel? Current { get; private set; }
@@ -61,6 +66,21 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
     }
 
     public async Task UseAsync(ProfileId id) => await ShowAsync(await service.UseAsync(id), p => $"{p.Name} is in use now.");
+
+    public async Task ChoosePictureAsync(ProfileId id, ProfilePicture? picture) =>
+        await ShowAsync(await service.ChoosePictureAsync(id, picture), p => $"{p.Name} has a new picture. The game shows it from its next start.");
+
+    /// <summary>Takes the pictures that the setup has written. Leaves alone what the player is typing.</summary>
+    [RelayCommand]
+    public async Task LoadPicturesAsync()
+    {
+        var found = await pictures.ReadAsync(CancellationToken.None);
+        Pictures = [.. found.OrderBy(p => p.Key.Number).Select(p => new PictureChoice(p.Key, new Bitmap(new MemoryStream(p.Value))))];
+        foreach (var item in Items)
+        {
+            item.Image = ImageOf(item.Picture);
+        }
+    }
 
     public async Task RenameAsync(ProfileId id, string name) => await ShowAsync(await service.RenameAsync(id, name), p => $"Renamed to {p.Name}.");
 
@@ -164,10 +184,12 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IFilePic
         Items.Clear();
         foreach (var profile in roster.Profiles)
         {
-            Items.Add(new ProfileItemViewModel(profile, progress.GetValueOrDefault(profile.Save), profile == roster.Current, this));
+            Items.Add(new ProfileItemViewModel(profile, progress.GetValueOrDefault(profile.Save), profile == roster.Current, this) { Image = ImageOf(profile.Picture) });
         }
         Current = Items.FirstOrDefault(i => i.IsCurrent);
     }
+
+    private Bitmap? ImageOf(ProfilePicture? picture) => Pictures.FirstOrDefault(choice => choice.Picture == picture)?.Image;
 
     private static string Explain(ProfileError error) => error switch
     {

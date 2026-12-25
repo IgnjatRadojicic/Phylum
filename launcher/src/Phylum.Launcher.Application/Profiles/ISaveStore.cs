@@ -18,4 +18,5 @@ public interface ISaveStore
 }
 
 /// <param name="PlayerName">The name inside the save, as the player once typed it.</param>
-public sealed record SaveSummary(SaveKey Key, string PlayerName, CampaignProgress Progress);
+/// <param name="Picture">Null for the game's picture 0 as well: every player has that one who never chose.</param>
+public sealed record SaveSummary(SaveKey Key, string PlayerName, CampaignProgress Progress, ProfilePicture? Picture = null);

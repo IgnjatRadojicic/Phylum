@@ -1,7 +1,8 @@
 namespace Phylum.Launcher.Domain.Profiles;
 
 /// <summary>A player on this computer: who they are, and which of the server's saves is theirs.</summary>
-public sealed record Profile(ProfileId Id, ProfileName Name, ProfileKey Key, SaveKey Save)
+/// <param name="Picture">Null until the player chooses one. The launcher then shows a cell instead, and the game its picture 0.</param>
+public sealed record Profile(ProfileId Id, ProfileName Name, ProfileKey Key, SaveKey Save, ProfilePicture? Picture = null)
 {
     public static Profile Create(ProfileName name)
     {
@@ -10,5 +11,6 @@ public sealed record Profile(ProfileId Id, ProfileName Name, ProfileKey Key, Sav
     }
 
     /// <summary>A profile for progress that has none: from before the launcher, or left by an interrupted import.</summary>
-    public static Profile Adopt(ProfileName name, SaveKey save) => new(save.Owner ?? ProfileId.New(), name, ProfileKey.New(), save);
+    public static Profile Adopt(ProfileName name, SaveKey save, ProfilePicture? picture = null) =>
+        new(save.Owner ?? ProfileId.New(), name, ProfileKey.New(), save, picture);
 }

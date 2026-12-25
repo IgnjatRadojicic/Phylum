@@ -2,6 +2,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using Phylum.Launcher.Domain.Campaign;
+using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Infrastructure.Profiles;
 
@@ -35,6 +36,10 @@ internal static class ServerSave
             account?.Element("tutorial_completed")?.Value == "Y",
             int.TryParse(account?.Element("chain_progression")?.Value, out var levels) ? Math.Max(levels, 0) : 0);
     }
+
+    /// <summary>Null for picture 0, which everybody has who never chose.</summary>
+    public static ProfilePicture? Picture(XElement user) =>
+        int.TryParse(user.Element("account")?.Element("avatar_id")?.Value, out var number) && number != 0 && ProfilePicture.TryCreate(number, out var picture) ? picture : null;
 
     /// <summary>The same save with an empty password: it opens an account, and players use one password in many places.</summary>
     public static byte[] WithoutPassword(XElement user)

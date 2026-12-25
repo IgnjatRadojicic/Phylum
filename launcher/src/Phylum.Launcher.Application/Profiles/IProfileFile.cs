@@ -15,4 +15,4 @@ public interface IProfileFile
 }
 
 /// <param name="Progress">Null if the profile had not been played.</param>
-public sealed record ExportedProfile(ProfileId Id, ProfileName Name, ProfileKey Key, byte[]? Progress);
+public sealed record ExportedProfile(ProfileId Id, ProfileName Name, ProfileKey Key, byte[]? Progress, ProfilePicture? Picture = null);

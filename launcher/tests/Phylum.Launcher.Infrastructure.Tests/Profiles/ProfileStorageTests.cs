@@ -25,8 +25,10 @@ public sealed class ProfileStorageTests : IDisposable
         var first = (await Service.CreateAsync("Mirelle")).Value!;
         await Service.CreateAsync("Tovan");
         await Service.UseAsync(first.Id);
+        await Service.ChoosePictureAsync(first.Id, ProfilePicture.All[16]);
 
         var roster = await Service.GetAsync();
+        Assert.Equal([ProfilePicture.All[16], null], roster.Profiles.Select(p => p.Picture));
         Assert.Equal(["Mirelle", "Tovan"], roster.Profiles.Select(p => p.Name.Value));
         Assert.Equal((first.Id, first.Name, first.Save), (roster.Current!.Id, roster.Current.Name, roster.Current.Save));
         Assert.True(first.Key.Matches(roster.Current.Key));

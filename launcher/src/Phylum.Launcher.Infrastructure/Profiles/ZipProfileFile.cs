@@ -17,7 +17,7 @@ internal sealed class ZipProfileFile : IProfileFile
 
     public async Task WriteAsync(Stream target, ExportedProfile profile, string? password, CancellationToken cancellation)
     {
-        var stored = StoredProfile.From(new Profile(profile.Id, profile.Name, profile.Key, SaveKey.For(profile.Id)));
+        var stored = StoredProfile.From(new Profile(profile.Id, profile.Name, profile.Key, SaveKey.For(profile.Id), profile.Picture));
         using var content = new MemoryStream();
         await using (var zip = await ZipArchive.CreateAsync(content, ZipArchiveMode.Create, leaveOpen: true, null, cancellation))
         {
@@ -64,7 +64,7 @@ internal sealed class ZipProfileFile : IProfileFile
             }
             var progress = await ReadEntryAsync(zip, ProgressEntry, MaxProgressSize, cancellation);
             return progress is null || ServerSave.Read(progress) is not null
-                ? new ExportedProfile(profile.Id, profile.Name, profile.Key, progress)
+                ? new ExportedProfile(profile.Id, profile.Name, profile.Key, progress, profile.Picture)
                 : null;
         }
         catch (Exception fault) when (fault is InvalidDataException or JsonException)

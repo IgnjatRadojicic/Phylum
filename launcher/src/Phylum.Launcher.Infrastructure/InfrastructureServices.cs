@@ -28,6 +28,7 @@ public static class InfrastructureServices
         .AddSingleton<ISaveStore, ServerSaveStore>()
         .AddSingleton<IProfileFile, ZipProfileFile>()
         .AddSingleton<INameSuggester, RandomNameSuggester>()
+        .AddSingleton<IPlayerPictures, PlayerPictures>()
         .AddSingleton<ISettingsStore, JsonSettingsStore>()
         .AddSingleton<IServerCardStore, JsonServerCardStore>()
         .AddSingleton<ILogPack, ZipLogPack>()

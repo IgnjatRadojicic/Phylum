@@ -1,3 +1,4 @@
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Phylum.Launcher.Domain.Campaign;
@@ -13,7 +14,17 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
 
     public string Name => profile.Name.Value;
 
+    public ProfilePicture? Picture => profile.Picture;
+
     public bool IsCurrent => isCurrent;
+
+    /// <summary>Null while there is none to show. The view then shows the profile's cell.</summary>
+    [ObservableProperty]
+    public partial Bitmap? Image { get; set; }
+
+    /// <summary>Whether all pictures are shown below the profile.</summary>
+    [ObservableProperty]
+    public partial bool IsChoosingPicture { get; set; }
 
     public string Progress => progress switch
     {
@@ -47,6 +58,15 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
 
     [RelayCommand]
     private Task Use() => owner.UseAsync(Id);
+
+    [RelayCommand]
+    private void TogglePictures() => IsChoosingPicture = !IsChoosingPicture;
+
+    [RelayCommand]
+    private Task ChoosePicture(PictureChoice choice) => owner.ChoosePictureAsync(Id, choice.Picture);
+
+    [RelayCommand]
+    private Task RemovePicture() => owner.ChoosePictureAsync(Id, null);
 
     [RelayCommand]
     private void StartRename() => (NewName, IsRenaming) = (Name, true);

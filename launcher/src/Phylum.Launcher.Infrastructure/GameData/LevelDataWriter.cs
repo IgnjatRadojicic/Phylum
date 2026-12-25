@@ -3,21 +3,23 @@ using AssetData.Parser.Model;
 using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Domain.Games;
+using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Infrastructure.GameData;
 
 /// <summary>
-/// Gives the server the walking map and the solid shapes of each level, and the heroes' pictures. Enemies find their way
-/// on the first, shots stop at the second, and a new player's game waits at the login until it has the third.
+/// Gives the server the walking map and the solid shapes of each level, and the heroes' and players' pictures. Enemies
+/// find their way on the first, shots stop at the second, and a new player's game waits at the login until it has the heroes'.
 /// </summary>
 internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
 {
-    private const int Form = 1;
+    private const int Form = 2;
     private const uint LevelType = 0xB9193960;
     private const uint NavigationType = 0x1999AE0B;
     private const uint PictureType = 0x2F7D0004;
     private const uint PictureLabelType = 0x030BDEE3;
     private const uint SmallPictures = 0x40626200;  // The group of those with 128 x 128 pixels
+    private const uint PlayerPictureGroup = 0x011C0C59;  // The game finds avatar0.png to avatar16.png in it
 
     private readonly DataMark _mark = new(Path.Combine(folders.ServerData, "phylum_levels.txt"), Form);
 
@@ -31,7 +33,8 @@ internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
         {
             using var assets = GamePackage.Open(game, "AssetData_Binary");
             WriteLevels(game, assets, progress, cancellation);
-            WritePictures(game, HeroesIn(assets));
+            WriteHeroPictures(game, HeroesIn(assets));
+            WritePlayerPictures(game);
         }, cancellation);
         await _mark.WriteAsync(game, cancellation);
     }
@@ -74,7 +77,7 @@ internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
             .ToDictionary(hero => (ulong)hero.Parts.OfType<NumberValue>().First(part => part.Name == "assetId").Value, hero => hero.Noun);
     }
 
-    private void WritePictures(GameInstallation game, Dictionary<ulong, uint> heroes)
+    private void WriteHeroPictures(GameInstallation game, Dictionary<ulong, uint> heroes)
     {
         using var package = GamePackage.Open(game, "PreBaked");
         var folder = Directory.CreateDirectory(Path.Combine(folders.Server, "data", "www", "static", "template_png")).FullName;
@@ -88,6 +91,21 @@ internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
                 {
                     File.WriteAllBytes(Path.Combine(folder, $"{noun}_thumb.png"), package.Read(picture));
                 }
+            }
+        }
+    }
+
+    private void WritePlayerPictures(GameInstallation game)
+    {
+        using var package = GamePackage.Open(game, "UI");
+        var pictures = package.OfType(PictureType).Where(entry => entry.Key.GroupId == PlayerPictureGroup).ToLookup(entry => entry.Key.InstanceId);
+        foreach (var picture in ProfilePicture.All)
+        {
+            foreach (var entry in pictures[DbpfReader.FnvHash($"avatar{picture.Number}")])
+            {
+                var path = PlayerPictures.PathOf(folders, picture);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path, package.Read(entry));
             }
         }
     }

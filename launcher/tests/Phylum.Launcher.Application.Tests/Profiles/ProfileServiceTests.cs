@@ -39,6 +39,19 @@ public class ProfileServiceTests
     }
 
     [Fact]
+    public async Task A_picture_is_remembered_and_can_be_taken_back()
+    {
+        var profile = (await _home.Service.CreateAsync("Mirelle")).Value!;
+        await _home.Service.ChoosePictureAsync(profile.Id, ProfilePicture.All[4]);
+        await _home.Service.RenameAsync(profile.Id, "Tovan");
+        Assert.Equal(ProfilePicture.All[4], (await _home.Service.GetAsync()).Current?.Picture);
+
+        await _home.Service.ChoosePictureAsync(profile.Id, null);
+        Assert.Null((await _home.Service.GetAsync()).Current?.Picture);
+        Assert.Equal(ProfileError.NotFound, (await _home.Service.ChoosePictureAsync(ProfileId.New(), null)).Error);
+    }
+
+    [Fact]
     public async Task The_profile_in_use_is_remembered()
     {
         var first = (await _home.Service.CreateAsync("Mirelle")).Value!;
