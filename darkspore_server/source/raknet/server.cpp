@@ -782,7 +782,6 @@ namespace RakNet {
 					break;
 				}
 				RejectPendingCast(client);
-				client->GetLastCast().Forget();
 				player->StartSwapWait(mGame.GetTime());
 				mGame.SwapCharacter(player, command.value);
 				break;
@@ -833,7 +832,7 @@ namespace RakNet {
 				Read<ActionCommandMovementData>(mInStream, command.movement);
 
 				RejectPendingCast(client);
-				if (const auto sequence = client->GetLastCast().TakeCancelled()) {
+				if (const auto sequence = client->GetLastCast().GetCancelled()) {
 					SendActionReject(client, *sequence, command.data.objectId);
 					mGame.GetLua().Trace(std::format("CANCEL object={} answered order {}", object->GetId(), *sequence));
 				}
