@@ -116,6 +116,10 @@ namespace RakNet {
 		return mUser;
 	}
 
+	bool Client::IsBot() const {
+		return mUser && mUser->IsBot();
+	}
+
 	void Client::SetUser(const SporeNet::UserPtr& user) {
 		if (!user) {
 			return;
@@ -126,6 +130,11 @@ namespace RakNet {
 
 		mUser = user;
 		mPlayer = game.AddPlayer(mUser, mId);
+	}
+
+	void Client::TakeBack(const Game::PlayerPtr& player) {
+		mUser = player->GetUser();
+		mPlayer = player;
 	}
 
 	const std::optional<PendingCast>& Client::GetPendingCast() const {
@@ -154,5 +163,15 @@ namespace RakNet {
 
 	PingQueue& Client::GetPings() {
 		return mPings;
+	}
+
+	bool Client::TakePageQuestion() {
+		using namespace std::chrono_literals;
+		const auto now = std::chrono::steady_clock::now();
+		if (mPageAnsweredAt && now - *mPageAnsweredAt < 250ms) {
+			return false;
+		}
+		mPageAnsweredAt = now;
+		return true;
 	}
 }

@@ -121,7 +121,7 @@ namespace SporeNet {
 			// Null if there is no item with the number.
 			Part* Find(uint32_t id);
 
-			// Gives the item the next free number.
+			// Gives the item the next free number. Nobody wears it yet.
 			void AddPart(Part part);
 
 			// Takes everything off a hero and puts these on. Changes nothing if one is not the player's to put on.

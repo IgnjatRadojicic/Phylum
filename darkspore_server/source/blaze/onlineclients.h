@@ -6,9 +6,13 @@
 #include "functions.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
 
 // Blaze
 namespace Blaze {
@@ -23,9 +27,23 @@ namespace Blaze {
 
 			void Add(int64_t userId, Client& client);
 			void Remove(const Client& client);
+			// Whether this is the connection its player uses now.
+			bool IsOnline(const Client& client);
+			bool IsOnline(int64_t userId);
+			// Where the player is signed in from. Nothing for one who is not there.
+			std::optional<std::string> GetAddress(int64_t userId);
+
+			std::optional<uint32_t> GetServerAddress(int64_t userId);
+
+			std::vector<int64_t> GetUsers();
 
 			// Nothing for a player who is not there.
 			void Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command);
+			// On the network's thread. Nothing for a player who is not there.
+			void Run(int64_t userId, std::function<void()> work);
+
+			// Only on the network's thread. Nothing for a player who is not there.
+			void HangUp(int64_t userId);
 
 		private:
 			Client* Find(int64_t userId);

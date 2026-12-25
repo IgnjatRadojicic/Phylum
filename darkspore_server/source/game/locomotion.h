@@ -185,6 +185,8 @@ namespace Game {
 			// Sends a lobbed projectile along an arc, from the given game time.
 			void StartLob(const LobArc& arc, uint64_t startTime, bool groundCollisionOnly, bool stopBounceOnCreatures);
 			bool HasLobFinished() const;
+			// Nothing when it is not in the air any more.
+			std::optional<glm::vec3> GetLobLanding() const;
 
 			// Gives the next creature this projectile hit, if one is waiting.
 			bool TakeProjectileHit(SweepHit& hit);

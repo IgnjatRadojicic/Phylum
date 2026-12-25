@@ -35,3 +35,12 @@ TEST_CASE("arguments that are not there are empty") {
 	CHECK_FALSE(line.GetNumber(0));
 	CHECK(line.GetArgument(5).empty());
 }
+
+TEST_CASE("a command can say whose hero it is for") {
+	const DevCommandLine line("As friend TP 1 2 3");
+	CHECK(line.GetPlayer() == "friend");
+	CHECK(line.GetName() == "tp");
+	CHECK(line.GetPosition());
+	CHECK(DevCommandLine("where").GetPlayer().empty());
+	CHECK(DevCommandLine("as friend").GetName().empty());
+}

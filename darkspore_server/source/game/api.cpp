@@ -11,6 +11,8 @@
 #include "http/uri.h"
 #include "http/multipart.h"
 
+#include "blaze/onlineclients.h"
+
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
@@ -31,7 +33,9 @@
 #include <base64.h>
 #include <lodepng.h>
 
+#include <algorithm>
 #include <iostream>
+#include <ranges>
 #include <iomanip>
 #include <filesystem>
 #include <chrono>
@@ -915,6 +919,9 @@ namespace Game {
 		const auto& host = Config::Get(CONFIG_SERVER_HOST);
 		const auto& port = Config::Get(CONFIG_SERVER_HTTP_PORT);
 		const auto hostaddr = std::format("{}:{}", host, port);
+		// The game asks there on port 80, whatever the port is. A name lets the helper in the game lead it elsewhere.
+		const auto& name = Config::Get(CONFIG_SERVER_WEB_NAME);
+		const auto& webHost = name.empty() ? host : name;
 
 		auto build = request.uri.parameter("build");
 		if (build.empty()) { build = "5.3.0.127"; }
@@ -927,12 +934,12 @@ namespace Game {
 				utils::xml_add_text_node(config, "blaze_service_name", "darkspore"); // Directly linked to BlazeServiceName
 				utils::xml_add_text_node(config, "blaze_secure", "N"); // Directly linked to BlazeSecure
 				utils::xml_add_text_node(config, "blaze_env", "prod"); // Directly linked to BlazeEnvironment, can be { prod, beta, cert, test, dev }
-				utils::xml_add_text_node(config, "sporenet_cdn_host", host);
-				utils::xml_add_text_node(config, "sporenet_db_host", host);
+				utils::xml_add_text_node(config, "sporenet_cdn_host", webHost);
+				utils::xml_add_text_node(config, "sporenet_db_host", webHost);
 				utils::xml_add_text_node(config, "sporenet_db_name", "darkspore");
-				utils::xml_add_text_node(config, "sporenet_host", host);
+				utils::xml_add_text_node(config, "sporenet_host", webHost);
 				utils::xml_add_text_node(config, "http_secure", "N");
-				utils::xml_add_text_node(config, "liferay_host", host);
+				utils::xml_add_text_node(config, "liferay_host", webHost);
 				utils::xml_add_text_node(config, "launcher_action", 2);
 				utils::xml_add_text_node(config, "launcher_url", "http://" + hostaddr + "/bootstrap/launcher/?version=" + build);
 			}
@@ -1370,6 +1377,12 @@ namespace Game {
 		const auto& request = session.get_request();
 		const auto& account = user->get_account();
 
+		const auto askedId = request.uri.parameter<int64_t>("id");
+		if (askedId != 0 && askedId != user->get_id()) {
+			write_other_account(response, askedId);
+			return;
+		}
+
 		auto [document, docResponse] = create_xml_response();
 		add_common_keys(docResponse);
 
@@ -1447,6 +1460,21 @@ namespace Game {
 		}
 	}
 
+	void API::write_other_account(HTTP::Response& response, int64_t userId) {
+		const auto other = SporeNet::Get().GetUserManager().GetUserById(userId);
+
+		auto [document, docResponse] = create_xml_response();
+		if (other) {
+			const auto lock = other->Lock(); // Their match may be giving them something right now
+			auto docAccount = docResponse.append_child("account");
+			utils::xml_add_text_node(docAccount, "name", other->get_name());
+			other->get_account().WritePublic(docAccount);
+			other->WriteSquadsAPI(docResponse);
+		}
+		add_common_keys(docResponse, static_cast<bool>(other));
+		set_response_body(response, document, boost::beast::http::status::ok);
+	}
+
 	void API::game_account_logout(HTTP::Session& session, HTTP::Response& response) {
 		const auto& user = session.get_user();
 		if (user) {
@@ -1503,55 +1531,37 @@ namespace Game {
 		set_response_body(response, document, boost::beast::http::status::ok);
 	}
 
+	// The players of this server, by a part of their name.
 	void API::game_account_searchAccounts(HTTP::Session& session, HTTP::Response& response) {
 		const auto& request = session.get_request();
 		const auto& user = session.get_user();
 
-		bool success = false;
-
 		auto [document, docResponse] = create_xml_response();
 		if (user) {
-			auto sortBy = request.uri.parameter("sort");
-			auto terms = request.uri.parameter("terms");
+			const auto terms = utils::string_tolower(request.uri.parameter("terms"));
+			auto found = SporeNet::Get().GetUserManager().GetUsers();
+			std::erase_if(found, [&](const SporeNet::UserPtr& other) {
+				return other == user || !utils::string_tolower(other->get_name()).contains(terms);
+			});
+			std::ranges::sort(found, {}, [](const SporeNet::UserPtr& other) { return utils::string_tolower(other->get_name()); });
 
-			auto start = request.uri.parameter<uint32_t>("start");
-			auto count = request.uri.parameter<uint32_t>("count");
-
-			/*
-				count = 10
-				method = api.account.searchAccounts
-				sort = name
-				start = 0
-				terms = Search for Players
-			*/
-
-			if (auto docAccounts = docResponse.append_child("accounts")) {
-				const auto& users = SporeNet::Get().GetUserManager().GetUsers();
-				for (const auto& otherUser : users) {
-					auto account = docAccounts.append_child("account");
-					utils::xml_add_text_node(account, "blaze_id", otherUser->get_id());
-					utils::xml_add_text_node(account, "account_id", otherUser->get_id());
-					utils::xml_add_text_node(account, "name", otherUser->get_name());
-					utils::xml_add_text_node(account, "presence_level", 1);
-				}
+			utils::xml_add_text_node(docResponse, "total", found.size());
+			auto docAccounts = docResponse.append_child("accounts");
+			const auto start = request.uri.parameter<uint32_t>("start");
+			const auto count = request.uri.parameter<uint32_t>("count");
+			for (const auto& other : found | std::views::drop(start) | std::views::take(count)) {
+				constexpr uint32_t offline = 0, online = 2;
+				auto account = docAccounts.append_child("account");
+				utils::xml_add_text_node(account, "blaze_id", other->get_id());
+				utils::xml_add_text_node(account, "account_id", other->get_id());
+				utils::xml_add_text_node(account, "name", other->get_name());
+				utils::xml_add_text_node(account, "avatar_id", other->get_account().avatarId);
+				utils::xml_add_text_node(account, "level", other->get_account().level);
+				utils::xml_add_text_node(account, "presence_level", Blaze::OnlineClients::Instance().IsOnline(other->get_id()) ? online : offline);
 			}
-
-			if (sortBy == "name") {
-
-			} else if (sortBy == "presence_level") {
-
-			} else if (sortBy == "presence") {
-
-			} else if (sortBy == "party") {
-
-			} else if (sortBy == "XP") {
-
-			}
-
-			success = true;
 		}
 
-		add_common_keys(docResponse, success);
+		add_common_keys(docResponse, static_cast<bool>(user));
 		set_response_body(response, document, boost::beast::http::status::ok);
 	}
 
@@ -1803,11 +1813,15 @@ version = 1
 		}
 
 		const auto& request = session.get_request();
-		std::vector<uint32_t> heroIds;
-		for (const auto& id : utils::explode_string(request.uri.parameter("pve_creatures"), ',')) {
-			heroIds.push_back(utils::to_number<uint32_t>(id));
-		}
-		user->SetSquads(heroIds, request.uri.parameter<uint32_t>("pve_active_slot"));
+		const auto readHeroes = [&request](const char* field) {
+			std::vector<uint32_t> heroIds;
+			for (const auto& id : utils::explode_string(request.uri.parameter(field), ',')) {
+				heroIds.push_back(utils::to_number<uint32_t>(id));
+			}
+			return heroIds;
+		};
+		user->SetSquads(readHeroes("pve_creatures"), request.uri.parameter<uint32_t>("pve_active_slot"));
+		user->SetPvpSquad(readHeroes("pvp_creatures"));
 		user->Save();
 
 		auto [document, docResponse] = create_xml_response();
@@ -2011,7 +2025,9 @@ version = 1
 
 	void API::set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result) const {
 		xml_string_writer writer;
-		xmlDocument.save(writer, "\t", pugi::format_default | pugi::format_write_bom, pugi::encoding_latin1);
+		// In one line. The client cuts off the 38 characters of the declaration and gives the rest to its web pages as the
+		// text of a script, where a line break is an error: the page then waits for ever.
+		xmlDocument.save(writer, "", pugi::format_raw | pugi::format_write_bom, pugi::encoding_latin1);
 
 		const auto httpServer = GetApp().get_http_server();
 		const auto address = httpServer->get_address().to_string();

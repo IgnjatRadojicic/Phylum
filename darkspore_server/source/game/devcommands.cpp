@@ -10,6 +10,8 @@
 #include "objectmanager.h"
 #include "testenemyring.h"
 
+#include "sporenet/user.h"
+
 #include "utils/functions.h"
 
 #include <algorithm>
@@ -63,6 +65,8 @@ namespace Game {
 		static const std::vector<Command> commands {
 			{ "god", "god [on|off]: hits land on heroes, but take no health", &DevCommands::God },
 			{ "tough", "tough [TIMES]: the squad has that many times its health (10), and can still die; 1 ends it", &DevCommands::Tough },
+			{ "bot", "bot easy|normal|hard|off: a bot plays this player's heroes", &DevCommands::LetBotPlay },
+			{ "round", "round SECONDS: so much is left of a PvP round", &DevCommands::ShortenRound },
 			{ "free", "free [on|off]: no power cost and no cooldown", &DevCommands::Free },
 			{ "freeze", "freeze [on|off]: enemies stop thinking", &DevCommands::Freeze },
 			{ "heal", "heal: the whole squad to full, the dead too", &DevCommands::Heal },
@@ -71,7 +75,7 @@ namespace Game {
 			{ "hurt", "hurt PERCENT [RADIUS]: takes that much of their health from every enemy, or those that near", &DevCommands::Hurt },
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
 			{ "modify", "modify MODIFIER: puts it on the nearest enemy, such as EliteCreateModifier", &DevCommands::Modify },
-			{ "drop", "drop item|crystal|dna [COUNT]: as an enemy of this level would", &DevCommands::Drop },
+			{ "drop", "drop item|crystal|dna|revival [COUNT]: as an enemy of this level would", &DevCommands::Drop },
 			{ "unlock", "unlock: all abilities, crystals and Overdrive, which a new player gets on the first levels", &DevCommands::Unlock },
 			{ "use", "use: goes to the nearest obelisk, switch or item that is not used up, and uses it", &DevCommands::Use },
 			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
@@ -107,12 +111,13 @@ namespace Game {
 	DevCommands::DevCommands(Instance& game) : mGame(game) {}
 
 	std::string DevCommands::Execute(const DevCommandLine& line) {
+		mPlayer = line.GetPlayer();
 		const auto command = std::ranges::find(GetAll(), line.GetName(), &Command::name);
 		if (command == GetAll().end()) {
 			return std::format("no command \"{}\", try help", line.GetName());
 		}
 		if (!GetHero()) {
-			return "no hero is in the level yet";
+			return mPlayer.empty() ? "no hero is in the level yet" : std::format("no hero of {} is in the level", mPlayer);
 		}
 		const auto answer = (this->*command->run)(line);
 		mGame.GetLua().Trace(std::format("DEV {}: {}", line.GetName(), answer.substr(0, answer.find('\n'))));
@@ -123,6 +128,28 @@ namespace Game {
 		auto& isOn = mGame.GetCheats().heroesKeepHealth;
 		isOn = line.GetSwitch(isOn);
 		return "god " + OnOrOff(isOn);
+	}
+
+	std::string DevCommands::LetBotPlay(const DevCommandLine& line) {
+		using Skill = BotBrain::Skill;
+		static const std::map<std::string_view, std::optional<Skill>> choices {
+			{ "off", std::nullopt }, { "easy", Skill::Easy }, { "normal", Skill::Normal }, { "hard", Skill::Hard }
+		};
+		const auto choice = choices.find(line.GetArgument(0));
+		if (choice == choices.end()) {
+			return "easy, normal, hard or off?";
+		}
+		mGame.SetBot(GetHero()->GetPlayer(), choice->second);
+		return std::format("bot {}", choice->first);
+	}
+
+	std::string DevCommands::ShortenRound(const DevCommandLine& line) {
+		const auto seconds = line.GetNumber(0);
+		if (!mGame.GetArena() || !seconds || *seconds < 0) {
+			return "round SECONDS, in a PvP match";
+		}
+		mGame.GetArena()->EndFightIn(mGame.GetTime(), static_cast<uint64_t>(*seconds * 1000));
+		return std::format("{:g} s left", *seconds);
 	}
 
 	std::string DevCommands::Tough(const DevCommandLine& line) {
@@ -248,11 +275,17 @@ namespace Game {
 
 	std::string DevCommands::Drop(const DevCommandLine& line) {
 		const auto what = line.GetArgument(0);
+		const auto count = static_cast<uint32_t>(std::clamp(line.GetNumber(1).value_or(1.f), 1.f, mostSpawned));
+		if (what == "revival") {
+			for (uint32_t i = 0; i < count; ++i) {
+				mGame.GetOrbDrops().DropObject(utils::hash_id("ResurrectOrb.Noun"), *GetHero());
+			}
+			return std::format("dropped {}", count);
+		}
 		const auto type = what == "item" ? DropType::Loot : what == "crystal" ? DropType::Catalysts : what == "dna" ? DropType::DNA : DropType::None;
 		if (type == DropType::None) {
-			return "drop what: item, crystal or dna";
+			return "drop what: item, crystal, dna or revival";
 		}
-		const auto count = static_cast<uint32_t>(std::clamp(line.GetNumber(1).value_or(1.f), 1.f, mostSpawned));
 		for (uint32_t i = 0; i < count; ++i) {
 			mGame.GetRewardDrops().DropOne(*GetHero(), type);
 		}
@@ -316,12 +349,17 @@ namespace Game {
 		for (const auto& command : GetAll()) {
 			answer += std::format("\n{}", command.usage);
 		}
+		answer += "\nas NAME COMMAND: the same for the hero of that player";
 		return answer;
 	}
 
 	ObjectPtr DevCommands::GetHero() const {
-		const auto& players = mGame.GetPlayers();
-		return players.empty() ? nullptr : players.begin()->second->GetDeployedCharacterObject();
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (mPlayer.empty() || (player->GetUser() && player->GetUser()->get_name() == mPlayer)) {
+				return player->GetDeployedCharacterObject();
+			}
+		}
+		return nullptr;
 	}
 
 	std::vector<ObjectPtr> DevCommands::GetEnemies(float radius) const {

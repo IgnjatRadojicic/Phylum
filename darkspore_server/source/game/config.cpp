@@ -46,6 +46,8 @@ namespace Game {
 				mConfig[CONFIG_SINGLEPLAYER_ONLY] = value;
 			} else if (name == "SERVER_HOST") {
 				mConfig[CONFIG_SERVER_HOST] = value;
+			} else if (name == "SERVER_WEB_NAME") {
+				mConfig[CONFIG_SERVER_WEB_NAME] = value;
 			} else if (name == "SERVER_REDIRECTOR_PORT") {
 				mConfig[CONFIG_SERVER_REDIRECTOR_PORT] = value;
 			} else if (name == "SERVER_BLAZE_PORT") {
@@ -84,6 +86,8 @@ namespace Game {
 				mConfig[CONFIG_TEST_LAYOUT_SEED] = value;
 			} else if (name == "TEST_START_AT") {
 				mConfig[CONFIG_TEST_START_AT] = value;
+			} else if (name == "TEST_PARTY_SIZE") {
+				mConfig[CONFIG_TEST_PARTY_SIZE] = value;
 			} else if (name == "TEST_EVERYTHING_UNLOCKED") {
 				mConfig[CONFIG_TEST_EVERYTHING_UNLOCKED] = value;
 			} else if (name == "AI_MOBS") {
@@ -101,6 +105,7 @@ namespace Game {
 		mConfig[CONFIG_VERSION_LOCKED] = "false";
 		mConfig[CONFIG_SINGLEPLAYER_ONLY] = "true";
 		mConfig[CONFIG_SERVER_HOST] = "127.0.0.1";
+		mConfig[CONFIG_SERVER_WEB_NAME] = "";
 		mConfig[CONFIG_SERVER_REDIRECTOR_PORT] = "42127";
 		mConfig[CONFIG_SERVER_BLAZE_PORT] = "10041";
 		mConfig[CONFIG_SERVER_PSS_PORT] = "8443";
@@ -121,6 +126,7 @@ namespace Game {
 		mConfig[CONFIG_TEST_ENEMIES_AT_SPAWN] = "0";
 		mConfig[CONFIG_TEST_LAYOUT_SEED] = "0";
 		mConfig[CONFIG_TEST_START_AT] = "";
+		mConfig[CONFIG_TEST_PARTY_SIZE] = "1";
 		mConfig[CONFIG_TEST_EVERYTHING_UNLOCKED] = "false";
 		mConfig[CONFIG_AI_MOBS] = "true";
 		mConfig[CONFIG_DEV_COMMANDS] = "false";
@@ -185,6 +191,7 @@ namespace Game {
 				case CONFIG_VERSION_LOCKED: return "VERSION_LOCKED";
 				case CONFIG_SINGLEPLAYER_ONLY: return "SINGLEPLAYER_ONLY";
 				case CONFIG_SERVER_HOST: return "SERVER_HOST";
+				case CONFIG_SERVER_WEB_NAME: return "SERVER_WEB_NAME";
 				case CONFIG_SERVER_REDIRECTOR_PORT: return "SERVER_REDIRECTOR_PORT";
 				case CONFIG_SERVER_BLAZE_PORT: return "SERVER_BLAZE_PORT";
 				case CONFIG_SERVER_PSS_PORT: return "SERVER_PSS_PORT";
@@ -205,6 +212,7 @@ namespace Game {
 				case CONFIG_TEST_ENEMIES_AT_SPAWN: return "TEST_ENEMIES_AT_SPAWN";
 				case CONFIG_TEST_LAYOUT_SEED: return "TEST_LAYOUT_SEED";
 				case CONFIG_TEST_START_AT: return "TEST_START_AT";
+				case CONFIG_TEST_PARTY_SIZE: return "TEST_PARTY_SIZE";
 				case CONFIG_TEST_EVERYTHING_UNLOCKED: return "TEST_EVERYTHING_UNLOCKED";
 				case CONFIG_AI_MOBS: return "AI_MOBS";
 				case CONFIG_DEV_COMMANDS: return "DEV_COMMANDS";

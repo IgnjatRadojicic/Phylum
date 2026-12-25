@@ -4,7 +4,11 @@
 #include "component.h"
 #include "onlineclients.h"
 
+#include "component/associationcomponent.h"
 #include "component/authcomponent.h"
+#include "component/gamemanagercomponent.h"
+#include "component/messagingcomponent.h"
+#include "component/playgroupscomponent.h"
 #include "component/usersessioncomponent.h"
 
 #include "utils/log.h"
@@ -14,6 +18,11 @@
 
 // Blaze
 namespace Blaze {
+	namespace {
+		// What a client that reads slowly may leave waiting, in bytes. The longest answers have some ten thousand.
+		constexpr size_t mostOutgoing = 4 * 1024 * 1024;
+	}
+
 	// Client
 	Client::Client(boost::asio::io_context& io_service, boost::asio::ssl::context& context) :
 		Network::Client(io_service), mSocket(io_service, context)
@@ -40,8 +49,18 @@ namespace Blaze {
 		OnlineClients::Instance().Remove(*this);
 		mUser = user;
 		if (mUser) {
+			// Signed in again before their old connection was found broken. Its place in the match and the party is not this one's.
+			if (OnlineClients::Instance().IsOnline(mUser->get_id())) {
+				GiveUpPlaces(*mUser);
+			}
 			OnlineClients::Instance().Add(mUser->get_id(), *this);
 		}
+	}
+
+	std::string Client::get_address() const {
+		boost::system::error_code error;
+		const auto endpoint = mSocket.lowest_layer().remote_endpoint(error);
+		return error ? std::string() : endpoint.address().to_string();
 	}
 
 	std::optional<uint32_t> Client::get_server_address() const {
@@ -139,10 +158,40 @@ namespace Blaze {
 	}
 
 	void Client::flush() {
-		for (const auto& buffer : mWriteBuffers) {
-			boost::asio::write(mSocket, boost::asio::buffer(buffer.data(), buffer.size()));
+		for (auto& buffer : std::exchange(mWriteBuffers, {})) {
+			mOutgoingSize += buffer.size();
+			mOutgoing.push_back(std::move(buffer));
 		}
-		mWriteBuffers.clear();
+		if (mOutgoingSize > mostOutgoing) {
+			std::cout << "Connection closed: a client does not read what it is sent." << std::endl;
+			HangUp();
+			return;
+		}
+		WriteNext();
+	}
+
+	void Client::WriteNext() {
+		if (mIsWriting || mOutgoing.empty()) {
+			return;
+		}
+		mIsWriting = true;
+		boost::asio::async_write(mSocket, boost::asio::buffer(mOutgoing.front().data(), mOutgoing.front().size()),
+			boost::bind(&Client::OnWritten, this, boost::asio::placeholders::error));
+	}
+
+	void Client::OnWritten(const boost::system::error_code& error) {
+		mIsWriting = false;
+		if (mHasEnded) {
+			delete this;
+			return;
+		}
+		if (error) {
+			HangUp(); // Its read fails then, and ends it
+			return;
+		}
+		mOutgoingSize -= mOutgoing.front().size();
+		mOutgoing.pop_front();
+		WriteNext();
 	}
 
 	void Client::handle_handshake(const boost::system::error_code& error) {
@@ -151,10 +200,10 @@ namespace Blaze {
 				boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
 		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
 			std::cout << "Handshake error: Client disconnected." << std::endl;
-			delete this;
+			End();
 		} else {
 			std::cout << "Handshake error: " << error.message() << std::endl;
-			delete this;
+			End();
 		}
 	}
 
@@ -173,29 +222,40 @@ namespace Blaze {
 					boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
 			} catch (const std::exception& fault) {
 				std::cout << "Connection closed: " << fault.what() << std::endl;
-				delete this;
+				End();
 			}
 		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
 			std::cout << "Error: Client disconnected." << std::endl;
-			delete this;
+			End();
 		} else {
 			std::cout << "Error: " << error.message() << std::endl;
-			delete this;
+			End();
 		}
 	}
 
-	void Client::handle_write(const boost::system::error_code& error) {
-		if (!error) {
-			mWriteBuffer.clear();
-			mSocket.async_read_some(boost::asio::buffer(mReadBuffer.data(), mReadBuffer.capacity()),
-				boost::bind(&Client::handle_read, this, boost::asio::placeholders::error, boost::asio::placeholders::bytes_transferred));
-		} else if (error == boost::asio::error::eof || error == boost::asio::error::connection_reset) {
-			std::cout << "Error: Client disconnected." << std::endl;
-			delete this;
-		} else {
-			std::cout << "Error: " << error.message() << std::endl;
-			delete this;
+	void Client::HangUp() {
+		boost::system::error_code ignored;
+		mSocket.lowest_layer().close(ignored);
+	}
+
+	void Client::End() {
+		// Not when the same player has signed in again in the meantime: the match is the new connection's.
+		if (mUser && OnlineClients::Instance().IsOnline(*this)) {
+			GiveUpPlaces(*mUser);
+			AssociationComponent::TellSignedOut(*mUser);
 		}
+		if (mIsWriting) {
+			OnlineClients::Instance().Remove(*this);
+			mHasEnded = true;
+			HangUp();
+			return;
+		}
+		delete this;
+	}
+
+	void Client::GiveUpPlaces(const SporeNet::User& user) {
+		GameManagerComponent::OnConnectionLost(user);
+		PlaygroupsComponent::Leave(user.get_id(), PlaygroupsComponent::LeaveReason::Disconnected);
 	}
 
 	void Client::parse_packet(DataBuffer& message) {
@@ -220,8 +280,8 @@ namespace Blaze {
 			bool dontSend = request.mComponent == UserSessionComponent::Id && request.mCommand == 25;
 			if (!dontSend) {
 				std::cout << utils::timestamp << component->GetName() << "::" << component->GetReplyPacketName(request.mCommand) << " received" << std::endl;
-				// People send their logs around, and a sign-in carries the password.
-				if (request.mComponent != AuthComponent::Id) {
+				// People send their logs around: a sign-in carries the password, and a message what somebody wrote to a friend.
+				if (request.mComponent != AuthComponent::Id && request.mComponent != MessagingComponent::Id) {
 					Log(get_request());
 				}
 				std::cout << std::endl;

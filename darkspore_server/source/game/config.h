@@ -15,6 +15,7 @@ namespace Game {
 		CONFIG_VERSION_LOCKED,
 		CONFIG_SINGLEPLAYER_ONLY,
 		CONFIG_SERVER_HOST,
+		CONFIG_SERVER_WEB_NAME, // Where the game looks for the web part, always on port 80. Empty for SERVER_HOST
 		CONFIG_SERVER_REDIRECTOR_PORT,
 		CONFIG_SERVER_BLAZE_PORT,
 		CONFIG_SERVER_PSS_PORT,
@@ -39,6 +40,8 @@ namespace Game {
 		// The seed that chooses the level's layout, to test the same one every time. 0 rolls a new one.
 		CONFIG_TEST_LAYOUT_SEED,
 		CONFIG_TEST_START_AT,
+		// How many players a mission waits for, for testing without a party. Whoever starts one while another waits joins it.
+		CONFIG_TEST_PARTY_SIZE,
 		// true gives new accounts every hero, part and upgrade, for testing.
 		CONFIG_TEST_EVERYTHING_UNLOCKED,
 		// true lets mobs run their AI gambits too. Off, only hero summons (pets, turrets) do, and mobs

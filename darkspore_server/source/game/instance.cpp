@@ -10,6 +10,7 @@
 #include "hitreaction.h"
 #include "facing.h"
 #include "actionevents.h"
+#include "arenareward.h"
 #include "abilityeventdelivery.h"
 #include "passivemodifiers.h"
 #include "fightwatch.h"
@@ -23,12 +24,15 @@
 #include "testenemyring.h"
 
 #include "blaze/component/gamemanagercomponent.h"
+#include "blaze/component/messagingcomponent.h"
+#include "blaze/component/playgroupscomponent.h"
 #include "raknet/server.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 #include "utils/functions.h"
 
 #include <algorithm>
+#include <bit>
 #include <iostream>
 #include <sstream>
 #include <array>
@@ -45,6 +49,16 @@
 namespace {
 	// Who is near enough to notice a death or a hit. Approximate: 20 m is the distance modifier_arborealmight checks.
 	constexpr float nearbyEventRadius = 20.f;
+
+	// The player whose hero it is; a pet is nobody's hero.
+	uint8_t HeroOf(const Game::Object& object) {
+		return object.IsPlayerControlled() ? Game::MissionStats::PlayerOf(&object) : Game::ArenaTally::nobody;
+	}
+
+	// As the client counts the teams, 0 for none.
+	uint32_t NumberOf(std::optional<Game::ArenaScore::Team> team) {
+		return team ? static_cast<uint32_t>(*team) : 0;
+	}
 }
 
 // Game
@@ -64,8 +78,9 @@ namespace Game {
 	}
 
 	bool Instance::Start() {
-		if (mServer && mServer->is_running()) {
-			Stop();
+		// The client of a host who comes back asks for it again, while the others are playing.
+		if (HasStarted()) {
+			return false;
 		}
 		// Its level may have been chosen already.
 		if (!mServer) {
@@ -75,6 +90,10 @@ namespace Game {
 		mServer->start(Application::GetApp().GetHostAddress(), mData.hostNetwork.exip.port);
 		mGameStartTime = utils::get_milliseconds();
 		return true;
+	}
+
+	bool Instance::HasStarted() const {
+		return mServer && mServer->HasStarted();
 	}
 
 	void Instance::CreateWorld() {
@@ -138,6 +157,9 @@ namespace Game {
 		for (const auto& [_, player] : mPlayers) {
 			player->LeaveWorld();
 		}
+		mDirectorState = {};
+		mLastingEffects.clear();
+		mIsFailed = false;
 		mObjectives.Start({}, 0);
 		mNewcomers.reset();
 		mGravityFields.reset();
@@ -185,6 +207,121 @@ namespace Game {
 		return true;
 	}
 
+	void Instance::ChooseArena(ArenaTeams teams) {
+		mArena = std::make_unique<ArenaMatch>(std::move(teams), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
+		// Its difficulty is that of the first level. The heroes' own numbers are what counts.
+		mChainData.SetLevelByIndex(1);
+		mChainData.SetLevel(utils::hash_id(mArena->GetLevelName() + ".Level"));
+		mChainData.SetLayoutSeed(LevelLayout::RollSeed());
+		std::cout << "PvP map " << mArena->GetLevelName() << std::endl;
+	}
+
+	void Instance::UpdateArena() {
+		std::vector<ArenaScore::Squad> squads;
+		for (const auto& [userId, player] : mPlayers) {
+			auto& squad = squads.emplace_back();
+			squad.team = mArena->GetTeams().GetTeam(userId).value_or(ArenaScore::Team::First);
+			for (uint32_t i = 0; i < 3; ++i) {
+				if (const auto& hero = player->GetCharacterObject(i)) {
+					squad.living += !hero->IsDead();
+					squad.health += hero->GetHealth();
+					squad.mostHealth += hero->GetMaxHealth();
+				}
+			}
+		}
+		const auto coin = utils::random::get(0, 1) == 0 ? ArenaScore::Team::First : ArenaScore::Team::Second;
+		const auto event = mArena->UpdateRound(mGameTime, squads, coin);
+		if (!event) {
+			return;
+		}
+		mLua->Trace(std::format("ARENA event={} wins={},{}", static_cast<int>(*event), mArena->GetScore().GetWins(ArenaScore::Team::First),
+			mArena->GetScore().GetWins(ArenaScore::Team::Second)));
+		switch (*event) {
+			case ArenaRound::Event::Fight:
+				for (const auto& [userId, player] : mPlayers) {
+					const auto start = mArena->GetStart(ArenaStarts::Part::Fight, userId);
+					if (const auto hero = player->GetDeployedCharacterObject(); start && hero) {
+						TeleportObject(hero, start->position);
+					}
+				}
+				break;
+
+			case ArenaRound::Event::Over:
+				// The client plays the victory and the defeat by itself (0x41BAC0)
+				KeepArenaHeroes();
+				break;
+
+			case ArenaRound::Event::NextRound:
+				// Ends the world that is being updated here
+				AddServerTask([this] {
+					FlyOn();
+					mServer->SendToArenaLobby();
+				});
+				break;
+
+			case ArenaRound::Event::ShowResults:
+				PayArena();
+				mServer->SendToArenaResults();
+				break;
+		}
+	}
+
+	void Instance::KeepArenaHeroes() {
+		const auto share = [](float left, float most) { return most > 0 ? std::clamp(left / most, 0.f, 1.f) : 0.f; };
+		for (const auto& [_, player] : mPlayers) {
+			ArenaTally::Round round;
+			for (uint32_t i = 0; i < round.heroes.size(); ++i) {
+				if (const auto& hero = player->GetCharacterObject(i)) {
+					round.heroes[i] = hero->GetAssetId();
+					round.health[i] = share(hero->GetHealth(), hero->GetMaxHealth());
+					round.power[i] = share(hero->GetMana(), hero->GetMaxMana());
+					// The client counts the living from these, and then plays the victory or the defeat (0x9C23F0)
+					player->SyncCharacterData(i);
+				}
+			}
+			mArena->GetTally().KeepHeroes(player->GetId(), round);
+		}
+		mArena->GetTally().EndRound();
+	}
+
+	void Instance::PayArena() {
+		for (const auto& [userId, player] : mPlayers) {
+			if (player->IsBot()) {
+				continue;
+			}
+			const auto& user = player->GetUser();
+			const auto lock = user->Lock();
+			auto& account = user->get_account();
+			const bool hasWon = mArena->GetTeams().GetTeam(userId) == mArena->GetScore().GetWinner();
+			const auto dna = ArenaReward::DNA(account.level, hasWon, mArena->GetTeams().GetSize(), mArena->GetTimeFought());
+			account.dna += dna;
+			mArena->GetTally().Earned(player->GetId(), dna);
+			mLua->Trace(std::format("ARENA pays player={} dna={}", player->GetId(), dna));
+			user->Save();
+		}
+	}
+
+	RakNet::ArenaResults Instance::DescribeArena() const {
+		RakNet::ArenaResults results;
+		if (!mArena) {
+			return results;
+		}
+		results.players = mArena->GetTally().GetPlayers();
+		results.dna = mArena->GetTally().GetDNA();
+		results.winner = NumberOf(mArena->GetScore().GetLastWinner());
+		results.matchWinner = NumberOf(mArena->GetScore().GetWinner());
+		results.seconds = static_cast<uint32_t>(mArena->GetTimeFought() / 1000);
+		results.wins = { mArena->GetScore().GetWins(ArenaScore::Team::First), mArena->GetScore().GetWins(ArenaScore::Team::Second) };
+		return results;
+	}
+
+	Blaze::GameType Instance::GetGameType() const {
+		if (mArena) {
+			return Blaze::GameType::Arena;
+		}
+		return IsTutorial() ? Blaze::GameType::Tutorial : Blaze::GameType::Chain;
+	}
+
 	void Instance::FlyOn() {
 		DestroyWorld();
 		CreateWorld();
@@ -197,11 +334,16 @@ namespace Game {
 			return true;
 		}
 
-		std::string levelName = mChainData.GetName().data();
+		const std::string levelName(mArena ? std::string_view(mArena->GetLevelName()) : mChainData.GetName());
 		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
 			mNavigation.Load(levelName);
 			mGeometry.Load(levelName);
+
+			if (mArena) {
+				mArena->ReadStarts(mLevel);
+				return true;
+			}
 
 			mEnemySpawner->Load(mLevel, mChainData.GetLevelIndex(), !mChainData.IsCompleted(), mChainData.GetLayoutSeed());
 			mEnemySpawner->Describe(mChainData);
@@ -261,6 +403,10 @@ namespace Game {
 		auto it = mPlayers.try_emplace(user->get_id());
 		if (it.second) {
 			it.first->second = std::make_shared<Player>(*this, user, index);
+			if (mArena) {
+				const auto team = mArena->GetTeams().GetTeam(user->get_id()).value_or(ArenaScore::Team::First);
+				mArena->GetTally().Introduce(index, static_cast<uint64_t>(user->get_id()), user->get_account().avatarId, static_cast<uint8_t>(team));
+			}
 			if (Config::GetBool(ConfigKey::CONFIG_TEST_FULL_OVERDRIVE)) {
 				it.first->second->UnlockOverdrive();
 			}
@@ -271,6 +417,14 @@ namespace Game {
 
 	void Instance::RemovePlayer(int64_t id) {
 		mPlayers.erase(id);
+	}
+
+	void Instance::SetBot(const PlayerPtr& player, std::optional<BotBrain::Skill> skill) {
+		const auto userId = player->GetUser()->get_id();
+		mBots.erase(userId);
+		if (skill) {
+			mBots.emplace(userId, Bot(*this, player, *skill));
+		}
 	}
 
 	const std::map<int64_t, PlayerPtr>& Instance::GetPlayers() const {
@@ -286,7 +440,8 @@ namespace Game {
 	}
 
 	uint64_t Instance::GetTimeElapsed() const {
-		return utils::get_milliseconds() - mGameStartTime;
+		const auto now = utils::get_milliseconds();
+		return mArena ? mArena->GetClock(now) : now - mGameStartTime;
 	}
 
 	uint64_t Instance::GetLevelTime() const {
@@ -330,7 +485,11 @@ namespace Game {
 		AngerVictim(hit.victim, hit.attacker, hit.amount);
 		ShowHitReaction(hit);
 		if (const auto victim = mObjectManager->Get(hit.victim)) {
-			mMissionStats.Damaged(mObjectManager->Get(hit.attacker).get(), *victim, hit.amount);
+			const auto attacker = mObjectManager->Get(hit.attacker);
+			mMissionStats.Damaged(attacker.get(), *victim, hit.amount);
+			if (mArena) {
+				mArena->GetTally().Damaged(MissionStats::PlayerOf(attacker.get()), HeroOf(*victim), attacker && attacker->GetTeam() != victim->GetTeam(), hit.amount);
+			}
 		}
 		mObjectives.Send({ ObjectiveEventType::Damage, { 0, double(hit.victim), double(hit.attacker), hit.amount, double(hit.descriptors) } });
 		if (mDamageEvents) {
@@ -354,7 +513,11 @@ namespace Game {
 
 	void Instance::ReportHeal(uint32_t target, uint32_t healer, float amount) {
 		if (const auto healed = mObjectManager->Get(target)) {
-			mMissionStats.Healed(mObjectManager->Get(healer).get(), *healed, amount);
+			const auto source = mObjectManager->Get(healer);
+			mMissionStats.Healed(source.get(), *healed, amount);
+			if (mArena) {
+				mArena->GetTally().Healed(MissionStats::PlayerOf(source.get()), HeroOf(*healed), amount);
+			}
 		}
 	}
 
@@ -365,9 +528,12 @@ namespace Game {
 	void Instance::ReportObjectiveDeath(const Object& victim) {
 		const auto killer = mObjectManager->Get(victim.GetLastHit().attacker);
 		mMissionStats.Killed(killer.get(), victim);
+		if (mArena) {
+			mArena->GetTally().Killed(MissionStats::PlayerOf(killer.get()), HeroOf(victim));
+		}
 		mObjectives.Send({ ObjectiveEventType::Death,
 			{ 0, double(victim.GetId()), killer ? double(killer->GetId()) : 0, double(MissionStats::PlayerOf(killer.get())) } });
-		if (!mIsLevelCleared && mEnemySpawner->GetKillShare() >= 1.f) {
+		if (!mArena && !mIsLevelCleared && mEnemySpawner->GetKillShare() >= 1.f) {
 			mIsLevelCleared = true;
 			mObjectives.Send({ ObjectiveEventType::FullClear });
 		}
@@ -406,6 +572,19 @@ namespace Game {
 		// would end at once (the game's channel works, so the client's new cast does not hear it).
 		if (ability.RequiresAgent() && mActionEvents) {
 			mActionEvents->StartedNewAction(agent);
+		}
+	}
+
+	void Instance::ShowBotsAttack(const Object& attacker, const ObjectPtr& target, const glm::vec3& place, const Ability& ability, int32_t rank) {
+		if (mBots.empty()) {
+			return;
+		}
+		const auto hold = ability.GetHoldTime(attacker.GetId(), rank);
+		if (!hold) {
+			return; // Nobody can tell when it lands
+		}
+		for (auto& [_, bot] : mBots) {
+			bot.Warn(attacker, target, place, mGameTime + *hold);
 		}
 	}
 
@@ -525,23 +704,17 @@ namespace Game {
 	}
 
 	bool Instance::IsAnyHeroAlive() const {
-		return std::ranges::any_of(mPlayers, [](const auto& entry) {
-			const auto& player = entry.second;
-			for (uint32_t index = 0; index < 3; ++index) {
-				if (const auto hero = player->GetCharacterObject(index); hero && !hero->IsDead()) {
-					return true;
-				}
-			}
-			return false;
-		});
+		return std::ranges::any_of(mPlayers, [](const auto& entry) { return !entry.second->IsBot() && entry.second->HasLivingHero(); });
 	}
 
 	// The client shows its game over screen, whose button goes back to the ship.
 	void Instance::FailMission() {
-		if (mMissionEnd->HasBegun()) {
+		if (mArena || mMissionEnd->IsWon()) { // A PvP round has its own end
 			return;
 		}
 		mLua->Trace("MISSION failed");
+		mIsFailed = true;
+		ForgetAbsentPlayers();
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendChainGame(client, 1);
 		}
@@ -585,8 +758,8 @@ namespace Game {
 		SendAnimationState(victim, HitReaction(facing, direction, hit.amount / victim->GetMaxHealth()), true);
 	}
 
-	void Instance::OnPlayerStart(const PlayerPtr& player) {
-		std::cout << "Player Start" << std::endl;
+	void Instance::OnPartyStart() {
+		std::cout << "Party start, players: " << mPlayers.size() << std::endl;
 
 		// Done here rather than at start, because this blocks the thread that talks to the
 		// client and should not happen while the client is loading the level.
@@ -607,21 +780,26 @@ namespace Game {
 			std::string levelName = mChainData.GetName().data();
 
 			CreateLevelObjects();
-			mEnemySpawner->SpawnPlaced(mLevel);
 			mOrbDrops->Place(mLevel);
-			mEncounters->Load(mLevel);
-
-			StartObjectives();
-
-			SpawnTestEnemies(player);
+			if (mArena) {
+				mArena->BeginRound(utils::get_milliseconds());
+			} else {
+				mEnemySpawner->SpawnPlaced(mLevel);
+				mEncounters->Load(mLevel);
+				StartObjectives();
+				for (const auto& [_, player] : mPlayers) {
+					SpawnTestEnemies(player);
+				}
+			}
 		}
 
 		// mLua->LoadFile("data/serverdata/lua/player_start.lua");
 
-		const auto& client = mServer->GetClient(player->GetId());
-		if (client) {
+		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectivesInitForLevel(client);
+		}
 
+		for (const auto& [_, player] : mPlayers) {
 			// Before they are created, which starts the passive of a hero in the world: a parked Sage grew
 			// saplings that followed it, and a parked Char's passive kept hitting the mob beside the spawn.
 			for (uint32_t i = 0; i < 3; ++i) {
@@ -629,48 +807,250 @@ namespace Game {
 					hero->SetInSquadReserve(i != player->GetCurrentDeckIndex());
 				}
 			}
-
 			PlaceAtStart(*player);
+		}
 
-			// Create all existing objects, oldest first. From a copy: creating one starts its passive, which
-			// may spawn more (a drone), and those are sent on their own.
-			const auto& active = mObjectManager->GetActiveObjects();
-			std::vector<ObjectPtr> existing(active.begin(), active.end());
-			std::ranges::sort(existing, {}, &Object::GetId);
-			for (const auto& object : existing) {
-				// Create object in client
-				SendObjectCreate(object);
-				if (mLua) {
-					const auto& at = object->GetPosition();
-					mLua->Trace(std::format("SPAWN object={} noun={} at={:.1f},{:.1f},{:.1f}", object->GetId(),
-						object->GetNoun() ? object->GetNoun()->GetName() : "-", at.x, at.y, at.z));
-					TraceFootprint(object);
-				}
-
-				// Apply effects
-
-			}
+		// Create all existing objects, oldest first. From a copy: creating one starts its passive, which
+		// may spawn more (a drone), and those are sent on their own.
+		const auto& active = mObjectManager->GetActiveObjects();
+		std::vector<ObjectPtr> existing(active.begin(), active.end());
+		std::ranges::sort(existing, {}, &Object::GetId);
+		for (const auto& object : existing) {
+			SendObjectCreate(object);
+			const auto& at = object->GetPosition();
+			mLua->Trace(std::format("SPAWN object={} noun={} at={:.1f},{:.1f},{:.1f}", object->GetId(),
+				object->GetNoun() ? object->GetNoun()->GetName() : "-", at.x, at.y, at.z));
+			TraceFootprint(object);
 		}
 
 		// Force send character objects so the client can find them when swapping.
+		for (const auto& [_, player] : mPlayers) {
+			for (uint32_t i = 0; i < 3; ++i) {
+				const auto& characterObject = player->GetCharacterObject(i);
+				if (!characterObject) {
+					continue;
+				}
+
+				// Only the deployed hero is in the world; the others wait hidden until a swap brings them
+				// in (Darkspin does the same). Shown, they stood at the spawn with name labels and could
+				// be clicked as a cast's target.
+				characterObject->SetInSquadReserve(i != player->GetCurrentDeckIndex());
+
+				characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
+
+				SendObjectUpdate(characterObject);
+			}
+		}
+	}
+
+	void Instance::OnPlayerLeft(int64_t id) {
+		const auto player = GetPlayer(id);
+		if (!player) {
+			// One who was away, and does not want to come back.
+			if (const auto absent = GetAbsentPlayer(id); absent && !mRoster.Has(id)) {
+				absent->GetUser()->SetKeptGame(0);
+				mAbsentPlayers.Forget(id);
+				mServer->Dismiss(id);
+			}
+			if (mArena) {
+				GiveUpWithout(id); // Gone before they came
+			}
+			return;
+		}
+		mLua->Trace(std::format("LEFT player={}", player->GetId()));
+
+		mSquadOverdrive->HeroGone(player);
 		for (uint32_t i = 0; i < 3; ++i) {
-			const auto& characterObject = player->GetCharacterObject(i);
-			if (!characterObject) {
+			const auto hero = player->GetCharacterObject(i);
+			if (!hero) {
 				continue;
 			}
+			CancelAction(player, hero);
+			EndSummons(*hero);
+			GetModifiers().EndAll(hero->GetId());
+			hero->MarkForDeletion();
+		}
+		player->LeaveWorld();
+		mBots.erase(id);
+		mPlayers.erase(id);
+		if (mArena) {
+			GiveUpWithout(id);
+		}
+		mServer->OnPlayerLeft(player);
 
-			// Only the deployed hero is in the world; the others wait hidden until a swap brings them
-			// in (Darkspin does the same). Shown, they stood at the spawn with name labels and could
-			// be clicked as a cast's target.
-			characterObject->SetInSquadReserve(i != player->GetCurrentDeckIndex());
+		if (mGameStarted && !mPlayers.empty() && !IsAnyHeroAlive()) {
+			FailMission();
+		}
+	}
 
-			characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
+	void Instance::GiveUpWithout(int64_t id) {
+		const auto team = mArena->GetTeams().GetTeam(id);
+		// Those on their way to the match count too.
+		const auto isMate = [&](int64_t other) { return other != id && mArena->GetTeams().GetTeam(other) == team; };
+		if (team && std::ranges::none_of(mRoster.GetUsers(), isMate)) {
+			mArena->GiveUp(*team);
+			mLua->Trace(std::format("ARENA given up by team={}", static_cast<int>(*team)));
+		}
+	}
 
-			SendObjectUpdate(characterObject);
+	void Instance::OnConnectionLost(int64_t id) {
+		const auto player = GetPlayer(id);
+		// Nobody's place is kept in a PvP match: the others would fight on against fewer.
+		const bool isLevelRunning = mGameStarted && !mArena && !mIsFailed && !mMissionEnd->IsWon();
+		if (player && isLevelRunning && mPlayers.size() > 1 && player->HasLivingHero()) {
+			mAbsentPlayers.Keep(player);
+			mRoster.SetAway(id, true);
+			player->GetUser()->SetKeptGame(GetId());
+			mLua->Trace(std::format("AWAY player={}", player->GetId()));
+		} else if (!GetAbsentPlayer(id)) {
+			mRoster.Leave(id);
+		}
+		OnPlayerLeft(id);
+		if (player && mGameStarted) {
+			TellOthers(id, ClientEventID::AllyDisconnected);
+		}
+	}
+
+	void Instance::TellOthers(int64_t id, ClientEventID message) {
+		ClientEvent event;
+		event.SetEventId(message);
+		for (const auto& [userId, player] : mPlayers) {
+			if (userId != id) {
+				SendServerEvent(player, event);
+			}
+		}
+	}
+
+	PlayerPtr Instance::GetAbsentPlayer(int64_t id) const {
+		return mAbsentPlayers.Get(id);
+	}
+
+	void Instance::BringBack(const RakNet::ClientPtr& client) {
+		const auto player = client->GetPlayer();
+		const auto userId = client->GetUser()->get_id();
+		mPlayers.insert_or_assign(userId, player);
+		const auto deployed = mAbsentPlayers.Restore(userId);
+		mAbsentPlayers.Forget(userId);
+		mRoster.SetAway(userId, false);
+		client->GetUser()->SetKeptGame(0);
+		mLua->Trace(std::format("BACK player={}", player->GetId()));
+
+		// The others forgot this player when the connection broke.
+		player->Describe();
+		SendLabsPlayerUpdate(player);
+		for (const auto& [_, other] : mPlayers) {
+			if (other != player) {
+				mServer->DescribePlayer(client, other);
+			}
+		}
+		ShowWorld(client);
+
+		for (uint32_t i = 0; i < 3; ++i) {
+			if (const auto& hero = player->GetCharacterObject(i)) {
+				hero->SetInSquadReserve(i != deployed);
+				hero->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
+			}
+		}
+		PlaceBesideFriend(*player);
+		player->SwapCharacter(deployed);
+		for (uint32_t i = 0; i < 3; ++i) {
+			SendObjectUpdate(player->GetCharacterObject(i));
+		}
+		SwapCharacter(player, deployed);
+		TellOthers(userId, ClientEventID::AllyReconnected);
+		Blaze::PlaygroupsComponent::ComeBack(userId, GetId());
+	}
+
+	// What the others have been told bit by bit, for one client at once.
+	void Instance::ShowWorld(const RakNet::ClientPtr& client) {
+		mServer->SendObjectivesInitForLevel(client);
+
+		std::vector<ObjectPtr> objects;
+		for (const auto& object : mObjectManager->GetActiveObjects()) {
+			// Not a shot in the air: the client ends a flight that it did not see begin at 0,0,0 (see SendFlight).
+			if ((object->GetFlags() & Object::Created) && !object->IsMarkedForDeletion() && !object->IsProjectile()) {
+				objects.push_back(object);
+			}
+		}
+		std::ranges::sort(objects, {}, &Object::GetId);
+		for (const auto& object : objects) {
+			mServer->SendObjectCreate(client, object, Extent::Everything);
+			if (object->HasCombatantData()) {
+				mServer->SendCombatantDataUpdate(client, object, *object->GetCombatantData());
+			}
+			if (object->HasAttributeData()) {
+				mServer->SendAttributeDataUpdate(client, object, *object->GetAttributeData(), Extent::Everything);
+			}
+			if (object->HasLootData()) {
+				mServer->SendLootDataUpdate(client, object, *object->GetLootData());
+			}
+			if (object->HasInteractableData()) {
+				mServer->SendInteractableDataUpdate(client, object, *object->GetInteractableData());
+			}
+			if (object->HasAgentBlackboardData()) {
+				mServer->SendAgentBlackboardUpdate(client, object, *object->GetAgentBlackboardData());
+			}
+			if (object->HasLocomotionData() && !object->FliesByItself()) {
+				mServer->SendLocomotionMove(client, object, *object->GetLocomotionData());
+			}
+		}
+		// After all objects, since a modifier can name another than its own.
+		for (const auto& object : objects) {
+			for (const auto id : GetModifiers().GetManager().GetAll(object->GetId())) {
+				if (const auto* modifier = GetModifiers().GetManager().Get(id); modifier && !modifier->markedForDelete) {
+					mServer->SendModifierCreated(client, object, *modifier);
+				}
+			}
+		}
+		std::erase_if(mLastingEffects, [this](const auto& entry) { return !mObjectManager->Get(entry.first.first); });
+		for (const auto& [_, effect] : mLastingEffects) {
+			mServer->SendServerEvent(client, effect);
+		}
+		for (const auto& [_, player] : mPlayers) {
+			if (player != client->GetPlayer()) {
+				mServer->SendPlayerCharacterDeploy(client, player, player->GetCurrentDeckIndex());
+			}
+		}
+		mServer->SendDirectorState(client, mDirectorState);
+	}
+
+	void Instance::PlaceBesideFriend(const Player& player) {
+		constexpr float besideFriend = 3.f;
+		for (const auto& [_, other] : mPlayers) {
+			const auto friendly = other->GetDeployedCharacterObject();
+			if (other.get() == &player || !friendly || friendly->IsDead()) {
+				continue;
+			}
+			for (uint32_t i = 0; i < 3; ++i) {
+				if (const auto& hero = player.GetCharacterObject(i)) {
+					hero->SetPosition(mNavigation.ClosestReachable({ friendly->GetPosition(), hero->GetWalkingRadius() },
+						friendly->GetPosition() + friendly->GetOrientation() * glm::vec3(besideFriend, 0, 0)));
+				}
+			}
+			return;
+		}
+		PlaceAtStart(player);
+	}
+
+	void Instance::ForgetAbsentPlayers() {
+		for (const auto userId : mAbsentPlayers.GetUsers()) {
+			mAbsentPlayers.Forget(userId);
+			mRoster.Leave(userId);
+			mServer->Dismiss(userId);
+			Blaze::GameManagerComponent::SendHome(userId, GetId());
 		}
 	}
 
 	void Instance::PlaceAtStart(const Player& player) {
+		if (mArena) {
+			const auto start = mArena->GetStart(ArenaStarts::Part::Waiting, player.GetUser()->get_id());
+			for (uint32_t i = 0; start && i < 3; ++i) {
+				if (const auto& hero = player.GetCharacterObject(i)) {
+					hero->SetPosition(start->position);
+				}
+			}
+			return;
+		}
 		if (mPlayerSpawnpoints.empty()) {
 			return;
 		}
@@ -688,7 +1068,7 @@ namespace Game {
 		auto names = mLevel.GetObjectives();
 		std::erase_if(names, [this](const std::string& name) { return !HasWhatItNeeds(name); });
 		names = Objectives::Choose(std::move(names), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
-		mObjectives.Start(mLua->GetObjectiveScripts().Get(names), mPlayers.size());
+		mObjectives.Start(mLua->GetObjectiveScripts().Get(names), std::bit_width(mRoster.GetPlaces()));
 		for (const auto& name : names) {
 			mLua->Trace("OBJECTIVE " + name);
 		}
@@ -742,7 +1122,10 @@ namespace Game {
 			mGameTime = newGameTime;
 			mModifiers->Update();
 			SendPendingCreates();
-			if (mGameStarted && !mMissionEnd->HasBegun()) {
+			if (mGameStarted && mArena) {
+				UpdateArena();
+			}
+			if (mGameStarted && !mMissionEnd->HasEnded()) {
 				mEncounters->Update();
 				mEnemySpawner->Update();
 				mEnemyDrops->Update();
@@ -752,6 +1135,11 @@ namespace Game {
 			}
 			mGravityFields->Update();
 			mNewcomers->Update();
+			if (mGameStarted) {
+				for (auto& [_, bot] : mBots) {
+					bot.Update(mGameTime);
+				}
+			}
 			UpdateInteractionWalks();
 			mObjectManager->Update(delta / 1000.f); // Maybe send update time so we can compensate for lag?
 			mFightWatch->Update(mPlayers);
@@ -884,6 +1272,7 @@ namespace Game {
 	}
 
 	void Instance::SendDirectorState(const RakNet::cAIDirector& director) {
+		mDirectorState = director;
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendDirectorState(client, director);
 		}
@@ -977,7 +1366,8 @@ namespace Game {
 			}
 			// Anything a player doesn't steer walks to the corners it is given (SendWalkCorner), the first
 			// now. Without it the client walked a pet to the goal it had never been given (0,0,0).
-			if (!held && !object->IsPlayerControlled()) {
+			// That goes for another player's hero, too.
+			if (!held && !serverMovesHero) {
 				SendWalkCorner(object);
 			}
 			// Sent; the update must not send the whole locomotion block on top of it.
@@ -989,11 +1379,31 @@ namespace Game {
 		// The client walks every creature but the player's own hero to its partial goal each tick
 		// (0x9ea4e5). This update sets it apart from the goal, which ObjectPlayerMove does not.
 		const auto& locomotion = *object->GetLocomotionData();
+		if (object->IsPlayerControlled()) {
+			for (const auto& [_, client] : mServer->GetClients()) {
+				if (!IsOwnHero(client, *object)) {
+					mServer->SendLocomotionMove(client, object, locomotion);
+				}
+			}
+			return;
+		}
 		const auto& corner = locomotion.GetPartialGoalPosition();
 		mLua->Trace(std::format("CORNER object={} at={:.1f},{:.1f},{:.1f}", object->GetId(), corner.x, corner.y, corner.z));
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendLocomotionMove(client, object, locomotion);
 		}
+	}
+
+	void Instance::SendHeroPlace(const ObjectPtr& hero) {
+		for (const auto& [_, client] : mServer->GetClients()) {
+			if (!IsOwnHero(client, *hero)) {
+				mServer->SendLocomotionDataUnreliableUpdate(client, hero, hero->GetPosition());
+			}
+		}
+	}
+
+	bool Instance::IsOwnHero(const RakNet::ClientPtr& client, const Object& object) {
+		return object.IsPlayerControlled() && client->GetPlayer() && client->GetPlayer() == object.GetPlayer();
 	}
 
 	const Navigation& Instance::GetNavigation() const {
@@ -1028,7 +1438,7 @@ namespace Game {
 
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectJump(client, object, arc.GetDestination(), facing, speed, minHeight, maxHeight, rangeToHitMaxHeight);
-			if (!object->IsPlayerControlled()) {
+			if (!IsOwnHero(client, *object)) {
 				// A jump leaves the client's partial goal alone (0xa15240), so on landing it would walk
 				// the creature back to where it last stood.
 				mServer->SendLocomotionDataUnreliableUpdate(client, object, arc.GetDestination());
@@ -1046,8 +1456,8 @@ namespace Game {
 		const auto& cost = payment.GetCost();
 		if (!payment.CanPay()) {
 			mLua->Trace(std::format("REFUSED ability={} object={} mana={:.0f}/{:.0f} cooling={}",
-				abilityId, object->GetId(), object->GetMana(), cost.mana, object->HasCooldown(abilityId)));
-			const auto left = object->GetCooldownLeft(abilityId);
+				abilityId, object->GetId(), object->GetMana(), cost.mana, payment.GetCooldownLeft() > 0));
+			const auto left = payment.GetCooldownLeft();
 			const bool waits = left > 0 && object->GetMana() >= cost.mana;
 			return { false, 0, waits ? std::optional(left) : std::nullopt };
 		}
@@ -1236,7 +1646,9 @@ namespace Game {
 		}
 
 		// ability:tick(object, target, cursorPosition, rank)
-		return ability->Tick(object, target, combatData.cursorPosition, combatData.abilityRank);
+		const bool isScripted = ability->Tick(object, target, combatData.cursorPosition, combatData.abilityRank);
+		ShowBotsAttack(*object, target, combatData.cursorPosition, *ability, combatData.abilityRank);
+		return isScripted;
 	}
 
 	bool Instance::UseOverdrive(const PlayerPtr& player) {
@@ -1309,6 +1721,17 @@ namespace Game {
 		ReportDamage(hit);
 	}
 
+	void Instance::EndSummons(const Object& hero) {
+		for (const auto& summon : mObjectManager->GetObjectsOfOwner(hero.GetId())) {
+			const auto modifier = summon->GetSpawnModifier();
+			if (modifier && GetModifiers().IsRunning(modifier)) {
+				GetModifiers().MarkForDelete(modifier);
+			} else {
+				summon->MarkForDeletion();
+			}
+		}
+	}
+
 	void Instance::SwapCharacter(const PlayerPtr& player, uint32_t creatureIndex) {
 		if (!player) {
 			return;
@@ -1338,14 +1761,7 @@ namespace Game {
 			// Darkspin's stopFireTempestActive does: its Deactivate plays PlasmaTempestPetBeamOut, which
 			// deletes the pet. Deleting only the pet left the 300 s modifier on the hero, so the next
 			// cast stacked onto it and summoned nothing.
-			for (const auto& summon : mObjectManager->GetObjectsOfOwner(outgoing->GetId())) {
-				const auto modifier = summon->GetSpawnModifier();
-				if (modifier && GetModifiers().IsRunning(modifier)) {
-					GetModifiers().MarkForDelete(modifier);
-				} else {
-					summon->MarkForDeletion();
-				}
-			}
+			EndSummons(*outgoing);
 
 			// Everything on it ends now, its passive too, while the client still shows it: ended on the
 			// next update, the Deactivates' effect removals reached a hidden hero, and on its return
@@ -1578,6 +1994,10 @@ namespace Game {
 		}
 	}
 
+	void Instance::Say(int64_t userId, const std::string& text) const {
+		Blaze::MessagingComponent::Say(userId, GetId(), text);
+	}
+
 	void Instance::LeaveMission(const PlayerPtr& player) {
 		mMissionEnd->Leave(player);
 	}
@@ -1807,7 +2227,20 @@ namespace Game {
 		}
 	}
 
+	void Instance::RememberEffect(const ServerEvent& serverEvent) {
+		if (serverEvent.mEffectIndex == 0) {
+			return; // Plays once
+		}
+		const std::pair place(serverEvent.mObjectId, static_cast<uint8_t>(serverEvent.mEffectIndex));
+		if (serverEvent.mRemove) {
+			mLastingEffects.erase(place);
+		} else {
+			mLastingEffects.insert_or_assign(place, serverEvent);
+		}
+	}
+
 	void Instance::SendServerEvent(const ServerEvent& serverEvent) {
+		RememberEffect(serverEvent);
 		// A projectile's trail is added right after CreateObject, but the create goes out with the
 		// next batch (SendPendingCreates), so the client got the trail for an object it did not
 		// have yet and dropped it: Twinblaze's fireballs flew without their fire. Darkspin sends a

@@ -12,8 +12,16 @@
 namespace Game {
 	DevCommandLine::DevCommandLine(std::string_view text) {
 		std::istringstream words { std::string(text) };
-		words >> mName;
-		std::ranges::transform(mName, mName.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+		const auto readName = [&] {
+			mName.clear();
+			words >> mName;
+			std::ranges::transform(mName, mName.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+		};
+		readName();
+		if (mName == "as") {
+			words >> mPlayer;
+			readName();
+		}
 		for (std::string word; words >> word;) {
 			mArguments.push_back(std::move(word));
 		}
@@ -21,6 +29,10 @@ namespace Game {
 
 	const std::string& DevCommandLine::GetName() const {
 		return mName;
+	}
+
+	const std::string& DevCommandLine::GetPlayer() const {
+		return mPlayer;
 	}
 
 	std::string_view DevCommandLine::GetArgument(size_t index) const {

@@ -43,6 +43,8 @@ Set `TEST_LAYOUT_SEED` to a number to get the same layout of a level every time 
 
 Set `TEST_START_AT` to a position, such as `-177 -86 0`, to start the level at the ground nearest to it instead of at its start.
 
+Set `TEST_PARTY_SIZE` to a number from 2 to 4 to play together without a party: a mission waits for that many players, and whoever starts one while another waits joins it.
+
 Set `TEST_EVERYTHING_UNLOCKED` to `true` before you register to get an account with every hero, part and upgrade. Without it a new player starts with the tutorial, and after it has level 3, 100 DNA, Blitz, Sage and one more hero to choose.
 
 `build.ps1` builds and runs the unit tests in `darkspore_server/tests`, and stops if one fails.

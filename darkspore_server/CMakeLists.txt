@@ -156,6 +156,7 @@ add_executable(recap_tests
     tests/inventory_test.cpp
     tests/heropictures_test.cpp
     tests/accountname_test.cpp
+    tests/contacts_test.cpp
     tests/authtoken_test.cpp
     tests/signintickets_test.cpp
     tests/launcherorder_test.cpp
@@ -217,6 +218,39 @@ add_executable(recap_tests
     tests/enemydirector_test.cpp
     tests/elites_test.cpp
     tests/spawnpoints_test.cpp
+    tests/matchroster_test.cpp
+    tests/botbrain_test.cpp
+    tests/botgear_test.cpp
+    tests/botsquad_test.cpp
+    tests/arenareward_test.cpp
+    tests/arenalimits_test.cpp
+    tests/arenamessages_test.cpp
+    tests/arenaround_test.cpp
+    tests/arenascore_test.cpp
+    tests/arenastarts_test.cpp
+    tests/arenatally_test.cpp
+    tests/arenateams_test.cpp
+    tests/countdown_test.cpp
+    tests/parties_test.cpp
+    tests/tdf_test.cpp
+    tests/partysteps_test.cpp
+    tests/partystrength_test.cpp
+    source/game/matchroster.cpp
+    source/raknet/arenamessages.cpp
+    source/game/botbrain.cpp
+    source/game/botgear.cpp
+    source/game/botsquad.cpp
+    source/game/arenareward.cpp
+    source/game/ownedpart.cpp
+    source/game/arenalimits.cpp
+    source/game/arenaround.cpp
+    source/game/arenascore.cpp
+    source/game/arenastarts.cpp
+    source/game/arenatally.cpp
+    source/game/arenateams.cpp
+    source/game/countdown.cpp
+    source/game/partysteps.cpp
+    source/game/partystrength.cpp
     source/game/scriptsource.cpp
     source/game/playerlevels.cpp
     source/game/itemstats.cpp
@@ -227,10 +261,14 @@ add_executable(recap_tests
     source/sporenet/vendor.cpp
     source/sporenet/heropictures.cpp
     source/sporenet/accountname.cpp
+    source/sporenet/contacts.cpp
     source/sporenet/authtoken.cpp
     source/sporenet/signintickets.cpp
     source/launcherorder.cpp
     source/blaze/messagebuffer.cpp
+    source/blaze/functions.cpp
+    source/blaze/parties.cpp
+    source/blaze/requestfields.cpp
     source/blaze/tdf.cpp
     source/databuffer.cpp
     source/scheduler.cpp

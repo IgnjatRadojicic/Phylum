@@ -12,8 +12,8 @@ Type them in the game's chat with `!` in front (`!god`), or send them from the s
 curl --data "tp BossSecurityTeleporter" http://127.0.0.1/dev/command
 ```
 
-Use the port of `SERVER_HTTP_PORT`. Requests from other computers are refused, but anyone in the game can use
-the chat, so leave them off on a server that others play on.
+Use the port of `SERVER_HTTP_PORT`. Requests from other computers are refused, and in the chat only the one who made
+the match can give commands. Still leave them off on a server that others play on.
 
 | Command | What it does |
 |---|---|
@@ -28,16 +28,18 @@ the chat, so leave them off on a server that others play on.
 | `hurt PERCENT [RADIUS]` | Takes that share of their full health from every enemy, or those within the radius, but never to death. For bosses that change with their health |
 | `spawn NOUN [COUNT]` | Up to 12 creatures around the hero |
 | `modify MODIFIER` | Puts a modifier on the nearest enemy, by its script name. `EliteCreateModifier` makes it an elite |
-| `drop item\|crystal\|dna [COUNT]` | What an enemy of this level could drop, beside the hero |
+| `drop item\|crystal\|dna\|revival [COUNT]` | What an enemy of this level could drop, beside the hero. `revival` is the orb that brings a dead hero back |
 | `unlock` | All abilities, crystals and Overdrive, which a new player gets on the first levels |
 | `use` | Goes to the nearest obelisk, switch or item that is not used up, and uses it |
 | `where` | The hero's place and the nearest enemies, with those that cannot be touched yet or do not hold a teleporter shut |
 | `find NAME` | Objects with that in their name |
 | `help` | The list |
+| `as NAME COMMAND` | The command for the hero of that player, such as `as friend where`. Without it, it is for the player with the lowest account number. Only for names without a space, spelled exactly |
 
 `god`, `free` and `freeze` flip without `on` or `off`, and end with the game. Each command leaves a `DEV` line
 in the script log, so a log shows when a run was helped. A new command is a method of `DevCommands` and a line in
-its table. `!lua` and `!packet` are older and work without the setting.
+its table. `!lua`, `!packet` and `!debug` are older and only work in the chat, with the setting on. `!lua` runs any code
+on the server's computer.
 
 ## Faults that raise no error
 

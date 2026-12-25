@@ -2,11 +2,17 @@
 // Include
 #include "associationcomponent.h"
 #include "playgroupscomponent.h"
+#include "usersessioncomponent.h"
 
 #include "blaze/client.h"
 #include "blaze/functions.h"
+#include "blaze/onlineclients.h"
+#include "blaze/requestfields.h"
+#include "sporenet/instance.h"
+#include "sporenet/user.h"
 #include "utils/functions.h"
 
+#include <algorithm>
 #include <iostream>
 
 /*
@@ -214,64 +220,106 @@ namespace Blaze {
 		request.notify(packet, Id, PacketID::NotifyUpdateListMembership);
 	}
 
-	void AssociationComponent::AddUsersToList(Request& request) {
-		// Read request data
-		std::vector<ListMemberInfoUpdate> updateList;
-		std::vector<ListMemberInfo> memberInfoList;
-		if (auto it = request.find("BIDL"); it != request.end()) {
-			auto timestamp = utils::get_unix_time();
-			for (const auto& child : it->value["_Content"].GetArray()) {
-				decltype(auto) memberInfo = memberInfoList.emplace_back();
-				memberInfo.id.Read(child);
-				memberInfo.time = timestamp;
+	SporeNet::UserPtr AssociationComponent::FindMember(const rapidjson::Value& member) {
+		// The client sends the name when the player has typed one.
+		const auto id = static_cast<int64_t>(RequestFields::Integer(member, "BLID"));
+		const auto& users = SporeNet::Get().GetUserManager();
+		return id != 0 ? users.GetUserById(id) : users.GetUserByName(RequestFields::Text(member, "PNAM"));
+	}
 
-				decltype(auto) memberInfoUpdate = updateList.emplace_back();
-				memberInfoUpdate.info = memberInfo;
-				memberInfoUpdate.type = ListUpdateType::Add;
+	void AssociationComponent::AddUsersToList(Request& request) {
+		const auto& user = request.get_user();
+		const auto list = GetList(request);
+		const auto members = RequestFields::List(request.get_request(), "BIDL");
+		if (!user || !list || members.empty()) {
+			request.reply(ErrorCode::ASSOCIATIONLIST_ERR_INVALID_LIST_NAME);
+			return;
+		}
+		// The game adds one at a time. An error is all that it tells the player.
+		const auto other = FindMember(*members.front());
+		if (!other) {
+			request.reply(ErrorCode::ASSOCIATIONLIST_ERR_USER_NOT_FOUND);
+			return;
+		}
+		if (other == user) {
+			request.reply(ErrorCode::ASSOCIATIONLIST_ERR_CANNOT_INCLUDE_SELF);
+			return;
+		}
+		const auto now = static_cast<uint32_t>(utils::get_unix_time());
+		{
+			const auto lock = user->Lock();
+			if (!user->GetContacts().Add(*list, { other->get_id(), other->get_name(), now })) {
+				request.reply(ErrorCode::ASSOCIATIONLIST_ERR_MEMBER_ALREADY_IN_THE_LIST);
+				return;
 			}
+			user->Save();
 		}
 
-		ListIdentification listId;
-		listId.Read(request["LID"]);
+		ListMemberInfo info;
+		info.id.id = other->get_id();
+		info.id.name = other->get_name();
+		info.time = now;
 
-		// Send reply
 		TDF::Packet packet;
-		UpdateListMembersResponse(packet, memberInfoList, {});
-
+		UpdateListMembersResponse(packet, { info }, {});
 		request.reply(packet);
 
-		// Send update notification
-		NotifyUpdateListMembership(request, updateList, listId);
+		if (*list == SporeNet::Contacts::List::Friends && OnlineClients::Instance().IsOnline(other->get_id())) {
+			UserSessionComponent::TellUserAdded(user->get_id(), *other);
+		}
+		ListIdentification listId;
+		listId.Read(RequestFields::Struct(request.get_request(), "LID"));
+		NotifyUpdateListMembership(request, { { info, ListUpdateType::Add } }, listId);
 	}
 
 	void AssociationComponent::RemoveUsersFromList(Request& request) {
-		// Read request data
-		std::vector<ListMemberInfoUpdate> updateList;
-		std::vector<ListMemberId> removeList;
-		if (auto it = request.find("BIDL"); it != request.end()) {
-			auto timestamp = utils::get_unix_time();
-			for (const auto& child : it->value["_Content"].GetArray()) {
-				decltype(auto) memberId = removeList.emplace_back();
-				memberId.Read(child);
-
-				decltype(auto) memberInfoUpdate = updateList.emplace_back();
-				memberInfoUpdate.info.id = memberId;
-				memberInfoUpdate.info.time = timestamp;
-				memberInfoUpdate.type = ListUpdateType::Remove;
-			}
+		const auto& user = request.get_user();
+		const auto list = GetList(request);
+		const auto members = RequestFields::List(request.get_request(), "BIDL");
+		if (!user || !list || members.empty()) {
+			request.reply(ErrorCode::ASSOCIATIONLIST_ERR_INVALID_LIST_NAME);
+			return;
 		}
 
-		ListIdentification listId;
-		listId.Read(request["LID"]);
+		// By the list and not by who is there: a friend need not be signed in.
+		ListMemberInfo info;
+		{
+			const auto lock = user->Lock();
+			const auto id = static_cast<int64_t>(RequestFields::Integer(*members.front(), "BLID"));
+			const auto name = RequestFields::Text(*members.front(), "PNAM");
+			const auto& contacts = user->GetContacts().Get(*list);
+			const auto found = std::ranges::find_if(contacts, [&](const SporeNet::Contact& contact) {
+				return id != 0 ? contact.id == id : utils::string_iequals(contact.name, name);
+			});
+			if (found == contacts.end()) {
+				request.reply(ErrorCode::ASSOCIATIONLIST_ERR_MEMBER_NOT_FOUND_IN_THE_LIST);
+				return;
+			}
+			info.id.id = found->id;
+			info.id.name = found->name;
+			info.time = found->since;
+			user->GetContacts().Remove(*list, info.id.id);
+			user->Save();
+		}
 
-		// Send reply
 		TDF::Packet packet;
-		UpdateListMembersResponse(packet, {}, removeList);
-
+		UpdateListMembersResponse(packet, {}, { info.id });
 		request.reply(packet);
 
-		// Send update notification
-		NotifyUpdateListMembership(request, updateList, listId);
+		ListIdentification listId;
+		listId.Read(RequestFields::Struct(request.get_request(), "LID"));
+		NotifyUpdateListMembership(request, { { info, ListUpdateType::Remove } }, listId);
+	}
+
+	std::optional<SporeNet::Contacts::List> AssociationComponent::GetList(const Request& request) {
+		using List = SporeNet::Contacts::List;
+		const auto type = RequestFields::Integer(RequestFields::Struct(request.get_request(), "LID"), "TYPE");
+		for (const auto list : { List::Friends, List::Ignored }) {
+			if (type == static_cast<uint32_t>(list)) {
+				return list;
+			}
+		}
+		return std::nullopt;
 	}
 
 	void AssociationComponent::GetLists(Request& request) {
@@ -280,48 +328,57 @@ namespace Blaze {
 			return;
 		}
 
-		uint32_t mxrc = request["MXRC"].GetUint();
-		uint32_t ofrc = request["OFRC"].GetUint();
-
-		std::vector<ListMembers> listMembersData;
-		if (auto it = request.find("ALST"); it != request.end()) {
-			for (const auto& child : it->value["_Content"].GetArray()) {
-				decltype(auto) listMembers = listMembersData.emplace_back();
-				listMembers.info.Read(child);
-				listMembers.ofrc = ofrc;
-				listMembers.toct = 0; // unknown so far, some sort of id?
-
-				auto type = listMembers.info.identification.type;
-				if (type == 4) {
-					// Ignore list
-					decltype(auto) member = listMembers.memberList.emplace_back();
-					member.id.id = user->get_id();
-					member.id.name = user->get_name();
-					member.time = 0;
-				} else if (type == 5) {
-					// Friend list
-					{
-						decltype(auto) member = listMembers.memberList.emplace_back();
-						member.id.id = 100;
-						member.id.name = "Dalkon";
-						member.time = 0;
-					}
-					{
-						decltype(auto) member = listMembers.memberList.emplace_back();
-						member.id.id = 102;
-						member.id.name = "test";
-						member.time = 0;
-					}
+		std::vector<ListMembers> lists;
+		std::vector<SporeNet::Contact> friends;
+		{
+			const auto lock = user->Lock();
+			for (const auto* wanted : RequestFields::List(request.get_request(), "ALST")) {
+				auto& list = lists.emplace_back();
+				list.info.Read(*wanted);
+				list.ofrc = static_cast<uint32_t>(RequestFields::Integer(request.get_request(), "OFRC"));
+				list.toct = 0; // unknown so far, some sort of id?
+				for (const auto& contact : user->GetContacts().Get(static_cast<SporeNet::Contacts::List>(list.info.identification.type))) {
+					auto& member = list.memberList.emplace_back();
+					member.id.id = contact.id;
+					member.id.name = contact.name;
+					member.time = contact.since;
 				}
 			}
+			friends = user->GetContacts().Get(SporeNet::Contacts::List::Friends);
 		}
 
 		TDF::Packet packet;
-		WriteLists(packet, listMembersData);
-
+		WriteLists(packet, lists);
 		request.reply(packet);
 
-		// PlaygroupsComponent::NotifyJoinPlaygroup(client);
-		// NotifyUpdateListMembership(client);
+		for (const auto& contact : friends) {
+			const auto other = SporeNet::Get().GetUserManager().GetUserById(contact.id);
+			if (other && OnlineClients::Instance().IsOnline(contact.id)) {
+				UserSessionComponent::TellUserAdded(user->get_id(), *other);
+			}
+		}
+		// The client asks once, when it has signed in.
+		for (const auto friendId : GetThoseWhoKnow(*user)) {
+			UserSessionComponent::TellUserAdded(friendId, *user);
+		}
+	}
+
+	void AssociationComponent::TellSignedOut(const SporeNet::User& user) {
+		for (const auto friendId : GetThoseWhoKnow(user)) {
+			UserSessionComponent::TellUserLeft(friendId, user);
+		}
+	}
+
+	std::vector<int64_t> AssociationComponent::GetThoseWhoKnow(const SporeNet::User& user) {
+		auto users = OnlineClients::Instance().GetUsers();
+		std::erase_if(users, [&](int64_t userId) {
+			const auto other = SporeNet::Get().GetUserManager().GetUserById(userId);
+			if (!other || userId == user.get_id()) {
+				return true;
+			}
+			const auto lock = other->Lock();
+			return !other->GetContacts().Has(SporeNet::Contacts::List::Friends, user.get_id());
+		});
+		return users;
 	}
 }

@@ -1,11 +1,13 @@
 
 // Include
 #include "player.h"
+#include "arenalimits.h"
 #include "playerlevels.h"
 #include "crystalgrid.h"
 #include "equippeditems.h"
 
 #include "instance.h"
+#include "modifiersystem.h"
 #include "objectmanager.h"
 
 #include "sporenet/user.h"
@@ -14,6 +16,8 @@
 #include "utils/functions.h"
 
 #include "raknet/types.h"
+
+#include <algorithm>
 
 // Game
 namespace Game {
@@ -36,6 +40,10 @@ namespace Game {
 
 	const SporeNet::UserPtr& Player::GetUser() const {
 		return mUser;
+	}
+
+	bool Player::IsBot() const {
+		return mUser && mUser->IsBot();
 	}
 
 	uint64_t Player::GetOnlineId() const {
@@ -195,13 +203,23 @@ namespace Game {
 
 	void Player::LeaveWorld() {
 		mCharacterObjects.fill(nullptr);
+		mIsUndeployed = false;
+	}
+
+	void Player::Undeploy() {
+		mIsUndeployed = true;
+	}
+
+	bool Player::HasLivingHero() const {
+		return std::ranges::any_of(mCharacterObjects, [](const auto& hero) { return hero && !hero->IsDead(); });
 	}
 
 	void Player::Setup() {
 		SetStatus(0, 0.f);
 
-		mbDataSetup = false;
-		mTeam = 1;
+		const auto* arena = mInstance.GetArena();
+		mTeam = static_cast<uint8_t>(arena ? arena->GetTeams().GetTeam(mUser->get_id()).value_or(ArenaTeams::Team::First) : ArenaTeams::Team::First);
+		mbDataSetup = arena != nullptr;
 		mPlayerOnlineId = mUser->get_id();
 		mLockCamera = false;
 
@@ -210,13 +228,17 @@ namespace Game {
 		mDNA = accountData.dna;
 		ShowExperience(accountData.xp);
 
-		const bool isTutorial = mInstance.IsTutorial();
-		mLocks = isTutorial ? FeatureLocks::InTutorial() : FeatureLocks::After(accountData.chainProgression);
-		if (FeatureLocks::IsOverdriveLockedAfter(accountData.chainProgression)) {
-			mOverdrive.Lock();
+		// The first levels open everything bit by bit, but nothing would open it in a PvP match.
+		if (!arena) {
+			mLocks = mInstance.IsTutorial() ? FeatureLocks::InTutorial() : FeatureLocks::After(accountData.chainProgression);
+			if (FeatureLocks::IsOverdriveLockedAfter(accountData.chainProgression)) {
+				mOverdrive.Lock();
+			}
 		}
-		TellLocks();
+		Introduce();
+	}
 
+	void Player::Introduce() {
 		mDataBits.set(PlayerDataBits::DataSetup);
 		mDataBits.set(PlayerDataBits::Team);
 		mDataBits.set(PlayerDataBits::PlayerOnlineId);
@@ -224,6 +246,15 @@ namespace Game {
 		mDataBits.set(PlayerDataBits::Level);
 		mDataBits.set(PlayerDataBits::DNA);
 		mDataBits.set(PlayerDataBits::Experience);
+		TellLocks();
+	}
+
+	void Player::Describe() {
+		mDataBits.set();
+		for (auto& character : mCharacterData) {
+			character.Describe();
+		}
+		SetUpdateBits(PlayerUpdateBits::Mask);
 	}
 
 	void Player::GetStatus(uint32_t& status, float& progress) const {
@@ -249,7 +280,7 @@ namespace Game {
 	}
 
 	ObjectPtr Player::GetDeployedCharacterObject() const {
-		return GetCharacterObject(GetCurrentDeckIndex());
+		return mIsUndeployed ? nullptr : GetCharacterObject(GetCurrentDeckIndex());
 	}
 
 	bool Player::SwapCharacter(uint32_t index) {
@@ -309,7 +340,8 @@ namespace Game {
 
 	void Player::SetSquad(const SporeNet::SquadPtr& squad) {
 		const auto lock = mUser->Lock();
-		mSquad = squad;
+		// A copy: what is done to the squad on the ship meanwhile is for the next level.
+		mSquad = squad ? std::make_shared<SporeNet::Squad>(*squad) : nullptr;
 
 		mCurrentDeckIndex = 0;
 		mQueuedDeckIndex = 0;
@@ -408,6 +440,11 @@ namespace Game {
 		characterRef = std::move(character);
 
 		auto& characterObject = mCharacterObjects[index];
+		if (characterObject) {
+			// Of the squad before, which another choice in the PvP lobby replaces
+			mInstance.GetModifiers().EndAll(characterObject->GetId());
+			characterObject->MarkForDeletion();
+		}
 		if (characterRef.mNounId != 0) {
 			characterObject = mInstance.GetObjectManager().Create(characterRef.mNounId);
 		} else {
@@ -420,7 +457,12 @@ namespace Game {
 			characterObject->SetAssetId(characterRef.mAssetId);
 			characterRef.mAbilityPoints = 10;
 
-			characterObject->PutOn(gear, HeroGear::LimitScale(mUser->get_account().unlockStats));
+			const float limitScale = HeroGear::LimitScale(mUser->get_account().unlockStats);
+			if (mInstance.GetArena()) {
+				characterObject->PutOn(gear, ArenaLimits::LimitScale(limitScale), ArenaLimits::extraHealth);
+			} else {
+				characterObject->PutOn(gear, limitScale);
+			}
 			for (uint8_t i = 0; i < gear.GetValues().size(); ++i) {
 				characterRef.mPartAttributes.SetValue(i, gear.GetValues()[i]);
 			}

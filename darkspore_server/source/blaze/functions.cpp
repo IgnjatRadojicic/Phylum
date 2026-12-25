@@ -1,6 +1,7 @@
 
 // Include
 #include "functions.h"
+#include "requestfields.h"
 #include "utils/functions.h"
 
 #include <array>
@@ -13,12 +14,12 @@ namespace Blaze {
 			return;
 		}
 
-		serviceName = value["SVCN"].GetString();
+		serviceName = RequestField(value)["SVCN"].GetString();
 
-		lang = value["LANG"].GetUint();
-		type = static_cast<ClientType>(value["TYPE"].GetUint());
+		lang = RequestField(value)["LANG"].GetUint();
+		type = static_cast<ClientType>(RequestField(value)["TYPE"].GetUint());
 
-		iito = value["IITO"].GetUint() != 0;
+		iito = RequestField(value)["IITO"].GetUint() != 0;
 	}
 
 	void ClientData::Write(TDF::Packet& packet) const {
@@ -30,28 +31,32 @@ namespace Blaze {
 
 	// PresenceInfo
 	void PresenceInfo::Read(const rapidjson::Value& value) {
-		if (!value.IsObject()) {
-			return;
-		}
-
-		playgroupId = value["GRP"].GetUint();
-		level = value["LVL"].GetUint();
-		state = static_cast<decltype(state)>(value["STAT"].GetUint());
-		extra = value["XTRA"].GetUint();
+		const auto& fields = RequestFields::Struct(value, "CVAR");
+		typeId = RequestFields::Integer(value, "_TypeId");
+		partySize = static_cast<uint16_t>(RequestFields::Integer(fields, "GRP"));
+		level = static_cast<uint32_t>(RequestFields::Integer(fields, "LVL"));
+		state = static_cast<PresenceState>(RequestFields::Integer(fields, "STAT"));
+		extra = static_cast<uint16_t>(RequestFields::Integer(fields, "XTRA"));
 	}
 
 	void PresenceInfo::Write(TDF::Packet& packet) const {
-		packet.put_integer("GRP", playgroupId);
-		packet.put_integer("LVL", level);
-		packet.put_integer("STAT", state);
-		packet.put_integer("XTRA", extra);
+		packet.push_variable("CVAR", typeId);
+		if (typeId != 0) {
+			packet.push_struct("CVAR");
+			packet.put_integer("GRP", partySize);
+			packet.put_integer("LVL", level);
+			packet.put_integer("STAT", state);
+			packet.put_integer("XTRA", extra);
+			packet.pop();
+		}
+		packet.pop();
 	}
 
 	// IpAddress
 	void IpAddress::Read(const rapidjson::Value& value) {
 		if (value.IsObject()) {
-			address = value["IP"].GetUint();
-			port = static_cast<uint16_t>(value["PORT"].GetUint());
+			address = RequestField(value)["IP"].GetUint();
+			port = static_cast<uint16_t>(RequestField(value)["PORT"].GetUint());
 		}
 	}
 
@@ -63,8 +68,8 @@ namespace Blaze {
 	// HostNameAddress
 	void HostNameAddress::Read(const rapidjson::Value& value) {
 		if (value.IsObject()) {
-			name = value["NAME"].GetString();
-			port = static_cast<uint16_t>(value["PORT"].GetUint());
+			name = RequestField(value)["NAME"].GetString();
+			port = static_cast<uint16_t>(RequestField(value)["PORT"].GetUint());
 		}
 	}
 
@@ -224,8 +229,7 @@ namespace Blaze {
 
 		packet.put_string("CTY", country);
 
-		packet.push_integer_list("CVAR"); // off_106BAB4
-		packet.pop();
+		presence.Write(packet);
 
 		packet.push_map("DMAP", TDF::Type::Integer, TDF::Type::Integer); // map<uint32_t, int64_t>
 		for (auto [key, value] : dataMap) {
@@ -268,13 +272,13 @@ namespace Blaze {
 			return;
 		}
 
-		name = value["DSNM"].GetString();
-		last = value["LAST"].GetUint();
-		id = value["PID"].GetInt64();
-		status = static_cast<PersonaStatus>(value["STAS"].GetUint());
+		name = RequestField(value)["DSNM"].GetString();
+		last = RequestField(value)["LAST"].GetUint();
+		id = RequestField(value)["PID"].GetInt64();
+		status = static_cast<PersonaStatus>(RequestField(value)["STAS"].GetUint());
 
-		externalReference = value["XREF"].GetUint64();
-		externalReferenceType = static_cast<ExternalRefType>(value["XTYP"].GetUint());
+		externalReference = RequestField(value)["XREF"].GetUint64();
+		externalReferenceType = static_cast<ExternalRefType>(RequestField(value)["XTYP"].GetUint());
 	}
 
 	void PersonaDetails::Write(TDF::Packet& packet) const {
@@ -303,12 +307,8 @@ namespace Blaze {
 
 	// ListIdentification
 	void ListIdentification::Read(const rapidjson::Value& value) {
-		if (!value.IsObject()) {
-			return;
-		}
-
-		name = value["LNM"].GetString();
-		type = value["TYPE"].GetUint();
+		name = RequestFields::Text(value, "LNM");
+		type = static_cast<uint32_t>(RequestFields::Integer(value, "TYPE"));
 	}
 
 	void ListIdentification::Write(TDF::Packet& packet) const {
@@ -318,21 +318,16 @@ namespace Blaze {
 
 	// ListInfo
 	void ListInfo::Read(const rapidjson::Value& value) {
-		if (!value.IsObject()) {
-			return;
-		}
+		identification.Read(RequestFields::Struct(value, "LID"));
 
-		const auto& listIdData = value["LID"];
-		identification.Read(listIdData);
+		const auto& objectId = RequestFields::Struct(value, "BOID");
+		std::get<0>(blazeObjectId) = static_cast<uint16_t>(RequestFields::Integer(objectId, "_X"));
+		std::get<1>(blazeObjectId) = static_cast<uint16_t>(RequestFields::Integer(objectId, "_Y"));
+		std::get<2>(blazeObjectId) = RequestFields::Integer(objectId, "_Z");
 
-		const auto& objectId = value["BOID"];
-		std::get<0>(blazeObjectId) = objectId["_X"].GetUint();
-		std::get<1>(blazeObjectId) = objectId["_Y"].GetUint();
-		std::get<2>(blazeObjectId) = objectId["_Z"].GetUint64();
-
-		flags = value["FLGS"].GetUint();
-		lms = value["LMS"].GetUint();
-		prid = value["PRID"].GetUint();
+		flags = static_cast<uint32_t>(RequestFields::Integer(value, "FLGS"));
+		lms = static_cast<uint32_t>(RequestFields::Integer(value, "LMS"));
+		prid = static_cast<uint32_t>(RequestFields::Integer(value, "PRID"));
 	}
 
 	void ListInfo::Write(TDF::Packet& packet) const {
@@ -353,10 +348,10 @@ namespace Blaze {
 			return;
 		}
 
-		id = value["BLID"].GetInt64();
-		name = value["PNAM"].GetString();
-		externalReference = value["XREF"].GetUint64();
-		externalReferenceType = static_cast<decltype(externalReferenceType)>(value["XTYP"].GetUint());
+		id = RequestField(value)["BLID"].GetInt64();
+		name = RequestField(value)["PNAM"].GetString();
+		externalReference = RequestField(value)["XREF"].GetUint64();
+		externalReferenceType = static_cast<decltype(externalReferenceType)>(RequestField(value)["XTYP"].GetUint());
 	}
 
 	void ListMemberId::Write(TDF::Packet& packet) const {
@@ -410,22 +405,22 @@ namespace Blaze {
 
 		const auto& attrIterator = value.FindMember("ATTR");
 		if (attrIterator != value.MemberEnd()) {
-			for (const auto& attribute : attrIterator->value["_Content"].GetObject()) {
-				std::string_view nameView = attribute.name.GetString();
-				std::string_view valueView = attribute.value.GetString();
+			for (const auto& attribute : RequestField(attrIterator->value)["_Content"].GetObject()) {
+				std::string_view nameView = attribute.name;
+				const std::string valueView = attribute.value.GetString();
 				attributes.emplace(utils::to_number<uint32_t>(nameView, 0), valueView);
 			}
 		}
 
-		const auto& targetData = value["TARG"];
+		const auto& targetData = RequestField(value)["TARG"];
 		std::get<0>(target) = targetData["_X"].GetUint(); // component id
 		std::get<1>(target) = targetData["_Y"].GetUint(); // unknown so far
 		std::get<2>(target) = targetData["_Z"].GetUint64(); // some id used in component
 
-		flags = value["FLAG"].GetUint();
-		stat = value["STAT"].GetUint();
-		tag = value["TAG"].GetUint();
-		type = value["TYPE"].GetUint();
+		flags = RequestField(value)["FLAG"].GetUint();
+		stat = RequestField(value)["STAT"].GetUint();
+		tag = RequestField(value)["TAG"].GetUint();
+		type = RequestField(value)["TYPE"].GetUint();
 	}
 
 	void ClientMessage::Write(TDF::Packet& packet) const {
@@ -462,9 +457,9 @@ namespace Blaze {
 			return;
 		}
 
-		localization = value["ALOC"].GetUint();
-		id = value["ID"].GetInt64();
-		name = value["NAME"].GetString();
+		localization = RequestField(value)["ALOC"].GetUint();
+		id = RequestField(value)["ID"].GetInt64();
+		name = RequestField(value)["NAME"].GetString();
 	}
 
 	void UserIdentification::Write(TDF::Packet& packet) const {
@@ -485,15 +480,15 @@ namespace Blaze {
 		const auto& endIterator = value.MemberEnd();
 		const auto& extendedDataIterator = value.FindMember("EDAT");
 		if (extendedDataIterator != endIterator) {
-			extendedData.Read(extendedDataIterator->value["_Content"]);
+			extendedData.Read(RequestField(extendedDataIterator->value)["_Content"].GetStruct());
 		}
 
 		const auto& userIterator = value.FindMember("USER");
 		if (userIterator != endIterator) {
-			user.Read(userIterator->value["_Content"]);
+			user.Read(RequestField(userIterator->value)["_Content"].GetStruct());
 		}
 
-		statusFlags = value["FLGS"].GetUint();
+		statusFlags = RequestField(value)["FLGS"].GetUint();
 	}
 
 	void UserData::Write(TDF::Packet& packet) const {
@@ -510,7 +505,7 @@ namespace Blaze {
 
 	// PlaygroupInfo
 	void PlaygroupInfo::Write(TDF::Packet& packet) const {
-		packet.push_map("ATTR", TDF::Type::Integer, TDF::Type::String);
+		packet.push_map("ATTR", TDF::Type::String, TDF::Type::String);
 		for (const auto& [key, value] : attributes) {
 			packet.put_string(key, value);
 		}
@@ -540,7 +535,7 @@ namespace Blaze {
 
 	// PlaygroupMemberInfo
 	void PlaygroupMemberInfo::Write(TDF::Packet& packet) const {
-		packet.push_map("ATTR", TDF::Type::Integer, TDF::Type::String);
+		packet.push_map("ATTR", TDF::Type::String, TDF::Type::String);
 		for (const auto& [key, value] : attributes) {
 			packet.put_string(key, value);
 		}
@@ -563,9 +558,9 @@ namespace Blaze {
 	// PlayerConnectionStatus
 	void PlayerConnectionStatus::Read(const rapidjson::Value& value) {
 		if (value.IsObject()) {
-			flags = value["FLGS"].GetUint();
-			id = value["PID"].GetInt64();
-			status = static_cast<ConnectionStatus>(value["STAT"].GetUint());
+			flags = RequestField(value)["FLGS"].GetUint();
+			id = RequestField(value)["PID"].GetInt64();
+			status = static_cast<ConnectionStatus>(RequestField(value)["STAT"].GetUint());
 		}
 	}
 
@@ -717,14 +712,14 @@ namespace Blaze {
 			const auto end = value.MemberEnd();
 			auto mailIterator = value.FindMember("MAIL");
 			if (mailIterator != end) {
-				mail = mailIterator->value.GetString();
+				mail = RequestField(mailIterator->value).GetString();
 			}
 
 			auto plstIterator = value.FindMember("PLST");
 			if (plstIterator != end) {
-				for (const auto& child : plstIterator->value["_Content"].GetArray()) {
+				for (const auto& child : RequestField(plstIterator->value)["_Content"].GetArray()) {
 					PersonaDetails& details = personaDetailsList.emplace_back();
-					details.Read(child);
+					details.Read(child.GetStruct());
 				}
 			}
 		}
@@ -746,9 +741,9 @@ namespace Blaze {
 				return;
 			}
 
-			maxS = value["MAXS"].GetUint();
-			minS = value["MINS"].GetUint();
-			vdch = value["VDCH"].GetString();
+			maxS = RequestField(value)["MAXS"].GetUint();
+			minS = RequestField(value)["MINS"].GetUint();
+			vdch = RequestField(value)["VDCH"].GetString();
 		}
 
 		void PasswordRulesInfo::Write(TDF::Packet& packet) const {
@@ -764,8 +759,8 @@ namespace Blaze {
 				return;
 			}
 
-			memberId = value["BZID"].GetInt64();
-			roomId = value["RMID"].GetUint();
+			memberId = RequestField(value)["BZID"].GetInt64();
+			roomId = RequestField(value)["RMID"].GetUint();
 		}
 
 		void RoomMemberData::Write(TDF::Packet& packet) const {
@@ -785,94 +780,94 @@ namespace Blaze {
 
 			auto iterator = value.FindMember("ADMN");
 			if (iterator != end) {
-				for (const auto& child : iterator->value["_Content"].GetArray()) {
+				for (const auto& child : RequestField(iterator->value)["_Content"].GetArray()) {
 					administrators.push_back(child.GetInt64());
 				}
 			}
 
-			for (const auto& child : value["ATTR"]["_Content"].GetObject()) {
-				attributes.emplace(child.name.GetString(), child.value.GetString());
+			for (const auto& child : RequestField(value)["ATTR"]["_Content"].GetObject()) {
+				attributes.emplace(child.name, child.value.GetString());
 			}
 
-			const auto& inBtpl = value["BTPL"];
+			const auto& inBtpl = RequestField(value)["BTPL"];
 			std::get<0>(btpl) = inBtpl["_X"].GetUint();
 			std::get<1>(btpl) = inBtpl["_Y"].GetUint();
 			std::get<2>(btpl) = inBtpl["_Z"].GetUint64();
 
 			iterator = value.FindMember("CRIT");
 			if (iterator != end) {
-				for (const auto& child : iterator->value["_Content"].GetObject()) {
-					criteria.emplace(child.name.GetString(), child.value.GetString());
+				for (const auto& child : RequestField(iterator->value)["_Content"].GetObject()) {
+					criteria.emplace(child.name, child.value.GetString());
 				}
 			}
 
-			ctr = value["GCTR"].GetString();
-			name = value["GNAM"].GetString();
-			settings = value["GSET"].GetUint();
-			type = value["GTYP"].GetString();
-			url = value["GURL"].GetString();
+			ctr = RequestField(value)["GCTR"].GetString();
+			name = RequestField(value)["GNAM"].GetString();
+			settings = RequestField(value)["GSET"].GetUint();
+			type = RequestField(value)["GTYP"].GetString();
+			url = RequestField(value)["GURL"].GetString();
 
-			const auto& hnetData = value["HNET"]["_Content"];
-			hostNetwork.inip.Read(hnetData[0]);
-			hostNetwork.exip.Read(hnetData[1]);
+			const auto& hnetData = RequestField(value)["HNET"]["_Content"];
+			hostNetwork.inip.Read(hnetData.At(0).GetStruct());
+			hostNetwork.exip.Read(hnetData.At(1).GetStruct());
 
-			ignore = value["IGNO"].GetUint() != 0;
+			ignore = RequestField(value)["IGNO"].GetUint() != 0;
 
 			iterator = value.FindMember("MATR");
 			if (iterator != end) {
-				for (const auto& child : iterator->value["_Content"].GetObject()) {
-					matr.emplace(child.name.GetString(), child.value.GetString());
+				for (const auto& child : RequestField(iterator->value)["_Content"].GetObject()) {
+					matr.emplace(child.name, child.value.GetString());
 				}
 			}
 
-			resetable = value["NRES"].GetUint() != 0;
-			networkTopology = static_cast<GameNetworkTopology>(value["NTOP"].GetUint());
+			resetable = RequestField(value)["NRES"].GetUint() != 0;
+			networkTopology = static_cast<GameNetworkTopology>(RequestField(value)["NTOP"].GetUint());
 
 			iterator = value.FindMember("PATT");
 			if (iterator != end) {
-				for (const auto& child : iterator->value["_Content"].GetObject()) {
-					playerAttributes.emplace(child.name.GetString(), child.value.GetString());
+				for (const auto& child : RequestField(iterator->value)["_Content"].GetObject()) {
+					playerAttributes.emplace(child.name, child.value.GetString());
 				}
 			}
 
-			for (const auto& child : value["PCAP"]["_Content"].GetArray()) {
+			for (const auto& child : RequestField(value)["PCAP"]["_Content"].GetArray()) {
 				capacity.push_back(child.GetUint());
 			}
 
-			playgroupId = value["PGID"].GetString();
-			playgroupSc = value["PGSC"].GetString();
-			maxPlayers = value["PMAX"].GetUint();
-			presence = static_cast<PresenceMode>(value["PRES"].GetUint());
-			queueCapacity = value["QCAP"].GetUint();
-			rgid = value["RGID"].GetUint();
+			playgroupId = RequestField(value)["PGID"].GetString();
+			playgroupSc = RequestField(value)["PGSC"].GetString();
+			maxPlayers = RequestField(value)["PMAX"].GetUint();
+			presence = static_cast<PresenceMode>(RequestField(value)["PRES"].GetUint());
+			queueCapacity = RequestField(value)["QCAP"].GetUint();
+			rgid = RequestField(value)["RGID"].GetUint();
 
 			iterator = value.FindMember("SEAT");
 			if (iterator != end) {
-				for (const auto& child : iterator->value["_Content"].GetArray()) {
+				for (const auto& child : RequestField(iterator->value)["_Content"].GetArray()) {
 					seat.push_back(child.GetInt64());
 				}
 			}
 
 			iterator = value.FindMember("SIDL");
 			if (iterator != end) {
-				for (const auto& child : iterator->value["_Content"].GetArray()) {
+				for (const auto& child : RequestField(iterator->value)["_Content"].GetArray()) {
 					sidl.push_back(child.GetUint());
 				}
 			}
 
-			slot = value["SLOT"].GetUint();
-			tcap = value["TCAP"].GetUint();
+			slot = RequestField(value)["SLOT"].GetUint();
+			tcap = RequestField(value)["TCAP"].GetUint();
 
 			iterator = value.FindMember("TIDS");
 			if (iterator != end) {
-				for (const auto& child : iterator->value["_Content"].GetArray()) {
+				for (const auto& child : RequestField(iterator->value)["_Content"].GetArray()) {
 					tids.push_back(child.GetUint());
 				}
 			}
 
-			tIndex = value["TIDX"].GetUint();
+			tIndex = RequestField(value)["TIDX"].GetUint();
 			// Ignore VOIP
-			version = value["VSTR"].GetString();
+			version = RequestField(value)["VSTR"].GetString();
 		}
 
 		void CreateGameRequest::Write(TDF::Packet& packet) const {

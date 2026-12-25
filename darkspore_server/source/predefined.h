@@ -27,6 +27,10 @@ namespace Game {
 	// shared_ptrs
 	using InstancePtr = std::shared_ptr<Instance>;
 	using PlayerPtr = std::shared_ptr<Player>;
+
+	// What a message about something holds: what has changed since the last one, or all there is, for a client who comes later.
+	enum class Extent : bool { Changes, Everything };
+
 	using ObjectPtr = std::shared_ptr<Object>;
 }
 

@@ -6,6 +6,7 @@
 #include "predefined.h"
 
 #include "account.h"
+#include "contacts.h"
 #include "creature.h"
 #include "part.h"
 #include "squad.h"
@@ -89,17 +90,25 @@ namespace SporeNet {
 			auto& get_parts() { return mParts; }
 			const auto& get_parts() const { return mParts; }
 
+			auto& GetContacts() { return mContacts; }
+			const auto& GetContacts() const { return mContacts; }
+
 			const std::string& get_auth_token() const { return mAuthToken; }
 			void set_auth_token(const std::string& authToken) { mAuthToken = authToken; }
 
 			const Game::InstancePtr& get_game() const { return mGame; }
-			void set_game(const Game::InstancePtr& game) { mGame = game; }
+			void set_game(const Game::InstancePtr& game) { const auto lock = Lock(); mGame = game; }
+			// Does nothing for one who is in another match by now.
+			void LeaveGame(uint32_t gameId);
 
 			auto get_id() const { return mAccount.id; }
 
 			const auto& get_username() const { return mUsername; }
 			const auto& get_password() const { return mPassword; }
 			const auto& get_name() const { return mName; }
+
+			// Played by the server, for as long as it runs: nothing of it is ever saved.
+			bool IsBot() const { return mIsBot; }
 
 			bool UpdateState(uint32_t newState);
 
@@ -116,6 +125,10 @@ namespace SporeNet {
 			const std::vector<SquadPtr>& GetSquads() const;
 
 			SquadPtr GetSquadById(uint32_t id) const;
+			// That one, or if it has no heroes the first that has. Nothing without any.
+			SquadPtr GetPlayableSquad(uint32_t id) const;
+			// As the ship's editor sends it. A hero the player does not have leaves its place empty.
+			void SetPvpSquad(std::span<const uint32_t> heroIds);
 
 			void ResetSquads();
 
@@ -137,19 +150,19 @@ namespace SporeNet {
 			// Held while the account is read or changed: the running game does so on its own thread, the web server on
 			// another. Keep it short, and ask for nothing else that waits meanwhile.
 			[[nodiscard]] std::unique_lock<std::recursive_mutex> Lock() const { return std::unique_lock(mMutex); }
+			// For those who need two accounts at once.
+			std::recursive_mutex& GetMutex() const { return mMutex; }
+
+			// The match that keeps their place after a broken connection, or 0. For any thread.
+			uint32_t GetKeptGame() const { const auto lock = Lock(); return mAccount.currentGameId; }
+			void SetKeptGame(uint32_t gameId) { const auto lock = Lock(); mAccount.currentGameId = gameId; }
+
+			// In a match, or with a place kept in one. For any thread.
+			bool IsInMatch() const { const auto lock = Lock(); return mGame || mAccount.currentGameId != 0; }
 
 			// Storage
 			bool Load();
 			bool Save();
-
-			// AssociationLists
-			bool IsFriend(const User& user) const;
-			void AddFriendUser(const User& user);
-			void RemoveFriendUser(const User& user);
-
-			bool IsIgnored(const User& user) const;
-			void AddIgnoredUser(const User& user);
-			void RemoveIgnoredUser(const User& user);
 
 			// WebAPI
 			void WriteAccountAPI(pugi::xml_node& node) const;
@@ -157,11 +170,14 @@ namespace SporeNet {
 			void WriteSquadsAPI(pugi::xml_node& node) const;
 
 		private:
+			void AddPvpSquad();
+
+		private:
 			mutable std::recursive_mutex mMutex;
 
 			Account mAccount;
 
-			std::map<uint32_t, Blaze::ListMembers> mAssociationLists;
+			Contacts mContacts;
 			std::vector<SquadPtr> mSquads;
 
 			Creatures mCreatures;
@@ -179,6 +195,9 @@ namespace SporeNet {
 
 			uint32_t mId = 0;
 			uint32_t mState = 0;
+			bool mIsBot = false;
+
+			friend class UserManager;
 
 			// Blaze server data
 			Blaze::UserSessionExtendedData mExtendedData;
@@ -193,6 +212,9 @@ namespace SporeNet {
 			// Signs in without a password, for who has shown a ticket. Null without a save that can be read.
 			UserPtr Open(const std::string& username);
 
+			// An account that is in memory only, for a bot.
+			UserPtr AddBot(const std::string& name);
+
 			void AddTicket(const SignInTicket& ticket);
 			void SetPicture(const std::string& username, uint32_t picture);
 			std::optional<SignInTicket> UseTicket(const std::string& username, const std::string& code);
@@ -200,6 +222,8 @@ namespace SporeNet {
 			std::vector<UserPtr> GetUsers() const;
 
 			UserPtr GetUserById(int64_t id) const;
+			// By the name the other players see, in any case.
+			UserPtr GetUserByName(const std::string& name) const;
 			UserPtr GetUserByEmail(const std::string& username) const;
 			UserPtr GetUserByAuthToken(const std::string& authToken) const;
 

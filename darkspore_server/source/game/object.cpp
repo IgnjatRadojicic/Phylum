@@ -21,6 +21,7 @@
 #include "difficultytuning.h"
 #include "magicnumbers.h"
 #include "modifiersystem.h"
+#include "partystrength.h"
 #include "squadsharing.h"
 #include "statshares.h"
 
@@ -913,7 +914,9 @@ namespace Game {
 	bool AI::Cast(const AbilityPtr& ability, const ObjectPtr& target, const glm::vec3& position) {
 		// Before the script runs, as for players (Instance::UseAbility).
 		mObject.GetGame().ReportCastStarted(mObject.GetId(), *ability);
-		return ability->Tick(mObject.shared_from_this(), target, position, mObject.GetNPCRank());
+		const bool isScripted = ability->Tick(mObject.shared_from_this(), target, position, mObject.GetNPCRank());
+		mObject.GetGame().ShowBotsAttack(mObject, target, position, *ability, mObject.GetNPCRank());
+		return isScripted;
 	}
 
 	// Object
@@ -1042,6 +1045,7 @@ namespace Game {
 				auto health = attributes->GetBaseAttribute(ClassAttribute::Health);
 				if (health > 0) {
 					health *= DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
+					health *= PartyStrength::Health(GetGame().GetPlayers().size(), data->GetPlayerCountHealthScale());
 
 					// Zero leaves mobs as they are. Otherwise they survive being tested on in the real game.
 					if (const auto testHealth = Config::GetU32(ConfigKey::CONFIG_TEST_MOB_HEALTH); testHealth > 0 && mNoun->IsCreature()) {
@@ -1542,6 +1546,10 @@ namespace Game {
 		return mNoun && mNoun->GetProjectileData();
 	}
 
+	glm::vec3 Object::GetRestingPosition() const {
+		return mMovementType == MovementType::Lobbed && mLocomotionData ? mLocomotionData->GetLobLanding().value_or(GetPosition()) : GetPosition();
+	}
+
 	bool Object::FliesByItself() const {
 		return IsProjectile() || mMovementType == MovementType::Lobbed;
 	}
@@ -1673,7 +1681,7 @@ namespace Game {
 		SetAttributeValue(derived, StatShares::Value(*share, classBase, GetAttributeValue(share->primary)));
 	}
 
-	void Object::PutOn(const HeroGear& gear, float limitScale) {
+	void Object::PutOn(const HeroGear& gear, float limitScale, float extraHealth) {
 		const auto& hero = mNoun ? mNoun->GetPlayerClassData() : nullptr;
 		const auto& attributes = hero ? hero->GetAttributes() : nullptr;
 		if (!attributes) {
@@ -1704,7 +1712,8 @@ namespace Game {
 			const float base = attributes->GetBaseAttribute(key) + gear.GetValue(type);
 			SetStatShareBase(type, base);
 			const float total = GetAttributeValue(type);
-			SetStatShareBase(type, base + within(total, key) - total);
+			const float extra = type == AttributeType::MaxHealth ? extraHealth : 0.f;
+			SetStatShareBase(type, base + within(total, key) - total + extra);
 		}
 
 		const auto isStat = [](size_t attribute, const auto& stats) {
@@ -2018,6 +2027,13 @@ namespace Game {
 		SetHasCollision(!reserve);
 	}
 
+	void Object::Undeploy() {
+		SetInSquadReserve(true);
+		if (const auto player = GetPlayer()) {
+			player->Undeploy();
+		}
+	}
+
 	bool Object::IsDirty() const {
 		return mFlags & Flags::Dirty;
 	}
@@ -2083,7 +2099,8 @@ namespace Game {
 		defense.energyDefense = GetAttributeValue(AttributeType::EnergyDefense);
 		auto& modifiers = GetGame().GetModifiers();
 		const auto towardsAttacker = -direction;
-		defense.immune = GetAttributeValue(AttributeType::Immune) > 0 || modifiers.IsImmuneToDamage(
+		const auto* arena = GetGame().GetArena();
+		defense.immune = (arena && !arena->IsFighting()) || GetAttributeValue(AttributeType::Immune) > 0 || modifiers.IsImmuneToDamage(
 			GetId(), static_cast<uint32_t>(damageType), static_cast<uint32_t>(descriptors), towardsAttacker
 		);
 		result.outcome = HitRoll::Roll(
@@ -2206,9 +2223,8 @@ namespace Game {
 
 		const auto flags = static_cast<uint32_t>(descriptors);
 		scale *= AttackerDamage::Multiplier(bonuses, flags, type, source);
-		// Thorns throw back a part of a hit that is as strong as the level already.
-		if (attacker && !(flags & static_cast<uint32_t>(Descriptors::IgnoreDifficulty))) {
-			scale *= attacker->GetDifficultyDamageMultiplier();
+		if (attacker) {
+			scale *= attacker->GetDamageMultiplier(descriptors);
 		}
 		const float direct = AttackerDamage::DirectAttack(bonuses, flags);
 		const auto scaled = [&](float amount) {
@@ -2243,11 +2259,15 @@ namespace Game {
 		return flags;
 	}
 
-	float Object::GetDifficultyDamageMultiplier() const {
+	float Object::GetDamageMultiplier(Descriptors descriptors) const {
 		if (GetPlayerIndex() != 0xFF) {
 			return 1.f;
 		}
-		return DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex());
+		// Thorns throw back a part of a hit that is as strong as the level already.
+		const bool ignoresLevel = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnoreDifficulty);
+		const bool ignoresPlayers = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnorePlayerCount);
+		return (ignoresLevel ? 1.f : DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex()))
+			* (ignoresPlayers ? 1.f : PartyStrength::Damage(GetGame().GetPlayers().size()));
 	}
 
 	float Object::GetRatingPerPercent() const {
@@ -2276,7 +2296,7 @@ namespace Game {
 			if (attackerAttributes) {
 				const auto& attackerOwner = attackerAttributes->GetOwnerObject();
 				if (attackerOwner) {
-					value *= attackerOwner->GetDifficultyDamageMultiplier();
+					value *= attackerOwner->GetDamageMultiplier(descriptors);
 					attackerPlayerIndex = attackerOwner->GetPlayerIndex();
 					if (attackerPlayerIndex != 0xFF) {
 						healCoefficient *= attackerOwner->GetPrimaryAttributeValue() - MagicNumbers::Game().primaryAttributeIgnoreAmount;
@@ -2574,38 +2594,51 @@ namespace Game {
 		stream.SetWriteOffset(writeOffset + size);
 	}
 
-	void Object::WriteReflection(RakNet::BitStream& stream) const {
+	void Object::WriteReflection(RakNet::BitStream& stream, Extent extent) const {
 		RakNet::reflection_serializer<23> reflector(stream);
 		reflector.begin();
-		if (mDataBits.any()) {
-			if (mDataBits.test(0)) { reflector.write<0>(mTeam); }
-			if (mDataBits.test(1)) { reflector.write<1>(mbPlayerControlled); }
-			if (mDataBits.test(2)) { reflector.write<2>(mInputSyncStamp); }
-			if (mDataBits.test(3)) { reflector.write<3>(mPlayerIndex); }
-			if (mDataBits.test(4)) { reflector.write<4>(mLinearVelocity); }
-			if (mDataBits.test(5)) { reflector.write<5>(mAngularVelocity); }
-			if (mDataBits.test(6)) { reflector.write<6>(GetPosition()); }
-			if (mDataBits.test(7)) { reflector.write<7>(mOrientation); }
-			if (mDataBits.test(8)) { reflector.write<8>(mIsGrowthHeld ? mMarkerScale : mScale); }
-			if (mDataBits.test(9)) { reflector.write<9>(mMarkerScale); }
-			if (mDataBits.test(10)) { reflector.write<10>(mLastAnimationState); }
-			if (mDataBits.test(11)) { reflector.write<11>(mLastAnimationPlayTime); }
-			if (mDataBits.test(12)) { reflector.write<12>(mOverrideMoveIdleAnimationState); }
-			if (mDataBits.test(13)) { reflector.write<13>(mGraphicsState); }
-			if (mDataBits.test(14)) { reflector.write<14>(mGraphicsStateStartTime); }
-			if (mDataBits.test(15)) { reflector.write<15>(mNewGraphicsStateStartTime); }
-			if (mDataBits.test(16)) { reflector.write<16>(mVisible); }
-			if (mDataBits.test(17)) { reflector.write<17>(mbHasCollision); }
+		auto bits = mDataBits;
+		// To one who did not see it thrown, a thing lies where it lands.
+		const bool isTold = extent == Extent::Everything;
+		if (isTold) {
+			bits.set();
+			// Without one the client keeps what the object is made with.
+			bits.set(10, mLastAnimationState != 0);
+			bits.set(11, mLastAnimationState != 0);
+			bits.set(12, mOverrideMoveIdleAnimationState != 0);
+			bits.set(13, mGraphicsState != 0);
+			bits.set(14, mGraphicsState != 0);
+			bits.set(15, mNewGraphicsStateStartTime != 0);
+		}
+		if (bits.any()) {
+			if (bits.test(0)) { reflector.write<0>(mTeam); }
+			if (bits.test(1)) { reflector.write<1>(mbPlayerControlled); }
+			if (bits.test(2)) { reflector.write<2>(mInputSyncStamp); }
+			if (bits.test(3)) { reflector.write<3>(mPlayerIndex); }
+			if (bits.test(4)) { reflector.write<4>(mLinearVelocity); }
+			if (bits.test(5)) { reflector.write<5>(mAngularVelocity); }
+			if (bits.test(6)) { reflector.write<6>(isTold ? GetRestingPosition() : GetPosition()); }
+			if (bits.test(7)) { reflector.write<7>(mOrientation); }
+			if (bits.test(8)) { reflector.write<8>(mIsGrowthHeld ? mMarkerScale : mScale); }
+			if (bits.test(9)) { reflector.write<9>(mMarkerScale); }
+			if (bits.test(10)) { reflector.write<10>(mLastAnimationState); }
+			if (bits.test(11)) { reflector.write<11>(mLastAnimationPlayTime); }
+			if (bits.test(12)) { reflector.write<12>(mOverrideMoveIdleAnimationState); }
+			if (bits.test(13)) { reflector.write<13>(mGraphicsState); }
+			if (bits.test(14)) { reflector.write<14>(mGraphicsStateStartTime); }
+			if (bits.test(15)) { reflector.write<15>(mNewGraphicsStateStartTime); }
+			if (bits.test(16)) { reflector.write<16>(mVisible); }
+			if (bits.test(17)) { reflector.write<17>(mbHasCollision); }
 
-			if (mDataBits.test(18)) {
+			if (bits.test(18)) {
 				const auto& owner = GetOwnerObject();
 				reflector.write<18>(owner ? owner->GetId() : 0);
 			}
 
-			if (mDataBits.test(19)) { reflector.write<19>(mMovementType); }
-			if (mDataBits.test(20)) { reflector.write<20>(mDisableRepulsion); }
-			if (mDataBits.test(21)) { reflector.write<21>(mInteractableState); }
-			if (mDataBits.test(22)) { reflector.write<22>(mMarkerId); }
+			if (bits.test(19)) { reflector.write<19>(isTold && mMovementType == MovementType::Lobbed ? MovementType::Default : mMovementType); }
+			if (bits.test(20)) { reflector.write<20>(mDisableRepulsion); }
+			if (bits.test(21)) { reflector.write<21>(mInteractableState); }
+			if (bits.test(22)) { reflector.write<22>(mMarkerId); }
 		}
 		reflector.end();
 	}

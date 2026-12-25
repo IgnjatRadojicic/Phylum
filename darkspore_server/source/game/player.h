@@ -84,6 +84,8 @@ namespace Game {
 			Player(Instance& instance, const SporeNet::UserPtr& user, uint8_t playerIndex);
 
 			const SporeNet::UserPtr& GetUser() const;
+			// Played by the server, from the first level on.
+			bool IsBot() const;
 
 			uint64_t GetOnlineId() const;
 			uint8_t GetId() const;
@@ -113,6 +115,10 @@ namespace Game {
 			void ChangeOverdrive(const std::function<void(Overdrive&)>& change);
 
 			void Setup();
+			// Sends again who the player is, for those who were not there yet.
+			void Introduce();
+			// Everything about them, for one who comes into a running level.
+			void Describe();
 			void TellLocks();
 
 			void GetStatus(uint32_t& status, float& progress) const;
@@ -139,6 +145,10 @@ namespace Game {
 
 			// The heroes' objects go with their world. The next squad brings new ones.
 			void LeaveWorld();
+
+			// The hero has beamed out. Until the next world the player has nobody in the level.
+			void Undeploy();
+			bool HasLivingHero() const;
 
 			void SetSquad(const SporeNet::SquadPtr& squad);
 
@@ -187,6 +197,7 @@ namespace Game {
 			SporeNet::SquadPtr mSquad;
 
 			std::array<ObjectPtr, 3> mCharacterObjects;
+			bool mIsUndeployed = false;
 			std::array<Character, 3> mCharacterData;
 			std::array<HeroGear, 3> mGear;
 			std::array<Catalyst, 9> mCatalysts {};
@@ -216,7 +227,7 @@ namespace Game {
 			uint8_t mPlayerIndex = 0;
 			uint8_t mTeam = 0;
 
-			bool mbDataSetup = false; // if true then game thinks your lvl/xp is capped (demo mode?)
+			bool mbDataSetup = false; // The PvP lobby and its victory animation wait until all players have it (0x9BF0E0). In the campaign the level then looks capped.
 			bool mLockCamera = false;
 
 			std::bitset<PlayerDataBits::Count> mDataBits;

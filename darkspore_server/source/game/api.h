@@ -82,6 +82,8 @@ namespace Game {
 			void add_common_keys(pugi::xml_node& node, bool success = true, uint32_t successStatus = 200);
 			void add_common_keys(rapidjson::Document& document);
 
+			// The public side of another player, as the game asks for of everybody in the party.
+			void write_other_account(HTTP::Response& response, int64_t userId);
 			void set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result) const;
 		
 		private:

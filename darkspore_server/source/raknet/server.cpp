@@ -4,14 +4,18 @@
 
 #include "crashreport.h"
 
+#include "blaze/component/gamemanagercomponent.h"
+
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
 
 #include "utils/functions.h"
 
+#include "game/config.h"
 #include "game/instance.h"
 #include "game/missionend.h"
+#include "game/botaccounts.h"
 #include "game/actionevents.h"
 #include "game/objectmanager.h"
 #include "game/serverevent.h"
@@ -33,6 +37,9 @@
 #include <tuple>
 #include <utility>
 #include <array>
+#include <bit>
+#include <map>
+#include <ranges>
 
 // TODO: Use broadcast to send packets instead of loops
 
@@ -76,6 +83,13 @@
 
 // TEMPORARY VARIABLES, TESTING ONLY!
 static bool teleportMovement = false;
+
+// Milliseconds before RakNet gives up a connection that no longer answers.
+static constexpr uint32_t waitForEver = 0xFFFFFFFF;
+static constexpr uint32_t waitInParty = 30000;
+static constexpr uint32_t waitForHello = 10000;
+// More than a match has places: one who comes back may be there twice for a moment, and strangers come and go.
+static constexpr uint16_t mostConnections = 8;
 
 // RakNet
 namespace RakNet {
@@ -159,15 +173,14 @@ namespace RakNet {
 			// Here and not in the generator, so the script checks roll the same every time.
 			utils::random::seed(std::random_device{}());
 			mSelf = RakNetworkFactory::GetRakPeerInterface();
-			// mSelf->SetTimeoutTime(30000, UNASSIGNED_SYSTEM_ADDRESS);
-			mSelf->SetTimeoutTime(0xFFFFFFFF, UNASSIGNED_SYSTEM_ADDRESS);
+			mSelf->SetTimeoutTime(waitForEver, UNASSIGNED_SYSTEM_ADDRESS);
 #ifdef PACKET_LOGGING
 			mSelf->AttachPlugin(&mLogger);
 #endif
 
 			// Before Startup: the client may ask to join as soon as the port opens, and gives up for good
 			// when RakNet answers that it takes no connections yet.
-			mSelf->SetMaximumIncomingConnections(4);
+			mSelf->SetMaximumIncomingConnections(mostConnections);
 
 			// RakNet knows IPv4 only, and copies the address into a field of fixed size without looking at its length.
 			SocketDescriptor socketDescriptor(port, nullptr);
@@ -177,7 +190,7 @@ namespace RakNet {
 			}
 			std::ranges::copy(address, socketDescriptor.hostAddress);
 			socketDescriptor.hostAddress[address.size()] = '\0';
-			if (!mSelf->Startup(4, 10, &socketDescriptor, 1)) {
+			if (!mSelf->Startup(mostConnections, 10, &socketDescriptor, 1)) {
 				std::cout << "Could not open the level's port on " << address << "." << std::endl;
 				return;
 			}
@@ -198,6 +211,13 @@ namespace RakNet {
 
 				if (mGame.ServerUpdate()) {
 					run_one();
+				}
+				DismissStrangers();
+				if (!mIsOver) {
+					SeatBots();
+					LetBotsFollow();
+					LeaveLateBehind();
+					TakeSteps(); // Somebody may have left whom the others waited for
 				}
 				UpdatePendingCasts();
 				UpdatePursuitReminders();
@@ -414,8 +434,11 @@ namespace RakNet {
 			}
 
 			case ID_CONNECTION_LOST: {
-				// TODO: try to reconnect?
+				const auto client = GetClient(packet);
 				RemoveClient(packet);
+				if (const auto user = client ? client->GetUser() : nullptr) {
+					Blaze::GameManagerComponent::SignOutLost(user->get_id(), mGame.GetId());
+				}
 				std::cout << "ID_CONNECTION_LOST from " << packet->systemAddress.ToString(true) << std::endl;
 				break;
 			}
@@ -431,6 +454,9 @@ namespace RakNet {
 		auto client = GetClient(packet);
 		if (!client) {
 			// Drop connection?
+			return;
+		}
+		if (!client->GetPlayer() && static_cast<PacketID>(packetType) != PacketID::HelloPlayerRequest) {
 			return;
 		}
 #if 1 // logging
@@ -458,6 +484,11 @@ namespace RakNet {
 				break;
 			}
 
+			case PacketID::ArenaPlayerMsgs: {
+				OnArenaPlayerMsgs(client);
+				break;
+			}
+
 			case PacketID::CrystalDragMessage: {
 				OnCrystalDragMessage(client);
 				break;
@@ -481,39 +512,56 @@ namespace RakNet {
 	}
 
 	ClientPtr Server::AddClient(Packet* packet) {
-		// TODO: check for duplicated, cant bother atm
 		if (packet) {
-			auto it = mClients.try_emplace(packet->systemAddress);
-			if (it.second) {
-				auto client = std::make_shared<Client>(*this, it.first->first);
-				client->mId = GetFreeClientId();
-
-				it.first->second = std::move(client);
+			auto [it, isNew] = mStrangers.try_emplace(packet->systemAddress);
+			if (isNew) {
+				it->second = std::make_shared<Client>(*this, it->first);
+				it->second->mConnectedAt = utils::get_milliseconds();
 			}
-			return it.first->second;
+			return it->second;
 		}
 		return nullptr;
 	}
 
-	uint8_t Server::GetFreeClientId() const {
-		uint8_t id = 0;
-		while (std::ranges::any_of(mClients, [id](const auto& entry) { return entry.second && entry.second->GetId() == id; })) {
-			++id;
-		}
-		return id;
-	}
-
 	void Server::RemoveClient(Packet* packet) {
 		if (packet) {
-			mClients.erase(packet->systemAddress);
+			const auto client = GetClient(packet);
+			const bool wasPlaying = mClients.erase(packet->systemAddress) != 0;
+			mStrangers.erase(packet->systemAddress);
+			mReturning.erase(packet->systemAddress);
+
+			// The others play on without them. Alone, the level stands still until its player is back or leaves.
+			if (wasPlaying && client->GetPlayer() && GetPeople() != 0) {
+				mGame.OnConnectionLost(client->GetUser()->get_id());
+			}
 		}
+	}
+
+	void Server::DismissStrangers() {
+		const auto now = utils::get_milliseconds();
+		for (const auto& stranger : std::views::values(std::map(mStrangers))) {
+			if (now - stranger->mConnectedAt > waitForHello) {
+				std::cout << "Turned away a connection from " << stranger->mSystemAddress.ToString(false) << ": it does not say who it is." << std::endl;
+				Disconnect(stranger);
+			}
+		}
+	}
+
+	void Server::Disconnect(const ClientPtr& client) {
+		// Its own copy: the caller's may be the one in the map.
+		const auto address = client->mSystemAddress;
+		mSelf->CloseConnection(address, true);
+		mClients.erase(address);
+		mStrangers.erase(address);
+		mReturning.erase(address);
 	}
 
 	ClientPtr Server::GetClient(Packet* packet) const {
 		if (packet) {
-			auto it = mClients.find(packet->systemAddress);
-			if (it != mClients.end()) {
-				return it->second;
+			for (const auto* clients : { &mClients, &mStrangers, &mReturning }) {
+				if (const auto it = clients->find(packet->systemAddress); it != clients->end()) {
+					return it->second;
+				}
 			}
 		}
 		return nullptr;
@@ -542,6 +590,9 @@ namespace RakNet {
 	constexpr PacketReliability delivery = RELIABLE_ORDERED;
 
 	void Server::Send(BitStream& stream, const ClientPtr& client) {
+		if (client->IsBot()) {
+			return;
+		}
 		if (mPacketObserver) {
 			stream.ResetReadPointer();
 
@@ -581,6 +632,11 @@ namespace RakNet {
 			return;
 		}
 
+		if (!mGame.GetRoster().HasAddress(client->mSystemAddress.ToString(false))) {
+			Disconnect(client);
+			return;
+		}
+
 		client->SetGameState(GameState::Spaceship);
 
 		// Read but ignore
@@ -610,13 +666,51 @@ namespace RakNet {
 		uint64_t blazeId;
 		Read(mInStream, blazeId);
 
-		client->SetUser(SporeNet::Get().GetUserManager().GetUserById(blazeId));
-
-		// Get player (null if user is null)
-		const auto& player = client->GetPlayer();
-		if (!player) {
+		if (client->GetPlayer()) {
+			std::cout << "A player said hello again." << std::endl;
 			return;
 		}
+
+		// The game only names a player. What shows that it is theirs: they are in this match, and signed in from there.
+		const auto user = SporeNet::Get().GetUserManager().GetUserById(blazeId);
+		const std::string address = client->mSystemAddress.ToString(false);
+		const auto place = user ? mGame.GetRoster().Enter(user->get_id(), address) : std::nullopt;
+		if (!place) {
+			std::cout << "Turned away a connection from " << address << ": it is not from a player of this match." << std::endl;
+			Disconnect(client);
+			return;
+		}
+
+		// While others play, a second connection of the same player is one who comes back: the first counts as lost.
+		const bool isWithOthers = std::ranges::any_of(std::views::values(mClients), [&](const auto& other) { return !other->IsBot() && other->GetUser() != user; });
+		if (isWithOthers && mPartySteps.HasBegun()) {
+			if (mGame.GetPlayer(user->get_id())) {
+				mGame.OnConnectionLost(user->get_id());
+			}
+			if (!mGame.GetAbsentPlayer(user->get_id())) {
+				Disconnect(client);
+				return;
+			}
+		}
+
+		// A game that ended without a word is still there when its player comes back.
+		for (const auto& other : std::vector<std::pair<SystemAddress, ClientPtr>>(mClients.begin(), mClients.end())) {
+			if (other.second->GetUser() == user) {
+				Disconnect(other.second);
+			}
+		}
+
+		client->mId = *place;
+		mStrangers.erase(client->mSystemAddress);
+		if (const auto absent = mGame.GetAbsentPlayer(user->get_id())) {
+			WelcomeBack(client, absent);
+			return;
+		}
+		if (!mPartySteps.HasBegun()) {
+			mPartySteps.Forget(*place); // This one has chosen no squad yet, whatever an earlier connection did
+		}
+		client->SetUser(user);
+		mClients.insert_or_assign(client->mSystemAddress, client);
 
 		std::cout << "Hello " << client->GetUser()->get_name() << "! " << std::endl;
 
@@ -625,10 +719,73 @@ namespace RakNet {
 		gameStateData.state = static_cast<uint32_t>(GameState::Spaceship);
 		gameStateData.type = mGame.GetGameType();
 
-		// TODO: wait for party
 		SendHelloPlayer(client);
+
+		// The client makes its record of another player from this. A hero that comes first crashes it (Darkspin).
+		for (const auto& [_, other] : mClients) {
+			if (other != client) {
+				SendPlayerJoined(client, other->mId);
+				SendPlayerJoined(other, client->mId);
+			}
+		}
+		ReachStep(client, Game::PartySteps::Step::Connected);
+	}
+
+	bool Server::IsReturning(const ClientPtr& client) const {
+		return mReturning.contains(client->mSystemAddress);
+	}
+
+	// Past the ship's pages, straight to the level that the others are in.
+	void Server::WelcomeBack(const ClientPtr& client, const Game::PlayerPtr& player) {
+		Dismiss(player->GetUser()->get_id());
+		client->TakeBack(player);
+		player->SetStatus(0, 0);
+		mReturning.insert_or_assign(client->mSystemAddress, client);
+		mSelf->SetTimeoutTime(waitInParty, client->mSystemAddress);
+		std::cout << "Welcome back " << client->GetUser()->get_name() << "! " << std::endl;
+
+		auto& gameStateData = client->GetGameStateData();
+		gameStateData.state = static_cast<uint32_t>(GameState::Spaceship);
+		gameStateData.type = mGame.GetGameType();
+		SendHelloPlayer(client);
+		for (const auto& [_, other] : mClients) {
+			SendPlayerJoined(client, other->mId);
+			SendPlayerJoined(other, client->mId);
+		}
+		// The client takes everybody's squad from these when the party is complete, and prepares their looks while it loads.
+		DescribeParty(client);
 		SendPartyMergeComplete(client);
-		// SendDebugPing(client);
+	}
+
+	void Server::DescribeParty(const ClientPtr& client) {
+		DescribePlayer(client, client->GetPlayer());
+		for (const auto& [_, other] : mGame.GetPlayers()) {
+			if (other != client->GetPlayer()) {
+				DescribePlayer(client, other);
+			}
+		}
+	}
+
+	void Server::DescribePlayer(const ClientPtr& client, const Game::PlayerPtr& player) {
+		mGame.SendLabsPlayerUpdate(player); // What the others have not been told yet
+		player->Describe();
+		SendLabsPlayerUpdate(client, player);
+		player->ResetUpdateBits();
+	}
+
+	void Server::StartReturning(const ClientPtr& client) {
+		client->GetGameStateData().state = static_cast<uint32_t>(GameState::Dungeon);
+		SendGameStart(client);
+		client->GetPings().Ask(PingQueue::Question::LevelLoaded);
+		SendDebugPing(client);
+	}
+
+	void Server::Dismiss(int64_t userId) {
+		for (const auto& client : std::views::values(std::map(mReturning))) {
+			if (client->GetUser()->get_id() == userId) {
+				Disconnect(client);
+			}
+		}
 	}
 
 	void Server::OnPlayerStatusUpdate(const ClientPtr& client) {
@@ -644,7 +801,8 @@ namespace RakNet {
 		Read<float>(mInStream, progress);
 
 		player->GetStatus(oldStatus, oldProgress);
-		player->SetStatus(status, progress);
+		// The client looks for its step among the bits of the others, who may be further by now (Darkspin).
+		player->SetStatus(oldStatus | status, progress);
 
 		std::cout << "OnPlayerStatusUpdate: old(" << oldStatus << ", " << oldProgress << "); new(" << status << ", " << progress << ")" << std::endl;
 		switch (status) {
@@ -655,19 +813,20 @@ namespace RakNet {
 			case 0x04: {
 				// The campaign waits for the player to choose a squad; the tutorial has no such page.
 				if (mGame.IsTutorial()) {
-					PrepareGameStart(client, 0, client->GetUser()->get_account().defaultDeckPveId);
+					ChooseSquad(client, client->GetUser()->get_account().defaultDeckPveId);
 				}
 				break;
 			}
 
 			case 0x08: {
-				auto& gameStateData = client->GetGameStateData();
-				gameStateData.state = static_cast<uint32_t>(GameState::Dungeon);
-				gameStateData.type = mGame.GetGameType();
-
-				SendGameStart(client);
-				client->GetPings().Ask(PingQueue::Question::LevelLoaded);
-				SendDebugPing(client);
+				if (client->GetGameState() != GameState::PreDungeon) {
+					break;
+				}
+				if (IsReturning(client)) {
+					StartReturning(client);
+				} else {
+					ReachStep(client, Game::PartySteps::Step::LevelLoaded);
+				}
 				break;
 			}
 
@@ -677,8 +836,12 @@ namespace RakNet {
 			}
 		}
 
-		SendLabsPlayerUpdate(client, player);
-		player->ResetUpdateBits();
+		if (IsReturning(client)) {
+			// It goes on when it sees everybody ready, itself too. The others do not report again, and what it heard of
+			// them before the order to load is gone.
+			DescribeParty(client);
+		}
+		mGame.SendLabsPlayerUpdate(player);
 	}
 
 	void Server::OnActionCommandMsgs(const ClientPtr& client) {
@@ -694,6 +857,15 @@ namespace RakNet {
 		if (!object) {
 			// Could not find the object.
 			return;
+		}
+		if (object->GetPlayer() != player) {
+			mGame.GetLua().Trace(std::format("REFUSED order={} for object={} from player={}", static_cast<int>(command.data.type),
+				object->GetId(), player->GetId()));
+			return;
+		}
+
+		if (!player->GetDeployedCharacterObject()) {
+			return; // Back on the ship already
 		}
 
 		// The client moves its hero itself and stamps every command with where the hero is.
@@ -713,6 +885,7 @@ namespace RakNet {
 					glm::distance(object->GetPosition(), command.data.position)));
 			}
 			object->SetPositionSimulated(command.data.position);
+			mGame.SendHeroPlace(object);
 		}
 #if 0
 		std::cout << "------------------------" << std::endl;
@@ -943,6 +1116,7 @@ namespace RakNet {
 		AbilityCommandResponse actionResponse {};
 		actionResponse.abilityId = combatData.abilityId;
 		actionResponse.cooldown = answer.cooldownMs;
+		actionResponse.sharedCooldown = object->GetCooldowns().SharedLeft(mGame.GetTime());
 		actionResponse.timeImmobilized = 0;
 		actionResponse.userData = command.ability.userData;
 		SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
@@ -992,6 +1166,7 @@ namespace RakNet {
 		AbilityCommandResponse actionResponse {};
 		actionResponse.abilityId = combatData.abilityId;
 		actionResponse.cooldown = answer.cooldownMs;
+		actionResponse.sharedCooldown = object->GetCooldowns().SharedLeft(mGame.GetTime());
 		actionResponse.timeImmobilized = 0;
 		actionResponse.userData = command.ability.userData;
 		SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
@@ -1130,13 +1305,7 @@ namespace RakNet {
 				uint32_t squadId;
 				Read<uint32_t>(mInStream, squadId);
 
-				if (mGame.GetChainData().GetResult()) {
-					if (!mGame.GetMissionEnd().CanFlyOn()) {
-						break;
-					}
-					mGame.FlyOn();
-				}
-				PrepareGameStart(client, unknown, squadId);
+				ChooseSquad(client, squadId);
 				break;
 			}
 
@@ -1294,6 +1463,12 @@ namespace RakNet {
 		switch (client->GetGameState()) {
 			case GameState::Spaceship: {
 				auto& gameStateData = client->GetGameStateData();
+				if (IsReturning(client)) {
+					// It has read who is in the party. The squad was chosen before, so it can load the level.
+					gameStateData.state = static_cast<uint32_t>(GameState::PreDungeon);
+					SendGamePrepareForStart(client);
+					break;
+				}
 				gameStateData.state = static_cast<uint32_t>(GameState::ChainVoting);
 
 				// SendChainGame(client, 0);
@@ -1311,10 +1486,6 @@ namespace RakNet {
 			}
 
 			case GameState::PreDungeon: {
-				// SendLabsPlayerUpdate(client, player);
-				// SendArenaGameMessages(client);
-				// SendReconnectPlayer(client, GameState::Dungeon);
-				// SendDebugPing(client);
 				break;
 			}
 
@@ -1323,49 +1494,290 @@ namespace RakNet {
 					break;
 				}
 
-				// Other stuff
-				cAIDirector director;
-				director.mBossId = 0;
-				director.mbBossSpawned = false;
-
-				SendDirectorState(client, director);
-
-				SendQuickGame(client);
-				// SendChainGame(client, 2);
-
-				mGame.OnPlayerStart(player);
-				mGame.SwapCharacter(player, player->IsHeroOpen(1) ? 1 : 0);
+				if (IsReturning(client)) {
+					mReturning.erase(client->mSystemAddress);
+					mClients.insert_or_assign(client->mSystemAddress, client);
+					SendQuickGame(client);
+					mGame.BringBack(client);
+					SetPatience();
+				} else {
+					ReachStep(client, Game::PartySteps::Step::InLevel);
+				}
 				break;
 			}
 		}
 	}
 
-	void Server::PrepareGameStart(const ClientPtr& client, uint8_t unknown, uint32_t squadId) {
+	void Server::ChooseSquad(const ClientPtr& client, uint32_t squadId) {
+		// Before the first level, and for the next one once a level is won. Not in the middle of one.
 		const auto& player = client->GetPlayer();
-		if (!player) {
-			std::cout << "Could not prepare the game: no player" << std::endl;
+		const bool isWon = mGame.GetChainData().GetResult().has_value();
+		if (!player || IsReturning(client) || (isWon ? !mGame.GetMissionEnd().CanFlyOn(*player) : mGame.IsUnderWay())) {
 			return;
 		}
-
 		const auto& user = client->GetUser();
 		if (!user) {
-			std::cout << "Could not prepare the game: no user" << std::endl;
 			return;
 		}
-
-		const auto lock = user->Lock();
-		const auto& squad = user->GetSquadById(squadId);
+		auto lock = user->Lock();
+		const auto squad = user->GetSquadById(squadId) ? user->GetPlayableSquad(squadId) : nullptr;
+		lock.unlock(); // The next step may need the accounts of all
 		if (!squad) {
 			std::cout << "Could not prepare the game: no squad " << squadId << std::endl;
 			return;
 		}
+		client->mSquadId = squad->GetId();
+		ReachStep(client, Game::PartySteps::Step::SquadChosen);
+	}
 
-		auto& gameStateData = client->GetGameStateData();
-		gameStateData.state = static_cast<uint32_t>(GameState::PreDungeon);
+	void Server::ReachStep(const ClientPtr& client, Game::PartySteps::Step step) {
+		if (mPartySteps.Reach(step, client->GetId(), utils::get_milliseconds())) {
+			TakeSteps();
+		} else {
+			mGame.GetLua().Trace(std::format("STEP {} of player={} is not awaited", static_cast<int>(step), client->GetId()));
+		}
+	}
 
-		player->SetSquad(squad);
+	uint8_t Server::GetPeople() const {
+		uint8_t places = 0;
+		for (const auto& [_, client] : mClients) {
+			if (!client->IsBot()) {
+				places |= 1 << client->GetId();
+			}
+		}
+		return places;
+	}
 
-		SendGamePrepareForStart(client);
+	void Server::SeatBots() {
+		const auto& roster = mGame.GetRoster();
+		if (mPartySteps.HasBegun()) {
+			return;
+		}
+		for (const auto userId : roster.GetUsers()) {
+			const auto place = roster.GetPlace(userId);
+			const auto skill = Game::BotAccounts::Instance().GetSkill(userId);
+			if (!place || !skill || mGame.GetPlayer(userId)) {
+				continue;
+			}
+			// No connection has such an address, and it comes after those of the people.
+			SystemAddress address;
+			address.binaryAddress = 0xFFFFFFFF;
+			address.port = *place;
+			const auto client = std::make_shared<Client>(*this, address);
+			client->mId = *place;
+			client->SetUser(SporeNet::Get().GetUserManager().GetUserById(userId));
+			client->GetGameStateData().state = static_cast<uint32_t>(GameState::Spaceship);
+			client->GetGameStateData().type = mGame.GetGameType();
+			mGame.SetBot(client->GetPlayer(), *skill);
+			for (const auto& [_, other] : mClients) {
+				SendPlayerJoined(other, client->mId);
+			}
+			mClients.insert_or_assign(address, client);
+		}
+	}
+
+	void Server::LetBotsFollow() {
+		using Step = Game::PartySteps::Step;
+		const auto people = GetPeople();
+		for (const auto step : { Step::Connected, Step::SquadChosen, Step::LevelLoaded, Step::InLevel }) {
+			if (!mPartySteps.HasAnyReached(step, people)) {
+				continue;
+			}
+			for (const auto& client : std::views::values(std::map(mClients))) {
+				if (!client->IsBot() || mPartySteps.HasAnyReached(step, 1 << client->GetId())) {
+					continue;
+				}
+				if (step == Step::SquadChosen) {
+					if (!mGame.GetArena()) {
+						Game::BotAccounts::Instance().ChooseHeroes(*client->GetUser(), mGame.GetChainData().GetKnownEnemies());
+					}
+					ChooseSquad(client, mGame.GetArena() ? SporeNet::Squad::pvpId : 1);
+				} else {
+					ReachStep(client, step);
+				}
+			}
+		}
+	}
+
+	void Server::TakeSteps() {
+		using Step = Game::PartySteps::Step;
+		const auto now = utils::get_milliseconds();
+		const auto places = mGame.GetRoster().GetPlaces();
+		const bool isComplete = !mGame.GetRoster().IsOpen() || std::popcount(places) >= static_cast<int>(Game::Config::GetU32(Game::CONFIG_TEST_PARTY_SIZE));
+		if (isComplete && mPartySteps.TakeComplete(Step::Connected, places, now)) {
+			MergeParty();
+		}
+		if (mPartySteps.TakeComplete(Step::SquadChosen, places, now)) {
+			PrepareLevel();
+		}
+		if (mPartySteps.TakeComplete(Step::LevelLoaded, places, now)) {
+			StartLevel();
+		}
+		if (mPartySteps.TakeComplete(Step::InLevel, places, now)) {
+			EnterLevel();
+		}
+	}
+
+	void Server::LeaveLateBehind() {
+		using Step = Game::PartySteps::Step;
+		auto& roster = mGame.GetRoster();
+		if (roster.IsOpen()) {
+			return; // Friends may take their time to come
+		}
+		const auto now = utils::get_milliseconds();
+		const auto places = roster.GetPlaces();
+		uint8_t late = 0;
+		for (const auto step : { Step::Connected, Step::SquadChosen, Step::LevelLoaded, Step::InLevel }) {
+			late |= mPartySteps.GetLate(step, places, now);
+			if (const auto seconds = mPartySteps.TakeWarning(step, places, now)) {
+				const auto missing = mPartySteps.GetMissing(step, places);
+				for (const auto userId : roster.GetUsers()) {
+					if (const auto place = roster.GetPlace(userId); place && missing & 1 << *place) {
+						mGame.Say(userId, std::format("The others are ready. They go on without you in {} seconds.", *seconds));
+					}
+				}
+			}
+		}
+		if (late == 0) {
+			return;
+		}
+		for (const auto userId : roster.GetUsers()) {
+			const auto place = roster.GetPlace(userId);
+			if (!place || !(late & 1 << *place)) {
+				continue;
+			}
+			mGame.GetLua().Trace(std::format("LATE player={}", *place));
+			// What they won is theirs. Does nothing when no mission is won, or they have it already.
+			mGame.CollectRewards(mGame.GetPlayer(userId));
+			roster.Leave(userId);
+			Blaze::GameManagerComponent::TellPlayerRemoved(roster.GetUsers(), mGame.GetId(), userId, Blaze::PlayerRemovedReason::PlayerJoinTimeout);
+			Blaze::GameManagerComponent::SendHome(userId, mGame.GetId());
+			mGame.OnPlayerLeft(userId);
+		}
+	}
+
+	void Server::SendEverybodyHome() {
+		mIsOver = true;
+		const auto& roster = mGame.GetRoster();
+		for (const auto userId : roster.GetUsers()) {
+			if (!roster.IsBot(userId)) {
+				Blaze::GameManagerComponent::SendHome(userId, mGame.GetId());
+			}
+		}
+	}
+
+	void Server::MergeParty() {
+		mGame.GetRoster().Close();
+		SetPatience();
+		if (const auto* arena = mGame.GetArena()) {
+			// The lobby draws three heroes of everybody and crashes without them (0x4035BA). What they pick there comes after.
+			const auto hasHeroes = [](const auto& client) {
+				const auto lock = client->GetUser()->Lock();
+				return client->GetUser()->GetPlayableSquad(SporeNet::Squad::pvpId) != nullptr;
+			};
+			// A team may have gone before the lobby, too.
+			if (arena->GetScore().GetWinner() || !std::ranges::all_of(std::views::values(mClients), hasHeroes)) {
+				SendEverybodyHome();
+				return;
+			}
+			for (const auto& [_, client] : mClients) {
+				const auto& user = client->GetUser();
+				const auto lock = user->Lock();
+				client->GetPlayer()->SetSquad(user->GetPlayableSquad(user->get_account().defaultDeckPvpId));
+			}
+		}
+		if (mClients.size() > 1) {
+			// What was sent before the last of them came, that one has missed.
+			for (const auto& [_, player] : mGame.GetPlayers()) {
+				player->Introduce();
+				mGame.SendLabsPlayerUpdate(player);
+			}
+		}
+		for (const auto& [_, client] : mClients) {
+			SendPartyMergeComplete(client);
+		}
+		if (mGame.GetArena()) {
+			SendToArenaLobby();
+		}
+	}
+
+	void Server::SetPatience() {
+		const auto patience = std::popcount(GetPeople()) > 1 ? waitInParty : waitForEver;
+		for (const auto& [address, _] : mClients) {
+			mSelf->SetTimeoutTime(patience, address);
+		}
+	}
+
+	void Server::PrepareLevel() {
+		if (mGame.GetChainData().GetResult()) {
+			mGame.FlyOn();
+		}
+		for (const auto& [_, client] : mClients) {
+			const auto& user = client->GetUser();
+			const auto lock = user->Lock();
+			client->GetGameStateData().state = static_cast<uint32_t>(GameState::PreDungeon);
+			client->GetPlayer()->SetSquad(user->GetSquadById(client->mSquadId));
+			// A new level, so what they said of the one before is gone. The clients wait until all have loaded, and a bot has
+			// nothing to load.
+			constexpr uint32_t loading = 0x02, loaded = 0x04, ready = 0x08;
+			client->GetPlayer()->SetStatus(client->IsBot() ? loading | loaded | ready : 0, client->IsBot() ? 1.f : 0.f);
+		}
+		for (const auto& [_, client] : mClients) {
+			SendGamePrepareForStart(client);
+		}
+	}
+
+	void Server::StartLevel() {
+		for (const auto& [_, client] : mClients) {
+			auto& gameStateData = client->GetGameStateData();
+			gameStateData.state = static_cast<uint32_t>(GameState::Dungeon);
+			gameStateData.type = mGame.GetGameType();
+
+			if (mGame.GetArena()) {
+				// The client takes it only while it is still loading
+				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::Countdown(Game::ArenaMatch::countdownSeconds));
+			}
+			SendGameStart(client);
+			client->GetPings().Ask(PingQueue::Question::LevelLoaded);
+			SendDebugPing(client);
+		}
+	}
+
+	void Server::EnterLevel() {
+		cAIDirector director;
+		director.mBossId = 0;
+		director.mbBossSpawned = false;
+		for (const auto& [_, client] : mClients) {
+			SendDirectorState(client, director);
+			SendQuickGame(client);
+		}
+
+		mGame.OnPartyStart();
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			mGame.SwapCharacter(player, player->IsHeroOpen(1) ? 1 : 0);
+		}
+	}
+
+	void Server::OnPlayerLeft(const Game::PlayerPtr& player) {
+		for (const auto& [_, client] : mReturning) {
+			SendPlayerDeparted(client, player->GetId());
+		}
+		for (const auto& client : std::views::values(std::map(mClients))) {
+			if (client->GetPlayer() == player) {
+				Disconnect(client);
+			} else {
+				SendPlayerDeparted(client, player->GetId());
+			}
+		}
+		SetPatience();
+		mPartySteps.Forget(player->GetId());
+		if (const auto* arena = mGame.GetArena(); arena && arena->GetScore().GetWinner() && !mClients.empty() &&
+			std::ranges::all_of(std::views::values(mClients), [](const auto& client) { return client->GetGameState() == GameState::ArenaLobby; })) {
+			// Nobody is left to play against. The way from the lobby to the results is closed in the client.
+			SendEverybodyHome();
+			return;
+		}
+		TakeSteps();
 	}
 
 	void Server::SendHelloPlayer(const ClientPtr& client) {
@@ -1421,20 +1833,20 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendPlayerJoined(const ClientPtr& client) {
+	void Server::SendPlayerJoined(const ClientPtr& client, uint8_t place) {
 		// Packet size: 0x01
 		BitStream outStream(8);
 		outStream.Write(PacketID::PlayerJoined);
-		outStream.Write<uint8_t>(client->mId);
+		outStream.Write<uint8_t>(place);
 
 		Send(outStream, client);
 	}
 
-	void Server::SendPlayerDeparted(const ClientPtr& client) {
+	void Server::SendPlayerDeparted(const ClientPtr& client, uint8_t place) {
 		// Packet size: 0x01
 		BitStream outStream(8);
 		outStream.Write(PacketID::PlayerDeparted);
-		outStream.Write<uint8_t>(client->mId);
+		outStream.Write<uint8_t>(place);
 
 		Send(outStream, client);
 	}
@@ -1574,7 +1986,7 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendObjectCreate(const ClientPtr& client, const Game::ObjectPtr& object) {
+	void Server::SendObjectCreate(const ClientPtr& client, const Game::ObjectPtr& object, Game::Extent extent) {
 		if (!object) {
 			return;
 		}
@@ -1591,7 +2003,7 @@ namespace RakNet {
 		// object creation data
 		cGameObjectCreateData createData;
 		createData.noun = object->GetNounId();
-		createData.position = object->GetPosition();
+		createData.position = extent == Game::Extent::Everything ? object->GetRestingPosition() : object->GetPosition();
 		createData.rotXDegrees = euler.x;
 		createData.rotYDegrees = euler.y;
 		createData.rotZDegrees = euler.z;
@@ -1604,7 +2016,7 @@ namespace RakNet {
 
 		// write reflection of creation and the object
 		createData.WriteReflection(outStream);
-		object->WriteReflection(outStream);
+		object->WriteReflection(outStream, extent);
 
 		// write update data (same as in ObjectUpdate
 		// is the u8 value here "team"?
@@ -1829,7 +2241,7 @@ namespace RakNet {
 		Write<uint64_t>(outStream, time); // start of the cast ([esi+20h], [esi+24h]) sub_4E1FE0
 		Write<uint64_t>(outStream, time + data.timeImmobilized); // ([esi+28h], [esi+2Ch])
 		Write<uint64_t>(outStream, time + data.cooldown); // arg_0 -> sub_9D7A00_3 (packed as 64 bit)
-		Write<uint64_t>(outStream, time); // arg_0 -> sub_9D7A00_4 (packed as 64 bit)
+		Write<uint64_t>(outStream, time + data.sharedCooldown); // when its other abilities can go (0x4d64d0)
 
 		Write<uint32_t>(outStream, 0); // unused
 		Write<uint32_t>(outStream, data.userData);
@@ -1961,7 +2373,7 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendAttributeDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Attributes& attributes) {
+	void Server::SendAttributeDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Attributes& attributes, Game::Extent extent) {
 		// 100%
 		if (!object) {
 			return;
@@ -1971,7 +2383,7 @@ namespace RakNet {
 		outStream.Write(PacketID::AttributeDataUpdate);
 
 		Write<uint32_t>(outStream, object->GetId());
-		attributes.WriteReflection(outStream);
+		attributes.WriteReflection(outStream, extent);
 
 		Send(outStream, client);
 	}
@@ -2050,7 +2462,10 @@ namespace RakNet {
 		Write<uint32_t>(outStream, 0); // unused
 		Write<uint64_t>(outStream, duration);
 		Write<uint64_t>(outStream, start);
-		Write<uint64_t>(outStream, 0); // not quite sure how this one works yet
+		// When its other abilities can go (0x4d6320); 0 leaves it as it is
+		const auto time = mGame.GetTime();
+		const auto shared = object->GetCooldowns().SharedLeft(time);
+		Write<uint64_t>(outStream, shared > 0 ? time + shared : 0);
 		
 		Send(outStream, client);
 	}
@@ -2257,55 +2672,57 @@ namespace RakNet {
 		Send(outStream, client);
 	}
 
-	void Server::SendArenaGameMessages(const ClientPtr& client) {
-		// Packet size: 0x04
-		BitStream outStream(8);
-		outStream.Write(PacketID::ArenaGameMsgs);
+	void Server::SendArena(const ClientPtr& client, PacketID message, const ArenaMessages::Body& body) {
+		BitStream outStream(static_cast<unsigned int>(body.size() + 1));
+		outStream.Write(message);
+		for (const auto byte : body) {
+			Write<uint8_t>(outStream, byte);
+		}
+		Send(outStream, client);
+	}
 
-		GameState gameState = client->GetGameState();
-		if (gameState != GameState::PreDungeon) {
-			Write<uint8_t>(outStream, static_cast<uint8_t>(gameState));
-			switch (gameState) {
-				case GameState::PreDungeon:
-					// if true: [set state ArenaLobby]
-					// else: [set state ArenaRoundResults]
-					Write<bool>(outStream, true);
-					break;
-
-				case GameState::Observer:
-					// same function as SendChainGame with value 2, nothing
-					break;
-
-				case GameState::Spectator:
-				case GameState::Replay:
-					Write<float>(outStream, 1.25f);
-					Write<uint32_t>(outStream, 0x00FA); // team score A?
-					Write<uint32_t>(outStream, 0x00FB); // team score B?
-					break;
-
-				case GameState::Dungeon:
-					WriteDebugData(outStream, 0x18);
-					break;
-			}
-		} else {
-			// PreDungeon
-			
-			uint8_t value = 0x09;
-			Write<uint8_t>(outStream, value);
-
-			if (value == 0x09) {
-				// Read 0x0C bytes
-
-				// used in sub_41BC00, 
-				Write<float>(outStream, 1.25f);
-
-
-				Write<uint32_t>(outStream, 0x00FA); // team score A? +4
-				Write<uint32_t>(outStream, 0x00FB); // team score B? +6
+	void Server::SendToArenaLobby() {
+		for (const auto& [_, client] : mClients) {
+			if (client->SetGameState(GameState::ArenaLobby)) {
+				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::GoToLobby());
 			}
 		}
+	}
 
-		Send(outStream, client);
+	void Server::SendToArenaResults() {
+		for (const auto& [_, client] : mClients) {
+			if (client->SetGameState(GameState::ArenaRoundResults)) {
+				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::GoToResults());
+			}
+		}
+	}
+
+	void Server::SendArenaLobby(const ClientPtr& client) {
+		// The lobby stays empty until the client has every player's record, and one may still be on its way.
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			player->Introduce();
+			mGame.SendLabsPlayerUpdate(player);
+		}
+		SendArena(client, PacketID::ArenaLobbyMsgs, ArenaMessages::Lobby(mGame.DescribeArena(), true));
+	}
+
+	void Server::OnArenaPlayerMsgs(const ClientPtr& client) {
+		ArenaMessages::Body body(mInStream.GetNumberOfUnreadBits() / 8);
+		for (auto& byte : body) {
+			Read<uint8_t>(mInStream, byte);
+		}
+		const auto command = ArenaMessages::Read(body);
+		if (!command || !mGame.GetArena() || !client->GetPlayer()) {
+			return;
+		}
+		if (command->kind != ArenaPlayerCommand::Kind::ChoseSquad && !client->TakePageQuestion()) {
+			return;
+		}
+		switch (command->kind) {
+			case ArenaPlayerCommand::Kind::InLobby: SendArenaLobby(client); break;
+			case ArenaPlayerCommand::Kind::InResults: SendArena(client, PacketID::ArenaResultsMsgs, ArenaMessages::Results(mGame.DescribeArena())); break;
+			case ArenaPlayerCommand::Kind::ChoseSquad: ChooseSquad(client, command->squadId); break;
+		}
 	}
 
 	void Server::SendChainVoteMessages(const ClientPtr& client, uint8_t value) {
@@ -2337,14 +2754,18 @@ namespace RakNet {
 			}
 
 			case 2: {
-				// Go to cash out.
-				bool stayInParty = false;
-				Write<bool>(outStream, stayInParty);
+				Write<bool>(outStream, IsPartyGoingHome());
 				break;
 			}
 		}
 
 		Send(outStream, client);
+	}
+
+	// With no, the client leaves its party before it shows the rewards. That is right only while others fly on.
+	bool Server::IsPartyGoingHome() const {
+		return mGame.GetMissionEnd().WasShared()
+			&& !mPartySteps.HasAnyReached(Game::PartySteps::Step::SquadChosen, mGame.GetRoster().GetPlaces());
 	}
 
 	void Server::ShowMissionResults(const ClientPtr& client) {
@@ -2603,7 +3024,7 @@ namespace RakNet {
 
 	void Server::AskForReaders() {
 		for (const auto& [_, client] : mClients) {
-			if (client->GetGameState() == GameState::Dungeon) {
+			if (client->GetGameState() == GameState::Dungeon && !client->IsBot()) {
 				client->GetPings().Ask(PingQueue::Question::CreaturesRead);
 				SendDebugPing(client);
 			}

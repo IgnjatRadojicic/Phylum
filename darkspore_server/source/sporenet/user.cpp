@@ -6,12 +6,13 @@
 #include "accountname.h"
 
 #include "game/config.h"
-#include "blaze/component/associationcomponent.h"
 #include "utils/functions.h"
 
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <limits>
+#include <random>
 
 /*
 <feed>
@@ -106,6 +107,9 @@ namespace SporeNet {
 		upsell = utils::xml_get_text_node<uint32_t>(account, "upsell");
 
 		capLevel = utils::xml_get_text_node<uint32_t>(account, "cap_level");
+		if (capLevel == 0) {
+			capLevel = noLevelCap; // Accounts from before it was known
+		}
 		capProgression = utils::xml_get_text_node<uint32_t>(account, "cap_progression");
 	}
 
@@ -140,6 +144,20 @@ namespace SporeNet {
 		// utils::xml_add_text_node(node, "grant_online_access", grantOnlineAccess ? 1 : 0);
 		utils::xml_add_text_node(node, "cap_level", capLevel);
 		utils::xml_add_text_node(node, "cap_progression", capProgression);
+	}
+
+	void Account::WritePublic(pugi::xml_node& node) const {
+		utils::xml_add_text_node(node, "tutorial_completed", tutorialCompleted ? "Y" : "N");
+		utils::xml_add_text_node(node, "chain_progression", chainProgression);
+		utils::xml_add_text_node(node, "default_deck_pve_id", defaultDeckPveId);
+		utils::xml_add_text_node(node, "default_deck_pvp_id", defaultDeckPvpId);
+		utils::xml_add_text_node(node, "level", level);
+		utils::xml_add_text_node(node, "avatar_id", avatarId);
+		utils::xml_add_text_node(node, "blaze_id", id);
+		utils::xml_add_text_node(node, "id", id);
+		utils::xml_add_text_node(node, "star_level", starLevel);
+		utils::xml_add_text_node(node, "unlock_pvp_decks", unlockPvpDecks); // A party plays PvP only when all may (0x51B930)
+		utils::xml_add_text_node(node, "xp", xp);
 	}
 
 	// Feed
@@ -205,6 +223,13 @@ namespace SporeNet {
 		// Empty
 	}
 
+	void User::LeaveGame(uint32_t gameId) {
+		const auto lock = Lock();
+		if (mGame && mGame->GetId() == gameId) {
+			mGame = nullptr;
+		}
+	}
+
 	bool User::UpdateState(uint32_t newState) {
 		if (mState != newState) {
 			mState = newState;
@@ -243,23 +268,59 @@ namespace SporeNet {
 		return nullptr;
 	}
 
+	SquadPtr User::GetPlayableSquad(uint32_t id) const {
+		if (const auto squad = GetSquadById(id); squad && !squad->IsEmpty()) {
+			return squad;
+		}
+		const auto other = std::ranges::find_if(mSquads, [](const auto& squad) { return !squad->IsEmpty(); });
+		return other != mSquads.end() ? *other : nullptr;
+	}
+
 	void User::ResetSquads() {
 		constexpr uint32_t count = 3;
 		mSquads.clear();
 		for (uint32_t id = 1; id <= count; ++id) {
 			mSquads.push_back(std::make_shared<Squad>(id));
 		}
+		AddPvpSquad();
+	}
+
+	void User::AddPvpSquad() {
+		if (!GetSquadById(Squad::pvpId)) {
+			mSquads.push_back(std::make_shared<Squad>(Squad::pvpId));
+		}
+		// Without heroes in it the client says that PvP is not bought yet
+		const auto squad = GetSquadById(Squad::pvpId);
+		if (const auto first = GetSquadById(1); first && squad->IsEmpty()) {
+			squad->SetCreatureIds(first->GetCreatureIds());
+		}
+		mAccount.defaultDeckPvpId = Squad::pvpId;
+	}
+
+	void User::SetPvpSquad(std::span<const uint32_t> heroIds) {
+		const auto squad = GetSquadById(Squad::pvpId);
+		if (!squad || heroIds.size() != Squad::places) {
+			return; // The editor had nothing to say about it
+		}
+		std::array<uint32_t, Squad::places> owned {};
+		std::ranges::transform(heroIds, owned.begin(), [this](uint32_t id) { return mCreatures.Get(id) ? id : 0; });
+		if (std::ranges::any_of(owned, [](uint32_t id) { return id != 0; })) { // Nobody can play without heroes
+			squad->SetCreatureIds(owned);
+		}
 	}
 
 	void User::SetSquads(std::span<const uint32_t> heroIds, uint32_t activeSquad) {
 		size_t place = 0;
 		for (const auto& squad : mSquads) {
+			if (squad->IsForPvp()) {
+				continue;
+			}
 			for (uint8_t index = 0; index < Squad::places && place < heroIds.size(); ++index, ++place) {
 				const auto heroId = heroIds[place];
 				squad->SetCreatureId(index, mCreatures.Get(heroId) ? heroId : 0);
 			}
 		}
-		if (GetSquadById(activeSquad)) {
+		if (const auto active = GetSquadById(activeSquad); active && !active->IsForPvp()) {
 			mAccount.defaultDeckPveId = activeSquad;
 		}
 	}
@@ -286,7 +347,11 @@ namespace SporeNet {
 
 	// Storage
 	void User::Logout() {
-		SporeNet::Get().GetUserManager().RemoveUser(mUsername);
+		// A match holds this record, also one that has not noticed yet that the player is gone, and one that keeps their
+		// place. Read again from the file it would be another one, and the last of the two to be saved would win.
+		if (!IsInMatch()) {
+			SporeNet::Get().GetUserManager().RemoveUser(mUsername);
+		}
 		Save();
 	}
 
@@ -313,8 +378,10 @@ namespace SporeNet {
 						mSquads.push_back(std::move(squad));
 					}
 				}
+				AddPvpSquad(); // Accounts from before PvP have none
 			}
 
+			mContacts.Read(docUser);
 			mFeed.Read(docUser);
 			mParts.Read(docUser);
 			mParts.ForgetSold();
@@ -324,6 +391,9 @@ namespace SporeNet {
 	}
 
 	bool User::Save() {
+		if (mIsBot) {
+			return true;
+		}
 		const auto lock = Lock();
 		const std::string folder = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/";
 		const std::string filepath = folder + mUsername + ".xml";
@@ -344,6 +414,7 @@ namespace SporeNet {
 				}
 			}
 
+			mContacts.Write(docUser);
 			mFeed.Write(docUser);
 			mParts.Write(docUser);
 		}
@@ -357,67 +428,6 @@ namespace SporeNet {
 		}
 		std::filesystem::rename(unfinished, filepath, error);
 		return !error;
-	}
-
-	bool User::IsFriend(const User& user) const {
-		auto it = mAssociationLists.find(Blaze::AssociationListId::Friend);
-		if (it == mAssociationLists.end()) {
-			return false;
-		}
-
-		const auto& friendList = it->second;
-		for (const auto& memberInfo : friendList.memberList) {
-			const auto& memberId = memberInfo.id;
-			if (memberId.id == user.get_account().id) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	void User::AddFriendUser(const User& user) {
-		if (IsFriend(user)) {
-			return;
-		}
-
-		auto& friendList = mAssociationLists[Blaze::AssociationListId::Friend];
-		auto& memberInfo = friendList.memberList.emplace_back();
-
-		memberInfo.id.id = user.get_account().id;
-		memberInfo.id.name = user.get_name();
-
-		memberInfo.time = utils::get_unix_time();
-	}
-
-	void User::RemoveFriendUser(const User& user) {
-		auto& friendList = mAssociationLists[Blaze::AssociationListId::Friend];
-	}
-
-	bool User::IsIgnored(const User& user) const {
-		auto it = mAssociationLists.find(Blaze::AssociationListId::Ignore);
-		if (it == mAssociationLists.end()) {
-			return false;
-		}
-
-		const auto& ignoreList = it->second;
-		for (const auto& memberInfo : ignoreList.memberList) {
-			const auto& memberId = memberInfo.id;
-			if (memberId.id == user.get_account().id) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	void User::AddIgnoredUser(const User& user) {
-		auto& ignoreList = mAssociationLists[Blaze::AssociationListId::Ignore];
-	}
-
-	void User::RemoveIgnoredUser(const User& user) {
-		auto& ignoreList = mAssociationLists[Blaze::AssociationListId::Ignore];
-
 	}
 
 	void User::WriteAccountAPI(pugi::xml_node& node) const {
@@ -435,10 +445,10 @@ namespace SporeNet {
 			const auto id = squad->GetId();
 			auto deck = decks.append_child("deck");
 			utils::xml_add_text_node(deck, "name", "Squad " + std::to_string(id));
-			utils::xml_add_text_node(deck, "category", "pve");
+			utils::xml_add_text_node(deck, "category", squad->IsForPvp() ? "pvp" : "pve");
 			utils::xml_add_text_node(deck, "id", id);
-			utils::xml_add_text_node(deck, "slot", id);
-			utils::xml_add_text_node(deck, "locked", squad->IsLocked(mAccount.unlockPveDecks) ? 1 : 0);
+			utils::xml_add_text_node(deck, "slot", squad->GetSlot());
+			utils::xml_add_text_node(deck, "locked", squad->IsLocked(squad->IsForPvp() ? mAccount.unlockPvpDecks : mAccount.unlockPveDecks) ? 1 : 0);
 
 			// The client fills the places in order, so an empty one needs a node too.
 			auto heroes = deck.append_child("creatures");
@@ -473,8 +483,9 @@ namespace SporeNet {
 		else {
 			user = std::make_shared<User>(name, username, password);
 
-			srand(time(NULL));
-			user->get_account().id = rand();
+			// Any two saves may meet on one server, so no two should have the same number.
+			std::random_device random;
+			user->get_account().id = std::uniform_int_distribution<uint32_t>(1, std::numeric_limits<int32_t>::max())(random);
 
 			std::string filepath = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "user/" + username + ".xml";
 			if (std::filesystem::exists(filepath)) {
@@ -515,6 +526,20 @@ namespace SporeNet {
 		return user;
 	}
 
+	UserPtr UserManager::AddBot(const std::string& name) {
+		const std::scoped_lock lock(mMutex);
+		// No account can have such a name, so nobody signs in with it.
+		const auto username = "?" + name;
+		auto user = std::make_shared<User>(name, username, "");
+		user->mIsBot = true;
+		std::random_device random;
+		do {
+			user->get_account().id = std::uniform_int_distribution<uint32_t>(1, std::numeric_limits<int32_t>::max())(random);
+		} while (GetUserById(user->get_id()));
+		sUsersByEmail.emplace(username, user);
+		return user;
+	}
+
 	UserPtr UserManager::Read(const std::string& username) {
 		auto user = std::make_shared<User>(username);
 		return IsAccountName(username) && user->Load() ? user : nullptr;
@@ -549,6 +574,16 @@ namespace SporeNet {
 		const std::scoped_lock lock(mMutex);
 		for (const auto& [_, user] : sUsersByEmail) {
 			if (user->get_id() == id) {
+				return user;
+			}
+		}
+		return nullptr;
+	}
+
+	UserPtr UserManager::GetUserByName(const std::string& name) const {
+		const std::scoped_lock lock(mMutex);
+		for (const auto& [_, user] : sUsersByEmail) {
+			if (utils::string_iequals(user->get_name(), name)) {
 				return user;
 			}
 		}

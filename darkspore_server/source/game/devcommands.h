@@ -40,6 +40,8 @@ namespace Game {
 
 			std::string God(const DevCommandLine& line);
 			std::string Tough(const DevCommandLine& line);
+			std::string LetBotPlay(const DevCommandLine& line);
+			std::string ShortenRound(const DevCommandLine& line);
 			std::string Free(const DevCommandLine& line);
 			std::string Freeze(const DevCommandLine& line);
 			std::string Heal(const DevCommandLine& line);
@@ -55,6 +57,7 @@ namespace Game {
 			std::string Find(const DevCommandLine& line);
 			std::string Help(const DevCommandLine& line);
 
+			// Of the player the command names, or else of the first one.
 			ObjectPtr GetHero() const;
 			// The living creatures of other teams, nearest to the hero first.
 			std::vector<ObjectPtr> GetEnemies(float radius) const;
@@ -66,6 +69,7 @@ namespace Game {
 			static const std::vector<Command>& GetAll();
 
 			Instance& mGame;
+			std::string mPlayer;
 	};
 }
 

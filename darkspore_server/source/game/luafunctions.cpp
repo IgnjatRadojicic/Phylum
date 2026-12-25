@@ -2690,6 +2690,7 @@ namespace Game {
 
 		object["IsVisible"] = &Object::IsVisible;
 		object["SetVisible"] = &Object::SetVisible;
+		object["Undeploy"] = &Object::Undeploy;
 		object["SetHasCollision"] = &Object::SetHasCollision;
 		object["SetNavCollision"] = &Object::SetNavCollision;
 		object["GetModifiedMovementSpeed"] = &Object::GetModifiedMovementSpeed;

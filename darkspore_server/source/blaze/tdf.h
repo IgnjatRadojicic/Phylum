@@ -32,7 +32,7 @@ namespace Blaze {
 			List,
 			Map,
 			Union,
-			IntegerList,
+			Variable, // A struct whose own type goes with it, or nothing
 			ObjectType, // (u16, u16)?
 			ObjectId, // (u16, u16, u64)?
 			Float,
@@ -80,7 +80,7 @@ namespace Blaze {
 				rapidjson::Value ReadUnion(DataBuffer& buffer);
 				rapidjson::Value ReadList(DataBuffer& buffer);
 				rapidjson::Value ReadMap(DataBuffer& buffer);
-				rapidjson::Value ReadIntegerList(DataBuffer& buffer);
+				rapidjson::Value ReadVariable(DataBuffer& buffer);
 				rapidjson::Value ReadObjectType(DataBuffer& buffer);
 				rapidjson::Value ReadObjectId(DataBuffer& buffer);
 
@@ -88,6 +88,7 @@ namespace Blaze {
 				rapidjson::Document mDocument;
 
 				Header mHeader;
+				size_t mDepth = 0;
 		};
 
 		// Packet
@@ -105,7 +106,8 @@ namespace Blaze {
 				void put_object_type(const std::string& label, const object_type& objectType);
 				void put_object_id(const std::string& label, const object_id& objectId);
 
-				void push_integer_list(const std::string& label);
+				// Holds one struct, or nothing.
+				void push_variable(const std::string& label, uint64_t typeId = 0);
 				void push_struct(const std::string& label);
 				void push_union(const std::string& label, uint32_t type);
 				void push_map(const std::string& label, Type keyType, Type valueType);

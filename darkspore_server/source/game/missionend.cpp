@@ -32,20 +32,87 @@ namespace Game {
 	MissionEnd::MissionEnd(Instance& game) : mGame(game) {}
 
 	void MissionEnd::Leave(const PlayerPtr& player) {
-		if (HasBegun() || !player || !mGame.GetEncounters().IsBossDead()) {
+		if (HasEnded() || !player || IsBack(*player) || !mGame.GetEncounters().IsBossDead()) {
 			return;
 		}
 		mGame.GetLua().Trace(std::format("MISSION leave player={}", player->GetId()));
-		if (const auto hero = player->GetDeployedCharacterObject()) {
+		BeamOut(*player);
+		mCountdown.Start(mGame.GetTime());
+
+		if (ArePeopleBack()) {
+			return;
+		}
+		mGame.Say(player->GetUser()->get_id(), "Waiting for the others to return to the ship.");
+		for (const auto& [_, other] : mGame.GetPlayers()) {
+			if (!IsBack(*other) && !other->IsBot()) {
+				mGame.Say(other->GetUser()->get_id(), player->GetUser()->get_name() + " has returned to the ship.");
+			}
+		}
+	}
+
+	void MissionEnd::BeamOut(Player& player) {
+		mReturned.insert(player.GetId());
+		mBeamedOutAt = mGame.GetTime();
+		player.StartSwapWait(mBeamedOutAt); // The hero who leaves is the one on the field
+		if (const auto hero = player.GetDeployedCharacterObject()) {
 			mGame.GetModifiers().RequestByGuid(utils::hash_id("BeamOutModifier"), hero->GetId(), {});
 		}
-		mResultsAt = mGame.GetTime() + beamOutTime;
+	}
+
+	bool MissionEnd::IsBack(const Player& player) const {
+		// Nobody waits for one whose squad is dead.
+		return mReturned.contains(player.GetId()) || !player.HasLivingHero();
+	}
+
+	bool MissionEnd::ArePeopleBack() const {
+		return std::ranges::all_of(mGame.GetPlayers(), [this](const auto& entry) { return entry.second->IsBot() || IsBack(*entry.second); });
+	}
+
+	void MissionEnd::AwaitTheOthers() {
+		const auto now = mGame.GetTime();
+		const auto warning = mCountdown.TakeWarning(now);
+		const bool isTimeUp = mCountdown.IsOver(now);
+		const bool arePeopleBack = ArePeopleBack();
+		bool isEverybodyBack = true;
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (IsBack(*player)) {
+				continue;
+			}
+			if (isTimeUp || (arePeopleBack && player->IsBot())) {
+				mGame.GetLua().Trace(std::format("MISSION fetch player={}", player->GetId()));
+				BeamOut(*player);
+				continue;
+			}
+			isEverybodyBack = false;
+			if (warning) {
+				mGame.Say(player->GetUser()->get_id(), std::format("The others are waiting on the ship. You return in {} seconds.", *warning));
+			}
+		}
+		if (isEverybodyBack) {
+			mResultsAt = mBeamedOutAt + beamOutTime;
+		} else if (warning) {
+			TellTheWaiting(*warning);
+		}
+	}
+
+	void MissionEnd::TellTheWaiting(uint32_t seconds) const {
+		// Their client goes on showing the level, with a button that does nothing any more.
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			if (mReturned.contains(player->GetId())) {
+				mGame.Say(player->GetUser()->get_id(), std::format("Waiting for the others to return to the ship, {} seconds at most.", seconds));
+			}
+		}
 	}
 
 	void MissionEnd::Update() {
+		if (IsWon() && !HasEnded()) {
+			AwaitTheOthers();
+		}
 		if (mResultsAt && mGame.GetTime() >= *mResultsAt) {
 			mResultsAt.reset();
 			mIsOver = true;
+			mWasShared = mGame.GetPlayers().size() > 1;
+			mGame.ForgetAbsentPlayers();
 			if (mGame.IsTutorial()) {
 				EndTutorial();
 			} else {
@@ -54,9 +121,13 @@ namespace Game {
 		}
 	}
 
-	bool MissionEnd::CanFlyOn() const {
+	bool MissionEnd::CanFlyOn(const Player& player) const {
 		const auto& result = mGame.GetChainData().GetResult();
-		return mIsOver && mPaidPlayers.empty() && result && result->mostPlanets != 0;
+		return mIsOver && !mPaidPlayers.contains(player.GetId()) && result && result->mostPlanets != 0;
+	}
+
+	bool MissionEnd::WasShared() const {
+		return mWasShared;
 	}
 
 	void MissionEnd::Collect(const PlayerPtr& player) {
@@ -100,7 +171,11 @@ namespace Game {
 		user->Save();
 	}
 
-	bool MissionEnd::HasBegun() const {
+	bool MissionEnd::IsWon() const {
+		return !mReturned.empty();
+	}
+
+	bool MissionEnd::HasEnded() const {
 		return mResultsAt || mIsOver;
 	}
 
@@ -173,7 +248,9 @@ namespace Game {
 		// The squad flies as far as its smallest ship.
 		uint32_t most = ChainRun::MostPlanets(~0u);
 		for (const auto& [_, player] : mGame.GetPlayers()) {
-			most = std::min<uint32_t>(most, ChainRun::MostPlanets(player->GetUser()->get_account().unlockFuelTanks));
+			if (!player->IsBot()) {
+				most = std::min<uint32_t>(most, ChainRun::MostPlanets(player->GetUser()->get_account().unlockFuelTanks));
+			}
 		}
 		return mGame.GetRun().GetPlanets() < most ? most : 0;
 	}

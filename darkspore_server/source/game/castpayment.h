@@ -22,6 +22,8 @@ namespace Game {
 
 			// No cooldown running and enough mana.
 			bool CanPay() const;
+			// Milliseconds until no cooldown holds it up, its own or the one a hero's abilities share.
+			uint32_t GetCooldownLeft() const;
 
 			// Takes the mana and starts the cooldown. Returns the cooldown now running, which is
 			// empty when the cast has none. With TEST_FREE_MANA a cast costs no mana at all.
@@ -32,6 +34,8 @@ namespace Game {
 			Object& mCaster;
 			uint32_t mAbilityId;
 			CastCost mCost;
+			bool mStartsShared = false;
+			bool mWaitsForShared = false;
 	};
 }
 

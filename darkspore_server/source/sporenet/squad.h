@@ -15,6 +15,8 @@ namespace SporeNet {
 	class Squad {
 		public:
 			static constexpr size_t places = 3;
+			// The one for PvP, after the three for missions. The client keeps the two kinds apart, but names a squad by its number alone.
+			static constexpr uint32_t pvpId = 4;
 
 			Squad() = default;
 			explicit Squad(uint32_t id) : mId(id) {}
@@ -24,11 +26,17 @@ namespace SporeNet {
 
 			const std::array<uint32_t, places>& GetCreatureIds() const { return mCreatureIds; }
 			void SetCreatureId(uint8_t index, uint32_t id);
+			void SetCreatureIds(const std::array<uint32_t, places>& ids) { mCreatureIds = ids; }
+
+			bool IsEmpty() const { return mCreatureIds == std::array<uint32_t, places> {}; }
 
 			uint32_t GetId() const { return mId; }
+			bool IsForPvp() const { return mId == pvpId; }
+			// Its place among those of its kind, from 1.
+			uint32_t GetSlot() const { return IsForPvp() ? 1 : mId; }
 
-			// The first squad is always there, the others are bought on the ship.
-			bool IsLocked(uint32_t bought) const { return mId > 1 && mId > bought; }
+			// `bought` are those of its kind. The first for missions is always there, the others are bought on the ship.
+			bool IsLocked(uint32_t bought) const { return IsForPvp() ? bought == 0 : mId > 1 && mId > bought; }
 
 		private:
 			std::array<uint32_t, places> mCreatureIds {};

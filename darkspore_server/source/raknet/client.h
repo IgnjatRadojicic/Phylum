@@ -10,6 +10,7 @@
 #include "types.h"
 
 #include <RakPeerInterface.h>
+#include <chrono>
 #include <memory>
 #include <optional>
 
@@ -67,6 +68,10 @@ namespace RakNet {
 
 			SporeNet::UserPtr GetUser() const;
 			void SetUser(const SporeNet::UserPtr& user);
+			// Played by the server: nobody is there to read what is sent.
+			bool IsBot() const;
+			// Of one who comes back to a level they were in.
+			void TakeBack(const Game::PlayerPtr& player);
 
 			const std::optional<PendingCast>& GetPendingCast() const;
 			void SetPendingCast(std::optional<PendingCast> pending);
@@ -78,6 +83,9 @@ namespace RakNet {
 			void SetInteractionSequence(std::optional<uint8_t> sequence);
 			std::optional<uint8_t> TakeInteractionSequence();
 			PingQueue& GetPings();
+
+			// Whether to answer its question for a PvP page. Each answer tells everybody everything, so not without end.
+			bool TakePageQuestion();
 
 		private:
 			// Client To Server
@@ -92,18 +100,21 @@ namespace RakNet {
 			SystemAddress mSystemAddress;
 
 			uint64_t mLastPing;
+			uint64_t mConnectedAt = 0;
 
-			uint8_t mId;
+			uint8_t mId = 0xFF; // Its player's place in the match, once it has said who it is
 
 			GameStateData mGameStateData;
 
 			GameState mGameState = GameState::Invalid;
 
+			uint32_t mSquadId = 0; // The one chosen for the next level
 			std::optional<PendingCast> mPendingCast;
 			LastCast mLastCast;
 			PursuitReminder mPursuitReminder;
 			std::optional<uint8_t> mInteractionSequence;
 			PingQueue mPings;
+			std::optional<std::chrono::steady_clock::time_point> mPageAnsweredAt;
 
 			friend class Server;
 	};

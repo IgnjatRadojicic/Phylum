@@ -317,6 +317,8 @@ namespace Game {
 			NpcType GetType() const;
 
 			float GetAggroRange() const;
+			// How much of its health every further player adds.
+			float GetPlayerCountHealthScale() const { return mPlayerCountHealthScale; }
 			float GetAlertRange() const;
 			float GetDropAggroRange() const;
 			float GetDropDelay() const;

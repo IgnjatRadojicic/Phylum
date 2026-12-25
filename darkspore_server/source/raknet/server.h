@@ -7,12 +7,14 @@
 // Include
 #include "predefined.h"
 #include "types.h"
+#include "arenamessages.h"
 #include "client.h"
 
 #include "game/catalyst.h"
 #include "game/interaction.h"
 #include "game/modifiermanager.h"
 #include "game/objectives.h"
+#include "game/partysteps.h"
 
 #include "blaze/types.h"
 
@@ -131,9 +133,15 @@ namespace RakNet {
 			Server(Game::Instance& game);
 			~Server();
 
+			// The next page of a PvP match, for everybody.
+			void SendToArenaLobby();
+			void SendToArenaResults();
+
 			void start(const std::string& address, uint16_t port);
 			void stop();
 			bool is_running();
+			// For the thread that starts it.
+			bool HasStarted() const { return mThread.joinable(); }
 
 			void run_one();
 
@@ -141,6 +149,11 @@ namespace RakNet {
 			void add_client_task(uint8_t id, PacketID packet);
 
 			Game::Instance& GetGame();
+
+			// Their heroes are gone already.
+			void OnPlayerLeft(const Game::PlayerPtr& player);
+			// Closes the connection of a player who is not in the level.
+			void Dismiss(int64_t userId);
 
 			// Every client in the level answers once it has read all that was sent before.
 			void AskForReaders();
@@ -152,8 +165,9 @@ namespace RakNet {
 
 			ClientPtr AddClient(Packet* packet);
 			void RemoveClient(Packet* packet);
-			// The lowest number no client has: one that left may have had any.
-			uint8_t GetFreeClientId() const;
+			// Those who connected, and do not say who they are.
+			void DismissStrangers();
+			void Disconnect(const ClientPtr& client);
 			ClientPtr GetClient(Packet* packet) const;
 			ClientPtr GetClient(uint8_t id) const;
 
@@ -171,6 +185,10 @@ namespace RakNet {
 
 			// SporeNet
 			void OnHelloPlayerRequest(const ClientPtr& client);
+			void WelcomeBack(const ClientPtr& client, const Game::PlayerPtr& player);
+			void DescribeParty(const ClientPtr& client);
+			void StartReturning(const ClientPtr& client);
+			bool IsReturning(const ClientPtr& client) const;
 			void OnPlayerStatusUpdate(const ClientPtr& client);
 			void OnActionCommandMsgs(const ClientPtr& client);
 			void UseCharacterAbility(const ClientPtr& client, const Game::ObjectPtr& object, const ActionCommandData& command, uint64_t expiresAt = 0);
@@ -188,25 +206,49 @@ namespace RakNet {
 			void OrderPursuit(const ClientPtr& client, uint8_t sequence, uint32_t objectId);
 			void UpdatePursuitReminders();
 			void OnChainPlayerMsgs(const ClientPtr& client);
+			void OnArenaPlayerMsgs(const ClientPtr& client);
 			void OnCrystalDragMessage(const ClientPtr& client);
 			void OnLootDropMessage(const ClientPtr& client);
 			void OnDebugPing(const ClientPtr& client);
 
-			void PrepareGameStart(const ClientPtr& client, uint8_t unknown, uint32_t squadId);
+			void ChooseSquad(const ClientPtr& client, uint32_t squadId);
+
+			// A player is ready to go on. The match does once everybody is (PartySteps).
+			void ReachStep(const ClientPtr& client, Game::PartySteps::Step step);
+			void TakeSteps();
+			// The places of those who play themselves, one bit each.
+			uint8_t GetPeople() const;
+			// Bots have no connection that would bring them in.
+			void SeatBots();
+			// They do each step once one of the people has: so nobody has less time for it because of them, and they decide
+			// nothing, as whether the party flies on.
+			void LetBotsFollow();
+			void MergeParty();
+			// The match ends for all, each with their own ship.
+			void SendEverybodyHome();
+			// How long a silent connection is waited for: with others in the match, not for ever.
+			void SetPatience();
+			// Goes on without those who keep the others waiting for too long.
+			void LeaveLateBehind();
+			void PrepareLevel();
+			void StartLevel();
+			void EnterLevel();
 
 			// Packet commands
 			void SendHelloPlayer(const ClientPtr& client);
 			void SendReconnectPlayer(const ClientPtr& client, GameState gameState);
 			void SendConnected(const ClientPtr& client);
-			void SendPlayerJoined(const ClientPtr& client);
-			void SendPlayerDeparted(const ClientPtr& client);
+			void SendPlayerJoined(const ClientPtr& client, uint8_t place);
+			void SendPlayerDeparted(const ClientPtr& client, uint8_t place);
 			void SendPlayerStatusUpdate(const ClientPtr& client, uint8_t playerState);
 			void SendGameState(const ClientPtr& client, const GameStateData& data);
 			void SendGameState();
 			void SendPlayerCharacterDeploy(const ClientPtr& client, const Game::PlayerPtr& player, uint32_t creatureIndex);
 			void SendLabsPlayerUpdate(const ClientPtr& client, const Game::PlayerPtr& player);
+			// All there is to know of a player, for this client alone.
+			void DescribePlayer(const ClientPtr& client, const Game::PlayerPtr& player);
 
-			void SendObjectCreate(const ClientPtr& client, const Game::ObjectPtr& object);
+			void SendObjectCreate(const ClientPtr& client, const Game::ObjectPtr& object, Game::Extent extent = Game::Extent::Changes);
 			void SendObjectUpdate(const ClientPtr& client, const Game::ObjectPtr& object);
 			void SendObjectDelete(const ClientPtr& client, const Game::ObjectPtr& object);
 			void SendObjectDelete(const ClientPtr& client, const std::vector<Game::ObjectPtr>& objects);
@@ -231,7 +273,8 @@ namespace RakNet {
 			// (the client drops ObjectPlayerMove for the local hero, 0x5393d0).
 			void SendLocomotionMove(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Locomotion& locomotionData);
 			void SendLocomotionDataUnreliableUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const glm::vec3& position);
-			void SendAttributeDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Attributes& attributes);
+			void SendAttributeDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::Attributes& attributes,
+				Game::Extent extent = Game::Extent::Changes);
 			void SendCombatantDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::CombatantData& combatantData);
 			void SendInteractableDataUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::InteractableData& interactableData);
 			void SendAgentBlackboardUpdate(const ClientPtr& client, const Game::ObjectPtr& object, const Game::AgentBlackboard& agentBlackboard);
@@ -247,7 +290,9 @@ namespace RakNet {
 			void SendObjectGfxState(const ClientPtr& client, const Game::ObjectPtr& object, uint32_t state, uint64_t timestamp);
 			void SendGamePrepareForStart(const ClientPtr& client);
 			void SendGameStart(const ClientPtr& client);
-			void SendArenaGameMessages(const ClientPtr& client);
+			void SendArena(const ClientPtr& client, PacketID message, const ArenaMessages::Body& body);
+			void SendArenaLobby(const ClientPtr& client);
+			bool IsPartyGoingHome() const;
 			void SendChainVoteMessages(const ClientPtr& client, uint8_t value);
 			void ShowMissionResults(const ClientPtr& client);
 			void SendChainCashOutMessages(const ClientPtr& client);
@@ -278,7 +323,14 @@ namespace RakNet {
 			Game::Instance& mGame;
 
 			std::map<SystemAddress, ClientPtr> mClients;
+			// Connected, but have not shown yet that they belong here. They are told nothing of the match.
+			std::map<SystemAddress, ClientPtr> mStrangers;
+			// Come back to a running level and still load it. What is sent to all is not for them yet: they would hear of
+			// objects that they do not have.
+			std::map<SystemAddress, ClientPtr> mReturning;
 			PacketObserver mPacketObserver;
+			Game::PartySteps mPartySteps;
+			bool mIsOver = false; // Nobody is waited for any more
 
 			// Thread
 			std::thread mThread;

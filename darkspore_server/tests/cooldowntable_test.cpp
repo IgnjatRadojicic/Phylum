@@ -64,3 +64,16 @@ TEST_CASE("what is left of a cooldown") {
 	CHECK(cooldowns.Left(7, 1500) == 0);
 	CHECK(cooldowns.Left(7, 9000) == 0);
 }
+
+TEST_CASE("the wait between any two abilities keeps its later end") {
+	Game::CooldownTable cooldowns;
+	CHECK(cooldowns.SharedLeft(1000) == 0);
+	cooldowns.StartShared(1000, 500);
+	CHECK(cooldowns.SharedLeft(1200) == 300);
+	// Paid at its hit, but counted from its start.
+	cooldowns.StartShared(800, 500);
+	CHECK(cooldowns.SharedLeft(1200) == 300);
+	CHECK(cooldowns.SharedLeft(1500) == 0);
+	// It is no ability's own cooldown.
+	CHECK_FALSE(cooldowns.IsCooling(7, 1200));
+}

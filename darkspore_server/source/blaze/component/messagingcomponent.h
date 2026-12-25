@@ -5,6 +5,7 @@
 // Include
 #include "blaze/component.h"
 #include "blaze/functions.h"
+#include "predefined.h"
 
 // Blaze
 namespace Blaze {
@@ -22,18 +23,32 @@ namespace Blaze {
 			bool ParsePacket(Request& request) override;
 
 		public:
-			// Responses
-			static void OnSendMessageResponse(Request& request);
-
-			// Notifications
-			static void NotifyMessage(Request& request, const ClientMessage& clientMessage);
+			// Something the server says to a player in the chat of their match. From any thread.
+			static void Say(int64_t userId, uint32_t gameId, const std::string& text);
 
 		private:
 			static void OnSendMessage(Request& request);
+			// Each brings the message to those it is for, or says what is wrong with it.
+			static ErrorCode SendToMatch(Request& request, const ClientMessage& message);
+			static ErrorCode SendToParty(Request& request, const ClientMessage& message);
+			static ErrorCode SendToPlayer(Request& request, const ClientMessage& message);
+			// Whether the sender may send this about an invite to a party, which also keeps the invite or ends it.
+			static bool HandleInvite(int64_t senderId, int64_t targetId, const ClientMessage& message);
+			// A bot always comes.
+			static ErrorCode InviteBot(const SporeNet::User& sender, const SporeNet::User& bot, const ClientMessage& message);
+			// A bot that is told to leave does, if the one who says it leads the party.
+			static ErrorCode AnswerAsBot(const SporeNet::User& sender, const SporeNet::UserPtr& bot, const ClientMessage& message);
+			// Whether this user does not want to hear from the sender.
+			static bool IsIgnored(int64_t userId, int64_t senderId);
+			static void Deliver(int64_t userId, const SporeNet::User& sender, const ClientMessage& message);
+
 			static void OnFetchMessages(Request& request);
 			static void OnPurgeMessages(Request& request);
 			static void OnTouchMessages(Request& request);
 			static void OnGetMessages(Request& request);
+
+			// A development command from the chat, without its "!". What to show in answer.
+			static std::string RunCommand(const Game::InstancePtr& game, const std::string& text);
 	};
 }
 

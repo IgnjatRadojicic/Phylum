@@ -850,6 +850,8 @@ LAB_009ef634:
 		if (mObject->GetWalkingSpeed() > 0) {
 			StartWalk(corners);
 			mPlayerWalk = mWalk.IsWalking();
+			// For the other players' games: its own takes no notice.
+			mPartialGoalPosition = mWalk.TakeNextCorner().value_or(mWalk.GetPosition());
 		}
 	}
 
@@ -869,7 +871,10 @@ LAB_009ef634:
 		const bool isPlayerWalk = mPlayerWalk;
 		StartWalk(mObject->GetGame().GetNavigation().Route({ mObject->GetPosition(), mObject->GetWalkingRadius() }, mWalk.GetGoal()));
 		mPlayerWalk = isPlayerWalk && mWalk.IsWalking();
-		if (!mObject->IsPlayerControlled()) {
+		if (isPlayerWalk) {
+			mPartialGoalPosition = mWalk.TakeNextCorner().value_or(mWalk.GetPosition());
+		}
+		if (isPlayerWalk || !mObject->IsPlayerControlled()) {
 			mObject->GetGame().SendWalkCorner(mObject);
 		}
 	}
@@ -885,7 +890,7 @@ LAB_009ef634:
 			KeepOffOthers(from, deltaTime);
 		}
 		mObject->SetPositionSimulated(mWalk.GetPosition());
-		if (const auto corner = mWalk.TakeNextCorner(); corner && !mObject->IsPlayerControlled()) {
+		if (const auto corner = mWalk.TakeNextCorner(); corner && (mPlayerWalk || !mObject->IsPlayerControlled())) {
 			mPartialGoalPosition = *corner;
 			mObject->GetGame().SendWalkCorner(mObject);
 		}
@@ -1201,6 +1206,10 @@ LAB_009ef634:
 		mDataBits.set(LocomotionDataBits::LobPreviousSpeedModifier);
 		mDataBits.set(LocomotionDataBits::LobParameters);
 		mObject->SetFlags(mObject->GetFlags() | Object::Flags::UpdateLocomotion);
+	}
+
+	std::optional<glm::vec3> Locomotion::GetLobLanding() const {
+		return HasLobFinished() ? std::nullopt : std::optional(mLobArc->GetLanding());
 	}
 
 	bool Locomotion::HasLobFinished() const {

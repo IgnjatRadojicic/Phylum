@@ -352,6 +352,17 @@ namespace {
 			return type(time) == "number" and time or 0
 		end
 
+		-- How long the cast that the object has just begun keeps it busy. An attack of several strikes has a time for each,
+		-- and its timetorelease says nothing about them: 2 s for the lightning rogue's, whose strikes take 0.4 to 0.8.
+		function AbilityApi.HoldTime(ability, rank, objectId)
+			local steps = ability.animationSequence
+			if not steps or #steps == 0 then
+				return AbilityApi.ReleaseTime(ability, rank)
+			end
+			local nextStep = (sequenceSteps[objectId] or {})[ability] or 0
+			return tonumber(steps[(nextStep - 1) % #steps + 1].release) or 0
+		end
+
 		function nAbility.GetAbilityAttributeValue(agentId, abilityId)
 			local agent = agentId and agentId ~= kObjIDNone and nObjectManager.GetObject(agentId) or nil
 			return agent and agent:GetAbilityAttributeValue(abilityId) or 0
@@ -549,6 +560,9 @@ namespace {
 		function nAbility.ReleaseAgent(_)
 			nThread.ReleaseAgent()
 			local cast = currentCast()
+			if cast and cast.modifierId then
+				ModifierEngine.LetGo(cast.modifierId)
+			end
 			local id = agentOf(cast)
 			if id and boundBy[id] == cast then
 				boundBy[id] = nil
@@ -1063,7 +1077,7 @@ namespace {
 		function nGameObject.UndeployPlayerObject(id)
 			local object = get(id)
 			if object then
-				object:SetVisible(false)
+				object:Undeploy()
 			end
 		end
 
@@ -2585,6 +2599,9 @@ namespace Game {
 		};
 		modifierEngine["End"] = [this](uint32_t id) {
 			GetGame().GetModifiers().End(id);
+		};
+		modifierEngine["LetGo"] = [this](uint32_t id) {
+			GetGame().GetModifiers().LetGo(id);
 		};
 		modifierEngine["Controls"] = [this](uint32_t id, const Object& agent) {
 			return !agent.HasAgentBlackboardData() || GetGame().GetModifiers().GetManager().GetController(agent.GetId()) == id;

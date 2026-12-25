@@ -120,6 +120,27 @@ namespace Blaze {
 		}
 
 		// Parser
+		namespace {
+			// How deep the values in a message lie in each other. The game's own are a few deep; one made to hold thousands
+			// would use up the thread's stack, and end the server.
+			class Nesting {
+				public:
+					explicit Nesting(size_t& depth) : mDepth(depth) {
+						if (mDepth >= 64) {
+							throw std::runtime_error("a message is nested too deeply");
+						}
+						++mDepth;
+					}
+					~Nesting() { --mDepth; }
+
+					Nesting(const Nesting&) = delete;
+					Nesting& operator=(const Nesting&) = delete;
+
+				private:
+					size_t& mDepth;
+			};
+		}
+
 		Parser::Parser() : mDocument(rapidjson::kObjectType) {}
 
 		void Parser::Read(DataBuffer& buffer) {
@@ -132,6 +153,7 @@ namespace Blaze {
 		}
 
 		void Parser::ReadValue(DataBuffer& buffer, rapidjson::Value& parent) {
+			const Nesting nesting(mDepth);
 			const auto AddObject = [this, &parent](const Header& header, rapidjson::Value& value) {
 				auto& allocator = mDocument.GetAllocator();
 				if (parent.IsObject()) {
@@ -202,8 +224,8 @@ namespace Blaze {
 					break;
 				}
 
-				case Type::IntegerList: {
-					rapidjson::Value value = ReadIntegerList(buffer);
+				case Type::Variable: {
+					rapidjson::Value value = ReadVariable(buffer);
 					AddObject(header, value);
 					break;
 				}
@@ -248,6 +270,7 @@ namespace Blaze {
 		}
 
 		rapidjson::Value Parser::ReadStruct(DataBuffer& buffer) {
+			const Nesting nesting(mDepth);
 			auto& allocator = mDocument.GetAllocator();
 
 			rapidjson::Value value(rapidjson::kObjectType);
@@ -382,22 +405,17 @@ namespace Blaze {
 			return value;
 		}
 
-		rapidjson::Value Parser::ReadIntegerList(DataBuffer& buffer) {
+		rapidjson::Value Parser::ReadVariable(DataBuffer& buffer) {
 			auto& allocator = mDocument.GetAllocator();
 
 			rapidjson::Value value(rapidjson::kObjectType);
-			value.AddMember(rapidjson::Value("_Type", allocator), rapidjson::Value(static_cast<uint8_t>(Type::IntegerList)), allocator);
-
-			uint8_t listSize = buffer.read<uint8_t>();
-			value.AddMember(rapidjson::Value("_ListSize", allocator), rapidjson::Value(listSize), allocator);
-
-			rapidjson::Value listContent(rapidjson::kArrayType);
-			for (uint8_t i = 0; i < listSize; i++) {
-				rapidjson::Value contentValue = ReadInteger(buffer);
-				listContent.PushBack(contentValue, allocator);
+			value.AddMember(rapidjson::Value("_Type", allocator), rapidjson::Value(static_cast<uint8_t>(Type::Variable)), allocator);
+			if (buffer.read<uint8_t>() == 0) {
+				return value;
 			}
-
-			value.AddMember(rapidjson::Value("_Content", allocator), listContent, allocator);
+			value.AddMember(rapidjson::Value("_TypeId", allocator), ReadInteger(buffer), allocator);
+			ReadValue(buffer, value);
+			buffer.skip<uint8_t>(); // Ends like a struct
 			return value;
 		}
 
@@ -479,10 +497,11 @@ namespace Blaze {
 			put_object_id(label, std::get<0>(objectId), std::get<1>(objectId), std::get<2>(objectId));
 		}
 
-		void Packet::push_integer_list(const std::string& label) {
+		void Packet::push_variable(const std::string& label, uint64_t typeId) {
 			auto value = rapidjson::Value(rapidjson::kObjectType);
-			value.AddMember(rapidjson::Value("_Type", mAllocator), rapidjson::Value(static_cast<uint8_t>(Type::IntegerList)), mAllocator);
-			value.AddMember(rapidjson::Value("_Content", mAllocator), rapidjson::Value(rapidjson::kArrayType).Move(), mAllocator);
+			value.AddMember(rapidjson::Value("_Type", mAllocator), rapidjson::Value(static_cast<uint8_t>(Type::Variable)), mAllocator);
+			value.AddMember(rapidjson::Value("_TypeId", mAllocator), rapidjson::Value(typeId), mAllocator);
+			value.AddMember(rapidjson::Value("_Content", mAllocator), rapidjson::Value(rapidjson::kObjectType).Move(), mAllocator);
 
 			auto& newParent = AddMember(mStack.back(), label, value)["_Content"];
 			mStack.push_back(&newParent);
@@ -683,14 +702,15 @@ namespace Blaze {
 					break;
 				}
 
-				case Type::IntegerList: {
-					auto content = value["_Content"].GetArray();
-
-					uint8_t contentLength = static_cast<uint8_t>(content.Size());
-					buffer.write<uint8_t>(contentLength);
-
-					for (uint8_t i = 0; i < contentLength; ++i) {
-						buffer.encode_tdf_integer(content[i].GetUint64());
+				case Type::Variable: {
+					const auto content = value["_Content"].GetObject();
+					buffer.write<uint8_t>(content.ObjectEmpty() ? 0 : 1);
+					if (!content.ObjectEmpty()) {
+						buffer.encode_tdf_integer(value["_TypeId"].GetUint64());
+						for (const auto& member : content) {
+							Write(buffer, &member.name, member.value);
+						}
+						buffer.write<uint8_t>(0);
 					}
 					break;
 				}

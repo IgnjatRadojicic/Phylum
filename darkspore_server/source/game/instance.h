@@ -8,6 +8,7 @@
 #include "blaze/types.h"
 #include "blaze/functions.h"
 
+#include "raknet/arenamessages.h"
 #include "raknet/types.h"
 
 #include "player.h"
@@ -27,6 +28,9 @@
 
 #include "campaign.h"
 #include "cashout.h"
+#include "absentplayers.h"
+#include "arenamatch.h"
+#include "bot.h"
 #include "castpursuit.h"
 #include "chainrun.h"
 #include "devcommands.h"
@@ -34,6 +38,7 @@
 #include "gravityfields.h"
 #include "newcomers.h"
 #include "levelencounters.h"
+#include "matchroster.h"
 #include "missionend.h"
 #include "missionstats.h"
 #include "objectives.h"
@@ -134,11 +139,26 @@ namespace Game {
 			~Instance();
 
 			bool Start();
+			bool HasStarted() const;
+			// Its players are in a level, or at the end of one.
+			bool IsUnderWay() const { return mGameStarted; }
 
 			// Objects and scripts with no network, which is all a check needs.
 			void CreateWorld();
 			// Goes to a level of the campaign, with new enemies and paths. False when there is no such level.
 			bool ChooseLevel(uint32_t index);
+			// A PvP match between these teams, on one of its own maps.
+			void ChooseArena(ArenaTeams teams);
+			// Nothing in a mission.
+			ArenaMatch* GetArena() { return mArena.get(); }
+			const ArenaMatch* GetArena() const { return mArena.get(); }
+			// The teams and the score, as the lobby and the results show them.
+			RakNet::ArenaResults DescribeArena() const;
+			void UpdateArena();
+			void KeepArenaHeroes();
+			void PayArena();
+			// The match is lost for a team that nobody is left of.
+			void GiveUpWithout(int64_t id);
 			// From the results to the planet on offer. The players and their connection stay.
 			void FlyOn();
 			void StartOffline(const SporeNet::UserPtr& user, std::function<void(std::string_view)> observer);
@@ -158,6 +178,11 @@ namespace Game {
 			PlayerPtr AddPlayer(const SporeNet::UserPtr& user, uint8_t index);
 			void RemovePlayer(int64_t id);
 			const std::map<int64_t, PlayerPtr>& GetPlayers() const;
+			// From now on nobody, or a bot, plays this player's heroes.
+			void SetBot(const PlayerPtr& player, std::optional<BotBrain::Skill> skill);
+			// Who may play here. GetPlayers has those who are in the level.
+			MatchRoster& GetRoster() { return mRoster; }
+			const MatchRoster& GetRoster() const { return mRoster; }
 
 			uint32_t GetId() const;
 			uint64_t GetTime() const;
@@ -187,6 +212,8 @@ namespace Game {
 			void ReportUsedAbility(uint32_t agent, uint32_t descriptors);
 			// A cast is about to run: UsedAbility, then StartedNewAction for an ability that needs its agent.
 			void ReportCastStarted(uint32_t agent, const Ability& ability);
+			// Bots see an attack coming, as a person does. Told once its script runs.
+			void ShowBotsAttack(const Object& attacker, const ObjectPtr& target, const glm::vec3& place, const Ability& ability, int32_t rank);
 			// An event a script sends (nAbility.SendAbilityEvent), to the agent's casts and modifiers.
 			void SendAbilityEvent(uint32_t agent, const AbilityEvent& event);
 			// What raises the action events (StartedNewAction, BreakRoot and the rest). Null outside a world.
@@ -209,7 +236,7 @@ namespace Game {
 			auto& GetChainData() { return mChainData; }
 			const auto& GetChainData() const { return mChainData; }
 			bool IsTutorial() const { return mChainData.GetLevelIndex() == Campaign::tutorial; }
-			Blaze::GameType GetGameType() const { return IsTutorial() ? Blaze::GameType::Tutorial : Blaze::GameType::Chain; }
+			Blaze::GameType GetGameType() const;
 
 			auto& GetStateData() { return mStateData; }
 			const auto& GetStateData() const { return mStateData; }
@@ -243,10 +270,22 @@ namespace Game {
 			// Its death animation, by the hit that killed it.
 			void ShowDeath(const ObjectPtr& object);
 			void ShowHitReaction(const DamageReport& hit);
+			// Of the people: a bot goes on for nobody.
 			bool IsAnyHeroAlive() const;
 			void FailMission();
 
-			void OnPlayerStart(const PlayerPtr& player);
+			// Everybody has loaded the level: it is filled, and their heroes with it.
+			void OnPartyStart();
+			// Takes a player's heroes out of the level, and tells the others.
+			void OnPlayerLeft(int64_t id);
+			// As that, but in the middle of a level their place and their record are kept.
+			void OnConnectionLost(int64_t id);
+			// Who was kept may come back until the level is over. Null for anybody else.
+			PlayerPtr GetAbsentPlayer(int64_t id) const;
+			// Their client has loaded the level: it is told of all there is, and the hero lands beside a friend.
+			void BringBack(const RakNet::ClientPtr& client);
+			// The level is over, and nobody comes back into it.
+			void ForgetAbsentPlayers();
 
 			uint32_t AddTask(uint32_t delay, std::function<void(uint32_t)> task);
 			void CancelTask(uint32_t id);
@@ -261,6 +300,10 @@ namespace Game {
 			void MoveObject(const ObjectPtr& object, const Locomotion& locomotionData, MoveOrigin origin = MoveOrigin::Server);
 			// Tells the clients the next corner (the partial goal) of an object's walk.
 			void SendWalkCorner(const ObjectPtr& object);
+			// The other games hold a hero where its own game says it stopped, instead of walking it on.
+			void SendHeroPlace(const ObjectPtr& hero);
+			// Whether that game moves the object by itself. It has to be told of everything else.
+			static bool IsOwnHero(const RakNet::ClientPtr& client, const Object& object);
 			// Where creatures can stand and walk in this level.
 			const Navigation& GetNavigation() const;
 			const LevelGeometry& GetGeometry() const;
@@ -344,6 +387,8 @@ namespace Game {
 			void SendExternalForce(const ObjectPtr& object) const;
 			// The players' cameras look at this place for as long, and nobody can act.
 			void StartCinematic(float seconds, const glm::vec3& focus, float radius) const;
+			// Tells a player something in the chat.
+			void Say(int64_t userId, const std::string& text) const;
 			void LeaveMission(const PlayerPtr& player);
 			void CollectRewards(const PlayerPtr& player);
 			MissionEnd& GetMissionEnd();
@@ -379,9 +424,15 @@ namespace Game {
 			// Objectives
 			void StartObjectives();
 			void PlaceAtStart(const Player& player);
+			// What a hero has summoned goes with it.
+			void EndSummons(const Object& hero);
 			bool HasWhatItNeeds(const std::string& objective) const;
 			void ReportObjectiveDeath(const Object& victim);
 			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;
+			void ShowWorld(const RakNet::ClientPtr& client);
+			void RememberEffect(const ServerEvent& serverEvent);
+			void TellOthers(int64_t id, ClientEventID message);
+			void PlaceBesideFriend(const Player& player);
 
 		private:
 			void DestroyWorld();
@@ -407,8 +458,14 @@ namespace Game {
 			std::unique_ptr<Experience> mExperience;
 			Objectives mObjectives;
 			std::unique_ptr<MissionEnd> mMissionEnd;
+			AbsentPlayers mAbsentPlayers;
+			// The effects that last, by their object and place there, for a client who comes later.
+			std::map<std::pair<uint32_t, uint8_t>, ServerEvent> mLastingEffects;
+			RakNet::cAIDirector mDirectorState; // As the clients were last told
+			bool mIsFailed = false;
 			std::unique_ptr<GravityFields> mGravityFields;
 			std::unique_ptr<Newcomers> mNewcomers;
+			std::map<int64_t, Bot> mBots; // By the player whose heroes it plays
 			MissionStats mMissionStats;
 			bool mIsLevelCleared = false;
 			RecentDamage mRecentDamage;
@@ -419,6 +476,7 @@ namespace Game {
 
 			std::unordered_map<uint32_t, MarkerPtr> mMarkers;
 			std::map<int64_t, PlayerPtr> mPlayers;
+			MatchRoster mRoster;
 
 			std::set<uint32_t> mEvents;
 			// Creatures a script made this step; sent once it has set their owner and team.
@@ -429,6 +487,7 @@ namespace Game {
 
 			std::vector<ObjectPtr> mObjects;
 			std::vector<glm::vec3> mPlayerSpawnpoints;
+			std::unique_ptr<ArenaMatch> mArena;
 
 			RakNet::ChainVoteData mChainData {};
 			RakNet::GameStateData mStateData {};

@@ -66,6 +66,8 @@ namespace Game {
 			void WriteTo(RakNet::BitStream& stream) const;
 			void WriteReflection(RakNet::BitStream& stream) const;
 
+			// The next update tells all of it, for a client that knows nothing yet.
+			void Describe();
 			void ResetUpdateBits();
 
 		private:

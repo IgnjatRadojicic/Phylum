@@ -21,13 +21,16 @@ namespace Blaze {
 		void Write(TDF::Packet& packet) const;
 	};
 
+	// What a client says about its player: where they are, and what the others see of them.
 	struct PresenceInfo {
-		PresenceState state;
+		uint64_t typeId = 0; // The client's own name for this struct. 0 when it has not said anything yet
 
-		uint32_t level;
+		PresenceState state = PresenceState::Offline;
+		uint32_t level = 0;
+		uint16_t partySize = 0;
+		uint16_t extra = 0;
 
-		uint16_t playgroupId;
-		uint16_t extra;
+		bool operator==(const PresenceInfo&) const = default;
 
 		void Read(const rapidjson::Value& value);
 		void Write(TDF::Packet& packet) const;
@@ -141,6 +144,8 @@ namespace Blaze {
 		std::vector<object_id> blazeObjectIdList;
 
 		std::string country;
+
+		PresenceInfo presence;
 
 		uint64_t userAttributes;
 

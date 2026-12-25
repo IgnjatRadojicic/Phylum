@@ -46,8 +46,13 @@ namespace Game {
 			std::optional<CooldownSpan> Scale(uint32_t abilityId, uint64_t now, float scale);
 			Changes ScaleAll(uint64_t now, float scale);
 
+			// The wait between any two abilities (0x9ddbe0, 0x9ddc30). A later end stays.
+			void StartShared(uint64_t start, uint32_t milliseconds);
+			uint32_t SharedLeft(uint64_t now) const;
+
 		private:
 			std::map<uint32_t, CooldownSpan> mSpans;
+			uint64_t mSharedEnd = 0;
 	};
 }
 

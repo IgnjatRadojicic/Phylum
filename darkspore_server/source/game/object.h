@@ -527,6 +527,8 @@ namespace Game {
 			bool IsProjectile() const;
 			// Shot or thrown: the client moves it by itself, from the flight the server told it.
 			bool FliesByItself() const;
+			// Where a thrown thing comes down, and anything else is.
+			glm::vec3 GetRestingPosition() const;
 
 			// Effects
 			std::optional<uint8_t> AddEffect(uint32_t effect); // its place, see EffectList
@@ -556,7 +558,8 @@ namespace Game {
 			void SetStatShareBase(AttributeType derived, float classBase);
 
 			// Adds a hero's gear to what its class gives, with the class's limits times limitScale, and heals it.
-			void PutOn(const HeroGear& gear, float limitScale);
+			// The extra health comes on top of the limits.
+			void PutOn(const HeroGear& gear, float limitScale, float extraHealth = 0);
 
 			// A change made by a script. The handle takes it off again.
 			uint32_t AddAttributeChange(uint8_t idx, float value, AttributeOp op);
@@ -641,6 +644,8 @@ namespace Game {
 			// searches, damage and modifiers.
 			bool IsInSquadReserve() const { return mInSquadReserve; }
 			void SetInSquadReserve(bool reserve);
+			// For a hero who goes back to the ship while the others play on.
+			void Undeploy();
 
 			bool IsDirty() const;
 			void SetDirty(bool dirty);
@@ -670,8 +675,8 @@ namespace Game {
 			bool CheckCritical(const AttributesPtr& attackerAttributes) const;
 			// Rating per percent of dodge, resist and critical chance at this level.
 			float GetRatingPerPercent() const;
-			// What this level does to the damage and healing it deals: 1 for heroes.
-			float GetDifficultyDamageMultiplier() const;
+			// What this level and the number of players do to the damage and healing it deals: 1 for heroes.
+			float GetDamageMultiplier(Descriptors descriptors) const;
 			// For Soul Link: shares with the living heroes in reserve and returns what is left for this one.
 			float ShareWithSquad(float amount, const std::function<float(std::span<SquadSharing::Reserve>, float)>& share);
 			// The bonus of an attacker that hits harder from behind, or from the side. `direction` is where the hit goes.
@@ -721,7 +726,7 @@ namespace Game {
 
 			// Network & reflection
 			void WriteTo(RakNet::BitStream& stream) const;
-			void WriteReflection(RakNet::BitStream& stream) const;
+			void WriteReflection(RakNet::BitStream& stream, Extent extent = Extent::Changes) const;
 
 			void ResetUpdateBits();
 

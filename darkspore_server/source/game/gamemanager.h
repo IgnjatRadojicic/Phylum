@@ -29,6 +29,8 @@ namespace Game {
 			static void StartGame(uint32_t id);
 			// The one started last, or null.
 			static InstancePtr GetNewestGame();
+			// One that still waits for players (TEST_PARTY_SIZE), or null.
+			static InstancePtr GetWaitingGame();
 
 			// Matchmaking
 			static Matchmaking& StartMatchmaking();
