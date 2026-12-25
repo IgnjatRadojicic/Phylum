@@ -192,6 +192,11 @@ namespace Blaze {
 		}
 	}
 
+	void Client::HangUp() {
+		boost::system::error_code ignored;
+		mSocket.lowest_layer().close(ignored);
+	}
+
 	void Client::End() {
 		// Not when the same player has signed in again in the meantime: the match is the new connection's.
 		if (mUser && OnlineClients::Instance().IsOnline(*this)) {

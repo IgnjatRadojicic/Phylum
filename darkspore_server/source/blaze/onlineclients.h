@@ -40,6 +40,9 @@ namespace Blaze {
 			// On the network's thread. Nothing for a player who is not there.
 			void Run(int64_t userId, std::function<void()> work);
 
+			// Only on the network's thread. Nothing for a player who is not there.
+			void HangUp(int64_t userId);
+
 		private:
 			Client* Find(int64_t userId);
 

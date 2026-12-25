@@ -81,6 +81,12 @@ namespace Blaze {
 		}
 	}
 
+	void OnlineClients::HangUp(int64_t userId) {
+		if (const auto client = Find(userId)) {
+			client->HangUp();
+		}
+	}
+
 	Client* OnlineClients::Find(int64_t userId) {
 		std::scoped_lock lock(mMutex);
 		const auto found = mClients.find(userId);

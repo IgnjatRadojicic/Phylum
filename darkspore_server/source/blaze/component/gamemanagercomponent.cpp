@@ -983,6 +983,18 @@ namespace Blaze {
 		TellPlayerRemoved(others, gameId, userId, PlayerRemovedReason::PlayerConnLost);
 	}
 
+	void GameManagerComponent::SignOutLost(int64_t userId, uint32_t gameId) {
+		OnlineClients::Instance().Run(userId, [userId, gameId] {
+			// Not one who has left the match in the meantime, or has signed in again.
+			const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+			const auto game = user ? user->get_game() : nullptr;
+			if (game && game->GetId() == gameId) {
+				std::cout << user->get_name() << " is signed out: their game is out of reach." << std::endl;
+				OnlineClients::Instance().HangUp(userId);
+			}
+		});
+	}
+
 	void GameManagerComponent::NotifyPlatformHostInitialized(Request& request, uint64_t gameId) {
 		TDF::Packet packet;
 		packet.put_integer("GID", gameId);

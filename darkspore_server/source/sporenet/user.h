@@ -97,7 +97,7 @@ namespace SporeNet {
 			void set_auth_token(const std::string& authToken) { mAuthToken = authToken; }
 
 			const Game::InstancePtr& get_game() const { return mGame; }
-			void set_game(const Game::InstancePtr& game) { mGame = game; }
+			void set_game(const Game::InstancePtr& game) { const auto lock = Lock(); mGame = game; }
 
 			auto get_id() const { return mAccount.id; }
 
@@ -145,6 +145,9 @@ namespace SporeNet {
 			// The match that keeps their place after a broken connection, or 0. For any thread.
 			uint32_t GetKeptGame() const { const auto lock = Lock(); return mAccount.currentGameId; }
 			void SetKeptGame(uint32_t gameId) { const auto lock = Lock(); mAccount.currentGameId = gameId; }
+
+			// In a match, or with a place kept in one. For any thread.
+			bool IsInMatch() const { const auto lock = Lock(); return mGame || mAccount.currentGameId != 0; }
 
 			// Storage
 			bool Load();

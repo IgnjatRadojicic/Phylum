@@ -424,8 +424,11 @@ namespace RakNet {
 			}
 
 			case ID_CONNECTION_LOST: {
-				// TODO: try to reconnect?
+				const auto client = GetClient(packet);
 				RemoveClient(packet);
+				if (const auto user = client ? client->GetUser() : nullptr) {
+					Blaze::GameManagerComponent::SignOutLost(user->get_id(), mGame.GetId());
+				}
 				std::cout << "ID_CONNECTION_LOST from " << packet->systemAddress.ToString(true) << std::endl;
 				break;
 			}

@@ -69,6 +69,15 @@ level is won or lost. Whoever has no living hero left, or leaves on purpose, doe
    member it shows (0x444340). It cannot be moved from one party to another later: the client shows only what happens in a
    party that it has asked for itself (0xc2eaf0, 0xc2ec10).
 
+Two things about a network that fails while the game goes on:
+
+- The match gives a silent game up after 30 seconds. That game does not notice while its player stays signed in, and showed a
+  level in which nothing moved for half an hour. So the server ends the sign-in connection too (`SignOutLost`): the game says
+  that the connection is lost, and its CONNECT button leads back into the level.
+- That game signs off over the web first (`api.account.logout`), often before the match has noticed anything. The player's
+  record must stay loaded then (`User::IsInMatch`). It was read again from the file, so the kept place was noted in one
+  record, and the client was shown the other.
+
 A record that is told in full must hold the three heroes in full too (`Player::Describe`). The bar with the heroes crashes the
 client if one of them has no looks (0x41f950).
 

@@ -300,8 +300,9 @@ namespace SporeNet {
 
 	// Storage
 	void User::Logout() {
-		// A match that keeps their place holds this record. Read again from the file it would be another one.
-		if (GetKeptGame() == 0) {
+		// A match holds this record, also one that has not noticed yet that the player is gone, and one that keeps their
+		// place. Read again from the file it would be another one, and the last of the two to be saved would win.
+		if (!IsInMatch()) {
 			SporeNet::Get().GetUserManager().RemoveUser(mUsername);
 		}
 		Save();

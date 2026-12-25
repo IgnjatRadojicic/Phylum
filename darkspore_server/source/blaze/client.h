@@ -47,6 +47,9 @@ namespace Blaze {
 			void reply(const Request& request, ErrorCode error = ErrorCode::NONE);
 			void reply(const Request& request, const TDF::Packet& packet, ErrorCode error = ErrorCode::NONE);
 
+			// Ends the connection from here. The read that waits on it then fails, which ends the client.
+			void HangUp();
+
 			void handle_handshake(const boost::system::error_code& error);
 			void handle_read(const boost::system::error_code& error, size_t bytes_transferred);
 			void handle_write(const boost::system::error_code& error);

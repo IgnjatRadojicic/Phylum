@@ -48,6 +48,9 @@ namespace Blaze {
 			static void NotifyGameStateChange(int64_t userId, uint64_t gameId, GameState gameState);
 			// Takes the player out of the match they were in, and tells the others there.
 			static void OnConnectionLost(const SporeNet::User& user);
+			// The match no longer hears the player's game, which does not notice that itself as long as they stay signed in: it
+			// stood in the level for half an hour. Signed out, it says that the connection is lost, and offers to connect again.
+			static void SignOutLost(int64_t userId, uint32_t gameId);
 			static void NotifyGameReset(Request& request, ReplicatedGameData& gameData);
 			static void NotifyGameSessionUpdated(Request& request, uint32_t gameId);
 			static void NotifyGamePlayerStateChange(Request& request, uint32_t gameId, uint32_t personaId, PlayerState playerState);
