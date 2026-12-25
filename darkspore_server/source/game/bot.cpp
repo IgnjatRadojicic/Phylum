@@ -24,6 +24,8 @@ namespace Game {
 		constexpr std::array<uint8_t, 6> places { 0, 2, 3, 6, 7, 8 };
 		// A goal this near to the last one is the same walk.
 		constexpr float sameGoal = 1.f;
+		// An attack on a place this near is meant for it.
+		constexpr float atItsFeet = 3.f;
 		// Further away than this, or on ground it cannot walk to, its leader is lost to it.
 		constexpr float lostBeyond = 60.f;
 		constexpr uint64_t catchUpAfter = 3000; // ms
@@ -65,6 +67,16 @@ namespace Game {
 			case BotBrain::Order::Kind::Press: Press(hero, order.index, order.target, now); break;
 			case BotBrain::Order::Kind::Swap: Swap(order.index, now); break;
 			case BotBrain::Order::Kind::Overdrive: StartOverdrive(hero, now); break;
+		}
+	}
+
+	void Bot::Warn(const Object& attacker, const ObjectPtr& target, const glm::vec3& place, uint64_t lands) {
+		const auto hero = mPlayer->GetDeployedCharacterObject();
+		if (!hero || attacker.GetTeam() == hero->GetTeam()) {
+			return;
+		}
+		if (target == hero || (!target && glm::distance(place, hero->GetPosition()) < atItsFeet)) {
+			mThreat = BotBrain::Threat { attacker.GetPosition(), lands };
 		}
 	}
 
@@ -138,6 +150,9 @@ namespace Game {
 			view.leader = Describe(*leader);
 		}
 		view.buttons = GetButtons(hero);
+		if (mThreat && mThreat->lands > now) {
+			view.threat = mThreat;
+		}
 		return view;
 	}
 

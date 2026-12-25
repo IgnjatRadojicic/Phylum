@@ -575,6 +575,16 @@ namespace Game {
 		}
 	}
 
+	void Instance::ShowBotsAttack(const Object& attacker, const ObjectPtr& target, const glm::vec3& place, const Ability& ability, int32_t rank) {
+		if (mBots.empty()) {
+			return;
+		}
+		const auto lands = mGameTime + ability.GetHoldTime(attacker.GetId(), rank);
+		for (auto& [_, bot] : mBots) {
+			bot.Warn(attacker, target, place, lands);
+		}
+	}
+
 	ActionEvents* Instance::GetActionEvents() {
 		return mActionEvents.get();
 	}
@@ -1629,7 +1639,9 @@ namespace Game {
 		}
 
 		// ability:tick(object, target, cursorPosition, rank)
-		return ability->Tick(object, target, combatData.cursorPosition, combatData.abilityRank);
+		const bool isScripted = ability->Tick(object, target, combatData.cursorPosition, combatData.abilityRank);
+		ShowBotsAttack(*object, target, combatData.cursorPosition, *ability, combatData.abilityRank);
+		return isScripted;
 	}
 
 	bool Instance::UseOverdrive(const PlayerPtr& player) {

@@ -910,7 +910,9 @@ namespace Game {
 	bool AI::Cast(const AbilityPtr& ability, const ObjectPtr& target, const glm::vec3& position) {
 		// Before the script runs, as for players (Instance::UseAbility).
 		mObject.GetGame().ReportCastStarted(mObject.GetId(), *ability);
-		return ability->Tick(mObject.shared_from_this(), target, position, mObject.GetNPCRank());
+		const bool isScripted = ability->Tick(mObject.shared_from_this(), target, position, mObject.GetNPCRank());
+		mObject.GetGame().ShowBotsAttack(mObject, target, position, *ability, mObject.GetNPCRank());
+		return isScripted;
 	}
 
 	// Object

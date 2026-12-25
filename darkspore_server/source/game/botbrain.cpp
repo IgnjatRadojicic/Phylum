@@ -18,12 +18,16 @@ namespace Game {
 		bool finishesWeak;     // Prefers a foe who is nearly down
 		bool keepsDistance;    // Steps back from a foe who is too close for a ranged hero
 		bool overdrives;
+		bool stepsAside;       // Out of a blow that takes long to land
 		bool savesBig;         // Keeps abilities with a long wait for a crowd or a strong foe
 	};
 
 	namespace {
 		constexpr uint64_t retreatEvery = 4000; // ms
 		constexpr uint64_t retreatFor = 1000;   // ms
+		constexpr uint64_t stepAsideEvery = 2500; // ms
+		constexpr uint64_t stepAsideTakes = 700;  // ms
+		constexpr float stepAsideBy = 5.f;
 		constexpr float gotNowhere = 0.3f;   // Less than this between two looks: there is a wall behind it
 		constexpr float fleeDistance = 7.f;
 		constexpr float betterBy = 0.2f;     // How much healthier another hero has to be to be worth a swap
@@ -62,9 +66,9 @@ namespace Game {
 	}
 
 	const BotBrain::Habits& BotBrain::Of(Skill skill) {
-		static constexpr Habits easy { 900, 8000, 0.3f, 0.f, 0.f, false, false, false, false };
-		static constexpr Habits normal { 450, 4500, 0.5f, 0.2f, 0.1f, true, false, true, false };
-		static constexpr Habits hard { 200, 2500, 0.65f, 0.3f, 0.15f, true, true, true, true };
+		static constexpr Habits easy { 900, 8000, 0.3f, 0.f, 0.f, false, false, false, false, false };
+		static constexpr Habits normal { 450, 4500, 0.5f, 0.2f, 0.1f, true, false, true, false, false };
+		static constexpr Habits hard { 200, 2500, 0.65f, 0.3f, 0.15f, true, true, true, true, true };
 		switch (skill) {
 			case Skill::Easy: return easy;
 			case Skill::Hard: return hard;
@@ -85,6 +89,9 @@ namespace Game {
 		}
 		if (!view.canAct) {
 			return {};
+		}
+		if (const auto order = StepAside(view)) {
+			return *order;
 		}
 		if (const auto order = Heal(view)) {
 			return *order;
@@ -146,6 +153,18 @@ namespace Game {
 			}
 		}
 		return std::nullopt;
+	}
+
+	std::optional<BotBrain::Order> BotBrain::StepAside(const View& view) {
+		if (!mHabits.stepsAside || !view.threat || view.now < mNextStepAside || view.threat->lands < view.now + stepAsideTakes) {
+			return std::nullopt;
+		}
+		mNextStepAside = view.now + stepAsideEvery;
+		mRetreatEnd = std::min(view.threat->lands, view.now + retreatFor);
+		mLastPlace = view.self.position;
+		mStepsLeft = !mStepsLeft; // The other side the next time, should this one have been a wall
+		const auto away = Away(view.self, { .position = view.threat->from });
+		return Walk(view.self.position + glm::vec3(-away.y, away.x, 0) * (mStepsLeft ? stepAsideBy : -stepAsideBy));
 	}
 
 	std::optional<BotBrain::Order> BotBrain::Flee(const View& view) {

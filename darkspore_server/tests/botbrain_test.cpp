@@ -199,3 +199,15 @@ TEST_CASE("Only a hard bot saves an ability with a long wait for a crowd or a st
 	view.foes[0].mostHealth = 5000;
 	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).index == 2);
 }
+
+TEST_CASE("A hard bot steps out of a slow blow, sideways, and not out of a quick one") {
+	auto view = Fight(4.f);
+	view.threat = BotBrain::Threat { { 4, 0, 0 }, view.now + 1000 };
+	BotBrain hard(BotBrain::Skill::Hard);
+	const auto step = hard.Decide(view);
+	CHECK(step.kind == Kind::Walk);
+	CHECK(std::abs(step.place.y) > 4.f);
+	CHECK(BotBrain(BotBrain::Skill::Normal).Decide(view).kind == Kind::Press);
+	view.threat->lands = view.now + 300;
+	CHECK(BotBrain(BotBrain::Skill::Hard).Decide(view).kind == Kind::Press);
+}

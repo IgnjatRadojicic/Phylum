@@ -43,6 +43,12 @@ namespace Game {
 				float health = 0;
 			};
 
+			// A blow on its way to this hero, such as an enemy who raises its arm.
+			struct Threat {
+				glm::vec3 from {};
+				uint64_t lands = 0; // ms
+			};
+
 			struct View {
 				uint64_t now = 0; // ms
 				Fighter self;
@@ -55,6 +61,7 @@ namespace Game {
 				std::vector<Fighter> friends;
 				std::optional<Fighter> leader; // The person it goes along with. It fights only near them
 				std::vector<Button> buttons;
+				std::optional<Threat> threat;
 			};
 
 			struct Order {
@@ -77,6 +84,7 @@ namespace Game {
 			std::optional<Order> BringInNext(const View& view) const;
 			std::optional<Order> Heal(const View& view) const;
 			std::optional<Order> SwapHurt(const View& view) const;
+			std::optional<Order> StepAside(const View& view);
 			std::optional<Order> Flee(const View& view);
 			// Away from the foe for a moment, unless it did so just now.
 			std::optional<Order> Retreat(const View& view, const Fighter& foe, float distance);
@@ -92,6 +100,8 @@ namespace Game {
 			const Habits& mHabits;
 			uint64_t mNextLook = 0;
 			uint64_t mNextAbility = 0;
+			uint64_t mNextStepAside = 0;
+			bool mStepsLeft = false;
 			uint64_t mNextRetreat = 0;
 			uint64_t mRetreatEnd = 0;
 			glm::vec3 mLastPlace {}; // Where the last look during a retreat found it

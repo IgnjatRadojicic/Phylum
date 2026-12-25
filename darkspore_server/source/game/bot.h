@@ -19,6 +19,9 @@ namespace Game {
 
 			void Update(uint64_t now);
 
+			// Somebody has begun an attack that lands then.
+			void Warn(const Object& attacker, const ObjectPtr& target, const glm::vec3& place, uint64_t lands);
+
 		private:
 			// The nearest person with a living hero, in the campaign. In a match on an arena everybody fights for themselves.
 			ObjectPtr FindLeader(const ObjectPtr& hero) const;
@@ -40,6 +43,7 @@ namespace Game {
 			PlayerPtr mPlayer;
 			BotBrain mBrain;
 			uint64_t mFreeAt = 0; // When the script of its last cast lets go of the hero
+			std::optional<BotBrain::Threat> mThreat;
 			std::optional<glm::vec3> mGoal;
 			std::optional<uint64_t> mLostSince; // Its leader is out of reach
 	};

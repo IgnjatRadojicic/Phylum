@@ -212,6 +212,8 @@ namespace Game {
 			void ReportUsedAbility(uint32_t agent, uint32_t descriptors);
 			// A cast is about to run: UsedAbility, then StartedNewAction for an ability that needs its agent.
 			void ReportCastStarted(uint32_t agent, const Ability& ability);
+			// Bots see an attack coming, as a person does. Told once its script runs.
+			void ShowBotsAttack(const Object& attacker, const ObjectPtr& target, const glm::vec3& place, const Ability& ability, int32_t rank);
 			// An event a script sends (nAbility.SendAbilityEvent), to the agent's casts and modifiers.
 			void SendAbilityEvent(uint32_t agent, const AbilityEvent& event);
 			// What raises the action events (StartedNewAction, BreakRoot and the rest). Null outside a world.
