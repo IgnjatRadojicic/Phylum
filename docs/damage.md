@@ -77,6 +77,8 @@ After the critical roll (`VictimDamage`), and before the reductions and shields:
 2. **Weaknesses.** + `PhysicalDamageIncreaseFlat`, then × (1 + `PhysicalDamageIncrease`), or their energy twins. The
    debuffs called vulnerability set them on the victim.
 3. **Type resistance.** × (1 − `LifeTypeResistance` and its four sisters), which elites can have.
+4. **The hero's own type.** × 2 when an enemy hits a hero of its own genesis type. From the game's own texts ("They will
+   deal DOUBLE damage"); the client marks such enemies with red arrows. A creature without a type (5) never counts.
 
 Then shields take their part ([modifiers.md](./modifiers.md)).
 
