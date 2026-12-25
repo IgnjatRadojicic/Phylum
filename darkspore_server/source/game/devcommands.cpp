@@ -293,8 +293,9 @@ namespace Game {
 		const auto enemies = GetEnemies(std::numeric_limits<float>::max());
 		std::string answer = std::format("{}, health {:.0f} of {:.0f}, {} enemies", Describe(*hero), hero->GetHealth(), hero->GetMaxHealth(), enemies.size());
 		for (size_t i = 0; i < std::min(enemies.size(), mostListed); ++i) {
-			answer += std::format("\n{}, {:.0f} away, health {:.0f}{}{}", Describe(*enemies[i]),
+			answer += std::format("\n{}, {:.0f} away, health {:.0f}{}{}{}", Describe(*enemies[i]),
 				glm::distance(enemies[i]->GetPosition(), hero->GetPosition()), enemies[i]->GetHealth(),
+				enemies[i]->IsTargetable() ? "" : ", no target",
 				enemies[i]->GetAttributeValue(AttributeType::Intangible) > 0 ? ", untouchable" : "",
 				enemies[i]->GetAttributeValue(AttributeType::InvisibleToSecurityTeleporters) > 0 ? ", unseen by teleporters" : "");
 		}
