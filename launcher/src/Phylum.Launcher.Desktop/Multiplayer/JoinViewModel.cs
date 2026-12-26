@@ -64,7 +64,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         {
             var stages = new Progress<JoinStage>(Show);
             // Not on this thread: every packet of the game would wait for whatever the window does
-            var error = await Task.Run(() => service.JoinAsync(profile, Code, stages, cancellation), CancellationToken.None);
+            var error = await Task.Run(() => service.JoinAsync(profile, Code, stages, cancellation: cancellation), CancellationToken.None);
             _isOver = true;
             IsProblem = error is not null;
             Notice = error is { } reason ? Explain(reason, _hasPlayed) : "Back from your friend. Your progress is saved here.";
@@ -135,6 +135,12 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.OldCode => "This code has ended or is used. Ask your friend for a new one.",
         JoinError.NotReached => "Your friend's server does not answer. Is it still open? Their launcher shows if the router is in the way.",
         JoinError.HostSaidNo => "Your friend did not let you in.",
+        JoinError.NotOnList => "This server lets in only players on its list. Its admin can see now that you want to join. Try again later.",
+        JoinError.Banned => "You are banned on this server.",
+        JoinError.NameTaken => "Another player has your name on this server. Choose another one.",
+        JoinError.TooManyNew => "Too many new players came from your internet address lately. Try again tomorrow.",
+        JoinError.WrongRecoveryCode => "No account on this server has this recovery code.",
+        JoinError.HasAccount => "This profile has an account on this server already. Use another profile to get the lost one back.",
         JoinError.Full => "Your friend's server is full.",
         JoinError.OtherVersion => "You and your friend have different versions of Phylum. Both need the newest one.",
         JoinError.AlreadyPlaying => "Darkspore or another Phylum is running on this computer. Close it, then try again.",

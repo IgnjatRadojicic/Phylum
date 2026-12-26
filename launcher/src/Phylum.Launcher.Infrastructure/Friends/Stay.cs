@@ -12,7 +12,7 @@ using Phylum.Launcher.Quic;
 namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>One friend on our server, from the welcome until their progress is back with them.</summary>
-internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IPAddress address, IServerSession server, ISaveStore saves, KnownSaves known, LauncherFolders folders, ILogger logger) : IDisposable
+internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Admission.Welcome welcome, IPAddress address, IEntry entry, IServerSession server, ISaveStore saves, KnownSaves known, LauncherFolders folders, ILogger logger) : IDisposable
 {
     /// <summary>So often the friend gets their progress while they play, if there is any. If the line breaks, no more than this is missing with them.</summary>
     private static readonly TimeSpan NewsEvery = TimeSpan.FromSeconds(20);
@@ -33,7 +33,11 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
     /// <summary>The server takes a moment to notice that the game's connections are gone.</summary>
     private static readonly TimeSpan SignOff = TimeSpan.FromMilliseconds(500);
 
-    private readonly SaveKey _account = SaveKey.ForFriend(visitor.Key);
+    /// <summary>In one stay. Each one makes the last useless, so nobody needs more.</summary>
+    private const int MostRecoveryCodes = 5;
+
+    private readonly SaveKey _account = welcome.Account;
+    private int _recoveryCodes;
     private byte[] _lastSent = [], _lastKept = [];
 
     public Visitor Visitor => visitor;
@@ -54,12 +58,13 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
     public async Task RunAsync(Hello hello, Action changed, CancellationToken cancellation)
     {
         var ports = server.Ports;
-        var isOursNewer = await ReadOursAsync(cancellation) is not null
+        var isOursNewer = welcome.StaysHere || await ReadOursAsync(cancellation) is not null
             && (await known.ContainsAsync(visitor.Key, hello.Save, cancellation) || await known.ContainsAsync(visitor.Key, hello.Last, cancellation));
         var needsSave = !isOursNewer;
         _theirLooks.UnionWith(Wire.Unpack(hello.Looks));
         var missing = _theirLooks.Where(look => needsSave && !saves.HasLook(look)).ToHashSet();
-        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels, needsSave, Wire.Pack(missing)), cancellation);
+        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels, needsSave, Wire.Pack(missing),
+            StaysHere: welcome.StaysHere, NeedsRecovery: welcome.NeedsRecoveryCode), cancellation);
         if (needsSave)
         {
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -154,6 +159,10 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
                 await wire.SendAsync(MessageKind.Ticket, Encoding.ASCII.GetBytes(ticket.Value), cancellation);
                 return true;
 
+            case MessageKind.RecoveryPlease when ++_recoveryCodes <= MostRecoveryCodes && await entry.NewRecoveryCodeAsync(visitor.Key, cancellation) is { } code:
+                await wire.SendAsync(MessageKind.Recovery, Encoding.ASCII.GetBytes(code.ToCode()), cancellation);
+                return true;
+
             case MessageKind.Kept:
                 _lastKept = content;
                 return true;
@@ -208,7 +217,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
     /// <summary>If there is any.</summary>
     private async Task SendNewsAsync(CancellationToken cancellation)
     {
-        if (await ReadOursAsync(cancellation) is not { } save || SHA256.HashData(save) is var hash && hash.AsSpan().SequenceEqual(_lastSent))
+        if (welcome.StaysHere || await ReadOursAsync(cancellation) is not { } save || SHA256.HashData(save) is var hash && hash.AsSpan().SequenceEqual(_lastSent))
         {
             return;
         }

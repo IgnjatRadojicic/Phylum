@@ -6,6 +6,7 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
 using Phylum.Launcher.Quic;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
@@ -28,7 +29,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly KeyFingerprint _me;
     private readonly ProfileName _myName;
     private readonly IServerSession _server;
-    private readonly Func<Visitor, CancellationToken, Task<bool>> _ask;
+    private readonly IEntry _entry;
     private readonly ISaveStore _saves;
     private readonly KnownSaves _known;
     private readonly LauncherFolders _folders;
@@ -36,7 +37,6 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly ILogger _logger;
 
     private readonly Lock _gate = new();
-    private readonly List<Invitation> _invitations = [];
     private readonly Dictionary<KeyFingerprint, Stay> _stays = [];
 
     /// <summary>Everybody who was ever let in, as long as we are open.</summary>
@@ -46,11 +46,12 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly List<IPAddress> _strangers = [];
     private readonly Dictionary<KeyFingerprint, int> _callsOf = [];
     private readonly Task _running;
+    private bool _isClosing;
 
     public OpenDoor(ServerSize size, QuicLinkListener listener, RouterDoor router, Func<IReadOnlyList<IPEndPoint>> places, Profile host, IServerSession server,
-        Func<Visitor, CancellationToken, Task<bool>> ask, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
+        IEntry entry, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
     {
-        (_listener, _router, _places, _server, _ask, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, ask, saves, known, folders, clock, logger);
+        (_listener, _router, _places, _server, _entry, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, entry, saves, known, folders, clock, logger);
         _mostVisitors = size.Guests;
         (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
         _running = TakeCallsAsync();
@@ -85,13 +86,12 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
-    public Invitation Invite()
+    public IPEndPoint? Outside => _router.Outside;
+
+    public async Task<Invitation> InviteAsync(CancellationToken cancellation)
     {
         var invitation = Invitation.Create(_places(), _me, _clock.GetUtcNow() + CodeLasts);
-        lock (_gate)
-        {
-            _invitations.Add(invitation);
-        }
+        await _entry.ExpectAsync(invitation, cancellation);
         return invitation;
     }
 
@@ -105,6 +105,7 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     public async Task RemoveAsync(KeyFingerprint visitor)
     {
+        _entry.Forget(visitor);
         Stay? stay;
         lock (_gate)
         {
@@ -129,11 +130,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         Stay[] stays;
         lock (_gate)
         {
-            _invitations.Clear();
-            foreach (var guest in _guests.Values)
-            {
-                guest.MayReturn = false;
-            }
+            _isClosing = true;
             stays = [.. _stays.Values];
         }
         // First everybody gets their progress, then the door closes
@@ -165,15 +162,6 @@ internal sealed partial class OpenDoor : IOpenDoor
         catch (Exception fault) when (fault is OperationCanceledException or ChannelClosedException)
         {
             await Task.WhenAll(_calls);
-        }
-    }
-
-    /// <summary>Whoever may return is none: they have proven their key before we get to see the call.</summary>
-    private bool IsStranger(QuicLink link)
-    {
-        lock (_gate)
-        {
-            return !MayReturn(KeyFingerprint.Of(link.PeerKey));
         }
     }
 
@@ -221,7 +209,8 @@ internal sealed partial class OpenDoor : IOpenDoor
         await using (link)
         {
             var key = KeyFingerprint.Of(link.PeerKey);
-            var isStranger = IsStranger(link);
+            // Whoever is welcome is none: they have proven their key before we get to see the call
+            var isStranger = !await IsWelcomeAsync(key);
             if (isStranger ? !TryKnock(from) : !TryCall(key))
             {
                 return;
@@ -283,41 +272,44 @@ internal sealed partial class OpenDoor : IOpenDoor
             return;
         }
         var picture = ProfilePicture.TryCreate(hello.Picture, out var known) ? known : null;
-        var refusal = await CheckAsync(link, new Visitor(key, name, picture), hello);
-        if (refusal is { } reason)
+        var admission = await AskAsync(link, new Visitor(key, name, picture), hello);
+        if (admission is not Admission.Welcome welcome)
         {
-            LogRefused(name.Value, link.Remote, reason);
-            await RefuseAsync(link, wire, reason);
+            var refused = (Admission.Refused)admission;
+            LogRefused(name.Value, link.Remote, refused.Why);
+            await RefuseAsync(link, wire, KindOf(refused.Why), refused);
             return;
         }
 
         wasInvited();
-        Stay? earlier;
+        foreach (var before in new[] { welcome.Replaces, key }.OfType<KeyFingerprint>())
+        {
+            Stay? earlier;
+            lock (_gate)
+            {
+                _stays.TryGetValue(before, out earlier);
+            }
+            if (earlier is not null)
+            {
+                await earlier.EndAsync();  // Their launcher broke off and is back before we noticed, or somebody is in with the key that they lost
+            }
+        }
+        Stay? stay = null;
         lock (_gate)
         {
-            _stays.TryGetValue(key, out earlier);
-        }
-        if (earlier is not null)
-        {
-            await earlier.EndAsync();  // Their launcher broke off and is back before we noticed
-        }
-        Stay stay;
-        lock (_gate)
-        {
-            // Again: the host may have sent them away while we waited, or closed, or they called twice at once
-            if (!MayReturn(key) || _stays.ContainsKey(key))
+            // We may have closed while we waited, or they called twice at once
+            if (_isClosing || _stays.ContainsKey(key))
             {
                 return;
             }
-            if (_stays.Count >= _mostVisitors)
+            if (_stays.Count < _mostVisitors)
             {
-                stay = null!;
-            }
-            else
-            {
-                var guest = _guests[key];
-                (guest.Name, guest.Picture) = (FreeName(key, name), picture);
-                stay = new Stay(link, wire, new Visitor(key, guest.Name, picture), guest.Address, _server, _saves, _known, _folders, _logger);
+                if (!_guests.TryGetValue(key, out var guest))
+                {
+                    _guests.Add(key, guest = new Guest(AddressOf(_guests.Count)));
+                }
+                (guest.Name, guest.Picture, guest.MayReturn) = (welcome.Name ?? FreeName(key, name), picture, true);
+                stay = new Stay(link, wire, new Visitor(key, guest.Name, picture), welcome, guest.Address, _entry, _server, _saves, _known, _folders, _logger);
                 _stays.Add(key, stay);
             }
         }
@@ -326,9 +318,14 @@ internal sealed partial class OpenDoor : IOpenDoor
             await RefuseAsync(link, wire, AnswerKind.Full);
             return;
         }
-        LogIn(stay.Visitor.Name.Value, link.Remote);
         try
         {
+            // Again, now that whoever sends them away finds them here: it may have happened while we waited
+            if (!await IsWelcomeAsync(key))
+            {
+                return;
+            }
+            LogIn(stay.Visitor.Name.Value, link.Remote);
             await stay.RunAsync(hello, () => Changed?.Invoke(), _stop.Token);
         }
         finally
@@ -343,13 +340,26 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
-    private async Task RefuseAsync(QuicLink link, Wire wire, AnswerKind reason)
+    private async Task RefuseAsync(QuicLink link, Wire wire, AnswerKind reason, Admission.Refused? why = null)
     {
-        await wire.SendAsync(new Answer(reason), _stop.Token);
+        await wire.SendAsync(new Answer(reason, Text: why?.Text, Until: why?.Until), _stop.Token);
         await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), _stop.Token));  // They hang up once they have read it
     }
 
-    private bool MayReturn(KeyFingerprint key) => _guests.TryGetValue(key, out var guest) && guest.MayReturn;
+    private static AnswerKind KindOf(Refusal why) => why switch
+    {
+        Refusal.OldCode => AnswerKind.OldCode,
+        Refusal.Full => AnswerKind.Full,
+        Refusal.NotOnList => AnswerKind.NotOnList,
+        Refusal.Banned => AnswerKind.Banned,
+        Refusal.NameTaken => AnswerKind.NameTaken,
+        Refusal.TooManyNew => AnswerKind.TooManyNew,
+        Refusal.WrongRecoveryCode => AnswerKind.WrongRecoveryCode,
+        Refusal.HasAccount => AnswerKind.HasAccount,
+        _ => AnswerKind.No,
+    };
+
+    private Task<bool> IsWelcomeAsync(KeyFingerprint key) => _entry.IsWelcomeAsync(key, _stop.Token);
 
     /// <summary>Two of the same name could not be told apart in the game, and it invites by name. Whoever has had one keeps it.</summary>
     private ProfileName FreeName(KeyFingerprint key, ProfileName name)
@@ -363,56 +373,35 @@ internal sealed partial class OpenDoor : IOpenDoor
         return all.First(one => !taken.Contains(one));
     }
 
-    /// <returns>Why not, or null.</returns>
-    private async Task<AnswerKind?> CheckAsync(QuicLink link, Visitor visitor, Hello hello)
+    private async Task<Admission> AskAsync(QuicLink link, Visitor visitor, Hello hello)
     {
         lock (_gate)
         {
-            if (MayReturn(visitor.Key))
+            if (_isClosing)
             {
-                return null;
+                return new Admission.Refused(Refusal.No);
             }
-            if (_stays.Count >= _mostVisitors)
+            if (_stays.Count >= _mostVisitors && !_stays.ContainsKey(visitor.Key))
             {
-                return AnswerKind.Full;  // The code stays good for when there is room
+                return new Admission.Refused(Refusal.Full);  // Before anybody is asked: a code stays good for when there is room
             }
-            var now = _clock.GetUtcNow();
-            _invitations.RemoveAll(one => one.Expires <= now);
-            var invitation = _invitations.Find(one => one.HasSecret(hello.Secret ?? []));
-            if (invitation is null)
-            {
-                return AnswerKind.OldCode;
-            }
-            _invitations.Remove(invitation);  // Used from here on, whatever the host says
         }
+        var caller = new Caller(visitor, hello.Secret ?? [], RecoveryCode.TryRead(hello.Recovery, out var code) ? code : null, link.Remote.Address);
         using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         time.CancelAfter(AskTime);
-        var asking = _ask(visitor, time.Token);
+        var asking = _entry.AskAsync(caller, time.Token);
         if (await Task.WhenAny(asking, link.Closed) != asking)
         {
-            await time.CancelAsync();
-            return AnswerKind.No;  // They did not wait
+            await time.CancelAsync();  // They did not wait
         }
         try
         {
-            if (!await asking)
-            {
-                return AnswerKind.No;
-            }
+            return await asking;
         }
         catch (OperationCanceledException)
         {
-            return AnswerKind.No;
+            return new Admission.Refused(Refusal.No);
         }
-        lock (_gate)
-        {
-            if (!_guests.TryGetValue(visitor.Key, out var guest))
-            {
-                _guests.Add(visitor.Key, guest = new Guest(AddressOf(_guests.Count)));
-            }
-            guest.MayReturn = true;
-        }
-        return null;
     }
 
     /// <summary>127.0.0.2 and up. All of 127.x.x.x is this computer, so there is one for sixteen million.</summary>
@@ -429,7 +418,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     private partial void LogOut(string name);
 
     [LoggerMessage(LogLevel.Information, "{Name} from {Remote} was not let in: {Reason}")]
-    private partial void LogRefused(string name, IPEndPoint remote, AnswerKind reason);
+    private partial void LogRefused(string name, IPEndPoint remote, Refusal reason);
 
     [LoggerMessage(LogLevel.Error, "A call from {Remote} broke")]
     private partial void LogBroken(Exception fault, IPEndPoint remote);

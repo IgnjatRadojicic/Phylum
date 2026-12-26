@@ -7,7 +7,7 @@ using Phylum.Launcher.Domain.Profiles;
 namespace Phylum.Server;
 
 /// <summary>Keeps the game server running and the door to it open, until the program is asked to end.</summary>
-internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, ServerIdentity identity, OpenedDoor opened, Restarts restarts, Pulse pulse, CrashLogs crashes, TimeProvider clock,
+internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, ServerIdentity identity, IEntry entry, OpenedDoor opened, Restarts restarts, Pulse pulse, CrashLogs crashes, TimeProvider clock,
     IHostApplicationLifetime life, ILogger<GameHost> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -34,8 +34,7 @@ internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, Ser
         try
         {
             var lasting = new LastingSession(game);
-            // Whoever has a code was invited: there is nobody here to ask
-            var open = await doors.OpenAsync(me, lasting, (_, _) => Task.FromResult(true), stop);
+            var open = await doors.OpenAsync(me, lasting, entry, stop);
             if (!open.IsSuccess)
             {
                 LogNoDoor(open.Error.Value);

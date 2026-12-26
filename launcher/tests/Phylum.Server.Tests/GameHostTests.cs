@@ -16,7 +16,7 @@ public sealed class GameHostTests : IDisposable
     private readonly Quick _quick = new();
     private readonly LauncherFolders _folders = new(Path.Combine(Path.GetTempPath(), "phylum-none"), Path.Combine(Path.GetTempPath(), "phylum-none"), Path.GetTempPath());
 
-    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), _opened, new Restarts(TimeProvider.System), new Pulse(_quick), new CrashLogs(_folders, TimeProvider.System), TimeProvider.System, _life, NullLogger<GameHost>.Instance);
+    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), new InvitedFriends((_, _) => Task.FromResult(true), TimeProvider.System), _opened, new Restarts(TimeProvider.System), new Pulse(_quick), new CrashLogs(_folders, TimeProvider.System), TimeProvider.System, _life, NullLogger<GameHost>.Instance);
 
     public void Dispose()
     {

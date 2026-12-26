@@ -76,7 +76,7 @@ internal sealed class FakeDoors : IFriendDoor
 
     public HostError? Error { get; set; }
 
-    public Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation)
+    public Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, IEntry entry, CancellationToken cancellation)
     {
         if (Error is { } error)
         {
@@ -111,7 +111,9 @@ internal sealed class FakeDoor(IServerSession server) : IOpenDoor
 
     public event Action? Changed;
 
-    public Invitation Invite() => Invitation.Create([new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, Port)], KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1));
+    public System.Net.IPEndPoint? Outside { get; init; } = new(System.Net.IPAddress.Parse("203.0.113.7"), 42200);
+
+    public Task<Invitation> InviteAsync(CancellationToken cancellation) => Task.FromResult(Invitation.Create([new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, Port)], KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1)));
 
     public Task SendHomeAsync()
     {

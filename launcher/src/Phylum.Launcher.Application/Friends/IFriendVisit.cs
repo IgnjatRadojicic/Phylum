@@ -2,6 +2,7 @@ using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
 
 namespace Phylum.Launcher.Application.Friends;
 
@@ -9,8 +10,29 @@ namespace Phylum.Launcher.Application.Friends;
 public interface IFriendVisit
 {
     /// <summary>Returns once the host has let us in and has our heroes. That can take as long as they need to click.</summary>
-    Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation);
+    Task<Result<IVisit, JoinError>> StartAsync(Profile profile, JoinRequest request, IProgress<JoinStage> progress, CancellationToken cancellation);
 }
+
+/// <summary>Where to go, and what to say there. One of the first two is needed.</summary>
+public sealed record JoinRequest
+{
+    /// <summary>A friend's code, or a server's.</summary>
+    public Invitation? Invitation { get; init; }
+
+    public ServerAddress? Address { get; init; }
+
+    /// <summary>What we want to be called there, at the first visit. Null: as our profile. A server with accounts keeps it from then on.</summary>
+    public ProfileName? Name { get; init; }
+
+    /// <summary>To get an account back whose key is lost. The key of our profile takes its place.</summary>
+    public RecoveryCode? Recovery { get; init; }
+
+    /// <summary>Hears the host's words if we are not let in, such as why somebody is banned.</summary>
+    public Action<HostWord>? HostSays { get; init; }
+}
+
+/// <param name="Until">Null if it has no end.</param>
+public sealed record HostWord(string Text, DateTimeOffset? Until);
 
 /// <summary>We are in. The host's server looks to our game as if it ran here.</summary>
 public interface IVisit : IAsyncDisposable
@@ -21,6 +43,12 @@ public interface IVisit : IAsyncDisposable
     SaveKey Account { get; }
 
     Task<SignInTicket> NewTicketAsync();
+
+    /// <summary>Whether we have an account there and no recovery code yet.</summary>
+    bool NeedsRecoveryCode { get; }
+
+    /// <summary>A new recovery code for our account there. The one before no longer counts. Null if the server gave none.</summary>
+    Task<RecoveryCode?> NewRecoveryCodeAsync();
 
     /// <summary>After our game is closed: gets the last progress and says goodbye.</summary>
     /// <returns>Whether the progress is here.</returns>
@@ -49,6 +77,22 @@ public enum JoinError
     NotReached,
 
     HostSaidNo,
+
+    /// <summary>The server has a whitelist and we are not on it. Its admin sees now that we want to join.</summary>
+    NotOnList,
+
+    /// <summary>The host's words come with it (<see cref="JoinRequest.HostSays"/>).</summary>
+    Banned,
+
+    /// <summary>Somebody else has our name there. Choose another with <see cref="JoinRequest.Name"/>.</summary>
+    NameTaken,
+
+    /// <summary>Too many new players came from our address lately. Tomorrow it works again.</summary>
+    TooManyNew,
+    WrongRecoveryCode,
+
+    /// <summary>Our profile has an account there already, so it cannot take another one back.</summary>
+    HasAccount,
 
     /// <summary>As many friends are there as fit in a party.</summary>
     Full,

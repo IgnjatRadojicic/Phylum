@@ -1,0 +1,135 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Phylum.Launcher.Domain.Friends;
+using Phylum.Launcher.Domain.Profiles;
+
+namespace Phylum.Server.Accounts;
+
+/// <summary>The admin's side: the whitelist and the bans. Whoever has to go is sent home by the caller, who has the door.</summary>
+internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
+{
+    /// <summary>More than anybody reads on a screen.</summary>
+    private const int MostShown = 500;
+
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>Those who want to join, the last one first.</summary>
+    public async Task<IReadOnlyList<Waiting>> WaitingAsync(CancellationToken cancellation)
+    {
+        await using var db = store.Open();
+        return await db.Requests.OrderByDescending(one => one.AskedAt).ThenByDescending(one => one.Id).Take(MostShown)
+            .Select(one => new Waiting(one.Id, one.Name, one.AskedAt)).ToListAsync(cancellation);
+    }
+
+    public async Task<IReadOnlyList<Player>> PlayersAsync(CancellationToken cancellation)
+    {
+        await using var db = store.Open();
+        var now = Now;
+        return await db.Accounts.OrderBy(one => one.NameKey).Take(MostShown)
+            .Select(one => new Player(one.Name, one.IsAllowed, one.LastSeenAt, one.Bans.Any(ban => ban.LiftedAt == null && (ban.Until == null || ban.Until > now)))).ToListAsync(cancellation);
+    }
+
+    /// <summary>Puts somebody on the whitelist who has asked, or who is known here.</summary>
+    /// <param name="who">Their name, or their number in the list of those who wait: two of them can have the same name.</param>
+    public async Task<Allowed> AllowAsync(string who, CancellationToken cancellation)
+    {
+        using var change = await store.ChangeAsync(cancellation);
+        await using var db = store.Open();
+        var number = int.TryParse(who, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : -1;
+        var upper = who.ToUpperInvariant();
+        var asked = await db.Requests.Where(one => one.Id == number || one.NameKey == upper).Take(3).ToListAsync(cancellation);
+        if (asked.Find(one => one.Id == number) is { } exactly)
+        {
+            asked = [exactly];
+        }
+        var known = await db.Accounts.SingleOrDefaultAsync(one => one.NameKey == upper, cancellation);
+        // Whoever has the name here is not always the one who asked under it
+        if (asked.Count > 1 || asked is [{ } other] && other.Id != number && known is not null && known.Key != other.Key)
+        {
+            return new Allowed(AllowResult.SeveralHaveThisName, who);
+        }
+        if (asked is not [var request])
+        {
+            if (known is null)
+            {
+                return new Allowed(AllowResult.Unknown, who);
+            }
+            known.IsAllowed = true;
+            await db.SaveChangesAsync(cancellation);
+            return new Allowed(AllowResult.Done, known.Name);
+        }
+        var account = await db.Accounts.SingleOrDefaultAsync(one => one.Key == request.Key, cancellation);
+        if (account is null)
+        {
+            if (!ProfileName.TryCreate(request.Name, out var wanted))
+            {
+                throw new InvalidDataException($"Request {request.Id} is damaged.");
+            }
+            db.Accounts.Add(account = AccountKey.NewAccount(await FreeNameAsync(db, wanted, cancellation), request.Key, Now));
+        }
+        account.IsAllowed = true;
+        db.Requests.Remove(request);
+        await db.SaveChangesAsync(cancellation);
+        return new Allowed(AllowResult.Done, account.Name);
+    }
+
+    /// <summary>Takes somebody off the whitelist. Their account and what they have won stay.</summary>
+    /// <returns>Null if nobody has this name here.</returns>
+    public Task<KeyFingerprint?> TakeOffAsync(string name, CancellationToken cancellation) => ChangeAsync(name, (_, account) => account.IsAllowed = false, cancellation);
+
+    /// <param name="length">Null: for ever.</param>
+    /// <inheritdoc cref="TakeOffAsync"/>
+    public Task<KeyFingerprint?> BanAsync(string name, TimeSpan? length, string reason, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
+        account.Bans.Add(new Ban { From = now, Until = now + length, Reason = reason.Length <= Ban.LongestReason ? reason : reason[..Ban.LongestReason] }), cancellation);
+
+    /// <summary>Takes all bans back.</summary>
+    /// <inheritdoc cref="TakeOffAsync"/>
+    public Task<KeyFingerprint?> UnbanAsync(string name, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
+    {
+        foreach (var ban in account.Bans.Where(ban => ban.LiftedAt is null))
+        {
+            ban.LiftedAt = now;
+        }
+    }, cancellation);
+
+    private async Task<KeyFingerprint?> ChangeAsync(string name, Action<DateTime, Account> what, CancellationToken cancellation)
+    {
+        using var change = await store.ChangeAsync(cancellation);
+        await using var db = store.Open();
+        var upper = name.ToUpperInvariant();
+        if (await db.Accounts.Include(one => one.Bans).SingleOrDefaultAsync(one => one.NameKey == upper, cancellation) is not { } account)
+        {
+            return null;
+        }
+        what(Now, account);
+        await db.SaveChangesAsync(cancellation);
+        return AccountKey.Read(account.Key);
+    }
+
+    /// <summary>The admin has said yes to this player, so a name that is gone meanwhile gets a number behind it.</summary>
+    private static async Task<ProfileName> FreeNameAsync(AccountsDb db, ProfileName wanted, CancellationToken cancellation)
+    {
+        for (var (name, number) = (wanted, 2); ; name = wanted.WithNumber(number++))
+        {
+            var key = Account.KeyOf(name);
+            if (!await db.Accounts.AnyAsync(one => one.NameKey == key, cancellation))
+            {
+                return name;
+            }
+        }
+    }
+}
+
+internal sealed record Waiting(int Number, string Name, DateTime AskedAt);
+
+internal sealed record Player(string Name, bool IsAllowed, DateTime LastSeenAt, bool IsBanned);
+
+internal enum AllowResult
+{
+    Done,
+    Unknown,
+    SeveralHaveThisName,
+}
+
+/// <param name="Name">What they are called here.</param>
+internal sealed record Allowed(AllowResult Result, string Name);

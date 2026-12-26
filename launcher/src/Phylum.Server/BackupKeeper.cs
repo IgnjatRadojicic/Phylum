@@ -1,9 +1,11 @@
+using System.Data.Common;
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Infrastructure;
+using Phylum.Server.Accounts;
 
 namespace Phylum.Server;
 
@@ -11,7 +13,7 @@ namespace Phylum.Server;
 /// Packs all progress, the heroes' pictures and the server's key into one file, again and again, and keeps the last ones. They lie on
 /// the same disk: against a lost disk, somebody has to copy them elsewhere.
 /// </summary>
-internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOptions options, TimeProvider clock, ILogger<BackupKeeper> logger) : BackgroundService
+internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOptions options, AccountStore accounts, TimeProvider clock, ILogger<BackupKeeper> logger) : BackgroundService
 {
     private const string Start = "phylum-", Ending = ".zip", TimeFormat = "yyyyMMdd-HHmmss";
     private const int Tries = 5;
@@ -38,7 +40,7 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
                 {
                     LogKept(await KeepAsync(stop));
                 }
-                catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
+                catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or DbException)
                 {
                     LogFailed(fault);  // Such as a full disk. The game goes on, and the next hour may be better
                     await Task.Delay(TimeSpan.FromHours(1), clock, stop);
@@ -75,6 +77,10 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
                         await using var entry = await pack.CreateEntry(Path.GetRelativePath(folders.Data, path).Replace('\\', '/')).OpenAsync(cancellation);
                         await entry.WriteAsync(content, cancellation);
                     }
+                    if (options.Database == DatabaseKind.Sqlite)
+                    {
+                        await AddAccountsAsync(pack, cancellation);
+                    }
                 }
                 file.Flush(flushToDisk: true);
             }
@@ -89,6 +95,22 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
             File.Delete(old);
         }
         return name;
+    }
+
+    /// <summary>After the progress: a player whose account is in the pack but not their progress begins anew. The other way round, nobody could reach it.</summary>
+    private async Task AddAccountsAsync(ZipArchive pack, CancellationToken cancellation)
+    {
+        var copy = Path.Combine(Folder, "accounts.tmp");
+        File.Delete(copy);
+        try
+        {
+            await accounts.CopyAsync(copy, cancellation);
+            await pack.CreateEntryFromFileAsync(copy, Path.GetFileName(accounts.File), cancellation);
+        }
+        finally
+        {
+            File.Delete(copy);
+        }
     }
 
     private IEnumerable<string> Files()

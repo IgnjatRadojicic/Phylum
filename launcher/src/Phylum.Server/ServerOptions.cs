@@ -1,5 +1,6 @@
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Server.Accounts;
 
 namespace Phylum.Server;
 
@@ -16,6 +17,16 @@ internal sealed class ServerOptions
 
     /// <summary>The server's address or domain, for the codes. Without it, a public server is asked what the internet sees.</summary>
     public string? Address { get; set; }
+
+    /// <summary>
+    /// Who may come in. The whitelist is the usual one as long as the server does not check yet what a changed game sends it.
+    /// </summary>
+    public EntryKind Entry { get; set; } = EntryKind.Whitelist;
+
+    public DatabaseKind Database { get; set; } = DatabaseKind.Sqlite;
+
+    /// <summary>Only for PostgreSQL, such as <c>Host=localhost;Database=phylum;Username=phylum;Password=…</c>.</summary>
+    public string? Connection { get; set; }
 
     public TimeSpan BackupEvery { get; set; } = TimeSpan.FromDays(1);
 
@@ -36,6 +47,18 @@ internal sealed class ServerOptions
         {
             yield return $"Port: 1024 to {ushort.MaxValue}.";
         }
+        if (!Enum.IsDefined(Entry))
+        {
+            yield return "Entry: Public or Whitelist.";
+        }
+        if (!Enum.IsDefined(Database))
+        {
+            yield return "Database: Sqlite or PostgreSql.";
+        }
+        if (Database == DatabaseKind.PostgreSql && string.IsNullOrWhiteSpace(Connection))
+        {
+            yield return "Connection: PostgreSql needs one, such as \"Host=localhost;Database=phylum;Username=phylum;Password=...\".";
+        }
         if (BackupEvery < TimeSpan.FromMinutes(10))
         {
             yield return "BackupEvery: ten minutes at least, such as \"1.00:00:00\" for a day.";
@@ -45,4 +68,13 @@ internal sealed class ServerOptions
             yield return "BackupsKept: 1 at least.";
         }
     }
+}
+
+internal enum EntryKind
+{
+    /// <summary>Everybody who has the address.</summary>
+    Public,
+
+    /// <summary>Only those whom the admin has allowed, and those who bring a code.</summary>
+    Whitelist,
 }

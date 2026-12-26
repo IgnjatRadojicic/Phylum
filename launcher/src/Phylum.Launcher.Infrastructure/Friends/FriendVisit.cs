@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Friends;
@@ -22,13 +23,14 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
 
     private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
 
-    public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation)
+    public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, JoinRequest request, IProgress<JoinStage> progress, CancellationToken cancellation)
     {
         // Our own server must not run meanwhile: it would write to the same progress, and has the ports that the game wants
         if (savesLock.TryTake() is not { } alone)
         {
             return JoinError.AlreadyPlaying;
         }
+        var host = request.Address?.Key ?? request.Invitation?.Host ?? throw new ArgumentException("Where to?", nameof(request));
         QuicLink? link = null;
         Visit? visit = null;
         try
@@ -38,7 +40,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             await leftovers.CloseAsync(cancellation);
             try
             {
-                link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), invitation, cancellation);
+                link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), host, await PlacesAsync(request, cancellation), cancellation);
             }
             catch (Exception fault) when (fault is not OperationCanceledException)  // The library is missing, or not for this computer
             {
@@ -52,18 +54,28 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
             var ours = await ReadOursAsync(profile.Save, cancellation);
-            var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, invitation.Host, cancellation);
-            var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, invitation.Host, ours, cancellation);
-            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
-                Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook))), cancellation);
+            var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, host, cancellation);
+            var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, host, ours, cancellation);
+            await wire.SendAsync(new Hello(Wire.Version, (request.Name ?? profile.Name).Value, profile.Picture?.Number, request.Invitation?.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
+                Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery?.ToCode()), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(AnswerTime);
             var answer = await wire.ReceiveAnswerAsync(time.Token);
             if (answer.Kind != AnswerKind.Welcome)
             {
+                if (answer.Text is not null || answer.Until is not null)
+                {
+                    request.HostSays?.Invoke(new HostWord(PlainText(answer.Text), answer.Until));
+                }
                 return answer.Kind switch
                 {
+                    AnswerKind.NotOnList => JoinError.NotOnList,
+                    AnswerKind.Banned => JoinError.Banned,
+                    AnswerKind.NameTaken => JoinError.NameTaken,
+                    AnswerKind.TooManyNew => JoinError.TooManyNew,
+                    AnswerKind.WrongRecoveryCode => JoinError.WrongRecoveryCode,
+                    AnswerKind.HasAccount => JoinError.HasAccount,
                     AnswerKind.OldCode => JoinError.OldCode,
                     AnswerKind.Full => JoinError.Full,
                     AnswerKind.OtherVersion => JoinError.OtherVersion,
@@ -86,7 +98,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             {
                 return JoinError.PortTaken;
             }
-            visit = new Visit(link, stream, wire, relay, account, profile, invitation.Host, saves, folders, alone, isRestored, logger);
+            visit = new Visit(link, stream, wire, relay, account, profile, host, saves, folders, alone, isRestored, answer.StaysHere, answer.StaysHere && answer.NeedsRecovery, logger);
             return visit;
         }
         catch (Exception fault) when (fault is IOException || fault is OperationCanceledException && !cancellation.IsCancellationRequested)
@@ -140,21 +152,42 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
         }
     }
 
+    /// <summary>A stranger wrote it. One line, not too long, and nothing in it that hides or turns the text beside it.</summary>
+    private static string PlainText(string? text) => string.Concat((text ?? "").Where(c => char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsSymbol(c) || c == ' ').Take(200));
+
+    /// <summary>A code has places in it. An address may have a name, which can lead elsewhere tomorrow.</summary>
+    private async Task<IReadOnlyList<IPEndPoint>> PlacesAsync(JoinRequest request, CancellationToken cancellation)
+    {
+        if (request.Address is not { } address)
+        {
+            return request.Invitation!.Places;
+        }
+        try
+        {
+            return [.. (await Dns.GetHostAddressesAsync(address.Host, cancellation)).Take(Invitation.MostPlaces).Select(one => new IPEndPoint(one, address.Port))];
+        }
+        catch (SocketException fault)
+        {
+            LogNoSuchName(address.Host, fault.Message);
+            return [];
+        }
+    }
+
     /// <summary>
     /// Tries the places of the code one after the other, but does not wait for one to fail. The first that answers is it.
     /// Throws only if none could even be tried: then it is not the places but the library.
     /// </summary>
-    private async Task<QuicLink?> ConnectAsync(PeerIdentity identity, Invitation invitation, CancellationToken cancellation)
+    private async Task<QuicLink?> ConnectAsync(PeerIdentity identity, KeyFingerprint key, IReadOnlyList<IPEndPoint> places, CancellationToken cancellation)
     {
         using var enough = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         enough.CancelAfter(ConnectTime);
-        var host = invitation.Host.Value.ToArray();
+        var host = key.Value.ToArray();
         var tries = new List<Task<QuicLink?>>();
         var faults = new List<Exception>();
         var isFound = false;
-        for (var i = 0; i < invitation.Places.Count; ++i)
+        for (var i = 0; i < places.Count; ++i)
         {
-            tries.Add(TryAsync(invitation.Places[i], i * NextPlaceAfter));
+            tries.Add(TryAsync(places[i], i * NextPlaceAfter));
         }
         QuicLink? found = null;
         while (tries.Count > 0)
@@ -173,7 +206,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             }
         }
         cancellation.ThrowIfCancellationRequested();
-        return found is null && faults.Count == invitation.Places.Count ? throw new AggregateException(faults) : found;
+        return found is null && places.Count > 0 && faults.Count == places.Count ? throw new AggregateException(faults) : found;
 
         async Task<QuicLink?> TryAsync(IPEndPoint place, TimeSpan after)
         {
@@ -225,6 +258,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
 
     [LoggerMessage(LogLevel.Warning, "Another program on this computer has UDP port {Port}, and the server's levels need it")]
     private partial void LogPortTaken(int port);
+
+    [LoggerMessage(LogLevel.Warning, "The name {Host} leads nowhere: {Reason}")]
+    private partial void LogNoSuchName(string host, string reason);
 
     [LoggerMessage(LogLevel.Warning, "The connection to the host broke off")]
     private partial void LogBroken(Exception fault);

@@ -9,15 +9,18 @@ namespace Phylum.Launcher.Application.Friends;
 /// <summary>Lets friends on other computers onto this computer's server.</summary>
 public interface IFriendDoor
 {
-    /// <param name="ask">Whether to let somebody in who has a valid code. Asked once for each, not again when they come back.</param>
-    Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation);
+    /// <param name="entry">Who may come in.</param>
+    Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, IEntry entry, CancellationToken cancellation);
 }
 
 /// <summary>Open until it is disposed of. That sends every friend their progress first.</summary>
 public interface IOpenDoor : IAsyncDisposable
 {
     /// <summary>A new code, for one friend. It works until <see cref="Invitation.Expires"/>.</summary>
-    Invitation Invite();
+    Task<Invitation> InviteAsync(CancellationToken cancellation = default);
+
+    /// <summary>Under which this computer is reached from outside. Null if nobody could tell.</summary>
+    IPEndPoint? Outside { get; }
 
     /// <summary>Whether friends outside this home can come in, as far as the router has told.</summary>
     RouterAnswer Router { get; }

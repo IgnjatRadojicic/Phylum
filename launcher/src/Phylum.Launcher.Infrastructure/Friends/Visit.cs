@@ -6,6 +6,7 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
 using Phylum.Launcher.Quic;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
@@ -24,20 +25,22 @@ internal sealed partial class Visit : IVisit
     private readonly ISaveStore _saves;
     private readonly LauncherFolders _folders;
     private readonly IDisposable _alone;
-    private readonly bool _isRestored;
+    private readonly bool _isRestored, _staysThere;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
     private readonly Channel<SignInTicket> _tickets = Channel.CreateBounded<SignInTicket>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
+    private readonly Channel<RecoveryCode> _recoveryCodes = Channel.CreateBounded<RecoveryCode>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
     private readonly TaskCompletionSource<bool> _goodbye = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _reading;
     private bool _hasBackup;
     private int _looks;
     private bool _isDisposed;
 
+    /// <param name="staysThere">Whether our progress there is the server's. Then it may send us none: ours at home is another one.</param>
     /// <param name="isRestored">Whether we went back to an earlier version, and this host has to take it first (<see cref="Restored"/>).</param>
-    public Visit(QuicLink link, QuicByteStream stream, Wire wire, GuestRelay relay, SaveKey account, Profile profile, KeyFingerprint host, ISaveStore saves, LauncherFolders folders, IDisposable alone, bool isRestored, ILogger logger)
+    public Visit(QuicLink link, QuicByteStream stream, Wire wire, GuestRelay relay, SaveKey account, Profile profile, KeyFingerprint host, ISaveStore saves, LauncherFolders folders, IDisposable alone, bool isRestored, bool staysThere, bool needsRecoveryCode, ILogger logger)
     {
-        (_link, _stream, _wire, _relay, Account, _profile, _host, _saves, _folders, _alone, _isRestored, _logger) = (link, stream, wire, relay, account, profile, host, saves, folders, alone, isRestored, logger);
+        (_link, _stream, _wire, _relay, Account, _profile, _host, _saves, _folders, _alone, _isRestored, _staysThere, NeedsRecoveryCode, _logger) = (link, stream, wire, relay, account, profile, host, saves, folders, alone, isRestored, staysThere, needsRecoveryCode, logger);
         _reading = ReadAsync();
     }
 
@@ -62,6 +65,24 @@ internal sealed partial class Visit : IVisit
         {
             LogNoTicket(fault);
             return SignInTicket.New();  // Nobody knows it, so the game says that it could not sign in
+        }
+    }
+
+    public bool NeedsRecoveryCode { get; }
+
+    public async Task<RecoveryCode?> NewRecoveryCodeAsync()
+    {
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        time.CancelAfter(TicketTime);
+        try
+        {
+            await _wire.SendAsync(MessageKind.RecoveryPlease, ReadOnlyMemory<byte>.Empty, time.Token);
+            return await _recoveryCodes.Reader.ReadAsync(time.Token);
+        }
+        catch (Exception fault) when (fault is IOException or OperationCanceledException or ChannelClosedException)
+        {
+            LogNoRecoveryCode(fault);
+            return null;
         }
     }
 
@@ -130,10 +151,13 @@ internal sealed partial class Visit : IVisit
                     case MessageKind.Ticket when SignInTicket.TryRead(Encoding.ASCII.GetString(content), out var ticket):
                         _tickets.Writer.TryWrite(ticket);
                         break;
-                    case MessageKind.Look when ++_looks <= Wire.MostLooks * 10:
+                    case MessageKind.Recovery when RecoveryCode.TryRead(Encoding.ASCII.GetString(content), out var code):
+                        _recoveryCodes.Writer.TryWrite(code);
+                        break;
+                    case MessageKind.Look when !_staysThere && ++_looks <= Wire.MostLooks * 10:
                         await _saves.KeepLookAsync(Wire.ReadLook(content), _stop.Token);
                         break;
-                    case MessageKind.Save:
+                    case MessageKind.Save when !_staysThere:
                         await StoreAsync(content);
                         break;
                     case MessageKind.Kept:
@@ -167,6 +191,7 @@ internal sealed partial class Visit : IVisit
         finally
         {
             _tickets.Writer.TryComplete();
+            _recoveryCodes.Writer.TryComplete();
             if (_goodbye.TrySetResult(false))
             {
                 _link.Close();  // The host must not wait for an answer that never comes
@@ -201,6 +226,9 @@ internal sealed partial class Visit : IVisit
 
     [LoggerMessage(LogLevel.Warning, "The host gave no ticket")]
     private partial void LogNoTicket(Exception fault);
+
+    [LoggerMessage(LogLevel.Warning, "The server gave no recovery code")]
+    private partial void LogNoRecoveryCode(Exception fault);
 
     [LoggerMessage(LogLevel.Warning, "The host did not say goodbye. The progress is as it came last")]
     private partial void LogNoGoodbye();

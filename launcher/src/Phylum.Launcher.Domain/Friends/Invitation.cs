@@ -18,9 +18,6 @@ public sealed class Invitation
     private const byte Version = 1;
     private const int SecretLength = 10, CheckLength = 3;
 
-    /// <summary>No capitals, nothing that a chat takes for formatting, and nothing that looks like something else (0 o, 1 l i).</summary>
-    private const string Letters = "abcdefghjkmnpqrstuvwxyz23456789";
-
     private readonly byte[] _secret;
 
     private Invitation(IReadOnlyList<IPEndPoint> places, KeyFingerprint host, byte[] secret, DateTimeOffset expires) =>
@@ -43,6 +40,9 @@ public sealed class Invitation
         return new Invitation(some, host, RandomNumberGenerator.GetBytes(SecretLength), DateTimeOffset.FromUnixTimeSeconds(expires.ToUnixTimeSeconds() / 60 * 60));
     }
 
+    /// <summary>For a server's database, which has to know the code again but must not give it away.</summary>
+    public static string HashOf(ReadOnlySpan<byte> secret) => Convert.ToHexStringLower(SHA256.HashData(secret));
+
     public bool HasSecret(ReadOnlySpan<byte> secret) => CryptographicOperations.FixedTimeEquals(_secret, secret);
 
     /// <summary>The code as the friend gets it.</summary>
@@ -63,15 +63,15 @@ public sealed class Invitation
             content.Write(number[..2]);
         }
         var bytes = content.ToArray();
-        return Start + Write([.. bytes, .. SHA256.HashData(bytes)[..CheckLength]]);
+        return Start + PlainLetters.Write([.. bytes, .. SHA256.HashData(bytes)[..CheckLength]]);
     }
 
     /// <summary>Reads a code as somebody pasted it: with spaces, line ends or a sentence's full stop around it. False if a part is missing or wrong.</summary>
     public static bool TryRead(string? text, [NotNullWhen(true)] out Invitation? invitation)
     {
         invitation = null;
-        var code = string.Concat((text ?? "").Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant().Trim('.', ',', '"', '\'', '`', '<', '>');
-        if (code.Length > 300 || !code.StartsWith(Start, StringComparison.Ordinal) || Read(code[Start.Length..]) is not { } bytes || bytes.Length <= CheckLength)
+        var code = PlainLetters.Clean(text);
+        if (code.Length > 300 || !code.StartsWith(Start, StringComparison.Ordinal) || PlainLetters.Read(code[Start.Length..]) is not { } bytes || bytes.Length <= CheckLength)
         {
             return false;
         }
@@ -114,32 +114,4 @@ public sealed class Invitation
 
     /// <summary>Never the code itself, so that it cannot end up in a log.</summary>
     public override string ToString() => "(secret)";
-
-    // As one large number in base 31, with a leading 1 so that zeros in front are not lost
-    private static string Write(byte[] bytes)
-    {
-        var number = new System.Numerics.BigInteger([1, .. bytes], isUnsigned: true, isBigEndian: true);
-        var letters = new Stack<char>();
-        for (; number > 0; number /= Letters.Length)
-        {
-            letters.Push(Letters[(int)(number % Letters.Length)]);
-        }
-        return string.Concat(letters);
-    }
-
-    private static byte[]? Read(string letters)
-    {
-        var number = System.Numerics.BigInteger.Zero;
-        foreach (var letter in letters)
-        {
-            var value = Letters.IndexOf(letter, StringComparison.Ordinal);
-            if (value < 0)
-            {
-                return null;
-            }
-            number = number * Letters.Length + value;
-        }
-        var bytes = number.ToByteArray(isUnsigned: true, isBigEndian: true);
-        return bytes[0] == 1 ? bytes[1..] : null;
-    }
 }

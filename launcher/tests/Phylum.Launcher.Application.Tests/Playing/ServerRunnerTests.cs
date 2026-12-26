@@ -152,7 +152,9 @@ public sealed class ServerRunnerTests : IDisposable
 
         public event Action? Changed;
 
-        public Invitation Invite() => throw new NotSupportedException();
+        public System.Net.IPEndPoint? Outside => null;
+
+        public Task<Invitation> InviteAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
         public Task SendHomeAsync() => Task.CompletedTask;
 

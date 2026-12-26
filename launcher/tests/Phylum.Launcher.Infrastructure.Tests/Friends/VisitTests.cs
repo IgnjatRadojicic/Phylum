@@ -8,6 +8,7 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
 using Phylum.Launcher.Infrastructure.Friends;
 using Phylum.Launcher.Infrastructure.Playing;
 
@@ -45,15 +46,15 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _server, (visitor, _) =>
+    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _server, new InvitedFriends((visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
-    }, _stop.Token)).Value!;
+    }, TimeProvider.System), _stop.Token)).Value!;
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) =>
         new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
-            .StartAsync(_friend, invitation, new Progress<JoinStage>(), _stop.Token);
+            .StartAsync(_friend, new JoinRequest { Invitation = invitation }, new Progress<JoinStage>(), _stop.Token);
 
     private string AtHome => _home.SavePath(_friend.Save.Value);
 
@@ -81,7 +82,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task Heroes_go_there_and_come_back_with_what_they_won()
     {
         HaveProgress();
-        var start = await VisitAsync(_door.Invite());
+        var start = await VisitAsync((await _door.InviteAsync()));
         Assert.Null(start.Error);
         await using var visit = start.Value!;
 
@@ -113,7 +114,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task A_friends_heroes_do_not_become_a_profile_of_the_host()
     {
         HaveProgress();
-        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
         await WaitUntilAsync(() => File.Exists(AtHost));
 
         Assert.Empty(await _host.Get<ProfileService>().AdoptSavesAsync());
@@ -122,14 +123,14 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task A_code_lets_one_in_once()
     {
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
         }
         var other = Profile.Create(Name("Stranger"));
 
         var second = await new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
-            .StartAsync(other, invitation, new Progress<JoinStage>(), _stop.Token);
+            .StartAsync(other, new JoinRequest { Invitation = invitation }, new Progress<JoinStage>(), _stop.Token);
 
         Assert.Equal(JoinError.OldCode, second.Error);
         Assert.Single(_asked);
@@ -139,7 +140,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task The_host_can_say_no()
     {
         _answer = false;
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
 
         Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
         Assert.Equal(JoinError.OldCode, (await VisitAsync(invitation)).Error);
@@ -151,7 +152,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task What_was_won_before_the_line_broke_is_there_when_they_come_back()
     {
         HaveProgress();
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
@@ -172,7 +173,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task What_they_won_elsewhere_meanwhile_counts()
     {
         HaveProgress();
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             Assert.True(await visit.LeaveAsync());
@@ -189,7 +190,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task When_the_host_closes_everybody_gets_their_progress_first()
     {
         HaveProgress();
-        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
         await WaitUntilAsync(() => File.Exists(AtHost));
         WinLevels(15);
 
@@ -203,14 +204,14 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         using var playing = _home.Get<SavesLock>().TryTake();
 
-        Assert.Equal(JoinError.AlreadyPlaying, (await VisitAsync(_door.Invite())).Error);
+        Assert.Equal(JoinError.AlreadyPlaying, (await VisitAsync((await _door.InviteAsync()))).Error);
     }
 
     [Fact]
     public async Task What_the_server_had_not_saved_yet_comes_home_too()
     {
         HaveProgress();
-        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
         await WaitUntilAsync(() => File.Exists(AtHost));
         _server.WhenReleased = () => WinLevels(17);
 
@@ -223,7 +224,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task What_the_server_remembers_of_an_earlier_visit_does_not_win_over_newer_progress()
     {
         HaveProgress();
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
@@ -244,7 +245,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task News_that_arrived_without_our_hearing_of_it_do_not_turn_the_clock_back()
     {
         HaveProgress();
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
@@ -264,7 +265,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task A_lost_copy_at_the_hosts_does_not_empty_the_friends_progress()
     {
         HaveProgress();
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             Assert.True(await visit.LeaveAsync());
@@ -316,7 +317,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await using var link = (await Quic.QuicLink.ConnectAsync(new Quic.PeerIdentity(ProfileKey.New().ToArray()), new IPEndPoint(IPAddress.Loopback, _door.Port), host, _stop.Token))!;
         await using var stream = await link.OpenStreamAsync(_stop.Token);
         using var wire = new Wire(stream);
-        await wire.SendAsync(new Hello(Wire.Version, "Quiet One", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        await wire.SendAsync(new Hello(Wire.Version, "Quiet One", null, (await _door.InviteAsync()).Secret.ToArray(), new byte[32], null), _stop.Token);
         Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
 
         // The progress it should send never comes
@@ -346,7 +347,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await using var end = link;
         await using var endOfStream = stream;
         using var wire = new Wire(stream);
-        await wire.SendAsync(new Hello(Wire.Version, "Silver Gecko", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        await wire.SendAsync(new Hello(Wire.Version, "Silver Gecko", null, (await _door.InviteAsync()).Secret.ToArray(), new byte[32], null), _stop.Token);
         Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
         await wire.SendAsync(MessageKind.Save, await File.ReadAllBytesAsync(AtHome), _stop.Token);
         await wire.ReceiveAsync(MessageKind.Kept, _stop.Token);
@@ -367,7 +368,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task Who_leaves_after_the_host_has_closed_hears_that_all_is_well()
     {
         HaveProgress();
-        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
         await WaitUntilAsync(() => File.Exists(AtHost));
         WinLevels(15);
         await _door.DisposeAsync();
@@ -451,7 +452,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         _server.HaveLevels(new ServerSize(ServerSize.Most).Levels);
 
-        await using var visit = (await VisitAsync(_door.Invite())).Value;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value;
 
         Assert.NotNull(visit);
         Assert.Equal(ServerSize.Most + 1, visit.Ports.Levels.Count);
@@ -462,7 +463,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         _server.HaveLevel(631);
 
-        Assert.Equal(JoinError.OtherVersion, (await VisitAsync(_door.Invite())).Error);
+        Assert.Equal(JoinError.OtherVersion, (await VisitAsync((await _door.InviteAsync()))).Error);
     }
 
     [Fact]
@@ -471,14 +472,14 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         using var other = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         _server.HaveLevel(((IPEndPoint)other.Client.LocalEndPoint!).Port);
 
-        Assert.Equal(JoinError.PortTaken, (await VisitAsync(_door.Invite())).Error);
+        Assert.Equal(JoinError.PortTaken, (await VisitAsync((await _door.InviteAsync()))).Error);
     }
 
     private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)> EnterAsync(AnswerKind expected, ProfileKey? key = null)
     {
         var (link, stream) = await KnockAsync(key);
         var wire = new Wire(stream);
-        await wire.SendAsync(new Hello(Wire.Version, "Many Guests", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        await wire.SendAsync(new Hello(Wire.Version, "Many Guests", null, (await _door.InviteAsync()).Secret.ToArray(), new byte[32], null), _stop.Token);
         Assert.Equal(expected, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
         if (expected == AnswerKind.Welcome)
         {
@@ -500,7 +501,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await using var listener = Quic.QuicLinkListener.Open(identity, new IPEndPoint(IPAddress.Loopback, 0));
         var code = Invitation.Create([new IPEndPoint(IPAddress.Loopback, listener.Port)], KeyFingerprint.Of(key.PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1));
         var visiting = new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { SendTime = TimeSpan.FromSeconds(1) }
-            .StartAsync(_friend, code, new Progress<JoinStage>(), _stop.Token);
+            .StartAsync(_friend, new JoinRequest { Invitation = code }, new Progress<JoinStage>(), _stop.Token);
 
         await using var link = await listener.AcceptAsync(_stop.Token);
         await using var stream = await link.AcceptStreamAsync(_stop.Token);
@@ -509,6 +510,97 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await wire.SendAsync(new Answer(AnswerKind.Welcome, _friend.Save.Value, 40001, 40002, 40003, [40002], [40004], NeedsSave: true), _stop.Token);
 
         Assert.Equal(JoinError.ConnectionLost, (await visiting.WaitAsync(TimeSpan.FromSeconds(10))).Error);
+    }
+
+    [Fact]
+    public async Task On_a_server_with_accounts_the_progress_stays_there()
+    {
+        HaveProgress();
+        var before = await File.ReadAllBytesAsync(AtHome);
+        var server = new AccountsOfATest();
+        await using var door = await OpenAsync(server);
+
+        await using (var visit = (await VisitAsync(Address(door), text: _ => Assert.Fail("Nothing to say."))).Value!)
+        {
+            Assert.Equal(server.Account, visit.Account);
+            await WaitUntilAsync(() => door.Visitors.Count == 1);
+            Assert.Equal("Ana There", door.Visitors[0].Name.Value);  // As her account is called, not her profile
+            Assert.True(visit.NeedsRecoveryCode);
+            Assert.Equal(server.Recovery.ToCode(), (await visit.NewRecoveryCodeAsync())!.ToCode());
+            _host.AddServerSave(server.Account.Value, "Ana There");  // What she wins there
+            Assert.True(await visit.LeaveAsync());
+        }
+
+        Assert.Equal(before, await File.ReadAllBytesAsync(AtHome));
+        Assert.False(File.Exists(AtHost));
+        Assert.True(File.Exists(_host.SavePath(server.Account.Value)));
+        Assert.False(Directory.Exists(Path.Combine(_home.Folders.Data, "before-visit")));
+    }
+
+    [Fact]
+    public async Task What_the_host_says_about_a_ban_arrives_without_tricks()
+    {
+        var until = new DateTimeOffset(2027, 1, 3, 12, 0, 0, TimeSpan.Zero);
+        await using var door = await OpenAsync(new AccountsOfATest { Answer = new Admission.Refused(Refusal.Banned, "insults\n\u202Eothers", until) });
+        HostWord? heard = null;
+
+        var error = (await VisitAsync(Address(door), text: word => heard = word)).Error;
+
+        Assert.Equal((JoinError.Banned, new HostWord("insultsothers", until)), (error, heard));
+    }
+
+    [Fact]
+    public async Task Who_is_banned_in_the_moment_of_coming_in_is_not_in()
+    {
+        var server = new AccountsOfATest { IsBannedMeanwhile = true };
+        await using var door = await OpenAsync(server);
+
+        Assert.Equal(JoinError.ConnectionLost, (await VisitAsync(Address(door))).Error);
+
+        await WaitUntilAsync(() => door.Visitors.Count == 0);
+    }
+
+    [Fact]
+    public async Task An_address_whose_name_leads_nowhere_is_not_reached()
+    {
+        Assert.True(ServerAddress.TryCreate("nowhere.invalid", 42200, KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), out var address));
+
+        Assert.Equal(JoinError.NotReached, (await VisitAsync(address)).Error);
+    }
+
+    private ServerAddress Address(IOpenDoor door) =>
+        ServerAddress.TryCreate("127.0.0.1", door.Port, KeyFingerprint.Of(_hostProfile.Key.PublicKey.Span), out var address) ? address : throw new InvalidOperationException();
+
+    private async Task<IOpenDoor> OpenAsync(IEntry entry) => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System,
+        new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _server, entry, _stop.Token)).Value!;
+
+    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(ServerAddress address, Action<HostWord>? text = null) =>
+        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
+            .StartAsync(_friend, new JoinRequest { Address = address, HostSays = text }, new Progress<JoinStage>(), _stop.Token);
+
+    /// <summary>Everybody has the same account.</summary>
+    private sealed class AccountsOfATest : IEntry
+    {
+        public SaveKey Account { get; } = SaveKey.NewAccount();
+
+        public RecoveryCode Recovery { get; } = RecoveryCode.New();
+
+        public Admission? Answer { get; init; }
+
+        public bool IsBannedMeanwhile { get; init; }
+
+        public Task<bool> IsWelcomeAsync(KeyFingerprint key, CancellationToken cancellation) => Task.FromResult(!IsBannedMeanwhile);
+
+        public Task<Admission> AskAsync(Caller caller, CancellationToken cancellation) =>
+            Task.FromResult(Answer ?? new Admission.Welcome(Account, Name("Ana There"), StaysHere: true, NeedsRecoveryCode: true));
+
+        public Task ExpectAsync(Invitation invitation, CancellationToken cancellation) => Task.CompletedTask;
+
+        public void Forget(KeyFingerprint key)
+        {
+        }
+
+        public Task<RecoveryCode?> NewRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation) => Task.FromResult<RecoveryCode?>(Recovery);
     }
 
     [Fact]
@@ -559,7 +651,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         var before = Look(4, content: 1);
         ChangeHero(AtHome, _home, before, number: 3);  // As older versions counted them
 
-        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        await using (var visit = (await VisitAsync((await _door.InviteAsync()))).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
             Assert.Equal(before.Large.ToArray(), PictureAt(_host, before));
@@ -581,7 +673,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         HaveProgress();
         ChangeHero(AtHome, null, Look(4, content: 1), number: 77);
 
-        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
         await WaitUntilAsync(() => File.Exists(AtHost));
         Assert.Equal("77", VersionAt(AtHost));
         WinLevels(9);
@@ -597,7 +689,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await using var end = link;
         await using var endOfStream = stream;
         using var wire = new Wire(stream);
-        await wire.SendAsync(new Hello(Wire.Version, "Painter", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        await wire.SendAsync(new Hello(Wire.Version, "Painter", null, (await _door.InviteAsync()).Secret.ToArray(), new byte[32], null), _stop.Token);
         Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
         var look = Look(4, content: 1);
 
@@ -650,7 +742,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task Whom_the_friend_knows_is_not_the_hosts_business()
     {
         HaveProgress();
-        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
         await WaitUntilAsync(() => File.Exists(AtHost));
 
         Assert.DoesNotContain("old friend", await File.ReadAllTextAsync(AtHost, _stop.Token), StringComparison.Ordinal);
@@ -670,7 +762,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task One_stranger_cannot_keep_the_friends_out()
     {
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             Assert.True(await visit.LeaveAsync());
@@ -699,7 +791,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task An_address_that_makes_no_sense_does_not_spoil_the_others()
     {
         HaveProgress();
-        var right = _door.Invite();
+        var right = (await _door.InviteAsync());
         foreach (var odd in (string[])["0.0.0.0", "255.255.255.255", "224.0.0.1", "::", "ff02::1", "fe80::1"])
         {
             var invitation = WithPlaces(right, [new IPEndPoint(IPAddress.Parse(odd), 1), .. right.Places]);
@@ -724,7 +816,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         var restore = new RestoreService(_home.Get<ISaveBackups>());
         var began = TimeProvider.System.GetUtcNow();
         Assert.Empty(await restore.ListAsync(_friend));
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
@@ -762,7 +854,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         HaveProgress();
         var began = TimeProvider.System.GetUtcNow();
-        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        await using (var visit = (await VisitAsync((await _door.InviteAsync()))).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
             WinLevels(8);
@@ -777,7 +869,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         HaveProgress();
         var restore = new RestoreService(_home.Get<ISaveBackups>());
-        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        await using (var visit = (await VisitAsync((await _door.InviteAsync()))).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
             WinLevels(8);
@@ -795,7 +887,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         HaveProgress();
         var restore = new RestoreService(_home.Get<ISaveBackups>());
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             await WaitUntilAsync(() => File.Exists(AtHost));
@@ -825,7 +917,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task Nobody_hears_that_all_is_well_when_the_server_could_not_save()
     {
         HaveProgress();
-        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
         await WaitUntilAsync(() => _door.Visitors.Count == 1 && File.Exists(AtHost));
         _server.LetsGo = false;
 
@@ -836,7 +928,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task Visits_that_changed_nothing_do_not_push_out_the_copies_that_matter()
     {
         HaveProgress();
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         for (var i = 0; i < 3; ++i)
         {
             await using var visit = (await VisitAsync(invitation)).Value!;
@@ -851,7 +943,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public async Task A_damaged_copy_at_the_hosts_does_not_lock_the_friend_out()
     {
         HaveProgress();
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             Assert.True(await visit.LeaveAsync());
@@ -869,7 +961,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         using var otherHome = new TemporaryFolders();
         var other = Profile.Create(_friend.Name);
-        var invitation = _door.Invite();
+        var invitation = (await _door.InviteAsync());
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
             await WaitUntilAsync(() => _door.Visitors.Count == 1);
@@ -878,7 +970,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         }
         await WaitUntilAsync(() => _door.Visitors.Count == 0);
         var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
-            .StartAsync(other, _door.Invite(), new Progress<JoinStage>(), _stop.Token);
+            .StartAsync(other, new JoinRequest { Invitation = await _door.InviteAsync() }, new Progress<JoinStage>(), _stop.Token);
         await using (var visit = start.Value!)
         {
             await WaitUntilAsync(() => _door.Visitors.Count == 1);

@@ -8,7 +8,7 @@ public sealed record SaveKey
 {
     private const int MaxLength = 100;
 
-    private const string OwnEnding = "@phylum.local", FriendEnding = "@friends.local";
+    private const string OwnEnding = "@phylum.local", FriendEnding = "@friends.local", AccountEnding = "@server.local";
 
     private SaveKey(string value) => Value = value;
 
@@ -18,6 +18,12 @@ public sealed record SaveKey
 
     /// <summary>For a friend who plays on this computer's server. By their key, so that nobody gets another one's.</summary>
     public static SaveKey ForFriend(KeyFingerprint friend) => new(Convert.ToHexStringLower(friend.Value) + FriendEnding);
+
+    /// <summary>
+    /// For a new account on a server that is always on. Not by the key, which can change, and not by a number, which another player would
+    /// get again if the list of accounts were lost but the progress not.
+    /// </summary>
+    public static SaveKey NewAccount() => new(Guid.NewGuid().ToString("N") + AccountEnding);
 
     /// <summary>A copy of a friend's progress. It is no profile of this computer's.</summary>
     public bool IsFriends => Value.EndsWith(FriendEnding, StringComparison.Ordinal);

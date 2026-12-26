@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Runtime.Versioning;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,14 +10,21 @@ using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Infrastructure;
 using Phylum.Launcher.Linux;
 using Phylum.Server;
+using Phylum.Server.Accounts;
 
 [assembly: SupportedOSPlatform("linux")]
 
 const string Help = """
     phylum-server run             hosts until it is stopped (systemd does this)
-    phylum-server invite          makes a code for one player, good for 24 hours
+    phylum-server address         what players put in to join. It is no secret and does not end
+    phylum-server invite          a code for one player, good for 24 hours. It puts them on the whitelist
     phylum-server who             who is here
-    phylum-server remove NAME     sends a player away
+    phylum-server players         everybody who has an account
+    phylum-server waiting         who wants to join and is not on the whitelist
+    phylum-server allow NAME      puts somebody on the whitelist
+    phylum-server remove NAME     sends somebody home, and takes them off the whitelist
+    phylum-server ban NAME DAYS REASON    "forever" works in place of the days
+    phylum-server unban NAME
     phylum-server setup FOLDER    reads what the server needs out of the game in that folder, once
 
     The data folder is PHYLUM_DATA, or /var/lib/phylum if it is there, or ~/.local/share/PhylumServer. Settings: appsettings.json in it.
@@ -30,8 +38,8 @@ switch (args)
         return await RunAsync();
     case ["setup", var game]:
         return await SetUpAsync(game);
-    case ["invite" or "who"] or ["remove", ..]:
-        if (await Desk.AskAsync(folders, string.Join(' ', args), stop.Token) is { } answer)
+    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban", ..]:
+        if (await Desk.AskAsync(folders, args, stop.Token) is { } answer)
         {
             Console.WriteLine(answer);
             return 0;
@@ -76,6 +84,11 @@ async Task<int> RunAsync()
         .AddSingleton(new DoorPort(options.Port, IsFixed: true))
         .AddOwnAddress(options.Address)
         .AddSingleton<ServerIdentity>()
+        .AddSingleton<AccountStore>()
+        .AddSingleton<AccountAdmin>()
+        .AddSingleton<NewcomerLimit>()
+        .AddSingleton<IEntry, AccountEntry>()
+        .AddSingleton<Orders>()
         .AddSingleton<OpenedDoor>()
         .AddSingleton<Restarts>()
         .AddSingleton<Pulse>()
@@ -86,7 +99,17 @@ async Task<int> RunAsync()
         .AddHostedService<Desk>()
         .AddHostedService<BackupKeeper>()
         .AddHostedService<LogLimit>();
-    await builder.Build().RunAsync();
+    using var host = builder.Build();
+    try
+    {
+        await host.Services.GetRequiredService<AccountStore>().PrepareAsync(stop.Token);
+    }
+    catch (DbException fault)
+    {
+        Console.Error.WriteLine($"The database with the accounts does not work: {fault.Message}");
+        return 1;
+    }
+    await host.RunAsync();
     return Environment.ExitCode;
 }
 

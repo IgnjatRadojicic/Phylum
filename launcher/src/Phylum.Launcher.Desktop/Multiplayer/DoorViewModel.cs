@@ -75,7 +75,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
                 _server.Door.Changed += RefreshLater;
                 RouterNotice = Explain(_server.Door.Router, _server.Door.Port);
                 IsOpen = true;
-                NewCode();
+                await NewCode();
                 Refresh();
             }
             (Notice, IsProblem) = result.IsSuccess ? (null, false) : (Explain(result.Error.Value), true);
@@ -136,11 +136,11 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     }
 
     [RelayCommand]
-    private void NewCode()
+    private async Task NewCode()
     {
         if (_server is { } server)
         {
-            var invitation = server.Door.Invite();
+            var invitation = await server.Door.InviteAsync();
             Code = invitation.ToCode();
             ReachHint = Explain(invitation.Places, server.Door.Router);
             CodeHint = $"For one friend, until {invitation.Expires.ToLocalTime():HH:mm}. Send it only to your friend, in a private message: whoever has it can ask to join, and can see your internet address even after it has ended.";
@@ -163,11 +163,11 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     /// <summary>Called from the connection's own threads.</summary>
     private async Task<bool> AskAsync(Visitor visitor, CancellationToken cancellation)
     {
-        var question = await Dispatcher.UIThread.InvokeAsync(() =>
+        var question = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             var asked = new QuestionViewModel(visitor, profiles.ImageOf(visitor.Picture));
             Questions.Add(asked);
-            NewCode();  // Theirs is used up, whatever the answer is
+            await NewCode();  // Theirs is used up, whatever the answer is
             return asked;
         });
         try

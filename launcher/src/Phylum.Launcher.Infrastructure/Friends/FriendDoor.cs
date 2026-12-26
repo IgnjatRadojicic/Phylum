@@ -17,7 +17,7 @@ internal sealed partial class FriendDoor(ServerSize size, DoorPort usual, Launch
     /// <summary>All of this computer's networks. Only itself in tests.</summary>
     internal IPAddress Networks { get; init; } = IPAddress.Any;
 
-    public async Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation)
+    public async Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, IEntry entry, CancellationToken cancellation)
     {
         if (OpenListener(new PeerIdentity(host.Key.ToArray())) is not { } listener)
         {
@@ -35,7 +35,7 @@ internal sealed partial class FriendDoor(ServerSize size, DoorPort usual, Launch
         }
         LogOpen(listener.Port, way.Answer);
         LogPlaces(string.Join(", ", Places().Take(Invitation.MostPlaces)));
-        return new OpenDoor(size, listener, way, Places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
+        return new OpenDoor(size, listener, way, Places, host, server, entry, saves, new KnownSaves(folders), folders, clock, logger);
 
         // Looked up anew for each code: this computer may have been carried to another network meanwhile
         IReadOnlyList<IPEndPoint> Places()

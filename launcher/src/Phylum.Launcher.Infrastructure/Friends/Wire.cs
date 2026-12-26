@@ -31,6 +31,10 @@ internal enum MessageKind : byte
 
     /// <summary>How one changed hero looks. Before the save that names it, and only if the other side does not have it.</summary>
     Look = 9,
+
+    /// <summary>The player: make me a recovery code, the one before no longer counts. Only on a server with accounts.</summary>
+    RecoveryPlease = 10,
+    Recovery = 11,
 }
 
 internal enum AnswerKind
@@ -40,17 +44,30 @@ internal enum AnswerKind
     No,
     Full,
     OtherVersion,
+
+    // As in Refusal
+    NotOnList,
+    Banned,
+    NameTaken,
+    TooManyNew,
+    WrongRecoveryCode,
+    HasAccount,
 }
 
 /// <param name="Version">Of these messages. The connection itself has one as well.</param>
 /// <param name="Save">The hash of the progress as the friend has it (<see cref="KnownSaves.HashOf"/>). None: whatever the host has, the friend's counts.</param>
 /// <param name="Last">The hash of what this host sent last, if nothing has changed since. The host may have a newer one.</param>
 /// <param name="Looks">The looks that the friend has for this progress, as <see cref="Wire.Pack"/> writes them.</param>
-internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null);
+/// <param name="Recovery">The recovery code of an account that they want back.</param>
+internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null, string? Recovery = null);
 
+/// <param name="Text">What the host has to say about a no.</param>
+/// <param name="StaysHere">Whether the progress belongs to the host's server. Then none is sent, in either direction.</param>
+/// <param name="NeedsRecovery">Whether the player has no recovery code there yet.</param>
 /// <param name="NeedsSave">Whether the friend should send theirs now.</param>
 /// <param name="Looks">Which of the friend's looks the host does not have, to be sent before the save.</param>
-internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, IReadOnlyList<int>? Levels = null, bool NeedsSave = false, IReadOnlyList<uint>? Looks = null);
+internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, IReadOnlyList<int>? Levels = null, bool NeedsSave = false, IReadOnlyList<uint>? Looks = null,
+    string? Text = null, DateTimeOffset? Until = null, bool StaysHere = false, bool NeedsRecovery = false);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(Hello))]
@@ -61,7 +78,7 @@ internal sealed partial class WireJson : JsonSerializerContext;
 internal sealed class Wire(Stream stream) : IDisposable
 {
     /// <summary>One more with every change to the messages, so that two launchers that cannot understand each other say so.</summary>
-    public const int Version = 5;
+    public const int Version = 6;
 
     /// <summary>A save with everything in the game has a little over one million bytes.</summary>
     private const int Largest = 8 * 1024 * 1024;
