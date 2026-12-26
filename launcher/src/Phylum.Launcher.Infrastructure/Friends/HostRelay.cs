@@ -49,7 +49,7 @@ internal sealed class HostRelay : IAsyncDisposable
         {
             foreach (var flow in _flows.Values)
             {
-                flow.Socket.Dispose();
+                flow.Dispose();
             }
             _flows.Clear();
         }
@@ -142,19 +142,20 @@ internal sealed class HostRelay : IAsyncDisposable
             if (_flows.Count >= MostFlows)
             {
                 var oldest = _flows.MinBy(entry => entry.Value.LastUsed);
-                oldest.Value.Socket.Dispose();
+                oldest.Value.Dispose();
                 _flows.Remove(oldest.Key);
             }
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { Blocking = false };
             socket.Bind(new IPEndPoint(_from, 0));
             socket.Connect(IPAddress.Loopback, head.Kind == PacketKind.Level ? _levelPort : _ports.Quality);
-            _flows.Add(head, new Flow(socket) { LastUsed = Environment.TickCount64 });
-            _ = ReturnAsync(head, socket);
+            flow = new Flow(socket) { LastUsed = Environment.TickCount64 };
+            _flows.Add(head, flow);
+            _ = ReturnAsync(head, flow);
             return socket;
         }
     }
 
-    private async Task ReturnAsync(PacketHead head, Socket socket)
+    private async Task ReturnAsync(PacketHead head, Flow flow)
     {
         var buffer = new byte[2048];
         byte[] mark = [(byte)head.Kind, head.Flow];
@@ -162,7 +163,7 @@ internal sealed class HostRelay : IAsyncDisposable
         {
             try
             {
-                var length = await socket.ReceiveAsync(buffer);
+                var length = await flow.Socket.ReceiveAsync(buffer);
                 if (length <= PacketHead.LargestPacket)
                 {
                     _link.TrySend(mark, buffer.AsSpan(0, length));
@@ -172,6 +173,10 @@ internal sealed class HostRelay : IAsyncDisposable
             {
                 // No level is open there yet, or any more. One may be soon
             }
+            catch (SocketException) when (!flow.IsOver)
+            {
+                await Task.Delay(20);  // Such as a packet larger than any of the game's. The level goes on
+            }
             catch (Exception fault) when (fault is SocketException or ObjectDisposedException)
             {
                 return;
@@ -179,9 +184,18 @@ internal sealed class HostRelay : IAsyncDisposable
         }
     }
 
-    private sealed class Flow(Socket socket)
+    private sealed class Flow(Socket socket) : IDisposable
     {
+        private volatile bool _isOver;
+
         public Socket Socket { get; } = socket;
         public long LastUsed { get; set; }
+        public bool IsOver => _isOver;
+
+        public void Dispose()
+        {
+            _isOver = true;
+            Socket.Dispose();
+        }
     }
 }

@@ -142,4 +142,33 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(1172, (await _level.ReceiveAsync(_stop.Token)).Buffer.Length);
     }
+
+    [Fact]
+    public async Task A_game_that_breaks_its_connections_off_does_not_spoil_the_end()
+    {
+        for (var i = 0; i < 200; ++i)
+        {
+            var game = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { LingerState = new LingerOption(true, 0) };
+            await game.ConnectAsync(IPAddress.Loopback, _guestRelay.Ports.Changes[80], _stop.Token);
+            game.Dispose();  // Not closed but broken off
+        }
+
+        await _guestRelay.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_packet_that_is_too_large_does_not_end_the_level()
+    {
+        using var game = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var level = new IPEndPoint(IPAddress.Loopback, LevelHere);
+        await game.SendAsync(new byte[] { 1 }, level, _stop.Token);
+        var first = await _level.ReceiveAsync(_stop.Token);
+        await game.SendAsync(new byte[9000], level, _stop.Token);
+        await _level.SendAsync(new byte[9000], first.RemoteEndPoint, _stop.Token);
+
+        await game.SendAsync(new byte[] { 2 }, level, _stop.Token);
+        Assert.Equal([2], (await _level.ReceiveAsync(_stop.Token)).Buffer);
+        await _level.SendAsync(new byte[] { 3 }, first.RemoteEndPoint, _stop.Token);
+        Assert.Equal([3], (await game.ReceiveAsync(_stop.Token)).Buffer);
+    }
 }

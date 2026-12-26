@@ -8,6 +8,7 @@ internal static class Pump
 {
     public static async Task RunAsync(Socket near, QuicByteStream far, CancellationToken cancellation)
     {
+        using var closing = near;  // Also if it is broken already and the next lines throw
         near.NoDelay = true;
         await using var stream = new NetworkStream(near, ownsSocket: true);
         using var broken = CancellationTokenSource.CreateLinkedTokenSource(cancellation);

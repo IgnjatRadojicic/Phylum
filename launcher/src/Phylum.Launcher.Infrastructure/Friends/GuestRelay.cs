@@ -15,6 +15,9 @@ internal sealed class GuestRelay : IAsyncDisposable
     /// <summary>Our hook in the game can change so many ports (client_hook/hook.cpp).</summary>
     private const int MostChanges = 8;
 
+    /// <summary>So that a fault that stays does not keep the processor busy.</summary>
+    private static readonly TimeSpan AfterFault = TimeSpan.FromMilliseconds(20);
+
     private readonly QuicLink _link;
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Socket> _open = [];
@@ -119,6 +122,10 @@ internal sealed class GuestRelay : IAsyncDisposable
                 open.RemoveAll(task => task.IsCompleted);
                 open.Add(CarryAsync(connection, port));
             }
+            catch (SocketException) when (!_stop.IsCancellationRequested)
+            {
+                await Task.Delay(AfterFault);  // One that broke off before we had it. The next one may be well
+            }
             catch (Exception fault) when (fault is SocketException or ObjectDisposedException or OperationCanceledException)
             {
                 await Task.WhenAll(open);
@@ -137,7 +144,7 @@ internal sealed class GuestRelay : IAsyncDisposable
             await stream.WriteAsync(head, _stop.Token);
             await Pump.RunAsync(connection, stream, _stop.Token);
         }
-        catch (Exception fault) when (fault is IOException or OperationCanceledException or ObjectDisposedException)
+        catch (Exception fault) when (fault is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
         {
             connection.Dispose();
         }
@@ -173,6 +180,10 @@ internal sealed class GuestRelay : IAsyncDisposable
             catch (SocketException fault) when (fault.SocketErrorCode == SocketError.ConnectionReset)
             {
                 // Windows tells here that the game has closed the port we last sent to
+            }
+            catch (SocketException) when (!_stop.IsCancellationRequested)
+            {
+                await Task.Delay(AfterFault);  // Such as a packet larger than any of the game's. The level goes on
             }
             catch (Exception fault) when (fault is SocketException or ObjectDisposedException or OperationCanceledException)
             {
