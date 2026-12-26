@@ -13,7 +13,8 @@ namespace Game {
 		public:
 			enum class Step { Wait, Spawn, Complete };
 
-			explicit HordeWaves(uint32_t count) : mLeft(count) {}
+			// The challenge of the first wave, and how much more each one after it has.
+			HordeWaves(uint32_t count, float challenge, float ramp) : mLeft(count), mChallenge(challenge), mRamp(ramp) {}
 
 			// What to do now. Spawn counts as done, and Complete comes again each time.
 			Step Next(bool isAnyoneAlive, uint64_t now);
@@ -21,10 +22,15 @@ namespace Game {
 			// Whether the wave that is out, or was, is the last.
 			bool IsLast() const { return mLeft == 0; }
 
+			// Of the wave that is out, or was.
+			float GetChallenge() const { return mChallenge; }
+
 		private:
 			static constexpr uint64_t pause = 1800;
 
 			uint32_t mLeft;
+			float mChallenge;
+			float mRamp;
 			uint64_t mClearedAt = 0;
 			bool mIsFighting = false;
 			bool mHasStarted = false;

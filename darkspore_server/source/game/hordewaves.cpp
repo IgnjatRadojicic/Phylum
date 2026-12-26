@@ -17,6 +17,9 @@ namespace Game {
 		if (mHasStarted && now - mClearedAt < pause) {
 			return Step::Wait;
 		}
+		if (mHasStarted) {
+			mChallenge += mRamp;
+		}
 		mHasStarted = true;
 		mIsFighting = true;
 		--mLeft;

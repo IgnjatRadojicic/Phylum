@@ -57,7 +57,6 @@ namespace Game {
 
 			struct Horde {
 				HordeWaves waves;
-				float budget = 0.f;
 				std::optional<glm::vec3> captainAt {}; // Where the captain comes in with the last wave
 				bool isFinale = false; // Wins the level, in the one without a boss
 				std::string deathEvent;
