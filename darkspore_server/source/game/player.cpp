@@ -11,7 +11,7 @@
 #include "objectmanager.h"
 
 #include "sporenet/user.h"
-#include "sporenet/heropictures.h"
+#include "sporenet/herolook.h"
 
 #include "utils/functions.h"
 
@@ -357,7 +357,7 @@ namespace Game {
 				const auto& creature = mUser->GetCreatureById(creatureId);
 				if (creature) {
 					character.SetNoun(creature->GetNoun());
-					character.SetVersion(creature->GetVersion());
+					character.SetVersion(creature->GetLook().version);
 					character.SetCreatureType(static_cast<uint32_t>(creature->GetType()));
 					character.SetGearScore(creature->GetGearScore());
 					character.SetGearScoreFlattened(creature->GetGearScoreFlattened());

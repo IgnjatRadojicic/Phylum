@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <iostream>
 
 // SporeNet
@@ -432,11 +433,16 @@ namespace SporeNet {
 			// stats_ability_keyvalues (uses template by default if this doesnt exist)
 		} else {
 			utils::xml_add_text_node(node, "id", mId);
+			const auto look = GetLook();
+			if (look.version != mVersion && mVersion > HeroPictures::originalVersion) {
+				std::cout << "The picture " << HeroPictures::NameOf(mId, mVersion, "large") << " is missing: " << mTemplate->GetName()
+					<< " is shown with its original look" << std::endl;
+			}
 			utils::xml_add_text_node(node, "name", mTemplate->GetName());
-			utils::xml_add_text_node(node, "png_large_url", mPngLargeUrl);
-			utils::xml_add_text_node(node, "png_thumb_url", mPngThumbUrl);
+			utils::xml_add_text_node(node, "png_large_url", look.largePicture);
+			utils::xml_add_text_node(node, "png_thumb_url", look.smallPicture);
 			utils::xml_add_text_node(node, "noun_id", mTemplate->GetNoun());
-			utils::xml_add_text_node(node, "version", mVersion);
+			utils::xml_add_text_node(node, "version", look.version);
 			utils::xml_add_text_node(node, "gear_score", mGearScore);
 			utils::xml_add_text_node(node, "item_points", mItemPoints);
 		}
@@ -522,12 +528,10 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 		return mTemplate != nullptr ? mTemplate->GetEquipableParts() : CreatureParts::Unknown;
 	}
 
-	const std::string& Creature::GetLargeImageURL() const {
-		return mPngLargeUrl;
-	}
-
-	const std::string& Creature::GetThumbImageURL() const {
-		return mPngThumbUrl;
+	HeroLook Creature::GetLook() const {
+		using Game::Config;
+		return HeroLook::Of(mId, mVersion, HeroPictures(Config::Get(Game::CONFIG_STORAGE_PATH) + "creature_png"),
+			std::format("http://{}:{}", Config::Get(Game::CONFIG_SERVER_HOST), Config::Get(Game::CONFIG_SERVER_HTTP_PORT)));
 	}
 
 	void Creature::SetImageURLs(std::string large, std::string thumb) {
