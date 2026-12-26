@@ -237,6 +237,8 @@ namespace SporeNet {
 			void SetVersion(uint32_t version);
 			void SetImageURLs(std::string large, std::string thumb);
 
+			bool IsKnown() const { return mTemplate != nullptr; }
+
 		private:
 			// Parts mEquippedParts;
 
@@ -280,6 +282,9 @@ namespace SporeNet {
 
 		private:
 			std::vector<CreaturePtr> mCreatures;
+			// Heroes that this server has no template for, such as from another version or a made-up save. Nobody can play
+			// them here, but they stay in the file.
+			pugi::xml_document mUnknown;
 	};
 }
 
