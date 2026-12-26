@@ -3,6 +3,7 @@
 #include "api.h"
 #include "config.h"
 #include "gamemanager.h"
+#include "heropage.h"
 #include "devcommands.h"
 #include "newplayer.h"
 
@@ -1432,7 +1433,7 @@ namespace Game {
 
 				user->WriteSquadsAPI(docResponse);
 
-				set_response_body(response, document, boost::beast::http::status::ok);
+				set_page_body(response, document);
 				break;
 			}
 
@@ -1464,7 +1465,7 @@ namespace Game {
 					utils::xml_add_text_node(docResponse, "cashout_bonus_time", account.cashoutBonusTime);
 				}
 
-				set_response_body(response, document, boost::beast::http::status::created);
+				set_page_body(response, document);
 				break;
 			}
 		}
@@ -1519,7 +1520,7 @@ namespace Game {
 			auto stats = docResponse.append_child("stats"); // Last: the page takes the last one there is
 			user->get_stats().WriteProfile(stats, account.xp);
 		}
-		set_response_body(response, document, boost::beast::http::status::ok);
+		set_page_body(response, document);
 	}
 
 	void API::game_account_logout(HTTP::Session& session, HTTP::Response& response) {
@@ -1609,7 +1610,7 @@ namespace Game {
 		}
 
 		add_common_keys(docResponse, static_cast<bool>(user));
-		set_response_body(response, document, boost::beast::http::status::ok);
+		set_page_body(response, document);
 	}
 
 	void API::game_game_getGame(HTTP::Session& session, HTTP::Response& response) {
@@ -1760,7 +1761,13 @@ namespace Game {
 			bool include_parts = request.uri.parameter<bool>("include_parts");
 
 			auto creature = user->GetCreatureById(request.uri.parameter<uint32_t>("id"));
-			if (creature) {
+			if (creature && include_abilities && include_parts) {
+				// Only the page of a hero wants both
+				const auto lock = user->Lock();
+				const auto description = SporeNet::ProfilePage::TextKey(creature->GetName(), creature->GetDescriptionTextId());
+				SporeNet::ProfilePage::WriteDetails(docResponse,
+					DescribeHeroPage(DescribeHero(*creature), creature->GetNoun(), description, user->get_id(), user->get_parts()));
+			} else if (creature) {
 				creature->WriteApi(docResponse, true, include_abilities, include_parts);
 			} else {
 				// Unknown creature.
@@ -1769,7 +1776,7 @@ namespace Game {
 			// TODO: Error, no user logged in.
 		}
 
-		set_response_body(response, document, boost::beast::http::status::ok);
+		set_page_body(response, document);
 	}
 
 	void API::game_creature_getTemplate(HTTP::Session& session, HTTP::Response& response) {
@@ -1792,7 +1799,7 @@ namespace Game {
 			// TODO: Error, no user logged in.
 		}
 
-		set_response_body(response, document, boost::beast::http::status::ok);
+		set_page_body(response, document);
 	}
 
 	void API::game_creature_updateCreature(HTTP::Session& session, HTTP::Response& response) {
@@ -1949,7 +1956,7 @@ version = 1
 			add_common_keys(docResponse, false);
 		}
 
-		set_response_body(response, document, boost::beast::http::status::ok);
+		set_page_body(response, document);
 	}
 
 	void API::survey_survey_getSurveyList(HTTP::Session& session, HTTP::Response& response) {
@@ -2068,6 +2075,10 @@ version = 1
 		obj["timestamp"] = self.timestamp()
 		obj["exectime"] = self.exectime()
 		*/
+	}
+
+	void API::set_page_body(HTTP::Response& response, pugi::xml_document& document) const {
+		set_response_body(response, document, boost::beast::http::status::ok);
 	}
 
 	void API::set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result) const {

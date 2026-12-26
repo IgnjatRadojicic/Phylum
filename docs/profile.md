@@ -9,7 +9,9 @@
 - **Apart from the sign-in:** the game itself asks for the same account at the login, without `include_stats`, and
   reads it with its own code. That answer is as it was.
 - **Heroes:** `name_locale_id` is `<table>!<text>`, and a hero's table is the hash of its name without the variant
-  ("Blitz"). The page counts the heroes by the nodes between the tags, so this answer has no line breaks in it.
+  ("Blitz").
+- **No line breaks:** the game hands an answer to its page in one line of script, so every answer for a page is written
+  without them (`API::set_page_body`). With them the page gets nothing.
 - **The squad** is the one last played, `default_deck_pve_id`.
 - **Pictures:** an edited hero has its own, any other the one of its kind (`scripts/hero_pictures.py`). The player's
   portrait is `avatar<avatar_id>` in `UI.package`, taken out by `scripts/player_pictures.py` or by the launcher.
@@ -24,8 +26,32 @@ level is won and when it is lost. They are in the save under `<stats>`.
 - The PvP half is there and stays at 0 until there are PvP matches.
 - How the original wrote the play time is not known; ours is `3h 04m 05s`.
 
+## One hero
+
+A click on a hero opens `creatureprofile.html`, which asks for `api.creature.getCreature` with `include_abilities` and
+`include_parts`. `DescribeHeroPage` puts the answer together, `ProfilePage::WriteDetails` writes it.
+
+- **Abilities:** the page wants the table and number of each ability's name. Only the abilities' scripts say them, and
+  those run in a level. `AbilityTexts` runs them once in a Lua state of its own, where all else they ask for leads nowhere.
+  One that names no table has its text in the shared one, 0x46a91a19. All 500 names of the 100 heroes were checked
+  against the game's own texts.
+- **Items:** `png_key` is the loot table's `rigblockPngKey`; the pictures are in the game itself.
+- **Values:** for the player's own heroes the page takes them from the game (`creator_id` is the player's own number).
+
+## When the page stays empty under Wine
+
+On Linux about one start in three had pages that could not ask the server anything, whatever the server did:
+
+- The pages call the game by names such as `callSporeNet`. EAWebKit keeps a name as text without an end mark, and copies
+  it with `sprintf("%S")` (EAWebkit.dll + 0x132f68), which runs on into whatever lies behind it.
+- If that cannot be converted, Wine's `msvcr90` gives up the whole copy. The name stays empty, and every call by it is
+  dropped until the game is started again. In 6 of 6 starts watched, zeros behind the name went well and anything else failed.
+- Microsoft's `msvcr90` writes letter by letter, so what it had copied should stay, and the engine then ends the name in
+  the right place. This has not been watched on Windows.
+
+Wine takes its own `msvcr90` even when told to use the game's, so the cure is in the game: a `sprintf` for the engine that
+keeps what it has.
+
 ## Not done yet
 
-- A hero's own page (`creatureprofile.html`, `api.creature.getCreature`) stays empty: it needs the abilities' texts and
-  the items with their pictures.
 - "Stats" (`leaderboards.html`, `api.leaderboard.getLeaderboard`), and entries for the Helix log.

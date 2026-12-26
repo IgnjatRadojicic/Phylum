@@ -85,6 +85,7 @@ namespace Game {
 
 			// The public side of another player, as the game asks for of everybody in the party.
 			void write_other_account(HTTP::Response& response, int64_t userId);
+			void set_page_body(HTTP::Response& response, pugi::xml_document& document) const;
 			void set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result) const;
 		
 		private:

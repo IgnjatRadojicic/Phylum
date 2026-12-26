@@ -59,14 +59,6 @@ namespace {
 		return std::ranges::any_of(pointCosts, [&](const auto& cost) { return Index(cost.first) == attribute; });
 	}
 
-	// The client's list (0x9c99a0).
-	bool IsShare(size_t attribute) {
-		constexpr std::array<std::pair<size_t, size_t>, 10> ranges {{
-			{ 22, 24 }, { 26, 27 }, { 35, 35 }, { 37, 48 }, { 50, 53 }, { 62, 72 }, { 85, 96 }, { 106, 107 }, { 109, 109 }, { 111, 111 }
-		}};
-		return std::ranges::any_of(ranges, [&](const auto& range) { return attribute >= range.first && attribute <= range.second; });
-	}
-
 	// How many attributes the improvements raise together. More of them make each worth more.
 	size_t CountRaised(const Game::MeasuredItem& item) {
 		size_t count = 0;
@@ -127,6 +119,14 @@ namespace Game {
 		return scale;
 	}
 
+	// The client's list (0x9c99a0).
+	bool ItemStats::IsShare(AttributeType attribute) {
+		constexpr std::array<std::pair<size_t, size_t>, 10> ranges {{
+			{ 22, 24 }, { 26, 27 }, { 35, 35 }, { 37, 48 }, { 50, 53 }, { 62, 72 }, { 85, 96 }, { 106, 107 }, { 109, 109 }, { 111, 111 }
+		}};
+		return std::ranges::any_of(ranges, [&](const auto& range) { return Index(attribute) >= range.first && Index(attribute) <= range.second; });
+	}
+
 	AttributeValues ItemStats::Of(const MeasuredItem& item) {
 		AttributeValues total {};
 		const auto raised = CountRaised(item);
@@ -161,7 +161,7 @@ namespace Game {
 		for (size_t i = 0; i < total.size(); ++i) {
 			if (IsBought(i)) {
 				total[i] = std::trunc(total[i]);
-			} else if (IsShare(i)) {
+			} else if (IsShare(static_cast<AttributeType>(i))) {
 				total[i] *= 0.01f;
 			}
 		}

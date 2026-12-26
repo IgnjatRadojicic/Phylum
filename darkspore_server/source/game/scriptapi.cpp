@@ -303,12 +303,14 @@ namespace {
 			return currentCast().sequenceIndex
 		end
 
+		-- 0 without a cast (client 0xa65470): a behavior asks too (nScaldronBasicNestle_Wander).
 		function nAbility.GetRank()
-			return currentCast().rank
+			local cast = currentCast()
+			return cast and cast.rank or 0
 		end
 
 		function nAbility.GetRankedValue(value)
-			return GetRankedValueHelper(value, currentCast().rank)
+			return GetRankedValueHelper(value, nAbility.GetRank())
 		end
 
 		-- A script makes an object cast another ability: a summon, a charge's hit, a pet's attack.
@@ -2094,15 +2096,18 @@ namespace {
 
 		-- A move and the wait for it in one (0xa08fd0): true on arrival, false when the object or its
 		-- target is gone, control is lost or the time is up. The facing test and the last flags are left out.
+		-- With both there it always waits, if only for a step: ability_circle_target asks again at once.
 		function nThread.MoveTowardObject(id, targetId, distance, _, _, timeout, isCharge)
+			if not get(id) or not get(targetId) then
+				return false
+			end
 			distance, timeout = tonumber(distance) or 0, tonumber(timeout) or 0
 			local waited = 0
 			while true do
 				local object, target = get(id), get(targetId)
-				if not object or not target or target:GetHealth() <= 0 then
-					return false
-				end
-				if nLocomotion.MoveToObject(id, targetId, distance, isCharge) == false then
+				local canGo = object and target and target:GetHealth() > 0
+				if not canGo or nLocomotion.MoveToObject(id, targetId, distance, isCharge) == false then
+					nThread.WaitForXSeconds(0.05)
 					return false
 				end
 				if nThread.WaitForNearGoal(id, 0, 0, 0.25) then
