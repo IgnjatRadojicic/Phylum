@@ -80,6 +80,14 @@ internal sealed partial class OpenDoor : IOpenDoor
         return invitation;
     }
 
+    public Task SendHomeAsync()
+    {
+        lock (_gate)
+        {
+            return Task.WhenAll(_stays.Values.Select(stay => stay.EndAsync()).ToList());
+        }
+    }
+
     public async Task RemoveAsync(KeyFingerprint visitor)
     {
         Stay? stay;

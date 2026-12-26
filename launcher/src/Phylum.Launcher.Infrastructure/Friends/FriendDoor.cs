@@ -12,11 +12,8 @@ using Phylum.Launcher.Quic;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
 
-internal sealed partial class FriendDoor(ServerSize size, LauncherFolders folders, ISaveStore saves, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
+internal sealed partial class FriendDoor(ServerSize size, DoorPort usual, LauncherFolders folders, ISaveStore saves, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
 {
-    /// <summary>The same each time, so that a port opened by hand stays right. If it is taken, any other does.</summary>
-    internal int UsualPort { get; init; } = 42200;
-
     /// <summary>All of this computer's networks. Only itself in tests.</summary>
     internal IPAddress Networks { get; init; } = IPAddress.Any;
 
@@ -52,10 +49,11 @@ internal sealed partial class FriendDoor(ServerSize size, LauncherFolders folder
 
     private QuicLinkListener? OpenListener(PeerIdentity identity)
     {
-        foreach (var port in (int[])[UsualPort, 0])
+        foreach (var port in usual.IsFixed ? (int[])[usual.Number] : [usual.Number, 0])
         {
             if (!IsFree(port))
             {
+                LogTaken(port);
                 continue;
             }
             try
@@ -107,6 +105,9 @@ internal sealed partial class FriendDoor(ServerSize size, LauncherFolders folder
 
     [LoggerMessage(LogLevel.Information, "Open to friends on port {Port}. The router: {Answer}")]
     private partial void LogOpen(int port, RouterAnswer answer);
+
+    [LoggerMessage(LogLevel.Warning, "Another program has the UDP port {Port}")]
+    private partial void LogTaken(int port);
 
     [LoggerMessage(LogLevel.Warning, "Port {Port} could not be opened to friends")]
     private partial void LogCannotOpen(Exception fault, int port);

@@ -28,7 +28,8 @@ public static class InfrastructureServices
     /// <summary>Expects <see cref="LauncherFolders"/>, <see cref="ISteamFolders"/>, <see cref="IPlatformPrograms"/>, <see cref="GameService"/> and logging to be registered as well.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
-        services.TryAddSingleton(ServerSize.Home);  // Unless somebody has registered another one
+        services.TryAddSingleton(ServerSize.Home);  // These two unless somebody has registered others
+        services.TryAddSingleton(DoorPort.Home);
         return services
         .AddSingleton<IProfileStore, JsonProfileStore>()
         .AddSingleton<ISaveStore, ServerSaveStore>()
@@ -54,6 +55,11 @@ public static class InfrastructureServices
         .AddGameDataStep<GameDataUnpacker>()
         .AddGameDataStep<LevelDataWriter>();
     }
+
+    /// <summary>In place of a home's router, for a computer that stands on the internet itself. After <see cref="AddInfrastructure"/>.</summary>
+    /// <param name="address">Its address or domain, or null to ask what the internet sees.</param>
+    public static IServiceCollection AddOwnAddress(this IServiceCollection services, string? address) =>
+        services.AddSingleton<IRouter>(provider => new OwnAddress(address, provider.GetRequiredService<PublicAddress>()));
 
     private static IServiceCollection AddGameDataStep<TWriter>(this IServiceCollection services) where TWriter : IGameDataWriter =>
         services.AddSingleton<ISetupStep>(provider =>

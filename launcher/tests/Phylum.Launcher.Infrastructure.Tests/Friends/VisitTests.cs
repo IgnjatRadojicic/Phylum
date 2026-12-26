@@ -45,7 +45,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, (visitor, _) =>
+    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _server, (visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
@@ -733,6 +733,8 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         public ConcurrentBag<(Player Player, SignInTicket Ticket)> Admitted { get; } = [];
 
         public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9, Levels = _levels };
+
+        public Task Ended { get; } = new TaskCompletionSource().Task;
 
         public Task AdmitAsync(Player player, SignInTicket ticket)
         {

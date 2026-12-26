@@ -1,0 +1,115 @@
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Application.Playing;
+
+namespace Phylum.Server.Tests;
+
+public sealed class GameHostTests : IDisposable
+{
+    private readonly FakeGames _games = new();
+    private readonly FakeDoors _doors = new();
+    private readonly OpenedDoor _opened = new();
+    private readonly Life _life = new();
+    private readonly GameHost _host;
+
+    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), _opened, new Restarts(TimeProvider.System), TimeProvider.System, _life, NullLogger<GameHost>.Instance);
+
+    public void Dispose()
+    {
+        _host.Dispose();
+        _life.Dispose();
+        Environment.ExitCode = 0;
+    }
+
+    private static async Task Until(Func<bool> isSo)
+    {
+        for (var i = 0; !isSo(); ++i)
+        {
+            Assert.True(i < 500, "It never came to that.");
+            await Task.Delay(20);
+        }
+    }
+
+    [Fact]
+    public async Task At_the_end_everybody_gets_their_progress_before_the_game_server_stops()
+    {
+        await _host.StartAsync(default);
+        await Until(() => _opened.Now is not null);
+
+        await _host.StopAsync(default);
+
+        Assert.True(_doors.Opened.Single().ClosedBeforeTheGame);
+        Assert.True(_games.Started.Single().IsStopped);
+        Assert.Null(_opened.Now);
+    }
+
+    [Fact]
+    public async Task After_a_crash_the_game_server_starts_again_behind_the_same_door()
+    {
+        await _host.StartAsync(default);
+        await Until(() => _opened.Now is not null);
+
+        _games.Started[0].Crash();
+        await Until(() => _games.Started.Count == 2 && !_doors.Opened[0].Server.Ended.IsCompleted);
+
+        var door = Assert.Single(_doors.Opened);
+        Assert.Equal(1, door.SentHome);
+        await _host.StopAsync(default);
+        Assert.True(_games.Started[1].IsStopped);
+        Assert.True(door.ClosedBeforeTheGame);
+    }
+
+    [Fact]
+    public async Task A_game_server_on_other_ports_gets_a_new_door()
+    {
+        await _host.StartAsync(default);
+        await Until(() => _opened.Now is not null);
+
+        _games.Next = FakeGames.Usual with { Levels = [3700] };
+        _games.Started[0].Crash();
+        await Until(() => _doors.Opened.Count == 2);
+
+        Assert.Equal([3700], _doors.Opened[1].Server.Ports.Levels);
+        await _host.StopAsync(default);
+        Assert.All(_games.Started.Skip(1), game => Assert.True(game.IsStopped));
+    }
+
+    [Fact]
+    public async Task A_game_server_that_does_not_start_is_tried_again()
+    {
+        _games.Failures = 1;
+
+        await _host.StartAsync(default);
+
+        await Until(() => _opened.Now is not null);
+        await _host.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task Without_a_door_the_program_ends_and_says_that_it_failed()
+    {
+        _doors.Error = HostError.NoEncryption;
+
+        await _host.StartAsync(default);
+
+        await Until(() => _life.HasEnded);
+        Assert.Equal(1, Environment.ExitCode);
+        Assert.True(_games.Started.Single().IsStopped);
+    }
+
+    private sealed class Life : IHostApplicationLifetime, IDisposable
+    {
+        private readonly CancellationTokenSource _none = new();
+
+        public bool HasEnded { get; private set; }
+
+        public CancellationToken ApplicationStarted => _none.Token;
+        public CancellationToken ApplicationStopping => _none.Token;
+        public CancellationToken ApplicationStopped => _none.Token;
+
+        public void StopApplication() => HasEnded = true;
+
+        public void Dispose() => _none.Dispose();
+    }
+}

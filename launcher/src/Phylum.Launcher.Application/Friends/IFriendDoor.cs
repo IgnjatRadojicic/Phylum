@@ -30,6 +30,9 @@ public interface IOpenDoor : IAsyncDisposable
     /// <summary>Somebody came or left. Called from any thread.</summary>
     event Action? Changed;
 
+    /// <summary>Sends everybody home with their progress. They can come back with the code they have: the server begins anew.</summary>
+    Task SendHomeAsync();
+
     /// <summary>Sends somebody away. They can come back only with a new code.</summary>
     Task RemoveAsync(KeyFingerprint visitor);
 }
