@@ -41,7 +41,12 @@ namespace Game::DirectorTuning {
 	constexpr uint32_t EliteSpecialFirstDifficulty = 13;
 	constexpr float EliteReplaceSpecialChance = 0.02f;
 
-	constexpr float HordeWaveChallenge = 50.f;
+	// What a wave of the horde with the captain may cost, and how much more each one after the first.
+	constexpr float HordeBossChallenge = 150.f;
+	constexpr float HordeBossChallengeRamp = 21.f;
+	// Of a horde on the way. Not in the file by any name we know: its hordeWaveChallenge (50) and hordeChallengeRamp
+	// (20) make waves half as strong as the films show, 60 points in 44 waves (docs/director.md).
+	constexpr float HordeOnTheWayChallenge = 150.f;
 	// As for a spike, but what counts as any number grows with the difficulty.
 	constexpr float HordeSpecialMaxChance = 0.2f;
 	constexpr float HordeSpecialTwoChance = 0.05f;

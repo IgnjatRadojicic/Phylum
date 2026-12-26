@@ -149,11 +149,8 @@ namespace Game {
 		const auto difficulty = mGame.GetChainData().GetLevelIndex();
 		const auto fewer = utils::random::get<uint32_t>(DirectorTuning::HordeWavesFewerLeast, DirectorTuning::HordeWavesFewerMost);
 		const auto waves = data.waveOverride > 0 ? data.waveOverride : DirectorTuning::HordeWaveCount(difficulty) - fewer;
-		mHordes.push_back({
-			.waves = HordeWaves(waves),
-			.budget = data.challengeOverride > 0 ? static_cast<float>(data.challengeOverride) : DirectorTuning::HordeWaveChallenge,
-			.deathEvent = data.deathEvent
-		});
+		const float challenge = data.challengeOverride > 0 ? static_cast<float>(data.challengeOverride) : DirectorTuning::HordeOnTheWayChallenge;
+		mHordes.push_back({ .waves = HordeWaves(waves, challenge, 0.f), .deathEvent = data.deathEvent });
 		mGame.GetLua().Trace("HORDE started waves=" + std::to_string(waves));
 		// Its spawn points register themselves with the newest horde.
 		mEvents.Announce(data.trigger.onEnterEvent);
@@ -163,7 +160,7 @@ namespace Game {
 		const bool isAnyoneAlive = std::ranges::any_of(horde.enemies, [this](uint32_t enemy) { return IsAlive(enemy); });
 		switch (horde.waves.Next(isAnyoneAlive, now)) {
 			case HordeWaves::Step::Spawn:
-				horde.enemies = mSpawner.SpawnHordeWave(horde.points, horde.budget);
+				horde.enemies = mSpawner.SpawnHordeWave(horde.points, horde.waves.GetChallenge());
 				mGame.GetLua().Trace("HORDE wave of " + std::to_string(horde.enemies.size()));
 				Tell(ClientEventID::HordeIncoming);
 				if (horde.captainAt && horde.waves.IsLast()) {
@@ -202,7 +199,7 @@ namespace Game {
 		const auto waves = DirectorTuning::HordeWaveCount(mGame.GetChainData().GetLevelIndex());
 		const auto captainAt = leader.noun != 0 ? std::optional(position) : std::nullopt;
 		mHordes.push_back({
-			.waves = HordeWaves(waves), .budget = DirectorTuning::HordeWaveChallenge, .captainAt = captainAt,
+			.waves = HordeWaves(waves, DirectorTuning::HordeBossChallenge, DirectorTuning::HordeBossChallengeRamp), .captainAt = captainAt,
 			.isFinale = !captainAt, .deathEvent = data.deathEvent
 		});
 		mGame.GetLua().Trace(std::format("HORDE started waves={} captain={}", waves, captainAt.has_value()));

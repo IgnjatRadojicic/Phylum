@@ -24,6 +24,12 @@ If you do not want to install anything, take `PhylumLauncher-win-Portable.zip` a
 3. Allow it to run: in its properties, or with `chmod +x PhylumLauncher.AppImage`.
 4. Open it and press **Play** when it is ready.
 
+If the game closes right after the start, 32-bit libraries are probably missing, because Darkspore is a 32-bit game:
+
+- **Arch:** `sudo pacman -S --needed lib32-libxrandr lib32-libxinerama lib32-libxcursor lib32-libxi lib32-libxcomposite lib32-libxfixes lib32-freetype2 lib32-fontconfig lib32-gnutls lib32-libpulse lib32-vulkan-icd-loader`
+- **Debian and Ubuntu:** `sudo apt install libxrandr2:i386`
+- **Fedora:** `sudo dnf install libXrandr.i686`
+
 For playing with friends, Phylum needs OpenSSL 3 and `libnuma`. If **Open server** or **Join** says that encrypted connections do not work, install them: `sudo pacman -S --needed numactl openssl` on Arch, `sudo apt install libnuma1 libssl3` on Debian and Ubuntu. If you have set up a firewall, allow UDP port 42200.
 
 If it does not open because of FUSE, start it with `./PhylumLauncher.AppImage --appimage-extract-and-run`.

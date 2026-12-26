@@ -42,7 +42,7 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 
 1. A hero comes into the trigger `HordeTrigger_OnEnterPlayer`. It announces "horde triggered". A place does this once: some of these triggers are not marked `triggerOnceOnly`, and heroes thrown out and back in would bring horde upon horde. The rule itself ran on EA's servers.
 2. Its spawn points register, the doors close, and the gate teleporters outside them open. Those throw a hero who was shut out back in, with the game's own `modifier_horde_gate_teleporter`.
-3. The waves come. The table says 4 on levels 1 to 4, 5 up to 36, 6 up to 60, then 7. Each is a group for 50 challenge points, unless the trigger says otherwise.
+3. The waves come. The table says 4 on levels 1 to 4, 5 up to 36, 6 up to 60, then 7. In the horde with the captain the first is a group for 150 challenge points and each later one for 21 more (`hordeBossChallenge`, `hordeBossChallengeRamp`); on the way each is for 150, unless the trigger says otherwise.
 4. When the last is dead, "horde complete" opens the doors.
 
 - **The group** (0x9fdd50) is filled like a spike's, from kinds that say `hordeLegal`. Minions: after 7 a neighbouring section's join, after 13 all. Specials: 20% as many as the difficulty allows (2 below 9, 3 below 21, 4 below 33), 5% two, 35% one.
@@ -109,7 +109,10 @@ The players' texts call them capsules: green for health, blue for power. `OrbDro
 - Spike points within 20 of each other are one fight. The alternatives of one fight have from 1 to 12 points in the data, which would differ far too much otherwise.
 - Agents never come: the client only wants them with two players or more.
 - An elite's affixes are drawn from those the captains have at that difficulty, without the auras. The original took a finished enemy from EA's servers, by the noun's `eliteAssetIds`; only its number of affixes is in the data.
-- EA's settings `hordeWaveTimeScale` (0.3) and `hordeWaveCountBase` (1.5) must say more about the waves.
+- **How strong a wave is.** `hordeWaveChallenge` (50) alone made waves worth 31 points. Read off the experience bar in films of 1-1 to 6-3, a wave
+  is worth 68 with the captain's horde (69 waves without the last) and 60 on the way (44 waves); 150 and 21 more each give 70, a plain 150 gives 64.
+  In the tutorial's film 7 to 10 enemies come with each. How EA used the 50, `hordeChallengeRamp` (20), `hordeWaveTimeScale` (0.3) and
+  `hordeWaveCountBase` (1.5) is not known.
 - A horde's enemies go for the heroes at once.
 - Touching an orb was handled on EA's servers only. That it helps the whole squad and allies nearby is in the game's own tips; how near (20) is Darkspin's. Taking them away after their `lifetime` was done there too.
 - That the planet's boss comes in every fourth level is Darkspin's reading.
