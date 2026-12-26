@@ -1,4 +1,4 @@
-Phylum lets you play Darkspore alone, on your own computer, without EA's servers. It starts the server, signs you in and keeps your progress. You do not need an account.
+Phylum lets you play Darkspore on your own computer, alone or with friends, without EA's servers. It starts the server, signs you in and keeps your progress. You do not need an account.
 
 This is an early version. If something goes wrong, please open an issue and add the file from **Settings > Save logs**. Your user name, computer name and passwords are taken out of it.
 
@@ -30,7 +30,16 @@ If you do not want to install anything, take `PhylumLauncher-win-Portable.zip` a
 - **Signing in:** the game does it by itself. If you see a login form, wait a moment and do not register.
 - **Updates** come by themselves. They install when you restart Phylum, never during a game.
 - **Uninstalling** keeps your progress. It is in `%LocalAppData%\Phylum` on Windows and in `~/.local/share/Phylum` on Linux. Delete that folder too if you want everything gone.
-- **Playing with friends** is not in this version.
+
+## Playing with friends
+
+This part is new and has been tried on few computers yet. You all need the same version of Phylum.
+
+- **You open your server:** click **Open to friends**, then **Open server**, and send your friend the code. It is for one friend. Phylum asks you before anybody comes in. If Windows asks whether Phylum may use the network, allow it.
+- **You join a friend:** put the code in under **Multiplayer** and click **Join**. Your heroes come along, and your progress comes back with you.
+- Send the code only to your friend, in a private message: it shows your internet address. Join only people you trust, because their server decides what happens to your heroes meanwhile.
+- If you come back with less than you had, Phylum tells you and can bring the old progress back. You find it later under **Profiles**, **Restore**.
+- If your router does not open the way by itself, Phylum says which port to open there.
 
 ## Is the file the real one?
 
