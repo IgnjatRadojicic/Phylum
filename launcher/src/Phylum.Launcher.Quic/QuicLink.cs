@@ -31,6 +31,7 @@ public sealed class QuicLink : IAsyncDisposable
     private int _datagramsUnderWay;
     private volatile int _largestDatagram;
     private int _isDisposed;
+    private (LinkFailure Why, int Status) _failure = (LinkFailure.NoAnswer, 0);  // Until we know better
 
     private unsafe QuicLink(QUIC_HANDLE* handle, IPEndPoint remote, byte[]? expectedKeyHash)
     {
@@ -65,8 +66,9 @@ public sealed class QuicLink : IAsyncDisposable
     }
 
     /// <param name="expectedKeyHash">SHA-256 of the public key that the other side must have, or its first 16 bytes at least.</param>
+    /// <param name="failed">Hears why, if there is no connection, and the library's status.</param>
     /// <returns>Null if nobody answered there, or somebody else did.</returns>
-    public static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, IPEndPoint host, byte[] expectedKeyHash, CancellationToken cancellation)
+    public static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, IPEndPoint host, byte[] expectedKeyHash, CancellationToken cancellation, Action<LinkFailure, int>? failed = null)
     {
         var link = Start(identity, host, expectedKeyHash);
         using var stop = cancellation.Register(link.ShutDown);
@@ -75,6 +77,7 @@ public sealed class QuicLink : IAsyncDisposable
             return link;
         }
         await link.DisposeAsync().ConfigureAwait(false);
+        failed?.Invoke(link._failure.Why, link._failure.Status);
         cancellation.ThrowIfCancellationRequested();
         return null;
     }
@@ -99,6 +102,7 @@ public sealed class QuicLink : IAsyncDisposable
         }
         if (MsQuic.StatusFailed(status))
         {
+            link._failure = (LinkFailure.Other, status);
             link._ready.TrySetResult(false);
             link._closed.TrySetResult();
         }
@@ -264,7 +268,12 @@ public sealed class QuicLink : IAsyncDisposable
         switch (what->Type)
         {
             case QUIC_CONNECTION_EVENT_TYPE.PEER_CERTIFICATE_RECEIVED:
-                return IsRightKey((QUIC_BUFFER*)what->PEER_CERTIFICATE_RECEIVED.Certificate) ? MsQuic.QUIC_STATUS_SUCCESS : MsQuic.QUIC_STATUS_BAD_CERTIFICATE;
+                if (IsRightKey((QUIC_BUFFER*)what->PEER_CERTIFICATE_RECEIVED.Certificate))
+                {
+                    return MsQuic.QUIC_STATUS_SUCCESS;
+                }
+                _failure = (LinkFailure.WrongKey, 0);
+                return MsQuic.QUIC_STATUS_BAD_CERTIFICATE;
 
             case QUIC_CONNECTION_EVENT_TYPE.CONNECTED:
                 // Without a certificate there was nothing to refuse until now
@@ -302,6 +311,11 @@ public sealed class QuicLink : IAsyncDisposable
                 }
                 break;
 
+            case QUIC_CONNECTION_EVENT_TYPE.SHUTDOWN_INITIATED_BY_TRANSPORT when _failure.Why != LinkFailure.WrongKey:
+                var status = what->SHUTDOWN_INITIATED_BY_TRANSPORT.Status;
+                _failure = (ReasonFor(status), status);
+                break;
+
             case QUIC_CONNECTION_EVENT_TYPE.SHUTDOWN_COMPLETE:
                 _ready.TrySetResult(false);
                 _streams.Writer.TryComplete();
@@ -310,6 +324,11 @@ public sealed class QuicLink : IAsyncDisposable
         }
         return MsQuic.QUIC_STATUS_SUCCESS;
     }
+
+    private static LinkFailure ReasonFor(int status) =>
+        status == MsQuic.QUIC_STATUS_CONNECTION_REFUSED || status == MsQuic.QUIC_STATUS_UNREACHABLE ? LinkFailure.Refused
+        : status == MsQuic.QUIC_STATUS_CONNECTION_TIMEOUT || status == MsQuic.QUIC_STATUS_CONNECTION_IDLE ? LinkFailure.NoAnswer
+        : LinkFailure.Other;
 
     private unsafe bool IsRightKey(QUIC_BUFFER* certificate)
     {

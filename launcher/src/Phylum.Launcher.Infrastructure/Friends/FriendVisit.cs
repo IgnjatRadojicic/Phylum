@@ -104,13 +104,14 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     /// Tries the places of the code one after the other, but does not wait for one to fail. The first that answers is it.
     /// Throws only if none could even be tried: then it is not the places but the library.
     /// </summary>
-    private static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, Invitation invitation, CancellationToken cancellation)
+    private async Task<QuicLink?> ConnectAsync(PeerIdentity identity, Invitation invitation, CancellationToken cancellation)
     {
         using var enough = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         enough.CancelAfter(ConnectTime);
         var host = invitation.Host.Value.ToArray();
         var tries = new List<Task<QuicLink?>>();
         var faults = new List<Exception>();
+        var isFound = false;
         for (var i = 0; i < invitation.Places.Count; ++i)
         {
             tries.Add(TryAsync(invitation.Places[i], i * NextPlaceAfter));
@@ -123,7 +124,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             var link = await done;
             if (found is null && link is not null)
             {
-                found = link;
+                (found, isFound) = (link, true);
                 await enough.CancelAsync();
             }
             else if (link is not null)
@@ -139,7 +140,18 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             try
             {
                 await Task.Delay(after, enough.Token);
-                return await QuicLink.ConnectAsync(identity, place, host, enough.Token);
+                var link = await QuicLink.ConnectAsync(identity, place, host, enough.Token, (why, status) =>
+                {
+                    if (!isFound)
+                    {
+                        LogNotThere(place, why, status);
+                    }
+                });
+                if (link is not null)
+                {
+                    LogThere(place);
+                }
+                return link;
             }
             catch (OperationCanceledException)
             {
@@ -152,11 +164,21 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 {
                     faults.Add(fault);
                 }
+                LogCannotTry(fault, place);
                 return null;
             }
 #pragma warning restore CA1031
         }
     }
+
+    [LoggerMessage(LogLevel.Information, "The host was reached at {Place}")]
+    private partial void LogThere(IPEndPoint place);
+
+    [LoggerMessage(LogLevel.Information, "The host was not reached at {Place}: {Why}, status {Status}")]
+    private partial void LogNotThere(IPEndPoint place, LinkFailure why, int status);
+
+    [LoggerMessage(LogLevel.Information, "{Place} could not be tried")]
+    private partial void LogCannotTry(Exception fault, IPEndPoint place);
 
     [LoggerMessage(LogLevel.Error, "The part for encrypted connections cannot be used")]
     private partial void LogNoLibrary(Exception fault);

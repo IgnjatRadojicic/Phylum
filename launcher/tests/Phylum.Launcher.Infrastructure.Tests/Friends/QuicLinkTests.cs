@@ -14,6 +14,7 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
     private readonly PeerIdentity _host = new(ProfileKey.New().ToArray()), _guest = new(ProfileKey.New().ToArray());
     private readonly CancellationTokenSource _stop = new(Patience);
     private QuicLinkListener _listener = null!;
+    private LinkFailure? _failure;
 
     public Task InitializeAsync()
     {
@@ -29,7 +30,7 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
     public void Dispose() => _stop.Dispose();
 
     private Task<QuicLink?> ConnectAsync(PeerIdentity? expected = null) =>
-        QuicLink.ConnectAsync(_guest, new IPEndPoint(IPAddress.Loopback, _listener.Port), SHA256.HashData((expected ?? _host).PublicKey), _stop.Token);
+        QuicLink.ConnectAsync(_guest, new IPEndPoint(IPAddress.Loopback, _listener.Port), SHA256.HashData((expected ?? _host).PublicKey), _stop.Token, (why, _) => _failure = why);
 
     private async Task<(QuicLink Guest, QuicLink Host)> PairAsync()
     {
@@ -56,6 +57,7 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
         var other = new PeerIdentity(ProfileKey.New().ToArray());
 
         Assert.Null(await ConnectAsync(expected: other));
+        Assert.Equal(LinkFailure.WrongKey, _failure);
     }
 
     [Fact]
@@ -64,6 +66,7 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
         await _listener.DisposeAsync();
 
         Assert.Null(await ConnectAsync());
+        Assert.Contains(_failure, (LinkFailure?[])[LinkFailure.Refused, LinkFailure.NoAnswer]);  // Not every system tells
     }
 
     [Fact]
