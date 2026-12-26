@@ -34,6 +34,18 @@
       <Setter Property="Background" Value="Black" />
       <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     </Style>
+    <Style Selector="StackPanel.actions">
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <!-- In a narrow window the buttons go below the name, which has no room beside them -->
+    <ContainerQuery Name="page" Query="max-width:800">
+      <Style Selector="StackPanel.actions">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+        <Setter Property="Margin" Value="0,14,0,0" />
+      </Style>
+    </ContainerQuery>
   </UserControl.Styles>
   <DockPanel Margin="48,44">
     <TextBlock Classes="title" DockPanel.Dock="Top" Text="Profiles" Margin="0,0,0,24" />
@@ -66,15 +78,15 @@
         <Button Classes="plain" Content="Import" Command="{Binding ImportCommand}" />
       </StackPanel>
     </StackPanel>
-    <ScrollViewer>
+    <ScrollViewer Container.Name="page" Container.Sizing="Width">
       <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,20,0">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="profiles:ProfileItemViewModel">
             <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,18">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22" RowDefinitions="Auto,Auto">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="22" RowDefinitions="Auto,Auto,Auto">
                 <profiles:ProfileImage Width="84" Height="84" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" IsVisible="{Binding !IsRenaming}">
-                  <TextBlock Classes="strong" FontSize="20" Text="{Binding Name}" />
+                  <TextBlock Classes="strong" FontSize="20" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
                   <TextBlock Classes="quiet" Text="{Binding Progress}" />
                   <StackPanel Orientation="Horizontal" Spacing="16">
                     <Button Classes="link" Content="Change picture" Command="{Binding TogglePicturesCommand}"
@@ -92,7 +104,7 @@
                   <Button Classes="plain primary" Content="Save" Command="{Binding RenameCommand}" />
                   <Button Classes="plain" Content="Cancel" Command="{Binding CancelRenameCommand}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsExporting}">
+                <StackPanel Classes="actions" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsExporting}">
                   <TextBox Classes="password" Text="{Binding ExportPassword}" PlaceholderText="Password (optional)"
                            AutomationProperties.Name="Password for the file, optional" controls:Focus.When="{Binding IsExporting}">
                     <TextBox.KeyBindings>
@@ -103,12 +115,13 @@
                   <Button Classes="plain primary" Content="Export" Command="{Binding ExportCommand}" />
                   <Button Classes="plain" Content="Cancel" Command="{Binding CancelExportCommand}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsDeleting}">
+                <StackPanel Classes="actions" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsDeleting}">
                   <TextBlock Classes="quiet problem" Text="This deletes all its progress for good." VerticalAlignment="Center" />
-                  <Button Classes="plain" Content="Delete" Command="{Binding DeleteCommand}" />
+                  <Button Classes="plain" Content="Delete" Command="{Binding DeleteCommand}"
+                          IsEnabled="{Binding !$parent[UserControl].((profiles:ProfilesViewModel)DataContext).IsLocked}" />
                   <Button Classes="plain primary" Content="Keep" Command="{Binding CancelDeleteCommand}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
+                <StackPanel Classes="actions" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsIdle}">
                   <Button Classes="plain" Content="Rename" Command="{Binding StartRenameCommand}" />
                   <Button Classes="plain" Content="Export" Command="{Binding StartExportCommand}" />
                   <Button Classes="plain" Content="Delete" Command="{Binding StartDeleteCommand}"
@@ -116,7 +129,7 @@
                   <Button Classes="plain primary" Content="In use" IsHitTestVisible="False" Focusable="False" IsVisible="{Binding IsCurrent}" />
                   <Button Classes="plain" Content="Use" Command="{Binding UseCommand}" IsVisible="{Binding !IsCurrent}" />
                 </StackPanel>
-                <ItemsControl Grid.Row="1" Grid.ColumnSpan="3" Margin="0,18,0,0" ItemsSource="{Binding Backups}" IsVisible="{Binding IsChoosingBackup}">
+                <ItemsControl Grid.Row="2" Grid.ColumnSpan="3" Margin="0,18,0,0" ItemsSource="{Binding Backups}" IsVisible="{Binding IsChoosingBackup}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="profiles:BackupViewModel">
                       <Border Background="{StaticResource Side}" CornerRadius="4" Padding="16,12" Margin="0,0,0,8">
@@ -138,7 +151,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="12" Margin="0,18,0,0" IsVisible="{Binding IsChoosingPicture}">
+                <StackPanel Grid.Row="2" Grid.ColumnSpan="3" Spacing="12" Margin="0,18,0,0" IsVisible="{Binding IsChoosingPicture}">
                   <ItemsControl ItemsSource="{Binding $parent[UserControl].((profiles:ProfilesViewModel)DataContext).Pictures}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>

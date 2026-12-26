@@ -13,6 +13,9 @@ public interface ISaveStore
 
     Task WriteAsync(SaveKey save, byte[] content, CancellationToken cancellation);
 
+    /// <summary>Puts a copy of what is there now beside those from before visits. Nothing if there is no save.</summary>
+    Task KeepCopyAsync(SaveKey save, CancellationToken cancellation);
+
     /// <summary>The looks of the changed heroes in this save, as far as their pictures are here.</summary>
     Task<IReadOnlyList<HeroLook>> ReadLooksAsync(byte[] save, CancellationToken cancellation);
 
@@ -23,7 +26,11 @@ public interface ISaveStore
     /// <returns>The save as it has to be here. The very same if it was right already.</returns>
     Task<byte[]> TakeLooksAsync(byte[] save, IReadOnlyList<HeroLook> looks, CancellationToken cancellation);
 
-    /// <summary>Gone for good. No error if there is none.</summary>
+    /// <summary>Keeps a game, a visit and an open server away from all saves until it is disposed of.</summary>
+    /// <returns>Null if one of them has the saves now.</returns>
+    Task<IDisposable?> HoldAsync(CancellationToken cancellation);
+
+    /// <summary>Gone for good, with the copies from before visits. No error if there is none.</summary>
     Task DeleteAsync(SaveKey save, CancellationToken cancellation);
 }
 

@@ -2,6 +2,8 @@ using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Infrastructure.Files;
+using Phylum.Launcher.Infrastructure.Playing;
+using Phylum.Launcher.Infrastructure.Friends;
 
 namespace Phylum.Launcher.Infrastructure.Profiles;
 
@@ -9,7 +11,7 @@ namespace Phylum.Launcher.Infrastructure.Profiles;
 /// The game server's folder of accounts. The server keeps a player's account in memory and writes it back, so nothing
 /// may be written here while that player is in the game.
 /// </summary>
-internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<ServerSaveStore> logger) : ISaveStore
+internal sealed partial class ServerSaveStore(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ILogger<ServerSaveStore> logger) : ISaveStore
 {
     private const string Ending = ".xml";
 
@@ -90,8 +92,42 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<S
         return isChanged ? ServerSave.WithoutPassword(user) : save;
     }
 
+    public async Task KeepCopyAsync(SaveKey save, CancellationToken cancellation)
+    {
+        try
+        {
+            if (await ReadAsync(save, cancellation) is { } now)
+            {
+                await Backups.KeepAsync(folders, BackupReason.BeforeRestore, save, now, cancellation);
+            }
+        }
+        catch (InvalidDataException)
+        {
+            // Damaged, so there is nothing to keep
+        }
+    }
+
+    public async Task<IDisposable?> HoldAsync(CancellationToken cancellation)
+    {
+        var hold = savesLock.TryTake();
+        if (hold is not null)
+        {
+            try
+            {
+                await leftovers.CloseAsync(cancellation);  // One that a crashed launcher left still writes what it remembers
+            }
+            catch
+            {
+                hold.Dispose();
+                throw;
+            }
+        }
+        return hold;
+    }
+
     public Task DeleteAsync(SaveKey save, CancellationToken cancellation)
     {
+        Backups.DeleteAll(folders, save);
         if (Directory.Exists(folders.Saves))
         {
             File.Delete(PathOf(save));

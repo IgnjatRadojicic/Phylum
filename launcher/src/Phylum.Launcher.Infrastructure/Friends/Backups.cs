@@ -39,6 +39,15 @@ internal sealed class Backups(LauncherFolders folders, SavesLock savesLock, Left
         }
     }
 
+    /// <summary>All of the player's own. For a profile that is deleted.</summary>
+    public static void DeleteAll(LauncherFolders folders, SaveKey save)
+    {
+        foreach (var path in Own.SelectMany(own => FilesOf(Path.Combine(folders.Data, own.Kind), save)))
+        {
+            File.Delete(path);
+        }
+    }
+
     public async Task<IReadOnlyList<SaveBackup>> ListAsync(SaveKey save, CancellationToken cancellation)
     {
         var found = new List<SaveBackup>();
