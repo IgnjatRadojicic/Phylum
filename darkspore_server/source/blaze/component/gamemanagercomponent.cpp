@@ -1334,7 +1334,11 @@ namespace Blaze {
 
 		uint32_t gameId = game->GetId();
 		if (game->GetRoster().IsHost(user->get_id())) {
-			Game::GameManager::StartGame(gameId);
+			if (!Game::GameManager::StartGame(gameId)) {
+				request.reply(ErrorCode::GAMEMANAGER_ERR_GAME_FULL);
+				SendHome(user->get_id(), gameId); // As the host, and so everybody else as well
+				return;
+			}
 		}
 
 		TDF::Packet packet;

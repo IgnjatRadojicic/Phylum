@@ -39,10 +39,11 @@ namespace Game {
 		return ports;
 	}
 
-	std::optional<LevelPorts::Lease> LevelPorts::Take() {
+	std::optional<LevelPorts::Lease> LevelPorts::Take(const std::function<bool(uint16_t)>& canOpen) {
 		const std::lock_guard lock(mTaken->mutex);
 		for (size_t index = 0; index < mPorts.size(); ++index) {
-			if (mTaken->ports.insert(mPorts[index]).second) {
+			if (!mTaken->ports.contains(mPorts[index]) && (!canOpen || canOpen(mPorts[index]))) {
+				mTaken->ports.insert(mPorts[index]);
 				return Lease(mTaken, mPorts[index], index);
 			}
 		}

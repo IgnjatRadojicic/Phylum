@@ -26,6 +26,7 @@
 #include "blaze/component/gamemanagercomponent.h"
 #include "blaze/component/messagingcomponent.h"
 #include "blaze/component/playgroupscomponent.h"
+#include "gamemanager.h"
 #include "raknet/server.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
@@ -91,7 +92,9 @@ namespace Game {
 			CreateWorld();
 		}
 
-		mServer->start(Application::GetApp().GetHostAddress(), GetPort());
+		if (!mServer->start(Application::GetApp().GetHostAddress(), GetPort())) {
+			return false;
+		}
 		mGameStartTime = utils::get_milliseconds();
 		return true;
 	}
@@ -139,14 +142,13 @@ namespace Game {
 	}
 
 	void Instance::Stop() {
-		if (mServer && mServer->is_running()) {
-			mServer->stop();
-			// wait until it stops
-		}
-
+		auto peer = mServer ? mServer->stop() : nullptr;
 		DestroyWorld();
 		mServer.reset();
-		mPort.reset(); // The next level may have it now
+		if (peer) {
+			GameManager::GetPeerCloser().Close(std::move(peer), std::move(*mPort));
+		}
+		mPort.reset(); // The next level may have it now, or once it is closed
 	}
 
 	void Instance::DestroyWorld() {

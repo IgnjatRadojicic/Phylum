@@ -239,6 +239,7 @@ add_executable(recap_tests
     tests/arenateams_test.cpp
     tests/countdown_test.cpp
     tests/levelports_test.cpp
+    tests/levelpeer_test.cpp
     tests/parties_test.cpp
     tests/tdf_test.cpp
     tests/partysteps_test.cpp
@@ -328,6 +329,7 @@ add_executable(recap_tests
     source/game/castpursuit.cpp
     source/raknet/pursuitreminder.cpp
     source/raknet/pingqueue.cpp
+    source/raknet/levelpeer.cpp
     source/game/attributemirror.cpp
     source/game/facing.cpp
     source/game/aiproperty.cpp
@@ -441,6 +443,7 @@ if(raknet_ADDED)
     set(RAKNET_BUILD_STATIC ON)
     add_subdirectory(${raknet_SOURCE_DIR} ${raknet_BINARY_DIR})
     target_link_libraries(recap_server PRIVATE RakNetStatic)
+    target_link_libraries(recap_tests PRIVATE RakNetStatic boost_asio)
 endif()
 
 include(GNUInstallDirs)

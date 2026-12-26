@@ -3,8 +3,10 @@
 #include "gamemanager.h"
 #include "config.h"
 #include "levelports.h"
+#include "main.h"
 #include "raknet/server.h"
 
+#include <format>
 #include <iostream>
 #include <utility>
 
@@ -15,8 +17,22 @@ namespace Game {
 	std::map<std::string, Matchmaking> GameManager::sMatchmaking;
 
 	InstancePtr GameManager::CreateGame() {
+		return CreateGame([](uint16_t port) {
+			if (RakNet::CanOpenPort(Application::GetApp().GetHostAddress(), port)) {
+				return true;
+			}
+			std::cout << std::format("The level port {} cannot be opened. Another program may have it.", port) << std::endl;
+			return false;
+		});
+	}
+
+	InstancePtr GameManager::CreateOfflineGame() {
+		return CreateGame(nullptr);
+	}
+
+	InstancePtr GameManager::CreateGame(const std::function<bool(uint16_t)>& canOpen) {
 		static LevelPorts ports(LevelPorts::Parse(Config::Get(CONFIG_SERVER_LEVEL_PORTS)));
-		auto port = ports.Take();
+		auto port = ports.Take(canOpen);
 		if (!port) {
 			std::cout << "No port is left for another level." << std::endl;
 			return nullptr;
@@ -36,6 +52,12 @@ namespace Game {
 			// Others may still hold on to it, so it is stopped and not just let go.
 			game->Stop();
 		}
+		GetPeerCloser().WaitForAll();
+	}
+
+	RakNet::PeerCloser& GameManager::GetPeerCloser() {
+		static RakNet::PeerCloser closer;
+		return closer;
 	}
 
 	void GameManager::RemoveGame(uint32_t id) {
@@ -53,13 +75,9 @@ namespace Game {
 		return (it != sGames.end()) ? it->second : nullptr;
 	}
 
-	void GameManager::StartGame(uint32_t id) {
-		auto game = GetGame(id);
-		if (game) {
-			game->Start();
-		} else {
-			// Game doesn't exist.
-		}
+	bool GameManager::StartGame(uint32_t id) {
+		const auto game = GetGame(id);
+		return game && (game->Start() || game->HasStarted());
 	}
 
 	InstancePtr GameManager::GetNewestGame() {

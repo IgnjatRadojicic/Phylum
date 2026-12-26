@@ -52,7 +52,7 @@ namespace Game {
 		// One match: two bots with three heroes each.
 		class Match {
 			public:
-				explicit Match(std::span<const SporeNet::TemplateCreaturePtr> heroes, size_t number = 0) : mGame(GameManager::CreateGame()) {
+				explicit Match(std::span<const SporeNet::TemplateCreaturePtr> heroes, size_t number = 0) : mGame(GameManager::CreateOfflineGame()) {
 					std::map<std::string, std::string> teams;
 					std::vector<int64_t> ids;
 					for (size_t i = 0; i < 2; ++i) {

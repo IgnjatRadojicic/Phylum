@@ -37,6 +37,17 @@ TEST_CASE("A level's port that changes hands is free only once") {
 	CHECK(ports.Take());
 }
 
+TEST_CASE("A level's port that another program has is passed over, and tried again for the next level") {
+	LevelPorts ports({ 3659, 3661 });
+	{
+		const auto lease = ports.Take([](uint16_t port) { return port != 3659; });
+		REQUIRE(lease);
+		CHECK(lease->Get() == 3661);
+	}
+	CHECK_FALSE(ports.Take([](uint16_t) { return false; }));
+	CHECK(ports.Take()->Get() == 3659);
+}
+
 TEST_CASE("The ports for levels are read from a text") {
 	CHECK(LevelPorts::Parse("3659,3661,3662") == std::vector<uint16_t> { 3659, 3661, 3662 });
 	CHECK(LevelPorts::Parse("3659") == std::vector<uint16_t> { 3659 });

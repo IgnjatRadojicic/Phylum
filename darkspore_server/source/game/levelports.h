@@ -5,6 +5,7 @@
 // Include
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -46,8 +47,8 @@ namespace Game {
 			// The numbers in a text such as "3659,3661". Whatever is no port is left out, and so is one that is there twice.
 			static std::vector<uint16_t> Parse(std::string_view text);
 
-			// The first that is free, or nothing if all of them are in use.
-			std::optional<Lease> Take();
+			// The first that is free, or nothing if all of them are in use. Those that cannot be opened are passed over.
+			std::optional<Lease> Take(const std::function<bool(uint16_t)>& canOpen = nullptr);
 
 		private:
 			std::vector<uint16_t> mPorts;

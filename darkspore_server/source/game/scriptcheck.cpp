@@ -320,7 +320,7 @@ namespace Game {
 		// Script errors go to the console, so send them to the report while the check runs.
 		auto* consoleBuffer = std::cout.rdbuf(report.rdbuf());
 
-		const auto game = GameManager::CreateGame();
+		const auto game = GameManager::CreateOfflineGame();
 		game->CreateWorld();
 		Lua& lua = game->GetLua();
 		lua.SetGapLogPath(gapLogPath);
@@ -363,7 +363,7 @@ namespace Game {
 		std::ofstream console("script-heroes-console.txt");
 		auto* consoleBuffer = std::cout.rdbuf(console.rdbuf());
 
-		const auto game = GameManager::CreateGame();
+		const auto game = GameManager::CreateOfflineGame();
 		game->CreateWorld();
 		Lua& lua = game->GetLua();
 		lua.SetGapLogPath("script-heroes-missing.txt");

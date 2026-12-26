@@ -11,6 +11,7 @@
 #include "game/config.h"
 #include "arenamessages.h"
 #include "client.h"
+#include "levelpeer.h"
 
 #include "game/catalyst.h"
 #include "game/interaction.h"
@@ -139,8 +140,10 @@ namespace RakNet {
 			void SendToArenaLobby();
 			void SendToArenaResults();
 
-			void start(const std::string& address, uint16_t port);
-			void stop();
+			// False if the port cannot be opened. Then nothing runs.
+			bool start(const std::string& address, uint16_t port);
+			// Ends the level's loop, and hands over its connections to be closed. Nothing if it never ran.
+			PeerPtr stop();
 			bool is_running();
 			// For the thread that starts it.
 			bool HasStarted() const { return mThread.joinable(); }
@@ -351,7 +354,7 @@ namespace RakNet {
 
 			BitStream mInStream;
 
-			RakPeerInterface* mSelf = nullptr;
+			PeerPtr mSelf;
 
 			bool mRunning = true;
 

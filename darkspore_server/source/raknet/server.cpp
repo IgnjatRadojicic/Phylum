@@ -26,7 +26,6 @@
 #include <MessageIdentifiers.h>
 #include <RakSleep.h>
 #include <RakNetTypes.h>
-#include <RakNetworkFactory.h>
 #include <BitStream.h>
 #include <GetTime.h>
 
@@ -167,37 +166,40 @@ namespace RakNet {
 		stop();
 	}
 
-	void Server::start(const std::string& address, uint16_t port) {
-		mThread = std::thread([this, address, port] {
+	bool Server::start(const std::string& address, uint16_t port) {
+		// Opened before anybody hears that the level has begun, and not on its thread: only here can it still be refused.
+		auto peer = MakePeer();
+		peer->SetTimeoutTime(waitForEver, UNASSIGNED_SYSTEM_ADDRESS);
+#ifdef PACKET_LOGGING
+		peer->AttachPlugin(&mLogger);
+#endif
+
+		// Before Startup: the client may ask to join as soon as the port opens, and gives up for good
+		// when RakNet answers that it takes no connections yet.
+		peer->SetMaximumIncomingConnections(mostConnections);
+
+		// RakNet knows IPv4 only, and copies the address into a field of fixed size without looking at its length.
+		SocketDescriptor socketDescriptor(port, nullptr);
+		if (address.size() >= std::size(socketDescriptor.hostAddress)) {
+			std::cout << "Could not open the level's port: no IPv4 address." << std::endl;
+			return false;
+		}
+		std::ranges::copy(address, socketDescriptor.hostAddress);
+		socketDescriptor.hostAddress[address.size()] = '\0';
+		if (!peer->Startup(mostConnections, 10, &socketDescriptor, 1)) {
+			std::cout << std::format("Could not open the level's port {} on {}.", port, address) << std::endl;
+			return false;
+		}
+
+		peer->SetOccasionalPing(true);
+		// peer->SetUnreliableTimeout(1000);
+		peer->SetUnreliableTimeout(0);
+		mSelf = std::move(peer);
+
+		mThread = std::thread([this] {
 			CrashReport::GuardThread();
 			// Here and not in the generator, so the script checks roll the same every time.
 			utils::random::seed(std::random_device{}());
-			mSelf = RakNetworkFactory::GetRakPeerInterface();
-			mSelf->SetTimeoutTime(waitForEver, UNASSIGNED_SYSTEM_ADDRESS);
-#ifdef PACKET_LOGGING
-			mSelf->AttachPlugin(&mLogger);
-#endif
-
-			// Before Startup: the client may ask to join as soon as the port opens, and gives up for good
-			// when RakNet answers that it takes no connections yet.
-			mSelf->SetMaximumIncomingConnections(mostConnections);
-
-			// RakNet knows IPv4 only, and copies the address into a field of fixed size without looking at its length.
-			SocketDescriptor socketDescriptor(port, nullptr);
-			if (address.size() >= std::size(socketDescriptor.hostAddress)) {
-				std::cout << "Could not open the level's port: no IPv4 address." << std::endl;
-				return;
-			}
-			std::ranges::copy(address, socketDescriptor.hostAddress);
-			socketDescriptor.hostAddress[address.size()] = '\0';
-			if (!mSelf->Startup(mostConnections, 10, &socketDescriptor, 1)) {
-				std::cout << "Could not open the level's port on " << address << "." << std::endl;
-				return;
-			}
-
-			mSelf->SetOccasionalPing(true);
-			// mSelf->SetUnreliableTimeout(1000);
-			mSelf->SetUnreliableTimeout(0);
 
 			std::unique_lock<std::mutex> taskUniqueLock(mTaskMutex, std::defer_lock);
 			while (is_running()) {
@@ -236,13 +238,11 @@ namespace RakNet {
 
 				RakSleep(1);
 			}
-
-			mSelf->Shutdown(300);
-			RakNetworkFactory::DestroyRakPeerInterface(mSelf);
 		});
+		return true;
 	}
 
-	void Server::stop() {
+	PeerPtr Server::stop() {
 		{
 			std::lock_guard<std::mutex> lock(mMutex);
 			mRunning = false;
@@ -251,6 +251,12 @@ namespace RakNet {
 		if (mThread.joinable()) {
 			mThread.join();
 		}
+#ifdef PACKET_LOGGING
+		if (mSelf) {
+			mSelf->DetachPlugin(&mLogger); // It goes with this server, the peer a little later
+		}
+#endif
+		return std::move(mSelf);
 	}
 
 	bool Server::is_running() {
