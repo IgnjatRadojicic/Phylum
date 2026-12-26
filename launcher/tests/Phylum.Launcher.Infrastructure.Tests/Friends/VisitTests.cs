@@ -793,6 +793,8 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
 
         public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9 };
 
+        public Task Ended { get; } = new TaskCompletionSource().Task;
+
         public Task AdmitAsync(Player player, SignInTicket ticket)
         {
             Admitted.Add((player, ticket));

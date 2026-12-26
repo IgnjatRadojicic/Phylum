@@ -15,6 +15,9 @@ public interface IServerSession : IAsyncDisposable
 {
     ServerPorts Ports { get; }
 
+    /// <summary>Done when the server is gone, whether it was asked to or not.</summary>
+    Task Ended { get; }
+
     /// <summary>Tells the server to let this player in with this ticket, once.</summary>
     Task AdmitAsync(Player player, SignInTicket ticket);
 

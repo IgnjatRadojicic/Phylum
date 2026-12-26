@@ -4,13 +4,12 @@ namespace Phylum.Launcher.Application.Playing;
 
 /// <summary>
 /// Keeps one server running as long as anybody here needs it: the player's own game, or friends who are let in. Whoever
-/// comes first starts it, and with the last one it ends.
+/// comes first starts it, and with the last one it ends. One that has crashed is not used any more.
 /// </summary>
 public sealed class ServerRunner(IGameServer server) : IDisposable
 {
     private readonly SemaphoreSlim _oneAtATime = new(1);
-    private IServerSession? _session;
-    private int _users;
+    private RunningServer? _running;
 
     public void Dispose() => _oneAtATime.Dispose();
 
@@ -19,17 +18,22 @@ public sealed class ServerRunner(IGameServer server) : IDisposable
         await _oneAtATime.WaitAsync(cancellation);
         try
         {
-            if (_session is null)
+            if (_running is { Session.Ended.IsCompleted: true } crashed)
+            {
+                _running = null;
+                await crashed.Session.DisposeAsync();  // It holds the saves, and the next server needs them. Whoever still uses it hears that it is gone
+            }
+            if (_running is null)
             {
                 var start = await server.StartAsync(cancellation);
                 if (!start.IsSuccess)
                 {
                     return start.Error.Value;
                 }
-                _session = start.Value;
+                _running = new RunningServer(start.Value);
             }
-            ++_users;
-            return new ServerUse(this, _session);
+            ++_running.Users;
+            return new ServerUse(this, _running);
         }
         finally
         {
@@ -38,19 +42,22 @@ public sealed class ServerRunner(IGameServer server) : IDisposable
     }
 
     /// <returns>Whether everything is saved. True while others go on: then it is still being saved.</returns>
-    internal async Task<bool> LeaveAsync(IServerSession session)
+    internal async Task<bool> LeaveAsync(RunningServer running)
     {
         await _oneAtATime.WaitAsync();
         try
         {
-            if (--_users > 0)
+            if (--running.Users > 0)
             {
-                return true;
+                return !running.Session.Ended.IsCompleted;
             }
-            _session = null;
-            await using (session)
+            if (_running == running)
             {
-                return await session.StopAsync();
+                _running = null;
+            }
+            await using (running.Session)
+            {
+                return await running.Session.StopAsync();
             }
         }
         finally
@@ -60,15 +67,26 @@ public sealed class ServerRunner(IGameServer server) : IDisposable
     }
 }
 
-/// <summary>One's part in the running server. To be ended by <see cref="EndAsync"/> or by disposing of it.</summary>
-public sealed class ServerUse(ServerRunner runner, IServerSession session) : IAsyncDisposable
+internal sealed class RunningServer(IServerSession session)
 {
-    private Task<bool>? _end;
-
     public IServerSession Session => session;
 
+    public int Users { get; set; }
+}
+
+/// <summary>One's part in the running server. To be ended by <see cref="EndAsync"/> or by disposing of it.</summary>
+public sealed class ServerUse : IAsyncDisposable
+{
+    private readonly ServerRunner _runner;
+    private readonly RunningServer _running;
+    private Task<bool>? _end;
+
+    internal ServerUse(ServerRunner runner, RunningServer running) => (_runner, _running) = (runner, running);
+
+    public IServerSession Session => _running.Session;
+
     /// <returns>Whether everything is saved.</returns>
-    public Task<bool> EndAsync() => _end ??= runner.LeaveAsync(session);
+    public Task<bool> EndAsync() => _end ??= _runner.LeaveAsync(_running);
 
     public async ValueTask DisposeAsync() => await EndAsync();
 }

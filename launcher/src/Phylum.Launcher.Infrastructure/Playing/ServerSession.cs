@@ -17,9 +17,12 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
     private static readonly TimeSpan ReleaseTime = TimeSpan.FromSeconds(10);
 
     private readonly SemaphoreSlim _oneLine = new(1);
+    private readonly Task _ended = process.WaitForExitAsync();
     private bool? _endedWell;
 
     public ServerPorts Ports => ports;
+
+    public Task Ended => _ended;
 
     public async Task AdmitAsync(Player player, SignInTicket ticket)
     {
