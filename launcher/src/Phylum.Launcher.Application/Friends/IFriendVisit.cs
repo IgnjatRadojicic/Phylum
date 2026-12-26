@@ -62,6 +62,11 @@ public enum JoinError
     NoEncryption,
     GameNotFound,
 
+    /// <summary>These three as in <see cref="Playing.PlayError"/>.</summary>
+    ProgramsMissing,
+    ProtonMissing,
+    OtherGameVersion,
+
     /// <summary>See the log. The game itself could not be started.</summary>
     GameDidNotStart,
 

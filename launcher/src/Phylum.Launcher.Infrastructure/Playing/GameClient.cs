@@ -13,22 +13,29 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
 {
     private const string Starter = "PhylumStart.exe";
 
-    public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
+    private readonly string _source = Path.Combine(folders.Programs, "game");
+
+    // A copy that stays where it is, for the same reason as the server's
+    private readonly string _helper = Path.Combine(folders.Data, "game");
+
+    public PlayError? FindProblem(GameInstallation game)
     {
-        var source = Path.Combine(folders.Programs, "game");
-        if (!File.Exists(Path.Combine(source, Starter)))
+        if (!File.Exists(Path.Combine(_source, Starter)))
         {
-            LogMissing(source);
+            LogMissing(_source);
             return PlayError.ProgramsMissing;
         }
-        // A copy that stays where it is, for the same reason as the server's
-        var helper = Path.Combine(folders.Data, "game");
-        FolderCopy.Update(source, helper);
-        var start = platform.WindowsProgram(Path.Combine(helper, Starter), Path.Combine(game.Folder, "DarksporeBin", "Darkspore.exe"), Path.Combine(folders.Data, "wine"));
-        if (start is null)
+        return StartOf(game) is null ? PlayError.ProtonMissing : null;
+    }
+
+    public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
+    {
+        if (FindProblem(game) is { } problem)
         {
-            return PlayError.ProtonMissing;
+            return problem;
         }
+        FolderCopy.Update(_source, _helper);
+        var start = StartOf(game)!;
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
         start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         start.Environment["PHYLUM_PORTS"] = string.Join(',', ports.Changes.Select(change => FormattableString.Invariant($"{change.Key}={change.Value}")));
@@ -73,6 +80,9 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
             }
         }
     }
+
+    private ProcessStartInfo? StartOf(GameInstallation game) =>
+        platform.WindowsProgram(Path.Combine(_helper, Starter), Path.Combine(game.Folder, "DarksporeBin", "Darkspore.exe"), Path.Combine(folders.Data, "wine"));
 
     private static async Task AnswerAsync(Process process, string answer)
     {

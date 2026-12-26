@@ -48,7 +48,7 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
     public partial bool IsProblem { get; private set; }
 
     /// <summary>Runs until the game is closed and everything is saved. The command cannot be used again before that.</summary>
-    [RelayCommand(CanExecute = nameof(HasProfile))]
+    [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task Play()
     {
         if ((await _profileService.GetAsync()).Current is not { } profile)
@@ -57,23 +57,35 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
         }
         IsProblem = false;
         using var use = _inUse.Enter();
+        var isOver = false;
         try
         {
             // Progress hands the reports to this thread in their order
-            var error = await _service.PlayAsync(profile, new Progress<PlayStage>(stage => Notice = Describe(stage)));
+            var error = await _service.PlayAsync(profile, new Progress<PlayStage>(Show));
+            isOver = true;
             IsProblem = error is not null;
             Notice = error is { } reason ? Explain(reason) : null;
         }
         catch
         {
+            isOver = true;
             Notice = null;  // The window shows the fault itself
             throw;
         }
         await Profiles.RefreshAsync();
+
+        // The last reports can come after the end, and must not cover how it went
+        void Show(PlayStage stage)
+        {
+            if (!isOver)
+            {
+                Notice = Describe(stage);
+            }
+        }
     }
 
-    // There is none while the launcher still starts
-    private bool HasProfile() => Profiles.Current is not null;
+    // There is no profile while the launcher still starts, and no data for the server before the setup is through
+    private bool CanPlay() => Profiles.Current is not null && Setup.State == SetupState.Ready;
 
     private static string Describe(PlayStage stage) => stage switch
     {
@@ -86,7 +98,7 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
     private static string Explain(PlayError error) => error switch
     {
         PlayError.GameNotFound => "Darkspore is no longer in its folder. Restart the launcher to look for it again.",
-        PlayError.AlreadyPlaying => "Phylum is already playing in another window.",
+        PlayError.AlreadyPlaying => "Your progress is in use right now: by a visit to a friend, or by another Phylum on this computer. End that first.",
         PlayError.ProgramsMissing => "Some of Phylum's own files are missing. Install Phylum again.",
         PlayError.ServerDidNotStart => "The game server did not start. Try again, or restart the computer.",
         PlayError.ServerBroke => "The game server stopped unexpectedly. The last minutes of progress may be missing.",
