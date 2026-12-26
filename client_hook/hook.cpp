@@ -155,11 +155,17 @@ int __cdecl OurPrint(char* into, const char* format, ...) {
 	return length;
 }
 
+bool IsWine() {
+	const HMODULE system = GetModuleHandleW(L"ntdll.dll");
+	return system && GetProcAddress(system, "wine_get_version");
+}
+
 // The game loads its web engine only for the first page. It then gets the one that is here already. If this fails, only
-// those pages can stay empty.
+// those pages can stay empty. On Windows nothing needs to be mended, and the engine stays the game's own business: ours is
+// never given back, so there it would still be loaded while the game ends.
 void MendWebPages() {
 	static bool isDone;
-	if (isDone) return;
+	if (isDone || !IsWine()) return;
 	isDone = true;
 	const HMODULE engine = LoadLibraryW(L"EAWebKit.dll");
 	void** place = engine ? ImportOf(engine, "MSVCR90.dll", "sprintf") : nullptr;
