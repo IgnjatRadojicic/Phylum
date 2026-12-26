@@ -13,6 +13,7 @@
 #include "attributemirror.h"
 #include "facing.h"
 #include "gambitrunner.h"
+#include "healing.h"
 #include "objectmanager.h"
 #include "instance.h"
 #include "catalyst.h"
@@ -2259,6 +2260,17 @@ namespace Game {
 		return flags;
 	}
 
+	namespace {
+		// For the damage and healing of everything but heroes.
+		float GetLevelStrength(const Instance& game) {
+			return DifficultyTuning::Game().GetDamageMultiplier(game.GetChainData().GetLevelIndex());
+		}
+
+		float GetPartyStrength(const Instance& game) {
+			return PartyStrength::Damage(game.GetPlayers().size());
+		}
+	}
+
 	float Object::GetDamageMultiplier(Descriptors descriptors) const {
 		if (GetPlayerIndex() != 0xFF) {
 			return 1.f;
@@ -2266,8 +2278,7 @@ namespace Game {
 		// Thorns throw back a part of a hit that is as strong as the level already.
 		const bool ignoresLevel = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnoreDifficulty);
 		const bool ignoresPlayers = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnorePlayerCount);
-		return (ignoresLevel ? 1.f : DifficultyTuning::Game().GetDamageMultiplier(GetGame().GetChainData().GetLevelIndex()))
-			* (ignoresPlayers ? 1.f : PartyStrength::Damage(GetGame().GetPlayers().size()));
+		return (ignoresLevel ? 1.f : GetLevelStrength(GetGame())) * (ignoresPlayers ? 1.f : GetPartyStrength(GetGame()));
 	}
 
 	float Object::GetRatingPerPercent() const {
@@ -2279,7 +2290,7 @@ namespace Game {
 		const std::tuple<float, float>& healRange,
 		float healCoefficient,
 		Descriptors descriptors,
-		bool allowMultipliers,
+		bool isScaled,
 		bool ignoreCritical
 	) {
 		if (!HasCombatantData()) {
@@ -2289,27 +2300,24 @@ namespace Game {
 		float value = utils::random::get<float>(std::get<0>(healRange), std::get<1>(healRange));
 		bool critical = false;
 
-		if (allowMultipliers) {
-			float multiplier = 1.f;
-
-			uint8_t attackerPlayerIndex = 0xFF;
+		if (isScaled) {
+			const auto healer = attackerAttributes ? attackerAttributes->GetOwnerObject() : nullptr;
+			Healing healing { .coefficient = healCoefficient };
+			healing.isByHero = healer && healer->GetPlayerIndex() != 0xFF;
+			if (healing.isByHero) {
+				healing.mainAttribute = healer->GetPrimaryAttributeValue();
+				healing.ignoredPoints = MagicNumbers::Game().primaryAttributeIgnoreAmount;
+			} else {
+				healing.levelMultiplier = GetLevelStrength(GetGame()) * GetPartyStrength(GetGame());
+			}
 			if (attackerAttributes) {
-				const auto& attackerOwner = attackerAttributes->GetOwnerObject();
-				if (attackerOwner) {
-					value *= attackerOwner->GetDamageMultiplier(descriptors);
-					attackerPlayerIndex = attackerOwner->GetPlayerIndex();
-					if (attackerPlayerIndex != 0xFF) {
-						healCoefficient *= attackerOwner->GetPrimaryAttributeValue() - MagicNumbers::Game().primaryAttributeIgnoreAmount;
-					}
-				}
-
-				multiplier += attackerAttributes->GetValue(AttributeType::HealIncrease);
+				healing.increase = attackerAttributes->GetValue(AttributeType::HealIncrease);
 				if (utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IsHoT)) {
-					multiplier += attackerAttributes->GetValue(AttributeType::HoTDoneIncrease);
+					healing.increase += attackerAttributes->GetValue(AttributeType::HoTDoneIncrease);
 				}
 			}
 
-			value *= multiplier * (healCoefficient + 1.f);
+			value *= healing.Scale();
 			if (!ignoreCritical) {
 				critical = CheckCritical(attackerAttributes);
 				if (critical) {

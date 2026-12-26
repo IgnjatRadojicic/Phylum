@@ -154,6 +154,7 @@ add_executable(recap_tests
     tests/itemstats_test.cpp
     tests/herogear_test.cpp
     tests/inventory_test.cpp
+    tests/healing_test.cpp
     tests/heropictures_test.cpp
     tests/accountname_test.cpp
     tests/contacts_test.cpp
@@ -299,6 +300,7 @@ add_executable(recap_tests
     source/game/actionevents.cpp
     source/game/difficultytuning.cpp
     source/game/abilitycost.cpp
+    source/game/healing.cpp
     source/game/hitroll.cpp
     source/game/squadsharing.cpp
     source/game/attackerdamage.cpp

@@ -668,7 +668,7 @@ namespace Game {
 				const std::tuple<float, float>& healRange,
 				float healCoefficient,
 				Descriptors descriptors,
-				bool allowMultipliers,
+				bool isScaled,
 				bool ignoreCritical
 			);
 

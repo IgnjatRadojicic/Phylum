@@ -954,12 +954,12 @@ namespace LuaFunction {
 			return attributes;
 		}
 
-		auto SetAttributeSnapshot(sol::this_state L, sol::object objectValue, sol::object attributeSnapshotValue) {
+		auto SetAttributeSnapshot(sol::this_state L, sol::object objectValue, sol::optional<Game::AttributesPtr> snapshot) {
 			auto& game = LuaGetGame(L);
 
 			const auto& object = LuaGetObject(game.GetObjectManager(), objectValue);
-			if (object && attributeSnapshotValue.is<Game::AttributesPtr>()) {
-				object->SetAttributeSnapshot(attributeSnapshotValue.as<Game::AttributesPtr>());
+			if (object && snapshot) {
+				object->SetAttributeSnapshot(*snapshot);
 			}
 		}
 
@@ -1153,14 +1153,15 @@ namespace LuaFunction {
 			sol::table healRange,
 			float healCoefficient,
 			sol::optional<Game::Descriptors> descriptors,
-			sol::optional<bool> critical,
+			sol::optional<bool> isScaled,
 			sol::optional<bool> canResurrect
 		) {
 			auto& game = LuaGetGame(L);
 			const auto& objectManager = game.GetObjectManager();
 
 			auto object = LuaGetObject(objectManager, objectValue);
-			if (object) {
+			// The dead only by what brings them back.
+			if (object && (canResurrect.value_or(false) || object->GetHealth() > 0)) {
 				auto attacker = LuaGetObject(objectManager, attackerValue);
 
 				Game::AttributesPtr attributes;
@@ -1174,7 +1175,7 @@ namespace LuaFunction {
 					std::make_tuple(healRange.raw_get_or(1, 0.f), healRange.raw_get_or(2, 0.f)),
 					healCoefficient,
 					descriptors.value_or(Game::Descriptors::IsBasic),
-					critical.value_or(false),
+					isScaled.value_or(true),
 					false
 				);
 
