@@ -8,6 +8,9 @@ public sealed record LauncherFolders(string Data, string Server, string Programs
     /// <summary>Where the server keeps its accounts, one file each.</summary>
     public string Saves => Path.Combine(Server, "storage", "user");
 
+    /// <summary>Where the server keeps the pictures of heroes that were changed in the editor, for all accounts together.</summary>
+    public string HeroPictures => Path.Combine(Server, "storage", "creature_png");
+
     /// <summary>What the server reads of the game.</summary>
     public string ServerData => Path.Combine(Server, "data", "serverdata");
 

@@ -104,7 +104,8 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
             return ProfileError.NotFound;
         }
         var progress = await saves.ReadAsync(profile.Save, cancellation);
-        await file.WriteAsync(target, new ExportedProfile(profile.Id, profile.Name, profile.Key, progress, profile.Picture), password, cancellation);
+        var looks = progress is null ? null : await saves.ReadLooksAsync(progress, cancellation);
+        await file.WriteAsync(target, new ExportedProfile(profile.Id, profile.Name, profile.Key, progress, profile.Picture, looks), password, cancellation);
         return profile;
     }
 
@@ -128,7 +129,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         // The progress first: if storing the roster then fails, the save still finds its way back (AdoptSavesAsync)
         if (exported.Progress is not null)
         {
-            await saves.WriteAsync(save, exported.Progress, cancellation);
+            await saves.WriteAsync(save, await saves.TakeLooksAsync(exported.Progress, exported.Looks ?? [], cancellation), cancellation);
         }
         await profiles.SaveAsync(roster, cancellation);
         return profile;

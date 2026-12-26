@@ -20,7 +20,7 @@ public sealed class JsonServerCardStoreTests : IDisposable
 
         Assert.NotNull(card);
         Assert.Equal((name, description), (card.Name, card.Description));
-        Assert.Equal(png, card.Icon?.Png.ToArray());
+        Assert.Equal(png, card.Icon?.Content.ToArray());
     }
 
     [Theory]

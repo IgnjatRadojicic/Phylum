@@ -42,6 +42,17 @@ internal sealed class MemorySaveStore : ISaveStore
         return Task.CompletedTask;
     }
 
+    /// <summary>What export finds and import has stored.</summary>
+    public IReadOnlyList<HeroLook> Looks { get; set; } = [];
+
+    public Task<IReadOnlyList<HeroLook>> ReadLooksAsync(byte[] save, CancellationToken cancellation) => Task.FromResult(Looks);
+
+    public Task<byte[]> TakeLooksAsync(byte[] save, IReadOnlyList<HeroLook> looks, CancellationToken cancellation)
+    {
+        Looks = looks;
+        return Task.FromResult(save);
+    }
+
     public Task DeleteAsync(SaveKey save, CancellationToken cancellation)
     {
         Saves.Remove(save);

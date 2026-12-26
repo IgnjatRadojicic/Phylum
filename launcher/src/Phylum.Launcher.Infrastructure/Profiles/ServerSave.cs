@@ -45,6 +45,25 @@ internal static class ServerSave
         NumberOf(user, "dna"),
         Progress(user));
 
+    /// <summary>The heroes that were changed in the editor. The others have version 1, and their looks are in the game.</summary>
+    public static IEnumerable<(XElement Hero, uint Id, uint Version)> ChangedHeroes(XElement user) =>
+        from hero in user.Elements("creatures").Elements("creature")
+        let id = uint.TryParse(hero.Element("id")?.Value, out var number) ? number : 0
+        let version = uint.TryParse(hero.Element("version")?.Value, out var number) ? number : 0
+        where version > OriginalLook
+        select (hero, id, version);
+
+    private const uint OriginalLook = 1;
+
+    /// <param name="number">The look's, or null for the original one.</param>
+    public static void SetLook(XElement hero, uint? number)
+    {
+        hero.SetElementValue("version", number ?? OriginalLook);
+        // The server makes these anew for each answer. Those in a file from elsewhere could lead the game anywhere
+        hero.SetElementValue("png_large_url", "");
+        hero.SetElementValue("png_thumb_url", "");
+    }
+
     private static int NumberOf(XElement user, string name) => int.TryParse(user.Element("account")?.Element(name)?.Value, out var number) ? Math.Max(number, 0) : 0;
 
     /// <summary>Null for picture 0, which everybody has who never chose.</summary>

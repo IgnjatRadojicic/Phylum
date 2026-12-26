@@ -141,6 +141,46 @@ public sealed class ProfileStorageTests : IDisposable
         Assert.Equal(ProfileError.WrongPassword, (await _other.Get<ProfileService>().ImportAsync(new MemoryStream(content[..30]), "correct horse")).Error);
     }
 
+    [Fact]
+    public async Task Changed_heroes_keep_their_looks_on_another_computer()
+    {
+        var profile = await PlayedWithHeroesAsync();
+        var (large, thumb) = (Png(256, 1), Png(128, 2));
+        await AddPictureAsync(_home, "4_3_large", large);
+        await AddPictureAsync(_home, "4_3_thumb", thumb);
+        await AddPictureAsync(_other, "4_3_large", Png(256, 9));  // Somebody else's fourth hero, changed twice as well
+        using var file = new MemoryStream();
+        await Service.ExportAsync(profile.Id, file);
+        file.Position = 0;
+
+        var moved = (await _other.Get<ProfileService>().ImportAsync(file)).Value!;
+
+        Assert.True(HeroLook.TryCreate(4, large, thumb, out var look));
+        var save = await File.ReadAllTextAsync(_other.SavePath(moved.Save.Value));
+        Assert.Contains($"<version>{look.Number}<", save, StringComparison.Ordinal);
+        Assert.DoesNotContain("elsewhere", save, StringComparison.Ordinal);
+        Assert.Equal(large, await File.ReadAllBytesAsync(Path.Combine(_other.Folders.HeroPictures, $"4_{look.Number}_large.png")));
+        Assert.Equal(thumb, await File.ReadAllBytesAsync(Path.Combine(_other.Folders.HeroPictures, $"4_{look.Number}_thumb.png")));
+        Assert.Equal(Png(256, 9), await File.ReadAllBytesAsync(Path.Combine(_other.Folders.HeroPictures, "4_3_large.png")));
+    }
+
+    [Fact]
+    public async Task A_changed_hero_without_a_picture_gets_its_original_look()
+    {
+        var profile = await PlayedWithHeroesAsync();
+        await AddPictureAsync(_home, "4_3_large", Png(256, 1));
+        await AddPictureAsync(_home, "4_3_thumb", Encoding.ASCII.GetBytes("no picture"));
+        using var file = new MemoryStream();
+        await Service.ExportAsync(profile.Id, file);
+        file.Position = 0;
+
+        var moved = (await _other.Get<ProfileService>().ImportAsync(file)).Value!;
+
+        Assert.DoesNotContain("<version>3<", await File.ReadAllTextAsync(_other.SavePath(moved.Save.Value)), StringComparison.Ordinal);
+        Assert.False(Directory.Exists(_other.Folders.HeroPictures));
+        Assert.Contains("<version>3<", await File.ReadAllTextAsync(_home.SavePath(profile.Save.Value)), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("<config/>")]
     [InlineData("""<!DOCTYPE user [<!ENTITY x SYSTEM "file:///etc/passwd">]><user><name>&x;</name><account/></user>""")]
@@ -171,6 +211,33 @@ public sealed class ProfileStorageTests : IDisposable
         Assert.All(
             RandomNameSuggester.First.SelectMany(a => RandomNameSuggester.Second.Select(b => $"{a} {b}")),
             text => Assert.True(ProfileName.TryCreate(text, out _), text));
+
+    private async Task<Profile> PlayedWithHeroesAsync()
+    {
+        _home.AddServerSave("someone@example.com", "Oskren");
+        var path = _home.SavePath("someone@example.com");
+        await File.WriteAllTextAsync(path, (await File.ReadAllTextAsync(path)).Replace("</account>", """
+            </account>
+            <creatures>
+                <creature template="Vex Alpha"><id>3</id><version>1</version><png_large_url></png_large_url><png_thumb_url></png_thumb_url></creature>
+                <creature template="Blitz Alpha"><id>4</id><version>3</version><png_large_url>http://elsewhere/4_3_large.png</png_large_url><png_thumb_url>http://elsewhere/4_3_thumb.png</png_thumb_url></creature>
+            </creatures>
+            """, StringComparison.Ordinal));
+        return Assert.Single(await Service.AdoptSavesAsync());
+    }
+
+    private static Task AddPictureAsync(TemporaryFolders computer, string name, byte[] content)
+    {
+        Directory.CreateDirectory(computer.Folders.HeroPictures);
+        return File.WriteAllBytesAsync(Path.Combine(computer.Folders.HeroPictures, name + ".png"), content);
+    }
+
+    /// <summary>Begins and ends as one of that size does. In between is only what tells it from others.</summary>
+    private static byte[] Png(int side, byte content) =>
+    [
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, (byte)(side >> 8), (byte)side, 0, 0, (byte)(side >> 8), (byte)side,
+        content, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
 
     private static async Task<MemoryStream> Exported(byte[] progress)
     {
