@@ -2,6 +2,7 @@
 // Include
 #include "botsweep.h"
 
+#include "config.h"
 #include "gamemanager.h"
 #include "instance.h"
 #include "lua.h"
@@ -207,21 +208,31 @@ namespace Game {
 		report << "done\n";
 	}
 
-	void BotSweep::WriteSideBySide(const std::filesystem::path& reportPath, size_t matches) {
+	void BotSweep::WriteSideBySide(const std::filesystem::path& reportPath, size_t matches, size_t first) {
 		auto heroes = SporeNet::Get().GetTemplateDatabase().List();
 		std::ranges::sort(heroes, {}, [](const auto& hero) { return hero->GetNoun(); });
 		std::ofstream report(reportPath);
+		// Nothing listens in this check, but each level takes a port
+		std::string ports;
+		for (size_t i = 1; i <= matches; ++i) {
+			ports += std::to_string(i) + ",";
+		}
+		Config::Set(CONFIG_SERVER_LEVEL_PORTS, ports);
 		// Set up one after the other, as the thread that talks to the clients does it
 		std::vector<std::unique_ptr<Match>> all;
+		std::ranges::rotate(heroes, heroes.begin() + first * inMatch % heroes.size());
 		for (size_t i = 0; i < matches; ++i) {
+			all.push_back(std::make_unique<Match>(heroes, first + i));
 			std::ranges::rotate(heroes, heroes.begin() + inMatch % heroes.size());
-			all.push_back(std::make_unique<Match>(heroes, i));
 		}
 		std::vector<std::ostringstream> told(matches);
 		{
 			std::vector<std::jthread> threads;
 			for (size_t i = 0; i < matches; ++i) {
-				threads.emplace_back([&match = *all[i], &out = told[i]] { match.Run(out); });
+				threads.emplace_back([&match = *all[i], &out = told[i], seed = static_cast<uint32_t>(first + i)] {
+					utils::random::seed(seed);
+					match.Run(out);
+				});
 			}
 		}
 		for (const auto& one : told) {
