@@ -40,7 +40,12 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     [NotifyPropertyChangedFor(nameof(State))]
     private partial SetupError? Error { get; set; }
 
-    public SetupState State => IsRunning ? SetupState.Running : Error switch
+    /// <summary>Whether a setup has come to its end. Before that nothing is known to be ready.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(State))]
+    private partial bool IsChecked { get; set; }
+
+    public SetupState State => IsRunning || !IsChecked ? SetupState.Running : Error switch
     {
         null => SetupState.Ready,
         SetupError.GameNotFound => SetupState.GameMissing,
@@ -51,6 +56,10 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     [RelayCommand]
     public async Task RunAsync()
     {
+        if (IsRunning)
+        {
+            return;  // Asked for from two places
+        }
         IsRunning = true;
         try
         {
@@ -60,8 +69,15 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
             var game = await games.GetAsync();
             Game = game is null ? null : $"{game.Folder} (version {game.Version})";
         }
+        catch
+        {
+            Error = SetupError.Unexpected;
+            Problem = Explain(SetupError.Unexpected);
+            throw;  // The window shows the fault itself, and the log has it
+        }
         finally
         {
+            IsChecked = true;
             IsRunning = false;
         }
     }
@@ -89,7 +105,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     [RelayCommand(CanExecute = nameof(CanChooseGame))]
     private async Task ChooseGame()
     {
-        if (await files.ChooseGameFolderAsync() is not { } folder)
+        if (await files.ChooseGameFolderAsync() is not { } folder || !CanChooseGame())  // A setup may have begun meanwhile
         {
             return;
         }
@@ -123,6 +139,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
         SetupError.GameNotFound => "Darkspore was not found. Its demo on Steam is free and holds the whole game (6 GB).",
         SetupError.GameDamaged => "One of Darkspore's files cannot be read. Let Steam check the game's files, then try again.",
         SetupError.CannotWrite => "The game's data could not be saved. Check that the disk has 1 GB free, then try again.",
+        SetupError.Unexpected => "Something unexpected went wrong. Try again. If it stays, Settings has a file for a bug report.",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };
 }
