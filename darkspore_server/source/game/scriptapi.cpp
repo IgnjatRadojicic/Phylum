@@ -303,12 +303,14 @@ namespace {
 			return currentCast().sequenceIndex
 		end
 
+		-- 0 without a cast (client 0xa65470): a behavior asks too (nScaldronBasicNestle_Wander).
 		function nAbility.GetRank()
-			return currentCast().rank
+			local cast = currentCast()
+			return cast and cast.rank or 0
 		end
 
 		function nAbility.GetRankedValue(value)
-			return GetRankedValueHelper(value, currentCast().rank)
+			return GetRankedValueHelper(value, nAbility.GetRank())
 		end
 
 		-- A script makes an object cast another ability: a summon, a charge's hit, a pet's attack.

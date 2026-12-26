@@ -542,6 +542,7 @@ namespace {
 				CheckReusedThreadForgetsItsCast();
 				CheckBehaviorStepsShareTheirData();
 				CheckEndlessScriptIsEnded();
+				CheckRankWithoutCast();
 				CheckReusedThreadHasPlainGlobals();
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
@@ -887,6 +888,16 @@ namespace {
 				std::cout.rdbuf(console);
 				Report("endless-script-is-ended", !atItsStart && waited && !isRunning && othersRun,
 					"at_start=" + std::to_string(atItsStart) + " waited=" + std::to_string(waited) + " running=" + std::to_string(isRunning) + " others_run=" + std::to_string(othersRun));
+			}
+
+			// A behavior asks for its rank although it is no cast.
+			void CheckRankWithoutCast() {
+				auto& lua = mGame.GetLua();
+				const sol::function script = sol::state_view(mState).load("ModifierCheckRank = { nAbility.GetRank(), nAbility.GetRankedValue({ 7, 8 }) }").get<sol::function>();
+				const bool ran = lua.SpawnThread()->call<void>(script);
+				const sol::optional<sol::table> answer = mState["ModifierCheckRank"];
+				const int rank = answer ? answer->get_or(1, -1) : -1;
+				Report("rank-without-a-cast", ran && rank == 0, "ran=" + std::to_string(ran) + " rank=" + std::to_string(rank));
 			}
 
 			// A cast gives its thread the ability's environment. The thread is renewed when it is
