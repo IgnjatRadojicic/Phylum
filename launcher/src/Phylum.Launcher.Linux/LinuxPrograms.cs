@@ -23,9 +23,9 @@ internal sealed partial class LinuxPrograms(SteamLibraries libraries) : IPlatfor
     public string ServerName => "recap_server";
 
     // The shell puts the output into the file and then becomes the server. Through a pipe to the launcher, the server
-    // would die at its next line of output once the launcher is gone
+    // would die at its next line of output once the launcher is gone. It adds to the file, so somebody may empty that meanwhile
     public ProcessStartInfo Server(string program, string log) =>
-        new("/bin/sh", ["-c", "exec \"$0\" --launcher > \"$1\" 2>&1", program, log]);
+        new("/bin/sh", ["-c", ": > \"$1\"; exec \"$0\" --launcher >> \"$1\" 2>&1", program, log]);
 
     public ProcessStartInfo? WindowsProgram(string program, string file, string home)
     {

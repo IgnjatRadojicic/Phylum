@@ -56,8 +56,11 @@ public enum JoinError
     /// <summary>The two launchers do not have the same version.</summary>
     OtherVersion,
 
-    /// <summary>The game runs already on this computer, or another program has its ports.</summary>
+    /// <summary>The game runs already on this computer.</summary>
     AlreadyPlaying,
+
+    /// <summary>Another program has a port that the server's levels need. The log names it.</summary>
+    PortTaken,
 
     NoEncryption,
     GameNotFound,

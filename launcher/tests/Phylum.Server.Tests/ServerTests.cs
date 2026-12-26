@@ -142,6 +142,34 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_log_that_grew_too_large_is_cut_while_the_game_server_writes_on()
+    {
+        Directory.CreateDirectory(_folders.Logs);
+        var log = Path.Combine(_folders.Logs, "server.log");
+        var program = Path.Combine(_root, "talker");
+        File.WriteAllText(program, "#!/bin/sh\nhead -c 53000000 /dev/zero | tr '\\0' x\necho full\nread answer\necho \"after $answer\"\n");
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var start = new Launcher.Linux.LinuxPrograms(null!).Server(program, log);
+        start.RedirectStandardInput = true;
+        using var talker = System.Diagnostics.Process.Start(start)!;
+        for (var i = 0; !(File.Exists(log) && new FileInfo(log).Length > 53_000_000) && i < 500; ++i)
+        {
+            await Task.Delay(20);
+        }
+        using var limit = new LogLimit(_folders, TimeProvider.System, NullLogger<LogLimit>.Instance);
+
+        limit.Cut();
+        await talker.StandardInput.WriteLineAsync("cut");
+        await talker.WaitForExitAsync();
+        limit.Cut();  // Small now, so nothing happens
+
+        Assert.Equal("after cut\n", File.ReadAllText(log));
+        var earlier = File.ReadAllText(Path.Combine(_folders.Logs, "server-earlier.log"));
+        Assert.Equal(5 * 1024 * 1024, earlier.Length);
+        Assert.EndsWith("full\n", earlier, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_servers_key_stays_when_its_name_changes()
     {
         var profiles = new MemoryProfiles();

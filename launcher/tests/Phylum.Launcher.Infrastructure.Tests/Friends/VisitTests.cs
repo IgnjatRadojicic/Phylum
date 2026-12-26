@@ -457,6 +457,23 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         Assert.Equal(ServerSize.Most + 1, visit.Ports.Levels.Count);
     }
 
+    [Fact]
+    public async Task A_host_cannot_have_a_port_opened_that_belongs_to_the_system()
+    {
+        _server.HaveLevel(631);
+
+        Assert.Equal(JoinError.OtherVersion, (await VisitAsync(_door.Invite())).Error);
+    }
+
+    [Fact]
+    public async Task A_port_that_another_program_has_is_told()
+    {
+        using var other = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        _server.HaveLevel(((IPEndPoint)other.Client.LocalEndPoint!).Port);
+
+        Assert.Equal(JoinError.PortTaken, (await VisitAsync(_door.Invite())).Error);
+    }
+
     private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)> EnterAsync(AnswerKind expected, ProfileKey? key = null)
     {
         var (link, stream) = await KnockAsync(key);
@@ -898,9 +915,11 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
             probes.ForEach(probe => probe.Dispose());
         }
 
+        public void HaveLevel(int port) => _levels = [port];
+
         public ConcurrentBag<(Player Player, SignInTicket Ticket)> Admitted { get; } = [];
 
-        public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9, Levels = _levels };
+        public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 36600, Levels = _levels };
 
         public Task<bool> AnswersAsync(CancellationToken cancellation) => Task.FromResult(true);
 

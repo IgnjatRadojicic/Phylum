@@ -14,6 +14,9 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 /// <summary>The friend's side, until they are in. From then on it is <see cref="Visit"/>.</summary>
 internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
 {
+    /// <summary>Those below are for the system's own services. The host names the ports that we open here, and no launcher chooses such a one.</summary>
+    private const int FirstPort = 1024;
+
     private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4), SendTime = TimeSpan.FromMinutes(2);
 
     public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation)
@@ -66,7 +69,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             }
             if (!SaveKey.TryCreate(answer.Account, out var account) || answer.Connections is not { Count: > 0 and <= 16 } connections
                 || answer.Levels is not { Count: > 0 } levels || levels.Count > PacketHead.MostLevels
-                || connections.Concat(levels).Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is <= 0 or > ushort.MaxValue))
+                || connections.Concat(levels).Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is < FirstPort or > ushort.MaxValue))
             {
                 return JoinError.OtherVersion;
             }
@@ -76,9 +79,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 await SendOursAsync(link, wire, ours, Wire.Unpack(answer.Looks), cancellation);
             }
             var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections.Distinct()], Quality = answer.Quality, Levels = levels };
-            if (await GuestRelay.OpenAsync(link, ports) is not { } relay)
+            if (await GuestRelay.OpenAsync(link, ports, LogPortTaken) is not { } relay)
             {
-                return JoinError.AlreadyPlaying;
+                return JoinError.PortTaken;
             }
             visit = new Visit(link, stream, wire, relay, account, profile, invitation.Host, saves, folders, alone, isRestored, logger);
             return visit;
@@ -216,6 +219,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
 
     [LoggerMessage(LogLevel.Error, "The part for encrypted connections cannot be used")]
     private partial void LogNoLibrary(Exception fault);
+
+    [LoggerMessage(LogLevel.Warning, "Another program on this computer has UDP port {Port}, and the server's levels need it")]
+    private partial void LogPortTaken(int port);
 
     [LoggerMessage(LogLevel.Warning, "The connection to the host broke off")]
     private partial void LogBroken(Exception fault);

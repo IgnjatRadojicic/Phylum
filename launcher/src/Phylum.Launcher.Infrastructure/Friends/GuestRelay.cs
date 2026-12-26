@@ -30,8 +30,9 @@ internal sealed class GuestRelay : IAsyncDisposable
     /// <summary>For our own game: the host's ports, and those that had to move because something here has them.</summary>
     public ServerPorts Ports { get; private set; } = null!;
 
+    /// <param name="taken">Hears which port another program has.</param>
     /// <returns>Null if another program has a port that cannot be moved, such as another server of ours.</returns>
-    public static async Task<GuestRelay?> OpenAsync(QuicLink link, ServerPorts host)
+    public static async Task<GuestRelay?> OpenAsync(QuicLink link, ServerPorts host, Action<int>? taken = null)
     {
         var ports = PacketHead.PortsOf(host);
         var relay = new GuestRelay(link, ports.Count);
@@ -47,6 +48,7 @@ internal sealed class GuestRelay : IAsyncDisposable
             }
             catch (SocketException)
             {
+                taken?.Invoke(ports[i]);
                 await relay.DisposeAsync();
                 return null;  // Better now than to stand before a level that never loads
             }

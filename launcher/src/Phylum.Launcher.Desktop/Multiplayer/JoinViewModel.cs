@@ -138,6 +138,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.Full => "Your friend's server is full.",
         JoinError.OtherVersion => "You and your friend have different versions of Phylum. Both need the newest one.",
         JoinError.AlreadyPlaying => "Darkspore or another Phylum is running on this computer. Close it, then try again.",
+        JoinError.PortTaken => "Another program on this computer has a port that the game needs. The log names the port.",
         JoinError.NoEncryption => "The part for encrypted connections does not work on this computer. Install Phylum again.",
         JoinError.GameNotFound => "Darkspore is no longer in its folder. Restart the launcher to look for it again.",
         JoinError.ProgramsMissing => "Some of Phylum's own files are missing. Install Phylum again.",

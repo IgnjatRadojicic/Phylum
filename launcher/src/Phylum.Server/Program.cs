@@ -50,8 +50,10 @@ async Task<int> RunAsync()
     List<string> problems;
     try
     {
-        builder.Configuration.AddJsonFile(Path.Combine(folders.Data, "appsettings.json"), optional: true);
-        options = builder.Configuration.Get<ServerOptions>() ?? new ServerOptions();
+        var file = Path.Combine(folders.Data, "appsettings.json");
+        builder.Configuration.AddJsonFile(file, optional: true);  // How much is logged
+        // From the file alone: the builder also has every environment variable, and one called NAME or PORT would count
+        options = new ConfigurationBuilder().AddJsonFile(file, optional: true).Build().Get<ServerOptions>() ?? new ServerOptions();
         problems = [.. options.Problems()];
     }
     catch (Exception fault) when (fault is InvalidDataException or InvalidOperationException)
@@ -82,13 +84,15 @@ async Task<int> RunAsync()
         .Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(110))  // Everybody gets their progress, then the game server saves
         .AddHostedService<GameHost>()
         .AddHostedService<Desk>()
-        .AddHostedService<BackupKeeper>();
+        .AddHostedService<BackupKeeper>()
+        .AddHostedService<LogLimit>();
     await builder.Build().RunAsync();
     return Environment.ExitCode;
 }
 
 async Task<int> SetUpAsync(string game)
 {
+    Console.WriteLine($"The server's data goes to {folders.Data}");
     await using var services = AddServices(new ServiceCollection().AddLogging()).AddSingleton<SetupService>().BuildServiceProvider();
     if (!(await services.GetRequiredService<GameService>().ChooseAsync(Path.GetFullPath(game))).IsSuccess)
     {
