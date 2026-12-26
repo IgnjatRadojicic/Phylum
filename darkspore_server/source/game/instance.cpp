@@ -728,6 +728,10 @@ namespace Game {
 		if (mArena || mMissionEnd->IsWon()) { // A PvP round has its own end
 			return;
 		}
+		if (mEncounters->IsBossDead()) {
+			mMissionEnd->ReturnFallen();
+			return;
+		}
 		mLua->Trace("MISSION failed");
 		KeepPlayerStats();
 		for (const auto& [_, player] : mPlayers) {
