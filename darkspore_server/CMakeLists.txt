@@ -373,7 +373,7 @@ add_executable(recap_tests
     source/game/teleporterroute.cpp
     source/game/markercomponents.cpp)
 target_include_directories(recap_tests PRIVATE source ${doctest_SOURCE_DIR} "${rapidjson_SOURCE_DIR}/include")
-target_link_libraries(recap_tests PRIVATE lua pugixml)
+target_link_libraries(recap_tests PRIVATE lua pugixml OpenSSL::Crypto)
 
 # Sol
 CPMAddPackage("gh:ThePhD/sol2@3.3.1")

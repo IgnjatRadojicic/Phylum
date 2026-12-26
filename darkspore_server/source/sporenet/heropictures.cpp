@@ -2,6 +2,8 @@
 // Include
 #include "heropictures.h"
 
+#include <openssl/sha.h>
+
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -25,21 +27,24 @@ namespace {
 }
 
 namespace SporeNet {
-	bool HeroPictures::Save(uint32_t heroId, uint32_t version, std::string_view large, std::string_view thumb) const {
+	std::optional<uint32_t> HeroPictures::Save(uint32_t heroId, std::string_view large, std::string_view thumb) const {
 		std::error_code error;
 		std::filesystem::create_directories(mFolder, error);
-		return Write(mFolder / NameOf(heroId, version, "large"), large) && Write(mFolder / NameOf(heroId, version, "thumb"), thumb);
+		const auto version = VersionOf(large);
+		const bool isSaved = Write(mFolder / NameOf(heroId, version, "large"), large) && Write(mFolder / NameOf(heroId, version, "thumb"), thumb);
+		return isSaved ? std::optional(version) : std::nullopt;
 	}
 
 	bool HeroPictures::Has(uint32_t heroId, uint32_t version) const {
 		return IsPicture(mFolder / NameOf(heroId, version, "large")) && IsPicture(mFolder / NameOf(heroId, version, "thumb"));
 	}
 
-	uint32_t HeroPictures::NextVersion(uint32_t heroId, uint32_t version) const {
-		do {
-			++version;
-		} while (std::filesystem::exists(mFolder / NameOf(heroId, version, "large")));
-		return version;
+	uint32_t HeroPictures::VersionOf(std::string_view large) {
+		std::array<unsigned char, SHA256_DIGEST_LENGTH> digest {};
+		SHA256(reinterpret_cast<const unsigned char*>(large.data()), large.size(), digest.data());
+		const auto start = static_cast<uint32_t>(digest[0]) << 24 | static_cast<uint32_t>(digest[1]) << 16
+			| static_cast<uint32_t>(digest[2]) << 8 | digest[3];
+		return std::max(start >> 2, originalVersion + 1);
 	}
 
 	std::filesystem::path HeroPictures::Find(std::string_view name) const {

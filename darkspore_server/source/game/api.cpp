@@ -1831,9 +1831,9 @@ version = 1
 			user->get_account().dna -= cost;
 
 			// The client loads the hero from the picture of the version it is told.
-			const auto version = GetHeroPictures().NextVersion(creatureId, creature->GetVersion());
-			if (GetHeroPictures().Save(creatureId, version, base64_decode(uri.parameter("large"), true), base64_decode(uri.parameter("thumb"), true))) {
-				SetHeroVersion(*creature, version);
+			const auto version = GetHeroPictures().Save(creatureId, base64_decode(uri.parameter("large"), true), base64_decode(uri.parameter("thumb"), true));
+			if (version) {
+				SetHeroVersion(*creature, *version);
 			} else {
 				std::cout << "Cannot save the pictures of hero " << creatureId << std::endl;
 			}

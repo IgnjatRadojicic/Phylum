@@ -84,5 +84,6 @@ and 0 for an empty one. In the answers an empty place needs a node too, as the c
 
 ## Pictures and accounts
 
-A picture's name has the hero's id and version but no account, and two accounts can have the same ids. So a new version is
-the next one nobody has used for that id (`HeroPictures::NextVersion`).
+A picture's name has the hero's id and version but no account, and two accounts can have the same ids. So a new version comes
+from the picture: the first 30 bits of its SHA-256 (`HeroPictures::VersionOf`). The client only puts the number into the
+name it asks for. One look has the same number on every computer, and a hero taken along needs no new one.

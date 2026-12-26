@@ -5,6 +5,7 @@
 // Include
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -19,13 +20,14 @@ namespace SporeNet {
 
 			explicit HeroPictures(std::filesystem::path folder) : mFolder(std::move(folder)) {}
 
-			// Both or none.
-			bool Save(uint32_t heroId, uint32_t version, std::string_view large, std::string_view thumb) const;
+			// The version they are kept by, or nothing if they are no pictures.
+			std::optional<uint32_t> Save(uint32_t heroId, std::string_view large, std::string_view thumb) const;
 			bool Has(uint32_t heroId, uint32_t version) const;
 
-			// The version for a new picture. The name the client asks for does not say whose hero it is, and heroes of two
-			// accounts can have the same id: a version is used once for an id, whoever owns the hero.
-			uint32_t NextVersion(uint32_t heroId, uint32_t version) const;
+			// The version comes from the picture: the first 30 bits of its SHA-256, and at least 2. The name the client asks
+			// for does not say whose hero it is, and heroes of two accounts or computers can have the same id. So one look has
+			// the same version everywhere, and two looks do not share one. The launcher counts the same way (hero-looks).
+			static uint32_t VersionOf(std::string_view large);
 
 			// The file for a name the client asks for: in a level it uses the look's number instead of the hero's.
 			std::filesystem::path Find(std::string_view name) const;
