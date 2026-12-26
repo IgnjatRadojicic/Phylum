@@ -25,6 +25,7 @@ internal static class FriendSave
         // By chance, as the server does it: one that a player could choose might be another one's
         var number = before is null ? null : ServerSave.Read(before)?.Element("account")?.Element("id")?.Value;
         Set(user.Element("account")!, "id", number ?? RandomNumberGenerator.GetInt32(1_000_000_000, int.MaxValue).ToString(CultureInfo.InvariantCulture));
+        user.Element("contacts")?.Remove();  // Whom they know is not the host's business, and the numbers mean other players here
         return ServerSave.WithoutPassword(user);
     }
 

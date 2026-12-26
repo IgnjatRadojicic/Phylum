@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Campaign;
 using Phylum.Launcher.Domain.Profiles;
 
@@ -36,6 +37,14 @@ internal static class ServerSave
             account?.Element("tutorial_completed")?.Value == "Y",
             int.TryParse(account?.Element("chain_progression")?.Value, out var levels) ? Math.Max(levels, 0) : 0);
     }
+
+    public static SaveContents Contents(XElement user) => new(
+        user.Element("creatures")?.Elements("creature").Count() ?? 0,
+        NumberOf(user, "level"),
+        NumberOf(user, "dna"),
+        Progress(user));
+
+    private static int NumberOf(XElement user, string name) => int.TryParse(user.Element("account")?.Element(name)?.Value, out var number) ? Math.Max(number, 0) : 0;
 
     /// <summary>Null for picture 0, which everybody has who never chose.</summary>
     public static ProfilePicture? Picture(XElement user) =>

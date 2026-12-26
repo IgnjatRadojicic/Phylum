@@ -16,7 +16,8 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <summary>A party has four places, and one is the host's.</summary>
     private const int MostVisitors = 3;
 
-    private const int MostCalls = 24;
+    /// <summary>Callers who have not shown yet that they were invited. From one address no more than a home full of friends.</summary>
+    private const int MostStrangers = 24, MostFromOneAddress = 5;
 
     private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
@@ -39,6 +40,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly Dictionary<KeyFingerprint, Stay> _stays = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Task> _calls = [];
+    private readonly List<IPAddress> _strangers = [];
     private readonly Task _running;
 
     public OpenDoor(QuicLinkListener listener, RouterDoor router, IReadOnlyList<IPEndPoint> places, Profile host, IServerSession server,
@@ -126,11 +128,6 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 var link = await _listener.AcceptAsync(_stop.Token);
                 _calls.RemoveAll(call => call.IsCompleted);
-                if (_calls.Count >= MostCalls)
-                {
-                    await link.DisposeAsync();  // Friends knock one at a time. This is somebody else
-                    continue;
-                }
                 _calls.Add(AnswerAsync(link));
             }
         }
@@ -140,10 +137,29 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
+    private bool TryKnock(IPAddress from)
+    {
+        lock (_gate)
+        {
+            if (_strangers.Count >= MostStrangers || _strangers.Count(from.Equals) >= MostFromOneAddress)
+            {
+                return false;
+            }
+            _strangers.Add(from);
+            return true;
+        }
+    }
+
     private async Task AnswerAsync(QuicLink link)
     {
+        var from = link.Remote.Address;
         await using (link)
         {
+            if (!TryKnock(from))
+            {
+                return;
+            }
+            var isStranger = true;
             try
             {
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -151,7 +167,7 @@ internal sealed partial class OpenDoor : IOpenDoor
                 await using var stream = await link.AcceptStreamAsync(time.Token);
                 using var wire = new Wire(stream);
                 var hello = await wire.ReceiveHelloAsync(time.Token);
-                await LetInAsync(link, wire, hello);
+                await LetInAsync(link, wire, hello, NoStranger);
             }
             catch (Exception fault) when (fault is IOException or OperationCanceledException or ChannelClosedException or ObjectDisposedException)
             {
@@ -163,10 +179,26 @@ internal sealed partial class OpenDoor : IOpenDoor
                 LogBroken(fault, link.Remote);
             }
 #pragma warning restore CA1031
+            finally
+            {
+                NoStranger();
+            }
+
+            void NoStranger()
+            {
+                lock (_gate)
+                {
+                    if (isStranger)
+                    {
+                        isStranger = false;
+                        _strangers.Remove(from);
+                    }
+                }
+            }
         }
     }
 
-    private async Task LetInAsync(QuicLink link, Wire wire, Hello hello)
+    private async Task LetInAsync(QuicLink link, Wire wire, Hello hello, Action wasInvited)
     {
         var key = KeyFingerprint.Of(link.PeerKey);
         if (hello.Version != Wire.Version)
@@ -189,6 +221,7 @@ internal sealed partial class OpenDoor : IOpenDoor
             return;
         }
 
+        wasInvited();
         Stay? earlier;
         lock (_gate)
         {

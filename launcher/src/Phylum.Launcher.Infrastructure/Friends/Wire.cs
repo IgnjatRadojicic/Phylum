@@ -15,7 +15,7 @@ internal enum MessageKind : byte
     /// <summary>A player's progress. Empty for one who has none yet.</summary>
     Save = 3,
 
-    /// <summary>The friend: what you sent is stored here.</summary>
+    /// <summary>The friend: what you sent is stored here. With its hash (<see cref="KnownSaves.HashOf"/>), so that a late answer is not taken for the next one.</summary>
     Kept = 4,
 
     /// <summary>The friend: my game wants to sign in.</summary>
@@ -39,7 +39,7 @@ internal enum AnswerKind
 }
 
 /// <param name="Version">Of these messages. The connection itself has one as well.</param>
-/// <param name="Save">The hash of the progress as the friend has it (<see cref="KnownSaves.HashOf"/>).</param>
+/// <param name="Save">The hash of the progress as the friend has it (<see cref="KnownSaves.HashOf"/>). None: whatever the host has, the friend's counts.</param>
 /// <param name="Last">The hash of what this host sent last, if nothing has changed since. The host may have a newer one.</param>
 internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last);
 
@@ -88,7 +88,12 @@ internal sealed class Wire(Stream stream) : IDisposable
     public Task SendAsync(Answer answer, CancellationToken cancellation) => SendAsync(MessageKind.Answer, JsonSerializer.SerializeToUtf8Bytes(answer, WireJson.Default.Answer), cancellation);
 
     /// <exception cref="IOException">The other side is gone, or says something that makes no sense.</exception>
-    public async Task<(MessageKind Kind, byte[] Content)> ReceiveAsync(CancellationToken cancellation)
+    public Task<(MessageKind Kind, byte[] Content)> ReceiveAsync(CancellationToken cancellation) => ReceiveAnyAsync(expected: null, cancellation);
+
+    /// <summary>The next message, which has to be this one.</summary>
+    public async Task<byte[]> ReceiveAsync(MessageKind expected, CancellationToken cancellation) => (await ReceiveAnyAsync(expected, cancellation)).Content;
+
+    private async Task<(MessageKind Kind, byte[] Content)> ReceiveAnyAsync(MessageKind? expected, CancellationToken cancellation)
     {
         var head = new byte[5];
         await stream.ReadExactlyAsync(head, cancellation);
@@ -97,6 +102,10 @@ internal sealed class Wire(Stream stream) : IDisposable
         if (!Enum.IsDefined(kind) || length < 0 || length > (kind == MessageKind.Save ? Largest : LargestWord))
         {
             throw new WireException("The other launcher does not make sense.");
+        }
+        if (expected is not null && kind != expected)
+        {
+            throw new WireException($"The other launcher sent {kind} in place of {expected}.");  // Before its content: a stranger's could be large
         }
         // In parts: the length alone must not make us take memory for what never comes
         using var content = new MemoryStream();
@@ -109,13 +118,6 @@ internal sealed class Wire(Stream stream) : IDisposable
             missing -= some.Length;
         }
         return (kind, content.ToArray());
-    }
-
-    /// <summary>The next message, which has to be this one.</summary>
-    public async Task<byte[]> ReceiveAsync(MessageKind expected, CancellationToken cancellation)
-    {
-        var (kind, content) = await ReceiveAsync(cancellation);
-        return kind == expected ? content : throw new WireException($"The other launcher sent {kind} in place of {expected}.");
     }
 
     public async Task<Hello> ReceiveHelloAsync(CancellationToken cancellation) => Read(await ReceiveAsync(MessageKind.Hello, cancellation), WireJson.Default.Hello);

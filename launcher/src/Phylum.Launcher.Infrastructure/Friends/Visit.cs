@@ -13,7 +13,7 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 /// <summary>We are on a friend's server. Our progress comes home during the game already, so little is lost if the line breaks.</summary>
 internal sealed partial class Visit : IVisit
 {
-    private static readonly TimeSpan TicketTime = TimeSpan.FromSeconds(10), GoodbyeTime = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan TicketTime = TimeSpan.FromSeconds(10), GoodbyeTime = TimeSpan.FromSeconds(45);
 
     private readonly QuicLink _link;
     private readonly QuicByteStream _stream;
@@ -68,14 +68,28 @@ internal sealed partial class Visit : IVisit
         {
             await _relay.DisposeAsync();  // The host's server stores our progress once the game's connections are gone
             using var time = new CancellationTokenSource(GoodbyeTime);
-            await _wire.SendAsync(MessageKind.Leaving, ReadOnlyMemory<byte>.Empty, time.Token);
-            return await _goodbye.Task.WaitAsync(time.Token);
+            if (!_goodbye.Task.IsCompleted)  // The host may have closed before us, and has said it then
+            {
+                try
+                {
+                    await _wire.SendAsync(MessageKind.Leaving, ReadOnlyMemory<byte>.Empty, time.Token);
+                }
+                catch (IOException)
+                {
+                    // Gone. Whether the goodbye was among the last that came, the reader knows
+                }
+            }
+            if (await _goodbye.Task.WaitAsync(time.Token))
+            {
+                return true;
+            }
         }
-        catch (Exception fault) when (fault is IOException or OperationCanceledException)
+        catch (OperationCanceledException)
         {
-            LogNoGoodbye(fault);
-            return false;
+            // Too slow
         }
+        LogNoGoodbye();
+        return false;
     }
 
     public async ValueTask DisposeAsync()
@@ -85,14 +99,20 @@ internal sealed partial class Visit : IVisit
             return;
         }
         _isDisposed = true;
-        await _relay.DisposeAsync();
-        await _stop.CancelAsync();
-        await _reading;
-        _wire.Dispose();
-        await _stream.DisposeAsync();
-        await _link.DisposeAsync();
-        _stop.Dispose();
-        _alone.Dispose();
+        try
+        {
+            await _relay.DisposeAsync();
+            await _stop.CancelAsync();
+            await _reading;
+            _wire.Dispose();
+            await _stream.DisposeAsync();
+            await _link.DisposeAsync();
+            _stop.Dispose();
+        }
+        finally
+        {
+            _alone.Dispose();  // Else nobody can play until the launcher is started again
+        }
     }
 
     private async Task ReadAsync()
@@ -117,6 +137,10 @@ internal sealed partial class Visit : IVisit
                         throw new WireException($"The host's launcher sent {kind} at the wrong time.");
                 }
             }
+        }
+        catch (WireException fault)
+        {
+            LogNonsense(fault);
         }
         catch (Exception fault) when (fault is IOException or OperationCanceledException or ObjectDisposedException)
         {
@@ -148,21 +172,24 @@ internal sealed partial class Visit : IVisit
         if (!_hasBackup && ours is not null)
         {
             // The host could send anything, and has the game's word for it. So what we came with is kept
-            await Backups.KeepAsync(_folders, "before-visit", _profile.Save, ours, _stop.Token);
+            await Backups.KeepAsync(_folders, BackupReason.BeforeVisit, _profile.Save, ours, _stop.Token);
             _hasBackup = true;
         }
         await _saves.WriteAsync(_profile.Save, save, _stop.Token);
         var stored = await _saves.ReadAsync(_profile.Save, _stop.Token);
         await new LastVisit(_folders).RememberAsync(_profile.Id, _host, returned, stored!, _stop.Token);
-        await _wire.SendAsync(MessageKind.Kept, ReadOnlyMemory<byte>.Empty, _stop.Token);
+        await _wire.SendAsync(MessageKind.Kept, KnownSaves.HashOf(returned), _stop.Token);
     }
 
     [LoggerMessage(LogLevel.Error, "The progress from the host could not be stored")]
     private partial void LogCannotStore(Exception fault);
 
+    [LoggerMessage(LogLevel.Error, "The visit ends here: the host sent something that cannot be right")]
+    private partial void LogNonsense(Exception fault);
+
     [LoggerMessage(LogLevel.Warning, "The host gave no ticket")]
     private partial void LogNoTicket(Exception fault);
 
     [LoggerMessage(LogLevel.Warning, "The host did not say goodbye. The progress is as it came last")]
-    private partial void LogNoGoodbye(Exception fault);
+    private partial void LogNoGoodbye();
 }

@@ -24,7 +24,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
     /// How long each part of the goodbye may take. Whoever does not answer gets no more than <see cref="Longest"/> in all:
     /// a friend must not be able to keep the host's server open.
     /// </summary>
-    private static readonly TimeSpan GameCloses = TimeSpan.FromSeconds(3), Goodbye = TimeSpan.FromSeconds(10), SaveComes = TimeSpan.FromMinutes(2), Longest = TimeSpan.FromSeconds(40);
+    private static readonly TimeSpan GameCloses = TimeSpan.FromSeconds(3), Goodbye = TimeSpan.FromSeconds(25), SaveComes = TimeSpan.FromMinutes(2), Longest = TimeSpan.FromSeconds(40);
 
     /// <summary>More connections than the game ever has open.</summary>
     private const ushort GameStreams = 64;
@@ -34,7 +34,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
     private static readonly TimeSpan SignOff = TimeSpan.FromMilliseconds(500);
 
     private readonly SaveKey _account = SaveKey.ForFriend(visitor.Key);
-    private byte[] _lastSent = [];
+    private byte[] _lastSent = [], _lastKept = [];
 
     public Visitor Visitor => visitor;
 
@@ -65,7 +65,12 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         {
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(SaveComes);
-            await StoreAsync(await wire.ReceiveAsync(MessageKind.Save, time.Token), cancellation);
+            var receiving = wire.ReceiveAsync(MessageKind.Save, time.Token);
+            if (await Task.WhenAny(receiving, _shouldEnd.Task) != receiving)
+            {
+                await time.CancelAsync();  // Nothing of theirs is here yet, so there is nothing to send home either
+            }
+            await StoreAsync(await receiving, cancellation);
         }
         link.AllowStreams(GameStreams);
         changed();
@@ -108,7 +113,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
             }
             while (messages.TryRead(out var message))
             {
-                if (!await TakeAsync(message.Kind, cancellation))
+                if (!await TakeAsync(message.Kind, message.Content, cancellation))
                 {
                     _shouldEnd.TrySetResult();
                 }
@@ -118,7 +123,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
     }
 
     /// <returns>False once they want to leave.</returns>
-    private async Task<bool> TakeAsync(MessageKind kind, CancellationToken cancellation)
+    private async Task<bool> TakeAsync(MessageKind kind, byte[] content, CancellationToken cancellation)
     {
         switch (kind)
         {
@@ -129,6 +134,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
                 return true;
 
             case MessageKind.Kept:
+                _lastKept = content;
                 return true;
 
             case MessageKind.Leaving:
@@ -152,18 +158,18 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         {
             LogNotReleased(visitor.Name.Value);
         }
-        var hasSent = await SendNewsAsync(cancellation);
+        await SendNewsAsync(cancellation);
         using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         time.CancelAfter(Goodbye);
         try
         {
-            while (hasSent && await messages.WaitToReadAsync(time.Token))
+            while (!_lastKept.AsSpan().SequenceEqual(_lastSent) && await messages.WaitToReadAsync(time.Token))
             {
                 while (messages.TryRead(out var message))
                 {
                     if (message.Kind == MessageKind.Kept)
                     {
-                        hasSent = false;
+                        _lastKept = message.Content;
                     }
                 }
             }
@@ -176,17 +182,16 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), cancellation));  // They hang up once they have read it
     }
 
-    /// <returns>Whether there was any.</returns>
-    private async Task<bool> SendNewsAsync(CancellationToken cancellation)
+    /// <summary>If there is any.</summary>
+    private async Task SendNewsAsync(CancellationToken cancellation)
     {
         if (await saves.ReadAsync(_account, cancellation) is not { } save || SHA256.HashData(save) is var hash && hash.AsSpan().SequenceEqual(_lastSent))
         {
-            return false;
+            return;
         }
         await known.AddAsync(visitor.Key, hash, cancellation);  // Before it goes out: they may get it and we never hear of it
         await wire.SendAsync(MessageKind.Save, save, cancellation);
         _lastSent = hash;
-        return true;
     }
 
     private async Task StoreAsync(byte[] sent, CancellationToken cancellation)
@@ -200,7 +205,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         }
         if (await saves.ReadAsync(_account, cancellation) is { } released)
         {
-            await Backups.KeepAsync(folders, "before-friends-came", _account, released, cancellation);
+            await Backups.KeepAsync(folders, Backups.BeforeFriendsCame, _account, released, cancellation);
         }
         if (save is null)
         {

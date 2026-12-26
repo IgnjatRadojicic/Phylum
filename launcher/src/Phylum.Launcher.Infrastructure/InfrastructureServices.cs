@@ -28,6 +28,7 @@ public static class InfrastructureServices
     public static IServiceCollection AddInfrastructure(this IServiceCollection services) => services
         .AddSingleton<IProfileStore, JsonProfileStore>()
         .AddSingleton<ISaveStore, ServerSaveStore>()
+        .AddSingleton<ISaveBackups, Backups>()
         .AddSingleton<IProfileFile, ZipProfileFile>()
         .AddSingleton<INameSuggester, RandomNameSuggester>()
         .AddSingleton<IPlayerPictures, PlayerPictures>()

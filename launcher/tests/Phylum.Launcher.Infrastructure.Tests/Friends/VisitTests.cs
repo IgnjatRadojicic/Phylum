@@ -303,10 +303,198 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
 
         // The progress it should send never comes
-        await _door.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(50));
+        await _door.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Empty(_door.Visitors);
     }
+
+    /// <summary>A stranger's launcher that says what it likes.</summary>
+    private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream)> KnockAsync(ProfileKey? key = null)
+    {
+        var link = await CallAsync(key ?? ProfileKey.New());
+        return (link, await link.OpenStreamAsync(_stop.Token));
+    }
+
+    private async Task<Quic.QuicLink> CallAsync(ProfileKey key)
+    {
+        var host = System.Security.Cryptography.SHA256.HashData(_hostProfile.Key.PublicKey.Span);
+        return (await Quic.QuicLink.ConnectAsync(new Quic.PeerIdentity(key.ToArray()), new IPEndPoint(IPAddress.Loopback, _door.Port), host, _stop.Token))!;
+    }
+
+    [Fact]
+    public async Task The_host_waits_until_the_last_progress_has_arrived_not_an_earlier_one()
+    {
+        HaveProgress();
+        var (link, stream) = await KnockAsync(_friend.Key);
+        await using var end = link;
+        await using var endOfStream = stream;
+        using var wire = new Wire(stream);
+        await wire.SendAsync(new Hello(Wire.Version, "Silver Gecko", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+        await wire.SendAsync(MessageKind.Save, await File.ReadAllBytesAsync(AtHome), _stop.Token);
+        await WaitUntilAsync(() => _door.Visitors.Count == 1 && File.Exists(AtHost));
+        WinLevels(20);
+        await wire.SendAsync(MessageKind.Leaving, ReadOnlyMemory<byte>.Empty, _stop.Token);
+        var last = await wire.ReceiveAsync(MessageKind.Save, _stop.Token);
+
+        await wire.SendAsync(MessageKind.Kept, KnownSaves.HashOf([1]), _stop.Token);  // The answer to an earlier one, late
+        var goodbye = wire.ReceiveAsync(MessageKind.Bye, _stop.Token);
+        Assert.NotSame(goodbye, await Task.WhenAny(goodbye, Task.Delay(1500)));
+
+        await wire.SendAsync(MessageKind.Kept, KnownSaves.HashOf(last), _stop.Token);
+        await goodbye.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Who_leaves_after_the_host_has_closed_hears_that_all_is_well()
+    {
+        HaveProgress();
+        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await WaitUntilAsync(() => File.Exists(AtHost));
+        WinLevels(15);
+        await _door.DisposeAsync();
+
+        Assert.True(await visit.LeaveAsync());
+    }
+
+    [Fact]
+    public async Task Whom_the_friend_knows_is_not_the_hosts_business()
+    {
+        HaveProgress();
+        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await WaitUntilAsync(() => File.Exists(AtHost));
+
+        Assert.DoesNotContain("old friend", await File.ReadAllTextAsync(AtHost, _stop.Token), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_stranger_cannot_send_more_than_a_hello()
+    {
+        var (link, stream) = await KnockAsync();
+        await using var end = link;
+        await using var endOfStream = stream;
+        await stream.WriteAsync(new byte[] { (byte)MessageKind.Save, 0, 0x7F, 0xFF, 0xFF }, _stop.Token);  // "8 MB of progress follow"
+
+        await link.Closed.WaitAsync(TimeSpan.FromSeconds(5));  // Not after the ten seconds that a hello may take
+    }
+
+    [Fact]
+    public async Task One_stranger_cannot_keep_the_friends_out()
+    {
+        var strangers = new List<Quic.QuicLink>();
+        for (var i = 0; i < 24; ++i)
+        {
+            strangers.Add(await CallAsync(ProfileKey.New()));
+        }
+        await Task.Delay(500);
+        var open = strangers.Count(stranger => !stranger.Closed.IsCompleted);
+        foreach (var stranger in strangers)
+        {
+            await stranger.DisposeAsync();
+        }
+
+        Assert.InRange(open, 1, 6);
+    }
+
+    [Fact]
+    public async Task An_address_that_makes_no_sense_does_not_spoil_the_others()
+    {
+        HaveProgress();
+        var right = _door.Invite();
+        foreach (var odd in (string[])["0.0.0.0", "255.255.255.255", "224.0.0.1", "::", "ff02::1", "fe80::1"])
+        {
+            var invitation = WithPlaces(right, [new IPEndPoint(IPAddress.Parse(odd), 1), .. right.Places]);
+            var start = await VisitAsync(invitation);
+            Assert.True(start.IsSuccess, $"{odd}: {start.Error}");
+            await using var visit = start.Value!;
+        }
+    }
+
+    /// <summary>What a host does who means no good, or has a fault.</summary>
+    private void LoseHeroes()
+    {
+        var save = XElement.Load(AtHost);
+        save.Element("account")!.Element("chain_progression")!.Value = "1";
+        save.Save(AtHost);
+    }
+
+    [Fact]
+    public async Task What_a_visit_took_away_can_be_brought_back_and_stays()
+    {
+        HaveProgress();
+        var restore = new RestoreService(_home.Get<ISaveBackups>());
+        var began = TimeProvider.System.GetUtcNow();
+        Assert.Empty(await restore.ListAsync(_friend));
+        var invitation = _door.Invite();
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+            await WaitUntilAsync(() => File.Exists(AtHost));
+            LoseHeroes();
+            Assert.True(await visit.LeaveAsync());
+            Assert.Equal(RestoreError.AlreadyPlaying, await restore.RestoreAsync(_friend, (await restore.ListAsync(_friend))[0]));
+        }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+
+        var loss = await restore.FindLossAsync(_friend, began);
+        Assert.NotNull(loss);
+        Assert.Equal((7, 1), (loss.Before.Contents.Progress.LevelsDone, loss.Now.Progress.LevelsDone));
+        Assert.Null(await restore.FindLossAsync(_friend, TimeProvider.System.GetUtcNow()));  // A later visit that brought nothing
+        Assert.Null(await restore.RestoreAsync(_friend, loss.Before));
+        Assert.Equal("7", LevelsAtHome());
+        Assert.Equal([BackupReason.BeforeRestore, BackupReason.BeforeVisit], (await restore.ListAsync(_friend)).Select(backup => backup.Reason));
+
+        // The host knows this version from before and has made its own out of it. Ours counts all the same
+        await using (var again = (await VisitAsync(invitation)).Value!)
+        {
+            await WaitUntilAsync(() => XElement.Load(AtHost).Element("account")!.Element("chain_progression")!.Value == "7");
+            WinLevels(8);
+            Assert.True(await again.LeaveAsync());
+        }
+        Assert.Equal("8", LevelsAtHome());
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+        WinLevels(9);  // Told once is enough: from here on the host's newer copy counts again
+        await using var third = (await VisitAsync(invitation)).Value!;
+        Assert.True(await third.LeaveAsync());
+        Assert.Equal("9", LevelsAtHome());
+    }
+
+    [Fact]
+    public async Task A_visit_that_took_nothing_is_no_loss()
+    {
+        HaveProgress();
+        var began = TimeProvider.System.GetUtcNow();
+        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        {
+            await WaitUntilAsync(() => File.Exists(AtHost));
+            WinLevels(8);
+            Assert.True(await visit.LeaveAsync());
+        }
+
+        Assert.Null(await new RestoreService(_home.Get<ISaveBackups>()).FindLossAsync(_friend, began));
+    }
+
+    [Fact]
+    public async Task A_damaged_save_can_be_replaced_by_a_backup()
+    {
+        HaveProgress();
+        var restore = new RestoreService(_home.Get<ISaveBackups>());
+        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        {
+            await WaitUntilAsync(() => File.Exists(AtHost));
+            WinLevels(8);
+            Assert.True(await visit.LeaveAsync());
+        }
+        await File.WriteAllTextAsync(AtHome, "<us", _stop.Token);
+
+        Assert.Null(await restore.RestoreAsync(_friend, Assert.Single(await restore.ListAsync(_friend))));
+        Assert.Equal("7", LevelsAtHome());
+        Assert.Equal(RestoreError.NotThere, await restore.RestoreAsync(_friend, new SaveBackup("../../x.xml", default, BackupReason.BeforeVisit, null!)));
+    }
+
+    private string LevelsAtHome() => XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value;
+
+    private static Invitation WithPlaces(Invitation right, IReadOnlyList<IPEndPoint> places) =>
+        (Invitation)Activator.CreateInstance(typeof(Invitation), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, [places, right.Host, right.Secret.ToArray(), right.Expires], null)!;
 
     private static void SetLevels(string path, int levels)
     {

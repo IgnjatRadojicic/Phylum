@@ -49,8 +49,10 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
             var ours = await saves.ReadAsync(profile.Save, cancellation);
-            var last = new LastVisit(folders);
-            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), KnownSaves.HashOf(ours), await last.FindAsync(profile.Id, invitation.Host, ours, cancellation)), cancellation);
+            var restored = new Restored(folders);
+            var isNews = await restored.IsNewsForAsync(profile.Save, invitation.Host, cancellation);
+            var last = isNews ? null : await new LastVisit(folders).FindAsync(profile.Id, invitation.Host, ours, cancellation);
+            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), isNews ? null : KnownSaves.HashOf(ours), last), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(AnswerTime);
@@ -74,6 +76,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             if (answer.NeedsSave)
             {
                 await wire.SendAsync(MessageKind.Save, ours ?? [], cancellation);
+                await restored.ToldAsync(profile.Save, invitation.Host, cancellation);
             }
             var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections.Distinct()], Quality = answer.Quality };
             if (await GuestRelay.OpenAsync(link, ports, LevelPort) is not { } relay)
@@ -101,13 +104,17 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
         }
     }
 
-    /// <summary>Tries the places of the code one after the other, but does not wait for one to fail. The first that answers is it.</summary>
+    /// <summary>
+    /// Tries the places of the code one after the other, but does not wait for one to fail. The first that answers is it.
+    /// Throws only if none could even be tried: then it is not the places but the library.
+    /// </summary>
     private static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, Invitation invitation, CancellationToken cancellation)
     {
         using var enough = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         enough.CancelAfter(ConnectTime);
         var host = invitation.Host.Value.ToArray();
         var tries = new List<Task<QuicLink?>>();
+        var faults = new List<Exception>();
         for (var i = 0; i < invitation.Places.Count; ++i)
         {
             tries.Add(TryAsync(invitation.Places[i], i * NextPlaceAfter));
@@ -129,7 +136,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             }
         }
         cancellation.ThrowIfCancellationRequested();
-        return found;
+        return found is null && faults.Count == invitation.Places.Count ? throw new AggregateException(faults) : found;
 
         async Task<QuicLink?> TryAsync(IPEndPoint place, TimeSpan after)
         {
@@ -142,6 +149,16 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             {
                 return null;
             }
+#pragma warning disable CA1031  // A place that cannot even be tried must not spoil the others
+            catch (Exception fault)
+            {
+                lock (faults)
+                {
+                    faults.Add(fault);
+                }
+                return null;
+            }
+#pragma warning restore CA1031
         }
     }
 

@@ -90,9 +90,12 @@ public sealed class QuicLink : IAsyncDisposable
         {
             link._handle = handle;
             var address = QuicAddress.Of(host);
-            MsQuic.ThrowIfFailure(QuicLibrary.Table.SetParam(handle, MsQuic.QUIC_PARAM_CONN_REMOTE_ADDRESS, (uint)sizeof(QuicAddr), &address));
             var name = stackalloc sbyte[] { (sbyte)'p', 0 };  // Says nothing. Every launcher sends the same
-            status = QuicLibrary.Table.ConnectionStart(handle, configuration, (ushort)address.Family, name, (ushort)host.Port);
+            status = QuicLibrary.Table.SetParam(handle, MsQuic.QUIC_PARAM_CONN_REMOTE_ADDRESS, (uint)sizeof(QuicAddr), &address);
+            if (MsQuic.StatusSucceeded(status))
+            {
+                status = QuicLibrary.Table.ConnectionStart(handle, configuration, (ushort)address.Family, name, (ushort)host.Port);
+            }
         }
         if (MsQuic.StatusFailed(status))
         {
