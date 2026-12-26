@@ -59,6 +59,19 @@ public sealed class PlayServiceTests
     }
 
     [Fact]
+    public async Task The_server_can_be_ended_while_somebody_still_uses_it()
+    {
+        using var runner = new ServerRunner(_server);
+        await runner.SaveNowAsync();
+        Assert.Equal(0, _server.Stops);
+
+        await using var use = (await runner.UseAsync()).Value!;
+        await runner.SaveNowAsync();
+        Assert.Equal(1, _server.Stops);
+        Assert.True(await use.EndAsync());
+    }
+
+    [Fact]
     public async Task Does_not_start_the_game_without_a_server()
     {
         _server.Error = PlayError.AlreadyPlaying;

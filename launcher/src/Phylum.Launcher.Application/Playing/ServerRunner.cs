@@ -41,6 +41,23 @@ public sealed class ServerRunner(IGameServer server) : IDisposable
         }
     }
 
+    /// <summary>The computer is about to shut down: ends the server at once and well, also for those who still use it.</summary>
+    public async Task SaveNowAsync()
+    {
+        await _oneAtATime.WaitAsync();
+        try
+        {
+            if (_running is { } running)
+            {
+                await running.Session.StopAsync();
+            }
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
     /// <returns>Whether everything is saved. True while others go on: then it is still being saved.</returns>
     internal async Task<bool> LeaveAsync(RunningServer running)
     {

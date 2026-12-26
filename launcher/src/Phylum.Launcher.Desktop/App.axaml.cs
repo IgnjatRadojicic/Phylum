@@ -44,6 +44,7 @@ internal sealed partial class App(OnlyOne only) : Avalonia.Application
             var window = new MainWindow { DataContext = main };
             desktop.MainWindow = window;
             only.Asked += () => Dispatcher.UIThread.Post(window.ComeBack);
+            desktop.ShutdownRequested += (_, _) => window.SaveBeforeShutdown();
             desktop.Exit += (_, _) => services.Dispose();
         }
         base.OnFrameworkInitializationCompleted();
@@ -84,6 +85,7 @@ internal sealed partial class App(OnlyOne only) : Avalonia.Application
     {
         if (OperatingSystem.IsWindows())
         {
+            WindowsShutdown.ComeFirst();
             return services.AddWindows();
         }
         if (OperatingSystem.IsLinux())

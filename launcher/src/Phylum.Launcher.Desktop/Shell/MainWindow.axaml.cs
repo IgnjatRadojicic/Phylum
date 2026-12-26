@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Phylum.Launcher.Windows;
 
 namespace Phylum.Launcher.Desktop.Shell;
 
@@ -8,7 +10,37 @@ internal sealed partial class MainWindow : Window
     /// <summary>The player has closed the window, and only a game keeps the launcher running.</summary>
     private bool _endsWithGame;
 
+    private static readonly TimeSpan ShutdownTime = TimeSpan.FromSeconds(60);
+
+    private bool _isComputerEnding;
+
     public MainWindow() => InitializeComponent();
+
+    /// <summary>
+    /// The computer shuts down, or the player logs off. It waits until this returns, so the saving goes on inside: the
+    /// frame lets everything run that needs this thread. Without it the server would be ended in the middle of a level.
+    /// </summary>
+    public void SaveBeforeShutdown()
+    {
+        if (_isComputerEnding || DataContext is not MainViewModel { HasToSave: true } main)
+        {
+            return;
+        }
+        _isComputerEnding = true;
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { } window)
+        {
+            WindowsShutdown.Explain(window.Handle, "Saving your progress");
+        }
+        var frame = new DispatcherFrame();
+        _ = SaveAsync();
+        Dispatcher.UIThread.PushFrame(frame);
+
+        async Task SaveAsync()
+        {
+            await Task.WhenAny(main.SaveNowAsync(), Task.Delay(ShutdownTime));
+            frame.Continue = false;
+        }
+    }
 
     /// <summary>Phylum was opened once more, maybe because this window was hidden during a game. Then it stays after it.</summary>
     public void ComeBack()
@@ -40,7 +72,7 @@ internal sealed partial class MainWindow : Window
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
-        if (e.CloseReason == WindowCloseReason.OSShutdown || DataContext is not MainViewModel main)
+        if (_isComputerEnding || DataContext is not MainViewModel main)
         {
             return;
         }

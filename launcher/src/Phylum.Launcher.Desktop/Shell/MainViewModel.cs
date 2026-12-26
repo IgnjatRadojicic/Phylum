@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Desktop.Multiplayer;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
@@ -19,11 +20,13 @@ internal sealed partial class MainViewModel : ObservableObject
 {
     private readonly ProfilesViewModel _profiles;
     private readonly SetupViewModel _setup;
+    private readonly ServerRunner _server;
 
-    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates)
+    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates, ServerRunner server)
     {
         _profiles = profiles;
         _setup = setup;
+        _server = server;
         Settings = settings;
         Play = play;
         Updates = updates;
@@ -81,6 +84,19 @@ internal sealed partial class MainViewModel : ObservableObject
         await _profiles.LoadPicturesAsync();
         await _setup.RunAsync();
         await checking;
+    }
+
+    /// <summary>A game, a visit or friends on the server: ending now would cost progress.</summary>
+    public bool HasToSave => Multiplayer.Host.Door.IsNeeded || Play.PlayCommand.IsRunning || Multiplayer.Join.JoinCommand.IsRunning;
+
+    /// <summary>The computer is about to shut down. Everybody gets their progress, as if all of it was closed in order.</summary>
+    public async Task SaveNowAsync()
+    {
+        var visit = Multiplayer.Join.JoinCommand.IsRunning ? Multiplayer.Join.JoinCommand.ExecutionTask! : Task.CompletedTask;
+        Multiplayer.Join.JoinCancelCommand.Execute(null);
+        // Whatever goes wrong there, the own progress still has to be saved
+        await Task.WhenAll(visit, Multiplayer.Host.Door.CloseAsync()).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        await _server.SaveNowAsync();
     }
 
     /// <summary>Asking whether to close the server as well, because friends would be sent home.</summary>
