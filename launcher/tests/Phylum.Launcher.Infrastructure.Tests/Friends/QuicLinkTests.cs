@@ -52,6 +52,16 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Who_calls_has_to_show_first_that_the_address_is_theirs()
+    {
+        var (guest, host) = await PairAsync();
+        await using var closing = guest;
+        await using var closingToo = host;
+
+        Assert.True(guest.HasShownAddress);
+    }
+
+    [Fact]
     public async Task Somebody_else_in_the_hosts_place_is_refused()
     {
         var other = new PeerIdentity(ProfileKey.New().ToArray());

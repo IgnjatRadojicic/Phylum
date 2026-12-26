@@ -378,6 +378,44 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task A_guest_cannot_call_as_often_as_they_like()
+    {
+        var key = ProfileKey.New();
+        Assert.NotNull(await AddressOfAsync(key));  // Invited, let in and gone again
+
+        var calls = new List<Quic.QuicLink>();
+        for (var i = 0; i < 10; ++i)
+        {
+            calls.Add(await CallAsync(key));
+        }
+        await WaitUntilAsync(() => calls.Count(call => call.Closed.IsCompleted) == 7);
+        await Task.Delay(300);
+
+        Assert.Equal(3, calls.Count(call => !call.Closed.IsCompleted));
+        foreach (var call in calls)
+        {
+            await call.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_new_backup_stays_even_if_the_clock_was_ahead_before()
+    {
+        var folder = Path.Combine(_home.Folders.Data, "before-visit");
+        Directory.CreateDirectory(folder);
+        for (var i = 10; i < 20; ++i)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, $"{_friend.Save.Value}-209901{i}-120000-000.xml"), $"<user><name>{i}</name><account/></user>");
+        }
+
+        await Backups.KeepAsync(_home.Folders, BackupReason.BeforeVisit, _friend.Save, "<user><name>now</name><account/></user>"u8.ToArray(), _stop.Token);
+
+        var kept = Directory.GetFiles(folder).Select(File.ReadAllText).ToList();
+        Assert.Equal(10, kept.Count);
+        Assert.Contains(kept, text => text.Contains("now", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task An_address_stays_with_its_guest_even_after_they_are_gone()
     {
         var ana = ProfileKey.New();

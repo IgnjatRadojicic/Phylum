@@ -188,7 +188,12 @@ public sealed class QuicLink : IAsyncDisposable
     }
 
     /// <summary>How long an answer takes, as the connection has measured it.</summary>
-    public unsafe TimeSpan RoundTrip
+    public TimeSpan RoundTrip => TimeSpan.FromMicroseconds(Numbers.Rtt);
+
+    /// <summary>Whether the host has made us show first that our address is really ours.</summary>
+    internal bool HasShownAddress => Numbers.StatelessRetry != 0;
+
+    private unsafe QUIC_STATISTICS_V2 Numbers
     {
         get
         {
@@ -196,9 +201,7 @@ public sealed class QuicLink : IAsyncDisposable
             var size = (uint)sizeof(QUIC_STATISTICS_V2);
             lock (_gate)
             {
-                return _handle is not null && MsQuic.StatusSucceeded(QuicLibrary.Table.GetParam(_handle, MsQuic.QUIC_PARAM_CONN_STATISTICS_V2, &size, &numbers))
-                    ? TimeSpan.FromMicroseconds(numbers.Rtt)
-                    : TimeSpan.Zero;
+                return _handle is not null && MsQuic.StatusSucceeded(QuicLibrary.Table.GetParam(_handle, MsQuic.QUIC_PARAM_CONN_STATISTICS_V2, &size, &numbers)) ? numbers : default;
             }
         }
     }

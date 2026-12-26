@@ -19,11 +19,14 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <summary>Callers who have not shown yet that they were invited. From one address no more than a home full of friends.</summary>
     private const int MostStrangers = 24, MostFromOneAddress = 5;
 
+    /// <summary>So many calls at once may come from one guest: a new one while the old is still ending, and one to spare.</summary>
+    private const int MostCallsOfAGuest = 3;
+
     private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
     private readonly QuicLinkListener _listener;
     private readonly RouterDoor _router;
-    private readonly IReadOnlyList<IPEndPoint> _places;
+    private readonly Func<IReadOnlyList<IPEndPoint>> _places;
     private readonly KeyFingerprint _me;
     private readonly ProfileName _myName;
     private readonly IServerSession _server;
@@ -43,9 +46,10 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Task> _calls = [];
     private readonly List<IPAddress> _strangers = [];
+    private readonly Dictionary<KeyFingerprint, int> _callsOf = [];
     private readonly Task _running;
 
-    public OpenDoor(QuicLinkListener listener, RouterDoor router, IReadOnlyList<IPEndPoint> places, Profile host, IServerSession server,
+    public OpenDoor(QuicLinkListener listener, RouterDoor router, Func<IReadOnlyList<IPEndPoint>> places, Profile host, IServerSession server,
         Func<Visitor, CancellationToken, Task<bool>> ask, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
     {
         (_listener, _router, _places, _server, _ask, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, ask, saves, known, folders, clock, logger);
@@ -72,7 +76,7 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     public Invitation Invite()
     {
-        var invitation = Invitation.Create(_places, _me, _clock.GetUtcNow() + CodeLasts);
+        var invitation = Invitation.Create(_places(), _me, _clock.GetUtcNow() + CodeLasts);
         lock (_gate)
         {
             _invitations.Add(invitation);
@@ -167,16 +171,43 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
+    private bool TryCall(KeyFingerprint guest)
+    {
+        lock (_gate)
+        {
+            var calls = _callsOf.GetValueOrDefault(guest);
+            if (calls >= MostCallsOfAGuest)
+            {
+                return false;
+            }
+            _callsOf[guest] = calls + 1;
+            return true;
+        }
+    }
+
+    private void EndCall(KeyFingerprint guest)
+    {
+        lock (_gate)
+        {
+            if (--_callsOf[guest] == 0)
+            {
+                _callsOf.Remove(guest);
+            }
+        }
+    }
+
     private async Task AnswerAsync(QuicLink link)
     {
         var from = link.Remote.Address;
         await using (link)
         {
+            var key = KeyFingerprint.Of(link.PeerKey);
             var isStranger = IsStranger(link);
-            if (isStranger && !TryKnock(from))
+            if (isStranger ? !TryKnock(from) : !TryCall(key))
             {
                 return;
             }
+            var isGuest = !isStranger;
             try
             {
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -199,6 +230,10 @@ internal sealed partial class OpenDoor : IOpenDoor
             finally
             {
                 NoStranger();
+                if (isGuest)
+                {
+                    EndCall(key);
+                }
             }
 
             void NoStranger()

@@ -37,18 +37,16 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
             throw;
         }
         LogOpen(listener.Port, way.Answer);
-        var places = new List<IPEndPoint>();
-        if (way.Outside is { } outside)
+        LogPlaces(string.Join(", ", Places().Take(Invitation.MostPlaces)));
+        return new OpenDoor(listener, way, Places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
+
+        // Looked up anew for each code: this computer may have been carried to another network meanwhile
+        IReadOnlyList<IPEndPoint> Places()
         {
-            places.Add(outside);
+            var home = (Networks.Equals(IPAddress.Any) ? HomeAddresses() : [Networks]).Select(address => new IPEndPoint(address, listener.Port));
+            IReadOnlyList<IPEndPoint> all = [.. (way.Outside is { } outside ? home.Prepend(outside) : home).Distinct()];
+            return all.Count > 0 ? all : [new IPEndPoint(IPAddress.Loopback, listener.Port)];  // No network at all. Only for a trial on this computer
         }
-        places.AddRange((Networks.Equals(IPAddress.Any) ? HomeAddresses() : [Networks]).Select(address => new IPEndPoint(address, listener.Port)));
-        if (places.Count == 0)
-        {
-            places.Add(new IPEndPoint(IPAddress.Loopback, listener.Port));  // No network at all. Only for a trial on this computer
-        }
-        LogPlaces(string.Join(", ", places.Distinct().Take(Invitation.MostPlaces)));
-        return new OpenDoor(listener, way, places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
     }
 
     private QuicLinkListener? OpenListener(PeerIdentity identity)

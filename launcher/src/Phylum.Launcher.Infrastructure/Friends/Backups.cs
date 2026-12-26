@@ -26,14 +26,16 @@ internal sealed class Backups(LauncherFolders folders, SavesLock savesLock, Left
     {
         var folder = Path.Combine(folders.Data, kind);
         var time = DateTime.UtcNow.ToString(TimeFormat, CultureInfo.InvariantCulture);
-        await SafeFile.WriteAsync(Path.Combine(folder, $"{save.Value}-{time}.xml"), content, cancellation);
-        var files = FilesOf(folder, save).ToList();
-        if (files.Count > 1 && (await File.ReadAllBytesAsync(files[^2], cancellation)).AsSpan().SequenceEqual(content))
+        var name = $"{save.Value}-{time}.xml";
+        await SafeFile.WriteAsync(Path.Combine(folder, name), content, cancellation);
+        // The new one is not always the last by its name: the clock may have been ahead when an earlier one was made
+        var files = FilesOf(folder, save).Where(path => Path.GetFileName(path) != name).ToList();
+        if (files.Count > 0 && (await File.ReadAllBytesAsync(files[^1], cancellation)).AsSpan().SequenceEqual(content))
         {
-            File.Delete(files[^2]);  // Else a few visits that changed nothing would push out the copies that matter
-            files.RemoveAt(files.Count - 2);
+            File.Delete(files[^1]);  // Else a few visits that changed nothing would push out the copies that matter
+            files.RemoveAt(files.Count - 1);
         }
-        foreach (var old in files.SkipLast(Most))
+        foreach (var old in files.SkipLast(Most - 1))
         {
             File.Delete(old);
         }
