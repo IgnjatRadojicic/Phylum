@@ -197,6 +197,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         RouterAnswer.Open => null,
         RouterAnswer.ByHand => $"Your router did not open the way by itself. For friends outside your home, open the UDP port {port} in the router's settings and lead it to this computer.",
         RouterAnswer.Shared => "Friends outside your home cannot reach you: your internet provider or phone shares one address among many. Friends in your home network can. Or let a friend open the server.",
+        RouterAnswer.SecondRouter => $"Your router stands behind another one. If that one is yours as well, open the UDP port {port} there too and lead it to your router. If it is your provider's or a phone's, let a friend open the server.",
         _ => throw new ArgumentOutOfRangeException(nameof(answer), answer, null),
     };
 

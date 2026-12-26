@@ -42,8 +42,14 @@ public enum RouterAnswer
     /// <summary>It does not do that by itself. The player has to open <see cref="IOpenDoor.Port"/> there.</summary>
     ByHand,
 
-    /// <summary>The router is behind another one, such as a phone's or a provider's. Nobody outside can come in here.</summary>
+    /// <summary>The provider shares one address among many. Nobody outside can come in here.</summary>
     Shared,
+
+    /// <summary>
+    /// This router lets friends through, but stands behind another one. If that is the player's too, they can open
+    /// <see cref="IOpenDoor.Port"/> there. If it is the provider's or a phone's, nobody outside can come in.
+    /// </summary>
+    SecondRouter,
 }
 
 public enum HostError

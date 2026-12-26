@@ -37,15 +37,16 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         {
             LogFailed(fault);
         }
-        if (door?.Outside is { } told)
+        if (door?.Outside is { } told && !IsPrivate(told))
         {
-            // Behind a second router the first one's own address is no place on the internet
-            if (IsPrivate(told))
-            {
-                await door.DisposeAsync();
-                return new RouterDoor(RouterAnswer.Shared, null, null);
-            }
             return new RouterDoor(RouterAnswer.Open, new IPEndPoint(told, port), door);
+        }
+        // Behind a second router the first one's own address is no place on the internet
+        var isSecond = door?.Outside is not null;
+        if (isSecond && !IsOfAHome(door!.Outside!))
+        {
+            await door.DisposeAsync();
+            return new RouterDoor(RouterAnswer.Shared, null, null);
         }
         IPAddress? seen;
         try
@@ -58,6 +59,10 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
             throw;
         }
         var outside = seen is null ? null : new IPEndPoint(seen, port);
+        if (isSecond)
+        {
+            return new RouterDoor(RouterAnswer.SecondRouter, outside, door);  // This one stays open: the player may open the other
+        }
         return new RouterDoor(door is null || outside is null ? RouterAnswer.ByHand : RouterAnswer.Open, outside, door);
     }
 
@@ -65,6 +70,9 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
     internal static bool IsPrivate(IPAddress address) => address.GetAddressBytes() is
         [0 or 10 or 127, ..] or [172, >= 16 and <= 31, ..] or [192, 168, ..] or [192, 0, 0, _] or [169, 254, ..] or [100, >= 64 and <= 127, ..]
         or [198, 18 or 19, ..] or [>= 224, ..];
+
+    /// <summary>One that a home's router gives out. Some providers use them as well, and nobody can tell from here.</summary>
+    private static bool IsOfAHome(IPAddress address) => address.GetAddressBytes() is [10, ..] or [172, >= 16 and <= 31, ..] or [192, 168, ..];
 
     private async Task<Door?> OpenDoorAsync(int port, CancellationToken cancellation)
     {
