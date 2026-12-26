@@ -81,7 +81,12 @@ public sealed class Invitation
         {
             return false;
         }
-        var expires = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32BigEndian(rest[1..]) * 60L);
+        var seconds = BinaryPrimitives.ReadUInt32BigEndian(rest[1..]) * 60L;
+        if (seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+        {
+            return false;
+        }
+        var expires = DateTimeOffset.FromUnixTimeSeconds(seconds);
         var secret = rest.Slice(5, SecretLength).ToArray();
         if (!KeyFingerprint.TryRead(rest.Slice(5 + SecretLength, KeyFingerprint.Length), out var host))
         {

@@ -63,4 +63,19 @@ public class InvitationTests
         Assert.False(one.HasSecret([]));
         Assert.Equal("(secret)", $"{one}");
     }
+
+    [Fact]
+    public void A_made_up_date_is_no_code_either()
+    {
+        const string letters = "abcdefghjkmnpqrstuvwxyz23456789";
+        byte[] content = [1, 255, 255, 255, 255, .. new byte[10], .. Host.Value, 4, 1, 2, 3, 4, 0, 1];
+        byte[] whole = [1, .. content, .. System.Security.Cryptography.SHA256.HashData(content)[..3]];
+        var code = "";
+        for (var number = new System.Numerics.BigInteger(whole, isUnsigned: true, isBigEndian: true); number > 0; number /= letters.Length)
+        {
+            code = letters[(int)(number % letters.Length)] + code;
+        }
+
+        Assert.False(Invitation.TryRead("phylum-" + code, out _));
+    }
 }
