@@ -16,6 +16,9 @@ Players who stay together on the ship and fly together, at most four. The game c
 name, but the client turns it into a number first (`0x447395`), gets 0 and gives up without a word. The page says
 "You have invited" all the same. `/invite NAME` in the chat goes another way, and works. The server cannot mend that: nothing is ever sent.
 
+Of `/invite NAME` the client takes only the first word. So the server takes the one signed-in player whose name begins with it
+(`FindTypedName`), and nobody if there are two.
+
 ## Where everybody is
 
 Each client says over and over which room its player is in (`updateUserSessionClientData`, `PresenceInfo`): 3 the heroes, 4

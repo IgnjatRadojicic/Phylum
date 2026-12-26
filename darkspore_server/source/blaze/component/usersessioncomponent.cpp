@@ -10,13 +10,16 @@
 #include "blaze/requestfields.h"
 #include "game/botaccounts.h"
 #include "sporenet/instance.h"
+#include "sporenet/typedname.h"
 #include "sporenet/user.h"
 #include "utils/functions.h"
 #include "utils/log.h"
 
 #include <iostream>
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 enum PacketID : uint16_t {
 	FetchExtendedData = 0x03,
@@ -210,6 +213,19 @@ namespace Blaze {
 		const auto id = static_cast<int64_t>(RequestFields::Integer(request.get_request(), "ID"));
 		const auto& users = SporeNet::Get().GetUserManager();
 		auto found = name.empty() ? users.GetUserById(id) : users.GetUserByName(name);
+		if (!found && !name.empty() && !Game::BotAccounts::ReadName(name)) {
+			std::vector<SporeNet::UserPtr> here;
+			std::vector<std::string> names;
+			for (const auto& other : users.GetUsers()) {
+				if (OnlineClients::Instance().IsOnline(other->get_id())) {
+					here.push_back(other);
+					names.push_back(other->get_name());
+				}
+			}
+			if (const auto meant = SporeNet::FindTypedName(name, names)) {
+				found = here[*meant];
+			}
+		}
 		if (const auto skill = Game::BotAccounts::ReadName(name); skill && (!found || found->IsBot())) {
 			found = PlaygroupsComponent::TakeBot(*skill);
 		}
