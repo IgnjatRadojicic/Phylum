@@ -18,6 +18,7 @@
 #include "raknet/types.h"
 
 #include <algorithm>
+#include <ranges>
 
 // Game
 namespace Game {
@@ -211,7 +212,9 @@ namespace Game {
 	}
 
 	bool Player::HasLivingHero() const {
-		return std::ranges::any_of(mCharacterObjects, [](const auto& hero) { return hero && !hero->IsDead(); });
+		// One that is still locked cannot come onto the field: in the tutorial it kept a fallen squad waiting for good.
+		const auto open = std::min<size_t>(mCharacterObjects.size(), mLocks.GetOpenHeroes());
+		return std::ranges::any_of(mCharacterObjects | std::views::take(open), [](const auto& hero) { return hero && !hero->IsDead(); });
 	}
 
 	void Player::Setup() {
