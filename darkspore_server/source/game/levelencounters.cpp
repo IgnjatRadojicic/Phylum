@@ -98,8 +98,10 @@ namespace Game {
 	}
 
 	void LevelEncounters::StartSpawn(uint32_t markerId) {
-		if (const auto spawn = mSpawns.find(markerId); spawn != mSpawns.end()) {
-			spawn->second();
+		// Once for each place: not every horde's trigger is marked so, and heroes thrown out and back in brought one
+		// horde after the other. That rule ran on EA's servers; films show each horde once.
+		if (const auto spawn = mSpawns.extract(markerId)) {
+			spawn.mapped()();
 		}
 	}
 

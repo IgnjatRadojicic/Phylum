@@ -40,7 +40,7 @@ A spike is big, half as big or skipped by the last two and by whether the squad 
 
 A level's markers say what happens where. `MarkerComponents` reads what they carry, `LevelTrigger` decides when one goes off, `LevelEvents` passes on what it announces, `HordeWaves` counts the waves. For the first horde of 1-1:
 
-1. A hero comes into the trigger `HordeTrigger_OnEnterPlayer`. It announces "horde triggered".
+1. A hero comes into the trigger `HordeTrigger_OnEnterPlayer`. It announces "horde triggered". A place does this once: some of these triggers are not marked `triggerOnceOnly`, and heroes thrown out and back in would bring horde upon horde. The rule itself ran on EA's servers.
 2. Its spawn points register, the doors close, and the gate teleporters outside them open. Those throw a hero who was shut out back in, with the game's own `modifier_horde_gate_teleporter`.
 3. The waves come. The table says 4 on levels 1 to 4, 5 up to 36, 6 up to 60, then 7. Each is a group for 50 challenge points, unless the trigger says otherwise.
 4. When the last is dead, "horde complete" opens the doors.
