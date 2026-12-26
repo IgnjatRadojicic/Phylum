@@ -20,7 +20,8 @@ internal static class ServerSave
         {
             using var reader = XmlReader.Create(new MemoryStream(content), Strict);
             var user = XDocument.Load(reader).Root;
-            return user?.Name == "user" && user.Element("account") is not null ? user : null;
+            // The server knows no namespaces: it would read an <account xmlns="x"> that we do not see as the account
+            return user?.Name == "user" && user.Element("account") is not null && user.DescendantsAndSelf().All(element => element.Name.Namespace == XNamespace.None) ? user : null;
         }
         catch (XmlException)
         {

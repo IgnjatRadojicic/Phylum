@@ -49,10 +49,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
             var ours = await saves.ReadAsync(profile.Save, cancellation);
-            var restored = new Restored(folders);
-            var isNews = await restored.IsNewsForAsync(profile.Save, invitation.Host, cancellation);
-            var last = isNews ? null : await new LastVisit(folders).FindAsync(profile.Id, invitation.Host, ours, cancellation);
-            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), isNews ? null : KnownSaves.HashOf(ours), last), cancellation);
+            var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, invitation.Host, cancellation);
+            var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, invitation.Host, ours, cancellation);
+            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(AnswerTime);
@@ -76,14 +75,13 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             if (answer.NeedsSave)
             {
                 await wire.SendAsync(MessageKind.Save, ours ?? [], cancellation);
-                await restored.ToldAsync(profile.Save, invitation.Host, cancellation);
             }
             var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections.Distinct()], Quality = answer.Quality };
             if (await GuestRelay.OpenAsync(link, ports, LevelPort) is not { } relay)
             {
                 return JoinError.AlreadyPlaying;
             }
-            visit = new Visit(link, stream, wire, relay, account, profile, invitation.Host, saves, folders, alone, logger);
+            visit = new Visit(link, stream, wire, relay, account, profile, invitation.Host, saves, folders, alone, isRestored, logger);
             return visit;
         }
         catch (Exception fault) when (fault is IOException || fault is OperationCanceledException && !cancellation.IsCancellationRequested)

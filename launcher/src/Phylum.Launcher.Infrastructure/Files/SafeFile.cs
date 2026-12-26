@@ -22,6 +22,15 @@ internal static class SafeFile
         }
     }
 
+    /// <summary>So that the server can put a new file in its place meanwhile. Windows would refuse it that otherwise.</summary>
+    public static async Task<byte[]> ReadAsync(string path, CancellationToken cancellation)
+    {
+        await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0, useAsync: true);
+        using var content = new MemoryStream();
+        await file.CopyToAsync(content, cancellation);
+        return content.ToArray();
+    }
+
     private static FileStreamOptions OnlyForThisUser()
     {
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Options = FileOptions.Asynchronous };

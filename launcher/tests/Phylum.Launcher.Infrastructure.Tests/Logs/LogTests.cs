@@ -45,12 +45,14 @@ public sealed class LogTests : IDisposable
             A call from [2001:db8:7::1f]:4433 ended
             Listening on 127.0.0.1:3659 and 0.0.0.0, home 192.168.0.20, Darkspore 5.3.0.127
             std::vector of ::1
+            ip:84.112.9.31, ::ffff:84.112.9.31
             """);
         Assert.Equal("""
             12:30:45 Silver Gecko is in, from (address):50122
             A call from [(address)]:4433 ended
             Listening on 127.0.0.1:3659 and 0.0.0.0, home 192.168.0.20, Darkspore 5.3.0.127
             std::vector of ::1
+            ip:(address), (address):(address)
             """, clean);
     }
 

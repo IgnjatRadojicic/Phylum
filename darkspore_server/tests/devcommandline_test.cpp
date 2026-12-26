@@ -50,4 +50,5 @@ TEST_CASE("a friend who came through the launcher gives no commands") {
 	CHECK(Game::MayGiveDevCommands("192.168.0.7")); // Another computer of a tester; the match still has to be theirs
 	CHECK_FALSE(Game::MayGiveDevCommands("127.0.0.2"));
 	CHECK_FALSE(Game::MayGiveDevCommands("127.0.0.4"));
+	CHECK_FALSE(Game::MayGiveDevCommands("")); // Already gone, so nobody knows who it was
 }

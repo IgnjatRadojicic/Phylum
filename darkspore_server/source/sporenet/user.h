@@ -110,6 +110,7 @@ namespace SporeNet {
 			const auto& get_username() const { return mUsername; }
 			const auto& get_password() const { return mPassword; }
 			const auto& get_name() const { return mName; }
+			void set_name(const std::string& name) { const auto lock = Lock(); mName = name; }
 
 			// Played by the server, for as long as it runs: nothing of it is ever saved.
 			bool IsBot() const { return mIsBot; }
@@ -145,7 +146,7 @@ namespace SporeNet {
 			void TakePart(Part part);
 
 			// Auth
-			void Logout();
+			bool Logout(); // Whether the progress is saved
 
 			// Rooms
 			const RoomPtr& GetRoom() const;

@@ -23,7 +23,7 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<S
         foreach (var path in Directory.EnumerateFiles(folders.Saves, "*" + Ending).Order(StringComparer.Ordinal))
         {
             if (SaveKey.TryCreate(Path.GetFileNameWithoutExtension(path), out var key)
-                && ServerSave.Read(await File.ReadAllBytesAsync(path, cancellation)) is { } user)
+                && ServerSave.Read(await SafeFile.ReadAsync(path, cancellation)) is { } user)
             {
                 found.Add(new SaveSummary(key, ServerSave.PlayerName(user), ServerSave.Progress(user), ServerSave.Picture(user)));
             }
@@ -42,7 +42,7 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<S
         {
             return null;
         }
-        var user = ServerSave.Read(await File.ReadAllBytesAsync(path, cancellation))
+        var user = ServerSave.Read(await SafeFile.ReadAsync(path, cancellation))
             ?? throw new InvalidDataException($"The save {path} is damaged.");
         return ServerSave.WithoutPassword(user);
     }

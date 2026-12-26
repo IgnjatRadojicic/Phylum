@@ -37,7 +37,7 @@ internal sealed partial class LogScrubber(string home, string user, string compu
     private static string Replace(string text, string name, string mark) =>
         name.Length < ShortestName ? text : text.Replace(name, mark, StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"(?<![\w.:])(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4})(?!\w|\.\d)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}|(?<![\w.:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4})(?!\w|\.\d)", RegexOptions.IgnoreCase)]
     private static partial Regex Address();
 
     /// <summary>In the game's crash reports.</summary>

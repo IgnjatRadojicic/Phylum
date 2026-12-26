@@ -56,13 +56,21 @@ internal sealed class GuestRelay : IAsyncDisposable
             // Only the game's own measuring. It goes on without
         }
         var moved = new Dictionary<int, int>();
-        foreach (var port in host.Connections)
+        try
         {
-            var here = relay.TakeConnections(port);
-            if (here != port)
+            foreach (var port in host.Connections)
             {
-                moved.Add(port, here);
+                var here = relay.TakeConnections(port);
+                if (here != port)
+                {
+                    moved.Add(port, here);
+                }
             }
+        }
+        catch (SocketException)
+        {
+            await relay.DisposeAsync();
+            return null;
         }
         relay.Ports = host with { Moved = moved };
         if (relay.Ports.Changes.Count > MostChanges)

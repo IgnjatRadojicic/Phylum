@@ -38,6 +38,9 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly List<Invitation> _invitations = [];
     private readonly HashSet<KeyFingerprint> _mayReturn = [];
     private readonly Dictionary<KeyFingerprint, Stay> _stays = [];
+
+    /// <summary>Whoever was in keeps their name as long as we are open: the server still knows them by it when their line has broken.</summary>
+    private readonly Dictionary<KeyFingerprint, ProfileName> _names = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Task> _calls = [];
     private readonly List<IPAddress> _strangers = [];
@@ -137,6 +140,15 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
+    /// <summary>Whoever may return is none: they have proven their key before we get to see the call.</summary>
+    private bool IsStranger(QuicLink link)
+    {
+        lock (_gate)
+        {
+            return !_mayReturn.Contains(KeyFingerprint.Of(link.PeerKey));
+        }
+    }
+
     private bool TryKnock(IPAddress from)
     {
         lock (_gate)
@@ -155,11 +167,11 @@ internal sealed partial class OpenDoor : IOpenDoor
         var from = link.Remote.Address;
         await using (link)
         {
-            if (!TryKnock(from))
+            var isStranger = IsStranger(link);
+            if (isStranger && !TryKnock(from))
             {
                 return;
             }
-            var isStranger = true;
             try
             {
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -203,12 +215,12 @@ internal sealed partial class OpenDoor : IOpenDoor
         var key = KeyFingerprint.Of(link.PeerKey);
         if (hello.Version != Wire.Version)
         {
-            await wire.SendAsync(new Answer(AnswerKind.OtherVersion), _stop.Token);
+            await RefuseAsync(link, wire, AnswerKind.OtherVersion);
             return;
         }
         if (!ProfileName.TryCreate(hello.Name, out var name) || key == _me)
         {
-            await wire.SendAsync(new Answer(AnswerKind.No), _stop.Token);
+            await RefuseAsync(link, wire, AnswerKind.No);
             return;
         }
         var picture = ProfilePicture.TryCreate(hello.Picture, out var known) ? known : null;
@@ -216,8 +228,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         if (refusal is { } reason)
         {
             LogRefused(name.Value, link.Remote, reason);
-            await wire.SendAsync(new Answer(reason), _stop.Token);
-            await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), _stop.Token));  // They hang up once they have read it
+            await RefuseAsync(link, wire, reason);
             return;
         }
 
@@ -246,13 +257,13 @@ internal sealed partial class OpenDoor : IOpenDoor
             else
             {
                 var place = Enumerable.Range(2, MostVisitors).First(place => _stays.Values.All(other => other.Place != place));
-                stay = new Stay(link, wire, new Visitor(key, FreeName(name), picture), place, _server, _saves, _known, _folders, _logger);
+                stay = new Stay(link, wire, new Visitor(key, FreeName(key, name), picture), place, _server, _saves, _known, _folders, _logger);
                 _stays.Add(key, stay);
             }
         }
         if (stay is null)
         {
-            await wire.SendAsync(new Answer(AnswerKind.Full), _stop.Token);
+            await RefuseAsync(link, wire, AnswerKind.Full);
             return;
         }
         LogIn(stay.Visitor.Name.Value, link.Remote);
@@ -272,11 +283,22 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
-    /// <summary>Two of the same name could not be told apart in the game, and it invites by name.</summary>
-    private ProfileName FreeName(ProfileName name)
+    private async Task RefuseAsync(QuicLink link, Wire wire, AnswerKind reason)
     {
-        var taken = _stays.Values.Select(stay => stay.Visitor.Name).Append(_myName).ToHashSet();
-        return Enumerable.Range(2, MostVisitors + 1).Select(name.WithNumber).Prepend(name).First(one => !taken.Contains(one));
+        await wire.SendAsync(new Answer(reason), _stop.Token);
+        await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), _stop.Token));  // They hang up once they have read it
+    }
+
+    /// <summary>Two of the same name could not be told apart in the game, and it invites by name.</summary>
+    private ProfileName FreeName(KeyFingerprint key, ProfileName name)
+    {
+        var all = Enumerable.Range(2, 10_000).Select(name.WithNumber).Prepend(name);
+        if (!_names.TryGetValue(key, out var had) || !all.Contains(had))
+        {
+            var taken = _names.Where(other => other.Key != key).Select(other => other.Value).Append(_myName).ToHashSet();
+            _names[key] = had = all.First(one => !taken.Contains(one));
+        }
+        return had;
     }
 
     /// <returns>Why not, or null.</returns>

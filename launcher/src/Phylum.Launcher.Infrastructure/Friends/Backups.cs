@@ -9,7 +9,7 @@ using Phylum.Launcher.Infrastructure.Profiles;
 namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>Copies of a save from before another one took its place. The last ten of each.</summary>
-internal sealed class Backups(LauncherFolders folders, SavesLock savesLock, ISaveStore saves) : ISaveBackups
+internal sealed class Backups(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves) : ISaveBackups
 {
     /// <summary>The host's copies of friends' saves. Not for the player: they are the friends'.</summary>
     public const string BeforeFriendsCame = "before-friends-came";
@@ -27,7 +27,13 @@ internal sealed class Backups(LauncherFolders folders, SavesLock savesLock, ISav
         var folder = Path.Combine(folders.Data, kind);
         var time = DateTime.UtcNow.ToString(TimeFormat, CultureInfo.InvariantCulture);
         await SafeFile.WriteAsync(Path.Combine(folder, $"{save.Value}-{time}.xml"), content, cancellation);
-        foreach (var old in FilesOf(folder, save).SkipLast(Most))
+        var files = FilesOf(folder, save).ToList();
+        if (files.Count > 1 && (await File.ReadAllBytesAsync(files[^2], cancellation)).AsSpan().SequenceEqual(content))
+        {
+            File.Delete(files[^2]);  // Else a few visits that changed nothing would push out the copies that matter
+            files.RemoveAt(files.Count - 2);
+        }
+        foreach (var old in files.SkipLast(Most))
         {
             File.Delete(old);
         }
@@ -57,6 +63,7 @@ internal sealed class Backups(LauncherFolders folders, SavesLock savesLock, ISav
         {
             return RestoreError.AlreadyPlaying;
         }
+        await leftovers.CloseAsync(cancellation);  // One that a crashed launcher left would write what it remembers over this
         // Found again in place of believing the name: it must be one of this player's
         var path = FilesOf(Path.Combine(folders.Data, KindOf(backup.Reason)), save).FirstOrDefault(path => Path.GetFileName(path) == Path.GetFileName(backup.Id));
         if (path is null || await ReadAsync(path, cancellation) is not { } user)

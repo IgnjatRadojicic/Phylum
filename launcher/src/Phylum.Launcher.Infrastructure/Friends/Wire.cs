@@ -15,7 +15,7 @@ internal enum MessageKind : byte
     /// <summary>A player's progress. Empty for one who has none yet.</summary>
     Save = 3,
 
-    /// <summary>The friend: what you sent is stored here. With its hash (<see cref="KnownSaves.HashOf"/>), so that a late answer is not taken for the next one.</summary>
+    /// <summary>What you sent is stored here. With its hash (<see cref="KnownSaves.HashOf"/>), so that a late answer is not taken for the next one.</summary>
     Kept = 4,
 
     /// <summary>The friend: my game wants to sign in.</summary>

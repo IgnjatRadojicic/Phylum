@@ -295,8 +295,9 @@ void Application::ObeyLauncher() {
 
 void Application::Release(const std::string& account, const std::string& answer) {
 	const auto letGo = [this, account, answer] {
-		if (const auto user = mSporeNet->GetUserManager().GetUserByEmail(account)) {
-			user->Logout();
+		if (const auto user = mSporeNet->GetUserManager().GetUserByEmail(account); user && !user->Logout()) {
+			std::cout << "Could not save " << account << std::endl;
+			return; // No answer: the launcher must not take the old file for what the player has now
 		}
 		const auto folder = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "released/";
 		std::error_code error;

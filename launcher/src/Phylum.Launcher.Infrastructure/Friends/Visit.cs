@@ -24,6 +24,7 @@ internal sealed partial class Visit : IVisit
     private readonly ISaveStore _saves;
     private readonly LauncherFolders _folders;
     private readonly IDisposable _alone;
+    private readonly bool _isRestored;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stop = new();
     private readonly Channel<SignInTicket> _tickets = Channel.CreateBounded<SignInTicket>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropOldest });
@@ -32,9 +33,10 @@ internal sealed partial class Visit : IVisit
     private bool _hasBackup;
     private bool _isDisposed;
 
-    public Visit(QuicLink link, QuicByteStream stream, Wire wire, GuestRelay relay, SaveKey account, Profile profile, KeyFingerprint host, ISaveStore saves, LauncherFolders folders, IDisposable alone, ILogger logger)
+    /// <param name="isRestored">Whether we went back to an earlier version, and this host has to take it first (<see cref="Restored"/>).</param>
+    public Visit(QuicLink link, QuicByteStream stream, Wire wire, GuestRelay relay, SaveKey account, Profile profile, KeyFingerprint host, ISaveStore saves, LauncherFolders folders, IDisposable alone, bool isRestored, ILogger logger)
     {
-        (_link, _stream, _wire, _relay, Account, _profile, _host, _saves, _folders, _alone, _logger) = (link, stream, wire, relay, account, profile, host, saves, folders, alone, logger);
+        (_link, _stream, _wire, _relay, Account, _profile, _host, _saves, _folders, _alone, _isRestored, _logger) = (link, stream, wire, relay, account, profile, host, saves, folders, alone, isRestored, logger);
         _reading = ReadAsync();
     }
 
@@ -129,6 +131,12 @@ internal sealed partial class Visit : IVisit
                         break;
                     case MessageKind.Save:
                         await StoreAsync(content);
+                        break;
+                    case MessageKind.Kept:
+                        if (_isRestored)
+                        {
+                            await new Restored(_folders).ToldAsync(_profile.Save, _host, _stop.Token);
+                        }
                         break;
                     case MessageKind.Bye:
                         _goodbye.TrySetResult(true);

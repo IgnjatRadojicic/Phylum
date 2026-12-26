@@ -269,10 +269,14 @@ namespace SporeNet {
 	}
 
 	SquadPtr User::GetPlayableSquad(uint32_t id) const {
-		if (const auto squad = GetSquadById(id); squad && !squad->IsEmpty()) {
+		// Its heroes may all be ones that this server does not know (Creatures::mUnknown)
+		const auto isPlayable = [this](const SquadPtr& squad) {
+			return std::ranges::any_of(squad->GetCreatureIds(), [this](uint32_t heroId) { return GetCreatureById(heroId) != nullptr; });
+		};
+		if (const auto squad = GetSquadById(id); squad && isPlayable(squad)) {
 			return squad;
 		}
-		const auto other = std::ranges::find_if(mSquads, [](const auto& squad) { return !squad->IsEmpty(); });
+		const auto other = std::ranges::find_if(mSquads, isPlayable);
 		return other != mSquads.end() ? *other : nullptr;
 	}
 
@@ -346,13 +350,13 @@ namespace SporeNet {
 	}
 
 	// Storage
-	void User::Logout() {
+	bool User::Logout() {
 		// A match holds this record, also one that has not noticed yet that the player is gone, and one that keeps their
 		// place. Read again from the file it would be another one, and the last of the two to be saved would win.
 		if (!IsInMatch()) {
 			SporeNet::Get().GetUserManager().RemoveUser(mUsername);
 		}
-		Save();
+		return Save();
 	}
 
 	bool User::Load() {

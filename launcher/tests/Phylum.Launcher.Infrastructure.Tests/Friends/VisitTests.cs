@@ -332,6 +332,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await wire.SendAsync(new Hello(Wire.Version, "Silver Gecko", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
         Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
         await wire.SendAsync(MessageKind.Save, await File.ReadAllBytesAsync(AtHome), _stop.Token);
+        await wire.ReceiveAsync(MessageKind.Kept, _stop.Token);
         await WaitUntilAsync(() => _door.Visitors.Count == 1 && File.Exists(AtHost));
         WinLevels(20);
         await wire.SendAsync(MessageKind.Leaving, ReadOnlyMemory<byte>.Empty, _stop.Token);
@@ -381,6 +382,12 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task One_stranger_cannot_keep_the_friends_out()
     {
+        var invitation = _door.Invite();
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+            Assert.True(await visit.LeaveAsync());
+        }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
         var strangers = new List<Quic.QuicLink>();
         for (var i = 0; i < 24; ++i)
         {
@@ -388,6 +395,10 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         }
         await Task.Delay(500);
         var open = strangers.Count(stranger => !stranger.Closed.IsCompleted);
+        await using (var again = (await VisitAsync(invitation)).Value!)  // From the same address, but the host knows them
+        {
+            Assert.True(await again.LeaveAsync());
+        }
         foreach (var stranger in strangers)
         {
             await stranger.DisposeAsync();
@@ -491,6 +502,114 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         Assert.Equal(RestoreError.NotThere, await restore.RestoreAsync(_friend, new SaveBackup("../../x.xml", default, BackupReason.BeforeVisit, null!)));
     }
 
+    [Fact]
+    public async Task What_was_brought_back_stays_even_if_the_host_could_not_take_it_at_first()
+    {
+        HaveProgress();
+        var restore = new RestoreService(_home.Get<ISaveBackups>());
+        var invitation = _door.Invite();
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+            await WaitUntilAsync(() => File.Exists(AtHost));
+            LoseHeroes();
+            Assert.True(await visit.LeaveAsync());
+        }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+        Assert.Null(await restore.RestoreAsync(_friend, (await restore.ListAsync(_friend))[0]));
+
+        _server.LetsGo = false;
+        await using (var broken = (await VisitAsync(invitation)).Value!)
+        {
+            Assert.False(await broken.LeaveAsync());
+        }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+        _server.LetsGo = true;
+        await using (var again = (await VisitAsync(invitation)).Value!)
+        {
+            await WaitUntilAsync(() => _door.Visitors.Count == 1);
+            Assert.True(await again.LeaveAsync());
+        }
+
+        Assert.Equal("7", LevelsAtHome());
+    }
+
+    [Fact]
+    public async Task Nobody_hears_that_all_is_well_when_the_server_could_not_save()
+    {
+        HaveProgress();
+        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await WaitUntilAsync(() => _door.Visitors.Count == 1 && File.Exists(AtHost));
+        _server.LetsGo = false;
+
+        Assert.False(await visit.LeaveAsync());
+    }
+
+    [Fact]
+    public async Task Visits_that_changed_nothing_do_not_push_out_the_copies_that_matter()
+    {
+        HaveProgress();
+        var invitation = _door.Invite();
+        for (var i = 0; i < 3; ++i)
+        {
+            await using var visit = (await VisitAsync(invitation)).Value!;
+            Assert.True(await visit.LeaveAsync());
+        }
+
+        // The first came home in the host's way of writing, so there may be one more than the state itself
+        Assert.InRange((await _home.Get<ISaveBackups>().ListAsync(_friend.Save, _stop.Token)).Count, 1, 2);
+    }
+
+    [Fact]
+    public async Task A_damaged_copy_at_the_hosts_does_not_lock_the_friend_out()
+    {
+        HaveProgress();
+        var invitation = _door.Invite();
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+            Assert.True(await visit.LeaveAsync());
+        }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+        await File.WriteAllTextAsync(AtHost, "<us", _stop.Token);
+
+        await using var again = (await VisitAsync(invitation)).Value!;
+        await WaitUntilAsync(() => new FileInfo(AtHost).Length > 3);
+        Assert.Equal("7", XElement.Load(AtHost).Element("account")!.Element("chain_progression")!.Value);
+    }
+
+    [Fact]
+    public async Task Two_friends_of_one_name_never_have_the_same_one_here()
+    {
+        using var otherHome = new TemporaryFolders();
+        var other = Profile.Create(_friend.Name);
+        var invitation = _door.Invite();
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+            await WaitUntilAsync(() => _door.Visitors.Count == 1);
+            Assert.Equal("Silver Gecko", _door.Visitors[0].Name.Value);
+            // Their line breaks. The server still has them under this name
+        }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+        var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
+            .StartAsync(other, _door.Invite(), new Progress<JoinStage>(), _stop.Token);
+        await using (var visit = start.Value!)
+        {
+            await WaitUntilAsync(() => _door.Visitors.Count == 1);
+            Assert.Equal("Silver Gecko 2", _door.Visitors[0].Name.Value);
+        }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+
+        await using var again = (await VisitAsync(invitation)).Value!;
+        await WaitUntilAsync(() => _door.Visitors.Count == 1);
+        Assert.Equal("Silver Gecko", _door.Visitors[0].Name.Value);
+    }
+
+    [Theory]
+    [InlineData("<user><name>x</name><account xmlns=\"q\"><id>5</id></account><account><id>1</id></account></user>")]
+    [InlineData("<user><name>x</name><password xmlns=\"q\">known</password><password/><account><id>1</id></account></user>")]
+    [InlineData("<user><name>x</name><q:account xmlns:q=\"q\"/><account><id>1</id></account></user>")]
+    public void A_save_that_the_server_would_read_in_another_way_is_none(string text) =>
+        Assert.Null(FriendSave.ForHost(System.Text.Encoding.UTF8.GetBytes(text), null, Name("Silver Gecko")));
+
     private string LevelsAtHome() => XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value;
 
     private static Invitation WithPlaces(Invitation right, IReadOnlyList<IPEndPoint> places) =>
@@ -529,6 +648,9 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
 
         public ConcurrentBag<SaveKey> Released { get; } = [];
 
+        /// <summary>False: it does not answer, or cannot save.</summary>
+        public bool LetsGo { get; set; } = true;
+
         /// <summary>What the server still had in memory and writes when it lets go.</summary>
         public Action? WhenReleased { get; set; }
 
@@ -536,7 +658,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         {
             Released.Add(save);
             WhenReleased?.Invoke();
-            return Task.FromResult(true);
+            return Task.FromResult(LetsGo);
         }
 
         public Task<bool> StopAsync() => Task.FromResult(true);

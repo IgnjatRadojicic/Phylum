@@ -17,7 +17,7 @@ namespace SporeNet {
 		std::string account;
 		std::string code; // What the game sends in place of a password
 		std::chrono::seconds lifetime {};
-		std::string player; // The name a new account gets
+		std::string player; // Their name from now on, also in an account that had another
 		std::optional<uint32_t> picture; // The one the player chose in the launcher, if it told
 	};
 

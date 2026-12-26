@@ -618,7 +618,10 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 			// TODO: global ids (need a database first)
 			auto creature = std::make_shared<Creature>(templateCreature);
 			creature->SetVersion(1);
-			uint32_t lastId = mCreatures.empty() ? 0 : mCreatures.back()->GetId();
+			uint32_t lastId = 0;
+			for (const auto& other : mCreatures) {
+				lastId = std::max(lastId, other->GetId());
+			}
 			for (const auto& creatureNode : mUnknown) {
 				lastId = std::max(lastId, utils::xml_get_text_node<uint32_t>(creatureNode, "id"));
 			}

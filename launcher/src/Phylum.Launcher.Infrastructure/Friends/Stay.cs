@@ -57,7 +57,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
     public async Task RunAsync(Hello hello, Action changed, CancellationToken cancellation)
     {
         var ports = server.Ports;
-        var isOursNewer = await saves.ReadAsync(_account, cancellation) is not null
+        var isOursNewer = await ReadOursAsync(cancellation) is not null
             && (await known.ContainsAsync(visitor.Key, hello.Save, cancellation) || await known.ContainsAsync(visitor.Key, hello.Last, cancellation));
         var needsSave = !isOursNewer;
         await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, needsSave), cancellation);
@@ -70,7 +70,9 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
             {
                 await time.CancelAsync();  // Nothing of theirs is here yet, so there is nothing to send home either
             }
-            await StoreAsync(await receiving, cancellation);
+            var sent = await receiving;
+            await StoreAsync(sent, cancellation);
+            await wire.SendAsync(MessageKind.Kept, KnownSaves.HashOf(sent), cancellation);
         }
         link.AllowStreams(GameStreams);
         changed();
@@ -154,10 +156,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         }
         await relay.DisposeAsync();
         await Task.Delay(SignOff, cancellation);
-        if (!await server.ReleaseAsync(_account, cancellation))
-        {
-            LogNotReleased(visitor.Name.Value);
-        }
+        var isAll = await server.ReleaseAsync(_account, cancellation);
         await SendNewsAsync(cancellation);
         using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         time.CancelAfter(Goodbye);
@@ -178,6 +177,11 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         {
             LogNotKept(visitor.Name.Value);
         }
+        if (!isAll)
+        {
+            LogNotReleased(visitor.Name.Value);
+            return;  // Without a goodbye: that would tell them that nothing is missing
+        }
         await wire.SendAsync(MessageKind.Bye, ReadOnlyMemory<byte>.Empty, cancellation);
         await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), cancellation));  // They hang up once they have read it
     }
@@ -185,7 +189,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
     /// <summary>If there is any.</summary>
     private async Task SendNewsAsync(CancellationToken cancellation)
     {
-        if (await saves.ReadAsync(_account, cancellation) is not { } save || SHA256.HashData(save) is var hash && hash.AsSpan().SequenceEqual(_lastSent))
+        if (await ReadOursAsync(cancellation) is not { } save || SHA256.HashData(save) is var hash && hash.AsSpan().SequenceEqual(_lastSent))
         {
             return;
         }
@@ -196,14 +200,14 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
 
     private async Task StoreAsync(byte[] sent, CancellationToken cancellation)
     {
-        var before = await saves.ReadAsync(_account, cancellation);
+        var before = await ReadOursAsync(cancellation);
         var save = sent.Length == 0 ? null : FriendSave.ForHost(sent, before, visitor.Name) ?? throw new WireException("The other launcher sent progress that is none.");
         // The server may still have them as they were at an earlier visit, and would write that over this one
         if (!await server.ReleaseAsync(_account, cancellation))
         {
             throw new WireException("The server did not let go of the player.");
         }
-        if (await saves.ReadAsync(_account, cancellation) is { } released)
+        if (await ReadOursAsync(cancellation) is { } released)
         {
             await Backups.KeepAsync(folders, Backups.BeforeFriendsCame, _account, released, cancellation);
         }
@@ -216,6 +220,20 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
             await saves.WriteAsync(_account, save, cancellation);
         }
         await known.BeginAsync(visitor.Key, KnownSaves.HashOf(sent), cancellation);
+    }
+
+    /// <summary>Our copy of their progress. A damaged one is as good as none, or they could never come in again.</summary>
+    private async Task<byte[]?> ReadOursAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            return await saves.ReadAsync(_account, cancellation);
+        }
+        catch (InvalidDataException fault)
+        {
+            LogDamaged(fault, visitor.Name.Value);
+            return null;
+        }
     }
 
     private async Task ReadAsync(ChannelWriter<(MessageKind, byte[])> messages, CancellationToken cancellation)
@@ -232,6 +250,9 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
             messages.TryComplete();
         }
     }
+
+    [LoggerMessage(LogLevel.Error, "The copy of {Name}'s progress on this computer is damaged")]
+    private partial void LogDamaged(Exception fault, string name);
 
     [LoggerMessage(LogLevel.Warning, "The server did not let go of {Name}. Their last progress may be missing")]
     private partial void LogNotReleased(string name);
