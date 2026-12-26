@@ -189,6 +189,9 @@ namespace Game {
 			uint64_t GetTime() const;
 			uint64_t GetTimeElapsed() const;
 			uint64_t GetLevelTime() const;
+			// What the client's clock shows: from the start of the level to the death of its boss.
+			uint64_t GetCompletionTime() const;
+			void StopLevelClock();
 			ChainRun& GetRun();
 
 			ObjectManager& GetObjectManager();
@@ -435,6 +438,7 @@ namespace Game {
 			bool HasWhatItNeeds(const std::string& objective) const;
 			void ReportObjectiveDeath(const Object& victim);
 			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;
+			void SendObjectiveAdd(const ObjectiveRecord& added) const;
 			void ShowWorld(const RakNet::ClientPtr& client);
 			void RememberEffect(const ServerEvent& serverEvent);
 			void TellOthers(int64_t id, ClientEventID message);
@@ -505,8 +509,8 @@ namespace Game {
 
 			Blaze::ReplicatedGameData mData {};
 
-			uint64_t mGameStartTime = 0;
 			uint64_t mLevelStartTime = 0;
+			std::optional<uint64_t> mLevelEndTime;
 			uint64_t mGameTime = 0;
 			uint64_t mGameTimeLua = 0;
 

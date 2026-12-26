@@ -2793,16 +2793,30 @@ namespace RakNet {
 		const auto records = mGame.GetObjectives().GetRecords(isLevelOver);
 		Write<uint8_t>(stream, static_cast<uint8_t>(records.size()));
 		for (const auto& record : records) {
-			Write<uint32_t>(stream, record.id);
-			for (const auto medal : record.medals) {
-				Write<uint8_t>(stream, static_cast<uint8_t>(medal));
-			}
-			for (const auto& numbers : record.numbers) {
-				for (const auto number : numbers) {
-					Write<uint32_t>(stream, number);
-				}
+			WriteObjective(stream, record);
+		}
+	}
+
+	void Server::WriteObjective(BitStream& stream, const Game::ObjectiveRecord& record) {
+		Write<uint32_t>(stream, record.id);
+		for (const auto medal : record.medals) {
+			Write<uint8_t>(stream, static_cast<uint8_t>(medal));
+		}
+		for (const auto& numbers : record.numbers) {
+			for (const auto number : numbers) {
+				Write<uint32_t>(stream, number);
 			}
 		}
+	}
+
+	// One more in the middle of a level (0x537bf0). The client shows its clock while it has the time objective (0x423120).
+	void Server::SendObjectiveAdd(const ClientPtr& client, const Game::ObjectiveRecord& added) {
+		BitStream outStream(8);
+		outStream.Write(PacketID::ObjectiveAdd);
+
+		WriteObjective(outStream, added);
+
+		Send(outStream, client);
 	}
 
 	void Server::SendObjectivesInitForLevel(const ClientPtr& client) {

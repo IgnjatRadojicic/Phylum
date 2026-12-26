@@ -74,7 +74,7 @@ namespace Game {
 
 	Instance::Instance(uint32_t id, LevelPorts::Lease port) :
 		mPort(std::move(port)),
-		mObjectives([this](const ObjectiveUpdate& update) { SendObjectiveUpdate(update); }) {
+		mObjectives([this](const ObjectiveUpdate& update) { SendObjectiveUpdate(update); }, [this](const ObjectiveRecord& added) { SendObjectiveAdd(added); }) {
 		mData.id = id;
 	}
 
@@ -95,7 +95,6 @@ namespace Game {
 		if (!mServer->start(Application::GetApp().GetHostAddress(), GetPort())) {
 			return false;
 		}
-		mGameStartTime = utils::get_milliseconds();
 		return true;
 	}
 
@@ -453,8 +452,15 @@ namespace Game {
 	}
 
 	uint64_t Instance::GetTimeElapsed() const {
-		const auto now = utils::get_milliseconds();
-		return mArena ? mArena->GetClock(now) : now - mGameStartTime;
+		return mArena ? mArena->GetClock(utils::get_milliseconds()) : GetCompletionTime();
+	}
+
+	uint64_t Instance::GetCompletionTime() const {
+		return mLevelStartTime == 0 ? 0 : mLevelEndTime.value_or(utils::get_milliseconds()) - mLevelStartTime;
+	}
+
+	void Instance::StopLevelClock() {
+		mLevelEndTime = utils::get_milliseconds();
 	}
 
 	uint64_t Instance::GetLevelTime() const {
@@ -736,6 +742,10 @@ namespace Game {
 	// The client shows its game over screen, whose button goes back to the ship.
 	void Instance::FailMission() {
 		if (mArena || mMissionEnd->IsWon()) { // A PvP round has its own end
+			return;
+		}
+		if (mEncounters->IsBossDead()) {
+			mMissionEnd->ReturnFallen();
 			return;
 		}
 		mLua->Trace("MISSION failed");
@@ -1098,7 +1108,8 @@ namespace Game {
 		auto names = mLevel.GetObjectives();
 		std::erase_if(names, [this](const std::string& name) { return !HasWhatItNeeds(name); });
 		names = Objectives::Choose(std::move(names), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
-		mObjectives.Start(mLua->GetObjectiveScripts().Get(names), std::bit_width(mRoster.GetPlaces()));
+		const auto time = mLua->GetObjectiveScripts().Get({ Objectives::timeObjective });
+		mObjectives.Start(mLua->GetObjectiveScripts().Get(names), std::bit_width(mRoster.GetPlaces()), time.empty() ? std::nullopt : std::optional(time.front()));
 		for (const auto& name : names) {
 			mLua->Trace("OBJECTIVE " + name);
 		}
@@ -1113,6 +1124,13 @@ namespace Game {
 			return mObjectManager->CountInteractables(utils::hash_id("InteractHealthObelisk")) > 0;
 		}
 		return objective != "DestroyAllDestructables" || mObjectManager->CountOfType(NpcType::Destructible) > 0;
+	}
+
+	void Instance::SendObjectiveAdd(const ObjectiveRecord& added) const {
+		mLua->Trace(std::format("OBJECTIVE added id={:#010x} at={}", added.id, GetCompletionTime() / 1000));
+		for (const auto& [_, client] : mServer->GetClients()) {
+			mServer->SendObjectiveAdd(client, added);
+		}
 	}
 
 	void Instance::SendObjectiveUpdate(const ObjectiveUpdate& update) const {
@@ -1157,6 +1175,7 @@ namespace Game {
 			}
 			if (mGameStarted && !mMissionEnd->HasEnded()) {
 				mEncounters->Update();
+				mObjectives.Update();
 				mEnemySpawner->Update();
 				mEnemyDrops->Update();
 				mOrbDrops->Update();

@@ -50,6 +50,14 @@ namespace Game {
 		}
 	}
 
+	void MissionEnd::ReturnFallen() {
+		mBeamedOutAt = mGame.GetTime();
+		for (const auto& [_, player] : mGame.GetPlayers()) {
+			mGame.GetLua().Trace(std::format("MISSION fallen after the win player={}", player->GetId()));
+			mReturned.insert(player->GetId());
+		}
+	}
+
 	void MissionEnd::BeamOut(Player& player) {
 		mReturned.insert(player.GetId());
 		mBeamedOutAt = mGame.GetTime();

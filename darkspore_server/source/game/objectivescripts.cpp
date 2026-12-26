@@ -48,6 +48,7 @@ namespace Game {
 			.id = id,
 			.handledEvents = definition.get_or("handledEvents", 0u),
 			.isGroup = definition.get_or("groupObjective", false),
+			.isTimeRequired = definition.get_or("timeObjectiveRequires", false),
 			.voiceover = definition.get_or("completedVoiceOver", 0u),
 			.start = [run] { run(Init); },
 			.handle = [run, definition](const ObjectiveEvent& event) {

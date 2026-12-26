@@ -2452,6 +2452,7 @@ namespace Game {
 		simulator["GetGameTime"] = [this]() {
 			return GetGame().GetTime() / 1000.0;
 		};
+		simulator["GetGameObjectiveCompletionTime"] = [this] { return GetGame().GetCompletionTime() / 1000.0; };
 		simulator["IsGameSidekicking"] = [] { return false; }; // Playing below one's level with a friend
 		// A chain is the campaign, as opposed to the arena, and immunities only count in one.
 		simulator["IsChainGame"] = [] {

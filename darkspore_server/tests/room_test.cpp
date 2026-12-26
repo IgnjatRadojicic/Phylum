@@ -3,6 +3,8 @@
 
 #include "sporenet/room.h"
 
+#include <ostream> // MSVC prints the pointers of a CHECK with it
+
 using SporeNet::Room;
 using SporeNet::RoomManager;
 

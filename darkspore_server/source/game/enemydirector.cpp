@@ -29,10 +29,12 @@ namespace {
 		Kinds ofAll;
 		size_t sectionLimit = 0;
 		size_t twoSectionsLimit = 0;
+		Kinds otherwise {}; // When the ones above run out
 		size_t count = 0;
 
 		Kinds& Now() {
-			return count < sectionLimit ? ofSection : count < twoSectionsLimit ? ofTwoSections : ofAll;
+			auto& kinds = count < sectionLimit ? ofSection : count < twoSectionsLimit ? ofTwoSections : ofAll;
+			return kinds.empty() ? otherwise : kinds;
 		}
 	};
 
@@ -128,6 +130,8 @@ namespace Game {
 			HordeLegal(mRoster.GetMinions(Section::Any)),
 			DirectorTuning::HordeMinionSectionLimit, DirectorTuning::HordeMinionNextSectionLimit
 		};
+		// A section may have none for a horde: then any of the level's, and if need be those not meant for one (0x9fdcc0).
+		minions.otherwise = minions.ofAll.empty() ? mRoster.GetMinions(Section::Any) : minions.ofAll;
 		Choice specials {
 			HordeLegal(mRoster.GetSpecials(specialSection)), {}, HordeLegal(mRoster.GetSpecials(Section::Any)),
 			DirectorTuning::HordeSpecialSectionLimit, DirectorTuning::HordeSpecialSectionLimit

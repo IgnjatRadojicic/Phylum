@@ -37,6 +37,8 @@ namespace Game {
 
 			// Someone is back on the ship, so the mission can no longer be lost.
 			bool IsWon() const;
+			// The last hero fell after the boss had. How EA's servers saw that is not known; here the level stays won.
+			void ReturnFallen();
 			// Everybody is, and the level stands still.
 			bool HasEnded() const;
 

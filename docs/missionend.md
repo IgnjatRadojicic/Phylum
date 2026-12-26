@@ -3,7 +3,8 @@
 What happens from the boss's death until the player is back on the ship.
 
 1. The boss dies. The client shows "Return to ship" ten seconds later ([director.md](director.md)).
-2. The player clicks it, and the client sends PlayerStatusUpdate `0x20`. From then on the mission can no longer be lost.
+2. The player clicks it, and the client sends PlayerStatusUpdate `0x20`. If the last hero falls before that, the level is won all the same and
+   the results come at once. That is our choice: how EA's servers saw it is not known.
 3. The hero beams out with the game's own `BeamOutModifier`, which ends in `nGameObject.UndeployPlayerObject`. Half a second
    after the last player's hero the level stands still, the server sends the medals and the results, and the clients go to the
    results room.
