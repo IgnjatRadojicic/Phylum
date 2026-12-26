@@ -35,6 +35,9 @@ public sealed class OpenServer : IAsyncDisposable
 {
     private readonly ServerUse _server;
     private readonly Lazy<Task> _closing;
+    private readonly Lock _gate = new();
+    private Action? _broke;
+    private bool _isBroken;
 
     public OpenServer(ServerUse server, IOpenDoor door)
     {
@@ -45,8 +48,30 @@ public sealed class OpenServer : IAsyncDisposable
 
     public IOpenDoor Door { get; }
 
-    /// <summary>The game server is gone without being asked to. Everybody was sent home and the door is closed. Called from any thread, once at most.</summary>
-    public event Action? Broke;
+    /// <summary>The game server is gone without being asked to. Everybody was sent home and the door is closed. Called from any thread, once at most.
+    /// At once for whoever comes only after that.</summary>
+    public event Action? Broke
+    {
+        add
+        {
+            lock (_gate)
+            {
+                if (!_isBroken)
+                {
+                    _broke += value;
+                    return;
+                }
+            }
+            value?.Invoke();
+        }
+        remove
+        {
+            lock (_gate)
+            {
+                _broke -= value;
+            }
+        }
+    }
 
     public async ValueTask DisposeAsync() => await _closing.Value;
 
@@ -63,7 +88,13 @@ public sealed class OpenServer : IAsyncDisposable
         }
         finally
         {
-            Broke?.Invoke();
+            Action? told;
+            lock (_gate)
+            {
+                _isBroken = true;
+                told = _broke;
+            }
+            told?.Invoke();
         }
     }
 

@@ -63,6 +63,21 @@ public sealed class ServerRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Who_listens_only_after_the_crash_hears_of_it_too()
+    {
+        var open = new OpenServer(await UseAsync(), new Door());
+        var first = new TaskCompletionSource();
+        open.Broke += first.SetResult;
+        _servers.Started[0].Crash();
+        await first.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var heard = 0;
+        open.Broke += () => ++heard;
+
+        Assert.Equal(1, heard);
+    }
+
+    [Fact]
     public async Task A_door_that_is_closed_on_purpose_has_not_broken()
     {
         var open = new OpenServer(await UseAsync(), new Door());
