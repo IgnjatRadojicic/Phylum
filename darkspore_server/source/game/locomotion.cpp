@@ -789,9 +789,9 @@ LAB_009ef634:
 
 		mTargetId = object->GetId();
 		mGoalFlags |= 0x100;
-		// A move in progress already stands at its partial goal (MoveObject puts it there), so this
-		// only matters for something that never moved, whose partial goal was 0,0,0.
-		mPartialGoalPosition = mObject->GetPosition();
+		// The walk goes on as it was, the client only adds whom to look at (0xa00740). MoveObject walks to the
+		// partial goal, which may be a corner on the way. Something that never moved has 0,0,0 there.
+		mPartialGoalPosition = mWalk.IsWalking() ? mWalk.GetGoal() : mObject->GetPosition();
 	}
 
 	const JumpArc* Locomotion::SlideToPoint(const glm::vec3& position, float speed) {
