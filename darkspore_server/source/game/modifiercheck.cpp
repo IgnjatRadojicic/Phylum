@@ -543,6 +543,7 @@ namespace {
 				CheckBehaviorStepsShareTheirData();
 				CheckEndlessScriptIsEnded();
 				CheckRankWithoutCast();
+				CheckMoveToTheDeadWaits();
 				CheckReusedThreadHasPlainGlobals();
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
@@ -898,6 +899,25 @@ namespace {
 				const sol::optional<sol::table> answer = mState["ModifierCheckRank"];
 				const int rank = answer ? answer->get_or(1, -1) : -1;
 				Report("rank-without-a-cast", ran && rank == 0, "ran=" + std::to_string(ran) + " rank=" + std::to_string(rank));
+			}
+
+			// An enemy that circles its target asks to move there again and again. When the target was just killed, that
+			// never waited, and held up the server.
+			void CheckMoveToTheDeadWaits() {
+				const auto agent = Spawn();
+				const auto target = Spawn();
+				target->SetHealth(0);
+				auto& lua = mGame.GetLua();
+				mState["ModifierCheckMoves"] = 0;
+				auto* thread = lua.SpawnThread();
+				const auto ticket = lua.TrackThread(thread);
+				const sol::function script = sol::state_view(mState).load(std::format(
+					"for i = 1, 3 do nThread.MoveTowardObject({}, {}, 2, true, false, 0.2) ModifierCheckMoves = i end", agent->GetId(), target->GetId())).get<sol::function>();
+				const bool ran = thread->call<void>(script);
+				const bool waits = lua.IsThreadRunning(ticket) && mState["ModifierCheckMoves"] == 0;
+				Wait(400);
+				const bool ends = !lua.IsThreadRunning(ticket) && mState["ModifierCheckMoves"] == 3;
+				Report("move-to-the-dead-waits", ran && waits && ends, "waits=" + std::to_string(waits) + " ends=" + std::to_string(ends));
 			}
 
 			// A cast gives its thread the ability's environment. The thread is renewed when it is
