@@ -9,6 +9,9 @@ public enum ProfileError
     /// <summary>The profile to import is on this computer already. Its progress is left alone.</summary>
     AlreadyHere,
 
+    /// <summary>A game, a visit or an open server uses the progress, and would write it back.</summary>
+    InUse,
+
     UnreadableFile,
 
     /// <summary>The file has a password, and none was given.</summary>

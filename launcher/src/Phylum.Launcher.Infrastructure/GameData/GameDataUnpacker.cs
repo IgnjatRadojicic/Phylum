@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using AssetData.Parser;
 using AssetData.Parser.Model;
 using Microsoft.Extensions.Logging;
@@ -64,13 +65,21 @@ internal sealed partial class GameDataUnpacker(LauncherFolders folders, ILogger<
 
         // One thread at a time reads the package, and all of them turn assets into text
         var options = new ParallelOptions { CancellationToken = cancellation, MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) };
-        Parallel.ForEach(assets.ListAssets().Zip(assets.Entries, (name, entry) => (Name: name, Content: assets.Read(entry))), options,
-            () => new AssetParser(), (asset, _, parser) =>
-            {
-                WriteAsset(target, asset.Name, asset.Content, parser);
-                Advance();
-                return parser;
-            }, _ => { });
+        try
+        {
+            Parallel.ForEach(assets.ListAssets().Zip(assets.Entries, (name, entry) => (Name: name, Content: assets.Read(entry))), options,
+                () => new AssetParser(), (asset, _, parser) =>
+                {
+                    WriteAsset(target, asset.Name, asset.Content, parser);
+                    Advance();
+                    return parser;
+                }, _ => { });
+        }
+        catch (AggregateException all)
+        {
+            // What went wrong itself, such as a damaged file: whoever asked for this knows what to say about that one
+            ExceptionDispatchInfo.Throw(all.Flatten().InnerExceptions[0]);
+        }
 
         void Advance()
         {

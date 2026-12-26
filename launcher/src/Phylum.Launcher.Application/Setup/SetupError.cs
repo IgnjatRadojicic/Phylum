@@ -10,4 +10,7 @@ public enum SetupError
 
     /// <summary>The disk is full, or the launcher may not write to its folder.</summary>
     CannotWrite,
+
+    /// <summary>Nothing we have thought of. The log says more.</summary>
+    Unexpected,
 }

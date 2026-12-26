@@ -30,9 +30,9 @@ internal sealed partial class LinuxPrograms(SteamLibraries libraries) : IPlatfor
     public ProcessStartInfo? WindowsProgram(string program, string file, string home)
     {
         var windowsFile = $"Z:{file.Replace('/', '\\')}";
+        Directory.CreateDirectory(home);  // Wine makes only the last folder of its path itself
         if (FindProton() is var (steam, proton))
         {
-            Directory.CreateDirectory(home);
             // Not "run": that one starts the program through a helper that does not hand on our input
             string[] command = [proton, "runinprefix", program, windowsFile];
             var start = FindRuntime(proton) is { } runtime

@@ -24,7 +24,7 @@ using Phylum.Launcher.Windows;
 namespace Phylum.Launcher.Desktop;
 
 /// <summary>Wires everything together. The only place that knows which class stands behind an interface.</summary>
-internal sealed partial class App : Avalonia.Application
+internal sealed partial class App(OnlyOne only) : Avalonia.Application
 {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -41,7 +41,9 @@ internal sealed partial class App : Avalonia.Application
                 main.Fault = $"Something went wrong: {fault.Exception.Message}";
                 fault.Handled = true;
             };
-            desktop.MainWindow = new MainWindow { DataContext = main };
+            var window = new MainWindow { DataContext = main };
+            desktop.MainWindow = window;
+            only.Asked += () => Dispatcher.UIThread.Post(window.ComeBack);
             desktop.Exit += (_, _) => services.Dispose();
         }
         base.OnFrameworkInitializationCompleted();

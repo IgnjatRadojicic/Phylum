@@ -7,15 +7,16 @@ using Phylum.Launcher.Infrastructure.Friends;
 namespace Phylum.Launcher.Infrastructure.Logs;
 
 /// <summary>Takes out of a log what says who the player and their friends are, because it may be posted in public.</summary>
-internal sealed partial class LogScrubber(string home, string user, string computer)
+internal sealed partial class LogScrubber(string home, string user, params string[] computer)
 {
     /// <summary>Of all versions of Darkspore, and no address that a player has.</summary>
     private const string GameVersion = "5.3.0.";
 
     private const int ShortestName = 3;  // A shorter one is part of too many words
 
+    // Windows gives a longer name of the computer only up to its 15th letter, and the network the whole one
     public static LogScrubber ForThisComputer() =>
-        new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName, Environment.MachineName);
+        new(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.UserName, Environment.MachineName, Dns.GetHostName());
 
     public string Clean(string text)
     {
@@ -23,7 +24,7 @@ internal sealed partial class LogScrubber(string home, string user, string compu
         text = Replace(text, home, "(home)");
         text = Replace(text, home.Replace('/', '\\'), "(home)");
         text = Replace(text, user, "(user)");
-        text = Replace(text, computer, "(computer)");
+        text = computer.OrderByDescending(name => name.Length).Aggregate(text, (rest, name) => Replace(rest, name, "(computer)"));
         text = Address().Replace(text, found => IsOnTheInternet(found.Value) ? "(address)" : found.Value);
         text = NetworkCard().Replace(text, "(network card)");
         text = AddressAsNumber().Replace(text, found => IsOnTheInternet(FromNumber(found.Groups[2].Value)) ? $"{found.Groups[1].Value}(address)" : found.Value);

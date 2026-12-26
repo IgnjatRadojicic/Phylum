@@ -77,6 +77,26 @@ public class ProfileServiceTests
     }
 
     [Fact]
+    public async Task A_profile_stays_while_something_uses_the_progress()
+    {
+        var profile = (await _home.Service.CreateAsync("Mirelle")).Value!;
+        _home.Saves.Saves[profile.Save] = ("Mirelle", [1]);
+        _home.Saves.IsInUse = true;
+        Assert.Equal(ProfileError.InUse, (await _home.Service.DeleteAsync(profile.Id)).Error);
+        Assert.Single((await _home.Service.GetAsync()).Profiles);
+        Assert.Single(_home.Saves.Saves);
+    }
+
+    [Fact]
+    public async Task An_import_keeps_a_copy_of_a_save_that_lost_its_profile()
+    {
+        _home.File.Content = new ExportedProfile(ProfileId.New(), new FixedName("Tovan").Suggest(), ProfileKey.New(), [5]);
+        _home.Saves.Saves[SaveKey.For(_home.File.Content.Id)] = ("Tovan", [9]);
+        Assert.True((await _home.Service.ImportAsync(Stream.Null)).IsSuccess);
+        Assert.Equal([9], Assert.Single(_home.Saves.Copies));
+    }
+
+    [Fact]
     public async Task A_suggested_name_is_free()
     {
         await _home.Service.CreateAsync("Newcomer");

@@ -21,7 +21,7 @@ public sealed class DbpfReader : IDisposable
 {
     private readonly FileStream _stream;
     private readonly BinaryReader _reader;
-    private readonly bool _isDBBF;
+    private bool _isDBBF;
     private readonly List<DbpfEntry> _entries = new();
     // Hash-bucket indices (mirror the client's AssetCache lookup; replace O(n) scans).
     private readonly Dictionary<ResourceKey, DbpfEntry> _byKey = new();
@@ -39,7 +39,20 @@ public sealed class DbpfReader : IDisposable
     {
         _stream = File.OpenRead(path);
         _reader = new BinaryReader(_stream);
+        try
+        {
+            ReadIndex();
+        }
+        catch
+        {
+            // Phylum: nobody else could close a file that turned out to be damaged, and Steam has to replace it
+            _reader.Dispose();
+            throw;
+        }
+    }
 
+    private void ReadIndex()
+    {
         LoadEmbeddedRegistries();
         
         // Read header

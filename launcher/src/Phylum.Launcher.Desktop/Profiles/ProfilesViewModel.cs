@@ -99,13 +99,20 @@ internal sealed partial class ProfilesViewModel(ProfileService service, RestoreS
     /// <returns>Whether a file was written.</returns>
     public async Task<bool> ExportAsync(ProfileId id, string name, string password)
     {
-        await using var target = await files.SaveProfileAsync(name);
-        if (target is null)
-        {
-            return false;
-        }
+        // The whole content first: opening an older file to write over it empties it at once
+        using var content = new MemoryStream();
         // Making the password hard to guess takes a moment of work, so not on this thread
-        var result = await Task.Run(() => service.ExportAsync(id, target, password));
+        var result = await Task.Run(() => service.ExportAsync(id, content, password));
+        if (result.IsSuccess)
+        {
+            await using var target = await files.SaveProfileAsync(name);
+            if (target is null)
+            {
+                return false;
+            }
+            content.Position = 0;
+            await content.CopyToAsync(target);
+        }
         await ShowAsync(result, p => password.Length > 0
             ? $"{p.Name} is exported. The file opens with your password only, and nobody can recover it."
             : $"{p.Name} is exported. Whoever has the file can play as this profile.");
@@ -225,6 +232,7 @@ internal sealed partial class ProfilesViewModel(ProfileService service, RestoreS
         ProfileError.NameTaken => "Another profile has this name.",
         ProfileError.NotFound => "This profile is no longer there.",
         ProfileError.AlreadyHere => "This profile is already on this computer. Nothing was changed.",
+        ProfileError.InUse => "A profile cannot be deleted while the game runs or your server is open. Close it first.",
         ProfileError.UnreadableFile => "This is not a Phylum profile, or the file is damaged.",
         ProfileError.PasswordNeeded => "This file has a password.",
         ProfileError.WrongPassword => "The password is wrong, or the file is damaged.",

@@ -7,13 +7,14 @@ using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Services;
+using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
 using Phylum.Launcher.Domain.Friends;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
 /// <summary>Opens the player's server to friends, and shows who is there.</summary>
-internal sealed partial class DoorViewModel(HostService hosts, ProfileService profileService, ProfilesViewModel profiles, InUse inUse, IClipboardWriter clipboard)
+internal sealed partial class DoorViewModel(HostService hosts, ProfileService profileService, ProfilesViewModel profiles, SetupViewModel setup, InUse inUse, IClipboardWriter clipboard)
     : ObservableObject
 {
     private OpenServer? _server;
@@ -156,7 +157,8 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     /// <summary>From the click on open until the last goodbye: ending the launcher then would leave the server behind.</summary>
     public bool IsNeeded => IsOpen || OpenCommand.IsRunning;
 
-    private bool CanOpen() => !IsOpen;
+    // The setup would replace the data under a server that runs
+    private bool CanOpen() => !IsOpen && setup.State == SetupState.Ready;
 
     /// <summary>Called from the connection's own threads.</summary>
     private async Task<bool> AskAsync(Visitor visitor, CancellationToken cancellation)
@@ -223,7 +225,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     private static string Explain(HostError error) => error switch
     {
         HostError.ServerDidNotStart => "The game server did not start. Try again, or restart the computer.",
-        HostError.AlreadyPlaying => "Phylum is already playing in another window.",
+        HostError.AlreadyPlaying => "Your progress is in use right now: by a visit to a friend, or by another Phylum on this computer. End that first.",
         HostError.NoEncryption => "The part for encrypted connections does not work on this computer. Install Phylum again.",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };

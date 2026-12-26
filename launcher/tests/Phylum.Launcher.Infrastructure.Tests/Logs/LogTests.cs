@@ -68,6 +68,22 @@ public sealed class LogTests : IDisposable
     }
 
     [Fact]
+    public void A_name_in_the_older_encoding_of_Windows_is_found_too()
+    {
+        var older = System.Text.CodePagesEncodingProvider.Instance.GetEncoding(1250)!;
+        byte[] log = [.. "Žika is in\n"u8, .. older.GetBytes("no file 'C:\\Users\\Živa Čolić\\x.lua'\n"), .. "Živa Čolić"u8];
+        var clean = new LogScrubber(@"C:\Users\Živa Čolić", "Živa Čolić", "MyHome").Clean(LogText.Read(log, older));
+        Assert.Equal("Žika is in\nno file '(home)\\x.lua'\n(user)", clean);
+    }
+
+    [Fact]
+    public void A_long_name_of_the_computer_goes_as_a_whole()
+    {
+        var clean = new LogScrubber("/home/ana", "ana", "LIVING-ROOM-COM", "living-room-computer").Clean("At LIVING-ROOM-COM and living-room-computer.");
+        Assert.Equal("At (computer) and (computer).", clean);
+    }
+
+    [Fact]
     public async Task The_pack_holds_the_logs_and_the_latest_crash_reports_only()
     {
         var game = Path.Combine(TemporaryFolders.AddGame(_home.Steam), "DarksporeBin");
