@@ -15,7 +15,7 @@ This is an early version. If something goes wrong, please open an issue and add 
 3. If Microsoft's C++ runtime is missing, the setup asks whether it may install it. Click **Install**.
 4. Phylum opens by itself. On the first start it unpacks what it needs from the game. When that is done, press **Play**.
 
-If you do not want to install anything, take `PhylumLauncher-win-Portable.zip` and start `Phylum.exe` in it.
+If you do not want to install anything, take `PhylumLauncher-win-Portable.zip` and start `Phylum.exe` in it. This one does not bring Microsoft's C++ runtime: if the game server does not start, install [the x64 version from Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
 
 ## Linux
 
