@@ -10,7 +10,7 @@ using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Desktop.Profiles;
 
-internal sealed partial class ProfilesViewModel(ProfileService service, IPlayerPictures pictures, IFilePicker files) : ObservableObject, IPage
+internal sealed partial class ProfilesViewModel(ProfileService service, RestoreService restores, IPlayerPictures pictures, IFilePicker files) : ObservableObject, IPage
 {
     public string Title => "Profiles";
 
@@ -80,6 +80,18 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IPlayerP
         {
             item.Image = ImageOf(item.Picture);
         }
+    }
+
+    /// <summary>Puts an earlier progress in the place of the one now, of which a copy is kept.</summary>
+    /// <returns>What is in the way, or null.</returns>
+    public async Task<string?> RestoreAsync(Profile profile, SaveBackup backup)
+    {
+        var error = await restores.RestoreAsync(profile, backup);
+        var problem = error is { } reason ? Explain(reason) : null;
+        IsProblem = problem is not null;
+        Message = problem ?? $"{profile.Name} is back at {SaveTexts.TimeOf(backup)}. The progress from before that can be restored as well.";
+        await RefreshAsync();
+        return problem;
     }
 
     public async Task RenameAsync(ProfileId id, string name) => await ShowAsync(await service.RenameAsync(id, name), p => $"Renamed to {p.Name}.");
@@ -181,15 +193,31 @@ internal sealed partial class ProfilesViewModel(ProfileService service, IPlayerP
     {
         var roster = await service.GetAsync();
         var progress = await service.GetProgressAsync();
-        Items.Clear();
+        var backups = new Dictionary<ProfileId, IReadOnlyList<SaveBackup>>();
         foreach (var profile in roster.Profiles)
         {
-            Items.Add(new ProfileItemViewModel(profile, progress.GetValueOrDefault(profile.Save), profile == roster.Current, this) { Image = ImageOf(profile.Picture) });
+            backups[profile.Id] = await restores.ListAsync(profile);
+        }
+        Items.Clear();  // After all that waiting: two refreshes at once would otherwise show everything twice
+        foreach (var profile in roster.Profiles)
+        {
+            Items.Add(new ProfileItemViewModel(profile, progress.GetValueOrDefault(profile.Save), profile == roster.Current, this)
+            {
+                Image = ImageOf(profile.Picture),
+                Backups = [.. backups[profile.Id].Select(backup => new BackupViewModel(backup, () => RestoreAsync(profile, backup)))],
+            });
         }
         Current = Items.FirstOrDefault(i => i.IsCurrent);
     }
 
     public Bitmap? ImageOf(ProfilePicture? picture) => Pictures.FirstOrDefault(choice => choice.Picture == picture)?.Image;
+
+    private static string Explain(RestoreError error) => error switch
+    {
+        RestoreError.AlreadyPlaying => "Nothing can be restored while the game runs or your server is open. Close it first.",
+        RestoreError.NotThere => "This copy is no longer there.",
+        _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
+    };
 
     private static string Explain(ProfileError error) => error switch
     {

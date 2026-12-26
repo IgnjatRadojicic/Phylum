@@ -26,13 +26,14 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
     [ObservableProperty]
     public partial bool IsChoosingPicture { get; set; }
 
-    public string Progress => progress switch
-    {
-        null => "Not played yet",
-        { IsFinished: true } => "Campaign finished",
-        { LevelsDone: 0, IsTutorialDone: false } => "Next: the tutorial",
-        _ => $"Next level {progress.NextLevel}",
-    };
+    /// <summary>Whether the earlier progress that can be brought back is shown below the profile.</summary>
+    [ObservableProperty]
+    public partial bool IsChoosingBackup { get; set; }
+
+    /// <summary>Newest first.</summary>
+    public required IReadOnlyList<BackupViewModel> Backups { get; init; }
+
+    public string Progress => progress is null ? "Not played yet" : SaveTexts.Of(progress);
 
     [ObservableProperty]
     public partial string NewName { get; set; } = profile.Name.Value;
@@ -60,7 +61,10 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
     private Task Use() => owner.UseAsync(Id);
 
     [RelayCommand]
-    private void TogglePictures() => IsChoosingPicture = !IsChoosingPicture;
+    private void TogglePictures() => (IsChoosingPicture, IsChoosingBackup) = (!IsChoosingPicture, false);
+
+    [RelayCommand]
+    private void ToggleBackups() => (IsChoosingBackup, IsChoosingPicture) = (!IsChoosingBackup, false);
 
     [RelayCommand]
     private Task ChoosePicture(PictureChoice choice) => owner.ChoosePictureAsync(Id, choice.Picture);

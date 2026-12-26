@@ -6,6 +6,11 @@
       <StackPanel DockPanel.Dock="Bottom" Spacing="16" Margin="0,20,0,0">
         <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Message}"
                    IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Spacing="4">
+          <TextBlock Classes="quiet" FontSize="14" Text="{Binding Door.FirewallHint}" IsVisible="{Binding Door.FirewallHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="quiet" FontSize="14"
+                     Text="Your friends need your internet address. If your router does not tell it, Phylum asks a server of Cloudflare, or of Google if that one does not answer." />
+        </StackPanel>
         <TextBlock Classes="quiet" Classes.problem="{Binding Door.IsProblem}" Text="{Binding Door.Notice}"
                    IsVisible="{Binding Door.Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <StackPanel Orientation="Horizontal" Spacing="12">

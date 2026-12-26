@@ -76,8 +76,11 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" IsVisible="{Binding !IsRenaming}">
                   <TextBlock Classes="strong" FontSize="20" Text="{Binding Name}" />
                   <TextBlock Classes="quiet" Text="{Binding Progress}" />
-                  <Button Classes="link" Content="Change picture" Command="{Binding TogglePicturesCommand}"
-                          IsVisible="{Binding !!$parent[UserControl].((profiles:ProfilesViewModel)DataContext).Pictures.Count}" />
+                  <StackPanel Orientation="Horizontal" Spacing="16">
+                    <Button Classes="link" Content="Change picture" Command="{Binding TogglePicturesCommand}"
+                            IsVisible="{Binding !!$parent[UserControl].((profiles:ProfilesViewModel)DataContext).Pictures.Count}" />
+                    <Button Classes="link" Content="Restore" Command="{Binding ToggleBackupsCommand}" IsVisible="{Binding !!Backups.Count}" />
+                  </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsRenaming}">
                   <TextBox Text="{Binding NewName}" AutomationProperties.Name="New name" controls:Focus.When="{Binding IsRenaming}">
@@ -113,6 +116,28 @@
                   <Button Classes="plain primary" Content="In use" IsHitTestVisible="False" Focusable="False" IsVisible="{Binding IsCurrent}" />
                   <Button Classes="plain" Content="Use" Command="{Binding UseCommand}" IsVisible="{Binding !IsCurrent}" />
                 </StackPanel>
+                <ItemsControl Grid.Row="1" Grid.ColumnSpan="3" Margin="0,18,0,0" ItemsSource="{Binding Backups}" IsVisible="{Binding IsChoosingBackup}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="profiles:BackupViewModel">
+                      <Border Background="{StaticResource Side}" CornerRadius="4" Padding="16,12" Margin="0,0,0,8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                          <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Classes="quiet" Text="{Binding Contents}" />
+                            <TextBlock Classes="quiet problem" Text="This replaces your progress of now. A copy of it is kept." IsVisible="{Binding IsAsking}" />
+                          </StackPanel>
+                          <Button Grid.Column="1" Classes="plain" Content="Restore" Command="{Binding AskCommand}" IsVisible="{Binding !IsAsking}"
+                                  IsEnabled="{Binding !$parent[UserControl].((profiles:ProfilesViewModel)DataContext).IsLocked}" />
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsAsking}">
+                            <Button Classes="plain" Content="Restore" Command="{Binding RestoreCommand}"
+                                    IsEnabled="{Binding !$parent[UserControl].((profiles:ProfilesViewModel)DataContext).IsLocked}" />
+                            <Button Classes="plain primary" Content="Cancel" Command="{Binding CancelCommand}" />
+                          </StackPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="12" Margin="0,18,0,0" IsVisible="{Binding IsChoosingPicture}">
                   <ItemsControl ItemsSource="{Binding $parent[UserControl].((profiles:ProfilesViewModel)DataContext).Pictures}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

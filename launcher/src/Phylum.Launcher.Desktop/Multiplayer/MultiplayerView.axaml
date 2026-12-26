@@ -45,6 +45,7 @@
       <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="24">
         <StackPanel Spacing="8" DataContext="{Binding Join}">
           <TextBlock Classes="strong" FontSize="17" Text="Join a friend" />
+          <TextBlock Classes="quiet" FontSize="14" Text="Join only people you trust: during the visit, their server decides what happens to your heroes." />
           <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}"
                      IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Grid ColumnDefinitions="220,Auto" ColumnSpacing="12" HorizontalAlignment="Left">

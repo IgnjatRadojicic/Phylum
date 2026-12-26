@@ -52,6 +52,18 @@
           <TextBlock Text="Your server is open. If you quit, your friends are sent home." TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
       </Border>
+      <Border DockPanel.Dock="Top" Classes="question" DataContext="{Binding Multiplayer.Join.Loss}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
+            <Button Classes="plain" Content="Keep it so" Command="{Binding KeepCommand}" />
+            <Button Classes="plain primary" Content="Bring back" Command="{Binding RestoreCommand}" />
+          </StackPanel>
+          <StackPanel Spacing="4" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+            <TextBlock Classes="quiet problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
       <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Multiplayer.Host.Door.Questions}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="multiplayer:QuestionViewModel">

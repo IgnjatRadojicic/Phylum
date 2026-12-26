@@ -52,7 +52,7 @@ internal sealed partial class MainWindow : Window
     private async Task CloseAfterAsync(MainViewModel main, Task game)
     {
         await game.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        if (main.Play.IsProblem || main.Multiplayer.Join.IsProblem || game.IsFaulted)
+        if (main.Play.IsProblem || main.Multiplayer.Join.IsProblem || main.Multiplayer.Join.Loss is not null || game.IsFaulted)
         {
             Show();  // The player has to see it
         }

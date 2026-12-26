@@ -52,6 +52,7 @@ internal sealed partial class App : Avalonia.Application
         .AddSingleton(Folders.Find())
         .AddInfrastructure()
         .AddSingleton<ProfileService>()
+        .AddSingleton<RestoreService>()
         .AddSingleton<GameService>()
         .AddSingleton<ServerRunner>()
         .AddSingleton<PlayService>()

@@ -8,7 +8,7 @@ using Phylum.Launcher.Desktop.Shell;
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
 /// <summary>Plays on a friend's server, with the code they sent.</summary>
-internal sealed partial class JoinViewModel(JoinService service, ProfileService profileService, ProfilesViewModel profiles, InUse inUse) : ObservableObject
+internal sealed partial class JoinViewModel(JoinService service, ProfileService profileService, RestoreService restores, ProfilesViewModel profiles, InUse inUse, TimeProvider clock) : ObservableObject
 {
     private bool _hasPlayed;
 
@@ -26,6 +26,10 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     [ObservableProperty]
     public partial bool CanGiveUp { get; private set; }
 
+    /// <summary>A host can send home less than came. Null if nothing is missing, or once the player has decided.</summary>
+    [ObservableProperty]
+    public partial LossViewModel? Loss { get; private set; }
+
     /// <summary>Until the game is closed and the progress is back here.</summary>
     [RelayCommand(CanExecute = nameof(HasCode), IncludeCancelCommand = true)]
     private async Task Join(CancellationToken cancellation)
@@ -35,6 +39,8 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
             return;
         }
         (Notice, IsProblem, _hasPlayed) = (null, false, false);
+        Loss = null;
+        var before = clock.GetUtcNow();
         using var use = inUse.Enter();
         try
         {
@@ -44,6 +50,10 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
             if (error is null or JoinError.OldCode or JoinError.WrongCode or JoinError.HostSaidNo)
             {
                 Code = "";  // Of no more use
+            }
+            if (await restores.FindLossAsync(profile, before, CancellationToken.None) is { } loss)
+            {
+                Loss = new LossViewModel(profile, loss, profiles, news => (Loss, Notice, IsProblem) = (null, news ?? Notice, news is null && IsProblem));
             }
         }
         catch (OperationCanceledException)

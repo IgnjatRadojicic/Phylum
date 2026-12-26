@@ -76,15 +76,12 @@ internal sealed partial class MainViewModel : ObservableObject
     /// <summary>The player wants to go, and the server is closed.</summary>
     public event Action? ReadyToQuit;
 
+    /// <summary>Only leads to the page: what opening means is to be read there first.</summary>
     [RelayCommand]
     private async Task OpenToFriends()
     {
         CurrentPage = Multiplayer;
         await Multiplayer.OpenHostAsync();
-        if (Multiplayer.Host.Door.OpenCommand.CanExecute(null))
-        {
-            await Multiplayer.Host.Door.OpenCommand.ExecuteAsync(null);
-        }
     }
 
     /// <summary>From the page of the own server: the Singleplayer page shows how the start goes.</summary>

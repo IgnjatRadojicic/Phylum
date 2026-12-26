@@ -120,7 +120,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         {
             var invitation = server.Door.Invite();
             Code = invitation.ToCode();
-            CodeHint = $"For one friend, until {invitation.Expires.ToLocalTime():HH:mm}. Send it in a private message: whoever has it can ask to join.";
+            CodeHint = $"For one friend, until {invitation.Expires.ToLocalTime():HH:mm}. Send it only to your friend, in a private message: whoever has it can ask to join, and can see your internet address even after it has ended.";
         }
     }
 
