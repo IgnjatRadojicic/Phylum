@@ -1720,6 +1720,9 @@ namespace RakNet {
 			// A new level, so what they said of the one before is gone. The clients wait until all have loaded, and a bot has
 			// nothing to load.
 			constexpr uint32_t loading = 0x02, loaded = 0x04, ready = 0x08;
+			if (mGame.IsTutorial()) {
+				continue; // Without a page for the squad, its client has reported 4 already. It does not say so again, and waits to see it
+			}
 			client->GetPlayer()->SetStatus(client->IsBot() ? loading | loaded | ready : 0, client->IsBot() ? 1.f : 0.f);
 		}
 		for (const auto& [_, client] : mClients) {
