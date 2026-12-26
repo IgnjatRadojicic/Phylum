@@ -19,6 +19,22 @@ name, but the client turns it into a number first (`0x447395`), gets 0 and gives
 Of `/invite NAME` the client takes only the first word. So the server takes the one signed-in player whose name begins with it
 (`FindTypedName`), and nobody if there are two.
 
+## The lobby
+
+Everybody on a server is in one room (`RoomManager::FindLobby`): they see each other in the Social window's Lobby tab, talk with
+`/lobby`, which is what the chat does when nothing else is chosen, and invite by the button there.
+
+1. The client asks for any room of a category (`joinRoom` with `RMID` 0). It picks the category by its region, so on one server
+   it is always the same.
+2. It hears of the room first (`NotifyRoomAdded`), then gets the answer. **The answer's fields have to be in the order of the
+   alphabet.** They were not, so the client never read which room it was in, said "You must be on your ship to use /lobby",
+   and the tab stayed empty. It looks for the view, the category in it, and the room in that (`0xc33020`).
+3. Then all hear of each other: who somebody is (`UserAdded`), and that they are in the room (`NotifyRoomMemberJoined`).
+4. When a level starts, the client leaves the room by itself (`leaveRoom`), and joins again on the ship. In a level the chat is for
+   those who play there.
+
+A room takes 250. A message goes to all who are in it, except those who ignore the sender.
+
 ## Where everybody is
 
 Each client says over and over which room its player is in (`updateUserSessionClientData`, `PresenceInfo`): 3 the heroes, 4

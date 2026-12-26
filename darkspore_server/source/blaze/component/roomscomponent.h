@@ -40,7 +40,12 @@ namespace Blaze {
 			static void NotifyRoomHostTransfer(Request& request, uint32_t roomId, uint32_t memberId);
 			static void NotifyRoomAttributesSet(Request& request, uint32_t roomId);
 
+			// When somebody is gone. Nothing for one who is in no room. On the network's thread.
+			static void Leave(int64_t userId);
+
 		private:
+			static void TellMemberJoined(int64_t recipientId, const SporeNet::Room& room, int64_t memberId);
+
 			// Responses
 			void WriteSelectCategoryUpdates(TDF::Packet& packet, uint32_t viewId);
 			void WriteJoinRoom(TDF::Packet& packet, const SporeNet::RoomPtr& room, int64_t userId);
@@ -49,6 +54,7 @@ namespace Blaze {
 			void SelectViewUpdates(Request& request);
 			void SelectCategoryUpdates(Request& request);
 			void JoinRoom(Request& request);
+			void LeaveRoom(Request& request);
 			void SelectPseudoRoomUpdates(Request& request);
 	};
 }

@@ -1,11 +1,15 @@
 
 // Include
 #include "roomscomponent.h"
+#include "usersessioncomponent.h"
 
 #include "sporenet/instance.h"
 #include "sporenet/room.h"
+#include "sporenet/user.h"
 
 #include "blaze/client.h"
+#include "blaze/onlineclients.h"
+#include "blaze/requestfields.h"
 #include "utils/functions.h"
 
 #include <iostream>
@@ -198,6 +202,10 @@ namespace Blaze {
 				JoinRoom(request);
 				break;
 
+			case PacketID::LeaveRoom:
+				LeaveRoom(request);
+				break;
+
 			case PacketID::SelectPseudoRoomUpdates:
 				SelectPseudoRoomUpdates(request);
 				break;
@@ -375,28 +383,26 @@ namespace Blaze {
 		const auto& category = room->GetCategory();
 		const auto& view = category->GetView();
 
-		packet.put_string("CRIT", "");
-		packet.put_integer("VERS", 1);
-
-		// Category data
+		// In the order of the alphabet: the client reads on from where it is, and does not see what comes too late.
 		packet.push_struct("CDAT");
 		category->WriteTo(packet);
 		packet.pop();
 
-		// Room data
+		packet.put_string("CRIT", "");
+
+		packet.push_struct("MDAT");
+		memberData.Write(packet);
+		packet.pop();
+
 		packet.push_struct("RDAT");
 		room->WriteTo(packet);
 		packet.pop();
 
-		// View data
 		packet.push_struct("VDAT");
 		view->WriteTo(packet);
 		packet.pop();
 
-		// Member data
-		packet.push_struct("MDAT");
-		memberData.Write(packet);
-		packet.pop();
+		packet.put_integer("VERS", 1);
 	}
 
 	void RoomsComponent::SelectViewUpdates(Request& request) {
@@ -476,76 +482,84 @@ namespace Blaze {
 	void RoomsComponent::JoinRoom(Request& request) {
 		const auto& user = request.get_user();
 		if (!user) {
-			// No.
 			return;
 		}
+		const auto userId = user->get_id();
+		const auto roomId = static_cast<uint32_t>(RequestFields::Integer(request.get_request(), "RMID"));
+		const auto categoryId = static_cast<uint32_t>(RequestFields::Integer(request.get_request(), "CTID"));
 
-		std::string password = request["PASS"].GetString();
-		std::string pval = request["PVAL"].GetString();
-
-		uint64_t inviterId = request["INID"].GetUint64();
-		bool invited = request["INVT"].GetUint() != 0;
-
-		uint32_t categoryId = request["CTID"].GetUint();
-		uint32_t roomId = request["RMID"].GetUint();
-
-		// Get room data
-		bool newRoom = false;
-		bool newCategory = false;
-
-		decltype(auto) roomManager = SporeNet::Get().GetRoomManager();
-
-		SporeNet::RoomPtr room;
-		if (roomId == 0) {
-			room = roomManager.CreateRoom();
-			roomId = room->GetId();
-			newRoom = true;
-		} else {
-			room = roomManager.GetRoom(roomId);
-		}
-
+		auto& rooms = SporeNet::Get().GetRoomManager();
+		const auto room = roomId == 0 ? rooms.FindLobby(categoryId, userId) : rooms.GetRoom(roomId);
 		if (!room) {
-			request.reply(ErrorCode::ROOMS_ERR_NOT_FOUND);
+			request.reply(roomId == 0 ? ErrorCode::ROOMS_ERR_CREATE_UNKNOWN_CATEGORY : ErrorCode::ROOMS_ERR_NOT_FOUND);
+			return;
+		}
+		if (const auto current = rooms.GetRoomOf(userId); current && current != room) {
+			Leave(userId);
+		}
+		const bool isNew = room->Join(userId);
+		if (!isNew && !room->Has(userId)) {
+			request.reply(ErrorCode::ROOMS_ERR_ROOM_FULL);
 			return;
 		}
 
-		SporeNet::RoomCategoryPtr roomCategory;
-		if (categoryId == 0) {
-			roomCategory = roomManager.CreateRoomCategory();
-			categoryId = roomCategory->GetId();
-			newCategory = true;
-		} else {
-			roomCategory = roomManager.GetRoomCategory(categoryId);
-		}
+		// Before the answer: with it the client looks the room up among those it knows (Darkspin).
+		NotifyRoomAdded(request, room->GetId());
+		NotifyRoomUpdated(request, room->GetId());
 
-		if (!roomCategory) {
-			request.reply(ErrorCode::ROOMS_ERR_CREATE_UNKNOWN_CATEGORY);
-			return;
-		}
-
-		if (!roomCategory->GetView()) {
-			roomCategory->SetView(roomManager.CreateRoomView());
-		}
-
-		auto userId = user->get_id();
-
-		// TODO: proper room handling
-		room->SetCategory(roomCategory);
-		room->AddUser(user);
-
-		if (newRoom) {
-			NotifyRoomAdded(request, roomId);
-			NotifyRoomUpdated(request, roomId);
-		}
-
-		// Write packet
 		TDF::Packet packet;
 		WriteJoinRoom(packet, room, userId);
-
 		request.reply(packet);
 
-		// Notifications
-		NotifyRoomMemberJoined(request, roomId, userId);
+		NotifyRoomMemberJoined(request, room->GetId(), userId);
+		for (const auto otherId : room->GetMembers()) {
+			const auto other = otherId != userId ? SporeNet::Get().GetUserManager().GetUserById(otherId) : nullptr;
+			if (!other) {
+				continue;
+			}
+			// Who somebody is comes first: the client makes the member's line from it.
+			UserSessionComponent::TellUserAdded(userId, *other);
+			TellMemberJoined(userId, *room, otherId);
+			if (isNew) {
+				UserSessionComponent::TellUserAdded(otherId, *user);
+				TellMemberJoined(otherId, *room, userId);
+			}
+		}
+	}
+
+	void RoomsComponent::LeaveRoom(Request& request) {
+		const auto& user = request.get_user();
+		const auto room = user ? SporeNet::Get().GetRoomManager().GetRoomOf(user->get_id()) : nullptr;
+		if (!room || room->GetId() != RequestFields::Integer(request.get_request(), "RMID")) {
+			request.reply(ErrorCode::ROOMS_ERR_NOT_MEMBER);
+			return;
+		}
+		TDF::Packet packet;
+		packet.put_integer("CTID", room->GetCategory()->GetId());
+		packet.put_integer("RMID", room->GetId());
+		request.reply(packet);
+		Leave(user->get_id());
+	}
+
+	void RoomsComponent::Leave(int64_t userId) {
+		const auto room = SporeNet::Get().GetRoomManager().GetRoomOf(userId);
+		if (!room) {
+			return;
+		}
+		const auto left = std::make_shared<TDF::Packet>();
+		left->put_integer("MBID", userId);
+		left->put_integer("RMID", room->GetId());
+		for (const auto memberId : room->GetMembers()) {
+			OnlineClients::Instance().Notify(memberId, left, Id, PacketID::NotifyRoomMemberLeft);
+		}
+		room->Leave(userId);
+	}
+
+	void RoomsComponent::TellMemberJoined(int64_t recipientId, const SporeNet::Room& room, int64_t memberId) {
+		const auto joined = std::make_shared<TDF::Packet>();
+		joined->put_integer("BZID", memberId);
+		joined->put_integer("RMID", room.GetId());
+		OnlineClients::Instance().Notify(recipientId, joined, Id, PacketID::NotifyRoomMemberJoined);
 	}
 
 	void RoomsComponent::SelectPseudoRoomUpdates(Request& request) {

@@ -1,9 +1,11 @@
 
 // Include
 #include "room.h"
-#include "user.h"
 
 #include "blaze/tdf.h"
+
+#include <algorithm>
+#include <ranges>
 
 /*
 RoomViewData
@@ -84,7 +86,7 @@ namespace SporeNet {
 			viewId = 0;
 		}
 
-		packet.put_integer("CAPA", 10);
+		packet.put_integer("CAPA", Room::mostMembers);
 
 		packet.push_map("CMET", Blaze::TDF::Type::String, Blaze::TDF::Type::String);
 		packet.pop();
@@ -112,30 +114,26 @@ namespace SporeNet {
 	}
 
 	// Room
-	Room::Room(RoomManager& manager) : mManager(manager) {}
-
-	void Room::AddUser(const UserPtr& user) {
-		if (user) {
-			user->SetRoom(shared_from_this());
-			mUsers.emplace(user->get_id(), user);
+	bool Room::Join(int64_t userId) {
+		if (Has(userId) || mMembers.size() >= mostMembers) {
+			return false;
 		}
+		mMembers.push_back(userId);
+		return true;
 	}
 
-	void Room::RemoveUser(const UserPtr& user) {
-		if (user) {
-			mUsers.erase(user->get_id());
-			if (mUsers.empty()) {
-				// && is user room
-				mManager.RemoveRoom(mId);
-			}
-		}
+	bool Room::Leave(int64_t userId) {
+		return std::erase(mMembers, userId) != 0;
 	}
 
-	void Room::WriteTo(Blaze::TDF::Packet& packet) {
+	bool Room::Has(int64_t userId) const {
+		return std::ranges::contains(mMembers, userId);
+	}
+
+	void Room::WriteTo(Blaze::TDF::Packet& packet) const {
 		std::string categoryName;
 
 		uint32_t categoryId;
-		uint32_t population = 0;
 
 		if (mCategory) {
 			categoryName = mCategory->GetName();
@@ -151,19 +149,12 @@ namespace SporeNet {
 		packet.pop();
 
 		packet.push_list("BLST", Blaze::TDF::Type::Integer);
-		for (auto it = mUsers.begin(); it != mUsers.end(); ) {
-			const auto& [id, weakUser] = *it;
-			if (weakUser.expired()) {
-				it = mUsers.erase(it);
-			} else {
-				packet.put_integer("", id);
-				++population;
-				++it;
-			}
+		for (const auto userId : mMembers) {
+			packet.put_integer("", userId);
 		}
 		packet.pop();
 
-		packet.put_integer("CAP", mCapacity);
+		packet.put_integer("CAP", mostMembers);
 		packet.put_string("CNAM", categoryName);
 		packet.put_integer("CRET", 0);
 
@@ -176,7 +167,7 @@ namespace SporeNet {
 		packet.put_string("HNAM", "Lobby");
 		packet.put_integer("HOST", 1);
 		packet.put_string("NAME", mName);
-		packet.put_integer("POPU", population);
+		packet.put_integer("POPU", mMembers.size());
 		packet.put_string("PSWD", mPassword);
 		packet.put_string("PVAL", "");
 		packet.put_integer("RMID", mId);
@@ -196,13 +187,39 @@ namespace SporeNet {
 
 		//		Rooms
 		for (uint32_t i = 0; i < 4; ++i) {
-			CreateRoom(i + 1)->SetCategory(GetRoomCategory(i + 1));
+			const auto room = CreateRoom(i + 1);
+			room->SetCategory(GetRoomCategory(i + 1));
+			room->mName = "Lobby"; // The chat shows it. The client only ever asks for one of the four, by its region
 		}
 	}
 
 	RoomPtr RoomManager::GetRoom(uint32_t id) const {
 		auto it = mRooms.find(id);
 		return it != mRooms.end() ? it->second : nullptr;
+	}
+
+	RoomPtr RoomManager::GetRoomOf(int64_t userId) const {
+		const auto rooms = std::views::values(mRooms);
+		const auto it = std::ranges::find_if(rooms, [userId](const auto& room) { return room->Has(userId); });
+		return it != rooms.end() ? *it : nullptr;
+	}
+
+	RoomPtr RoomManager::FindLobby(uint32_t categoryId, int64_t userId) {
+		const auto category = GetRoomCategory(categoryId);
+		if (!category) {
+			return nullptr;
+		}
+		if (const auto current = GetRoomOf(userId); current && current->GetCategory() == category) {
+			return current;
+		}
+		for (const auto& room : std::views::values(mRooms)) {
+			if (room->GetCategory() == category && room->GetMembers().size() < Room::mostMembers) {
+				return room;
+			}
+		}
+		const auto room = CreateRoom();
+		room->SetCategory(category);
+		return room;
 	}
 
 	RoomPtr RoomManager::CreateRoom(uint32_t id) {
@@ -217,7 +234,7 @@ namespace SporeNet {
 
 		const auto& [it, success] = mRooms.try_emplace(id, nullptr);
 		if (success) {
-			auto room = RoomPtr(new Room(*this));
+			auto room = RoomPtr(new Room());
 			room->mId = id;
 			room->mName = "Lobby #" + std::to_string(id);
 			it->second = std::move(room);
