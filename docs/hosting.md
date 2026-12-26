@@ -1,9 +1,9 @@
 # Hosting a server that is always on
 
 `phylum-server` is the launcher's **Open server** without a window, for a Linux computer that is always on, such as a rented one. Players
-join it with a code, exactly as they join a friend.
+join it with its address. Each gets an account at the first visit, and what they win stays on that server.
 
-**Not for strangers yet.** Everybody with a code can play, and nobody can be banned so far. Give codes only to people you trust.
+**Not for strangers yet.** The server still believes too much of what a changed game tells it. Until that is mended, a whitelist is the usual setting: keep it.
 
 ## What it needs
 
@@ -49,9 +49,12 @@ The order matters: the data folder has to be there before `setup`, or the data l
    | Setting | Means | Usually |
    |---|---|---|
    | `Name` | What players see | `Phylum Server` |
+   | `Entry` | `Whitelist`: only players you allow, or who bring a code. `Public`: everybody with the address | `Whitelist` |
    | `Guests` | So many at once, 200 at most | 16 |
    | `Port` | The UDP port | 42200 |
    | `Address` | The server's address or domain, for the codes | asked of a public server at each start |
+   | `Database` | `Sqlite`: one file, nothing to set up. Or `PostgreSql` | `Sqlite` |
+   | `Connection` | Only for PostgreSQL: `Host=localhost;Database=phylum;Username=phylum;Password=…` | |
    | `BackupEvery` | How often everything is packed into `backups` | `1.00:00:00`, a day |
    | `BackupsKept` | So many of them stay | 14 |
 
@@ -69,14 +72,26 @@ The order matters: the data folder has to be there before `setup`, or the data l
 
 ## Every day
 
-```
-sudo -u phylum /opt/phylum/phylum-server invite        a code for one player, good for 24 hours
-sudo -u phylum /opt/phylum/phylum-server who           who is here
-sudo -u phylum /opt/phylum/phylum-server remove NAME   sends somebody away. They come back only with a new code
-```
+Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
 
-- **It crashes or hangs:** it starts again by itself within two minutes, and players come back with the code they had. What was won since
+| Order | Does |
+|---|---|
+| `address` | Shows what players put in to join. It is no secret and does not end |
+| `invite` | Makes a code for one player, good for 24 hours. It puts them on the whitelist |
+| `waiting` | Who wants to join and is not on the whitelist |
+| `allow NAME` | Puts them on it. If two have the same name, use the number that `waiting` shows |
+| `who` | Who is here right now |
+| `players` | Everybody who has an account |
+| `remove NAME` | Sends somebody home and takes them off the whitelist. On a public server they can come back |
+| `ban NAME DAYS REASON` | Such as `ban Silver Gecko 7 insults others`. The player gets to read the reason. `forever` works in place of the days |
+| `unban NAME` | Takes all bans back |
+
+- **Names prove nothing, keys do.** The first with a name on your server owns it. Somebody else who calls themselves the same is refused, or gets another name if you allow them.
+- **Lost keys:** each player gets a recovery code at the first visit. With it they get their account back on another computer. You cannot see these codes. Without code and key,
+  an account cannot be given back yet.
+- **Public servers:** a banned player can make a new key and come back as somebody new. Only three new accounts a day from one internet address make that harder, but not impossible.
+- **It crashes or hangs:** it starts again by itself within two minutes, and players just join again. What was won since
   the last save is lost. The end of the log stays as `logs/crash-….log` in the data folder.
-- **Backups** hold all progress and the server's key, so keep them private. They are on the same disk: copy them elsewhere now and then.
+- **Backups** hold the accounts, all progress and the server's key, so keep them private. With PostgreSQL the accounts are not in them: use `pg_dump` as well. They are on the same disk: copy them elsewhere now and then.
 - **A new version:** stop the service, unpack the new pack over `/opt/phylum`, start it. Players need the same version of Phylum.
 - **Another computer:** take the newest backup along. With the server's key in it, players' launchers know the server again.
