@@ -38,6 +38,23 @@ public sealed class LogTests : IDisposable
     }
 
     [Fact]
+    public void Nothing_in_a_log_tells_where_somebody_is()
+    {
+        var clean = new LogScrubber("/home/mirelle", "mirelle", "MyHome").Clean("""
+            12:30:45 Silver Gecko is in, from 84.112.9.31:50122
+            A call from [2001:db8:7::1f]:4433 ended
+            Listening on 127.0.0.1:3659 and 0.0.0.0, home 192.168.0.20, Darkspore 5.3.0.127
+            std::vector of ::1
+            """);
+        Assert.Equal("""
+            12:30:45 Silver Gecko is in, from (address):50122
+            A call from [(address)]:4433 ended
+            Listening on 127.0.0.1:3659 and 0.0.0.0, home 192.168.0.20, Darkspore 5.3.0.127
+            std::vector of ::1
+            """, clean);
+    }
+
+    [Fact]
     public async Task The_pack_holds_the_logs_and_the_latest_crash_reports_only()
     {
         var game = Path.Combine(TemporaryFolders.AddGame(_home.Steam), "DarksporeBin");
