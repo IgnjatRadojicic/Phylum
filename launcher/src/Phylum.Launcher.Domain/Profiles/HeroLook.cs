@@ -40,6 +40,6 @@ public sealed class HeroLook
 
     private static bool IsPicture(byte[]? file, int side) => file is { Length: <= MaxBytes } && Png.IsSquare(file, side) && Png.IsWhole(file);
 
-    // 30 bits, and never 0 or 1: the server takes 1 for a hero that was never changed
-    private static uint NumberOf(byte[] large) => Math.Max(BinaryPrimitives.ReadUInt32BigEndian(SHA256.HashData(large)) >> 2, 2);
+    /// <summary>30 bits, and never 0 or 1: 1 is a hero that was never changed. The server does the same (HeroPictures::VersionOf).</summary>
+    public static uint NumberOf(ReadOnlySpan<byte> large) => Math.Max(BinaryPrimitives.ReadUInt32BigEndian(SHA256.HashData(large)) >> 2, 2);
 }

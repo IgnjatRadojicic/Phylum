@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Domain.Tests.Profiles;
@@ -12,12 +11,14 @@ public class HeroLookTests
         Assert.True(HeroLook.TryCreate(4, Png(256, 1), Png(128, 2), out var same));
         Assert.True(HeroLook.TryCreate(4, Png(256, 3), Png(128, 1), out var other));
 
-        // Written into saves, so it must never change: the first 30 bits of the large picture's SHA-256
-        var hash = SHA256.HashData(Png(256, 1));
-        Assert.Equal((uint)((hash[0] << 22) | (hash[1] << 14) | (hash[2] << 6) | (hash[3] >> 2)), one.Number);
         Assert.Equal(one.Number, same.Number);
         Assert.NotEqual(one.Number, other.Number);
     }
+
+    /// <summary>The numbers are in saves, and the server makes them too, so this must never change. The same values are in its tests.</summary>
+    [Fact]
+    public void The_number_is_the_one_that_the_server_makes() =>
+        Assert.Equal(1007329475u, HeroLook.NumberOf([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, .. "rest"u8]));
 
     [Fact]
     public void Takes_only_two_whole_pictures_of_the_right_size()
