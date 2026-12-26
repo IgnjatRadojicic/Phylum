@@ -14,8 +14,12 @@ internal sealed partial class WindowsPrograms : IPlatformPrograms
 
     // Without a window it still has a console, which AskToEnd needs. The command line puts the output into the file.
     // Through a pipe to the launcher, the server could not write any more once the launcher is gone
-    public ProcessStartInfo Server(string program, string log) =>
-        new("cmd.exe", $"""/d /s /c ""{program}" --launcher > "{log}" 2>&1" """) { CreateNoWindow = true };
+    public ProcessStartInfo Server(string program, string log)
+    {
+        // A new program takes over whether we ignore Ctrl+C. AskToEnd may have made us, and this one has to hear it
+        SetConsoleCtrlHandler(0, ignore: false);
+        return new("cmd.exe", $"""/d /s /c ""{program}" --launcher > "{log}" 2>&1" """) { CreateNoWindow = true };
+    }
 
     public ProcessStartInfo? WindowsProgram(string program, string file, string home) => new(program, [file]);
 
