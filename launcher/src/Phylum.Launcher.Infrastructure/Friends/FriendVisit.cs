@@ -17,7 +17,10 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     /// <summary>Those below are for the system's own services. The host names the ports that we open here, and no launcher chooses such a one.</summary>
     private const int FirstPort = 1024;
 
-    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4), SendTime = TimeSpan.FromMinutes(2);
+    /// <summary>For one message to the host, on a slow line too.</summary>
+    internal TimeSpan SendTime { get; init; } = TimeSpan.FromMinutes(2);
+
+    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
 
     public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation)
     {

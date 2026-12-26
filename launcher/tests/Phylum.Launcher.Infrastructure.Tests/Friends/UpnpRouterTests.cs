@@ -38,6 +38,45 @@ public sealed class UpnpRouterTests : IDisposable
     }
 
     [Fact]
+    public async Task The_port_follows_this_computer_to_another_address()
+    {
+        var here = IPAddress.Parse("192.168.1.20");
+        var router = new UpnpRouter(new PublicAddress { Servers = [] }, NullLogger<UpnpRouter>.Instance)
+        {
+            Everybody = _router.SearchPlace,
+            RenewEvery = TimeSpan.FromMilliseconds(100),
+            OwnAddress = (_, _) => Task.FromResult(here),
+        };
+        await using var door = await router.OpenAsync(42200, _stop.Token);
+        await UntilAsync(() => Mappings().Count >= 3);  // Asked for again and again
+        Assert.All(Mappings(), call => Assert.Contains("192.168.1.20", call, StringComparison.Ordinal));
+        Assert.DoesNotContain(Calls(), IsClosing);
+
+        here = IPAddress.Parse("192.168.1.77");
+        await UntilAsync(() => Mappings().Any(call => call.Contains("192.168.1.77", StringComparison.Ordinal)));
+
+        var calls = Calls();
+        Assert.InRange(calls.FindIndex(IsClosing), 0, calls.FindIndex(call => call.Contains("192.168.1.77", StringComparison.Ordinal)));
+
+        static bool IsClosing(string call) => call.Contains("DeletePortMapping", StringComparison.Ordinal);
+        List<string> Calls()
+        {
+            lock (_router.Calls)
+            {
+                return [.. _router.Calls];
+            }
+        }
+        List<string> Mappings() => Calls().FindAll(call => call.Contains("AddPortMapping", StringComparison.Ordinal));
+        async Task UntilAsync(Func<bool> isSo)
+        {
+            while (!isSo())
+            {
+                await Task.Delay(20, _stop.Token);
+            }
+        }
+    }
+
+    [Fact]
     public async Task A_router_that_knows_only_forever_gets_that()
     {
         _router.IsOnlyForever = true;
@@ -242,7 +281,10 @@ public sealed class UpnpRouterTests : IDisposable
             {
                 return ("200 OK", $"""<root xmlns="urn:schemas-upnp-org:device-1-0"><device><deviceList><device><serviceList><service><serviceType>{Service}</serviceType><controlURL>/control</controlURL></service></serviceList></device></deviceList></device></root>""");
             }
-            Calls.Add(request);
+            lock (Calls)
+            {
+                Calls.Add(request);
+            }
             if (SaysNothing)
             {
                 return ("200 OK", "");

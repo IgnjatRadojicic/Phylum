@@ -489,6 +489,29 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task A_host_that_stops_reading_does_not_hold_the_guest_for_ever()
+    {
+        HaveProgress();
+        var save = XElement.Load(AtHome);
+        save.Add(new XElement("filler", new string('x', 2_000_000)));  // More than fits on the line before the other side reads
+        save.Save(AtHome);
+        var key = ProfileKey.New();
+        var identity = new Quic.PeerIdentity(key.ToArray());
+        await using var listener = Quic.QuicLinkListener.Open(identity, new IPEndPoint(IPAddress.Loopback, 0));
+        var code = Invitation.Create([new IPEndPoint(IPAddress.Loopback, listener.Port)], KeyFingerprint.Of(key.PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1));
+        var visiting = new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { SendTime = TimeSpan.FromSeconds(1) }
+            .StartAsync(_friend, code, new Progress<JoinStage>(), _stop.Token);
+
+        await using var link = await listener.AcceptAsync(_stop.Token);
+        await using var stream = await link.AcceptStreamAsync(_stop.Token);
+        using var wire = new Wire(stream);
+        await wire.ReceiveHelloAsync(_stop.Token);
+        await wire.SendAsync(new Answer(AnswerKind.Welcome, _friend.Save.Value, 40001, 40002, 40003, [40002], [40004], NeedsSave: true), _stop.Token);
+
+        Assert.Equal(JoinError.ConnectionLost, (await visiting.WaitAsync(TimeSpan.FromSeconds(10))).Error);
+    }
+
+    [Fact]
     public async Task A_guest_cannot_call_as_often_as_they_like()
     {
         var key = ProfileKey.New();
