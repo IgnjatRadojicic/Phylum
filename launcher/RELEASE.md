@@ -29,6 +29,7 @@ If you do not want to install anything, take `PhylumLauncher-win-Portable.zip` a
 - **Skipping the films:** press Escape while they play.
 - **Signing in:** the game does it by itself. If you see a login form, wait a moment and do not register.
 - **Updates** come by themselves. They install when you restart Phylum, never during a game.
+- **Going back to an older version** does not work: once you have played with a new version, the game can crash with an older one. The same goes for a profile that you export and open on a computer with an older Phylum.
 - **Uninstalling** keeps your progress. It is in `%LocalAppData%\Phylum` on Windows and in `~/.local/share/Phylum` on Linux. Delete that folder too if you want everything gone.
 
 ## Playing with friends
