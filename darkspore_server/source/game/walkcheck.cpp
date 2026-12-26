@@ -73,6 +73,25 @@ namespace {
 				Remove({ mob });
 			}
 
+			// An enemy that circles or backs away gets its goal and then someone to look at (ability_circle_target).
+			// The second order ended the walk.
+			void WalksOnWhileLookingAtSomeone() {
+				const glm::vec3 goal(5010, 300, 0);
+				const auto mob = Spawn({ 5000, 300, 0 });
+				const auto enemy = Spawn({ 5005, 310, 0 });
+				auto& locomotion = *mob->GetLocomotionData();
+				locomotion.SetGoalPosition(goal);
+				mGame.MoveObject(mob, locomotion);
+				locomotion.FaceObjectDuringMove(enemy);
+				mGame.MoveObject(mob, locomotion);
+				for (int ticks = 0; ticks < 200; ++ticks) {
+					mGame.GetObjectManager().Update(tickSeconds);
+				}
+				Report("walks-on-while-looking-at-someone", glm::distance(mob->GetPosition(), goal) < 0.1f && locomotion.GetTargetId() == enemy->GetId());
+				mReport << " at=" << mob->GetPosition().x << " looks_at_enemy=" << (locomotion.GetTargetId() == enemy->GetId()) << "\n";
+				Remove({ mob, enemy });
+			}
+
 		private:
 			Game::ObjectPtr Spawn(const glm::vec3& position) {
 				const auto mob = mGame.GetObjectManager().Create(utils::hash_id("ZelemBasicHybrid.Noun"));
@@ -121,5 +140,6 @@ namespace Game {
 		checks.CrowdKeepsApart();
 		checks.WhoStandsAsideIsPassed();
 		checks.GrownWalksAsBefore();
+		checks.WalksOnWhileLookingAtSomeone();
 	}
 }
