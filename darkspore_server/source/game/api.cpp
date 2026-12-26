@@ -400,7 +400,11 @@ namespace Game {
 					return;
 				}
 				response.result() = boost::beast::http::status::ok;
-				response.body() = DevCommands::Run(GameManager::GetNewestGame(), session.get_request().data.body());
+				const auto& command = session.get_request().data.body();
+				// For a player who is named, in the level they are in. Else in the newest.
+				const auto user = SporeNet::Get().GetUserManager().GetUserByName(DevCommandLine(command).GetPlayer());
+				const auto game = user ? user->get_game() : nullptr;
+				response.body() = DevCommands::Run(game ? game : GameManager::GetNewestGame(), command);
 			});
 		}
 
