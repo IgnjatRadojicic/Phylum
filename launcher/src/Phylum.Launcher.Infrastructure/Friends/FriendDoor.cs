@@ -47,6 +47,7 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
         {
             places.Add(new IPEndPoint(IPAddress.Loopback, listener.Port));  // No network at all. Only for a trial on this computer
         }
+        LogPlaces(string.Join(", ", places.Distinct().Take(Invitation.MostPlaces)));
         return new OpenDoor(listener, way, places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
     }
 
@@ -90,23 +91,48 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
             .Where(network => network.OperationalStatus == OperationalStatus.Up && network.NetworkInterfaceType != NetworkInterfaceType.Loopback)
             .Select(network => network.GetIPProperties())
             .SelectMany(network => network.UnicastAddresses.Select(entry =>
-                (entry.Address, network.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any))))));
+                (entry.Address, network.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any))))),
+        OutwardAddress());
 
     /// <summary>
     /// For a friend in the same home, or in a private network tool: most routers do not lead back inside. A code holds only few
-    /// (<see cref="Invitation.MostPlaces"/>), and a computer can have many that are of no use to a friend, such as those of containers.
+    /// (<see cref="Invitation.MostPlaces"/>), and a computer can have many: several in one home, and those of containers. So first one
+    /// in the home, then the tool's, and only then the rest.
     /// </summary>
-    internal static IEnumerable<IPAddress> InOrder(IEnumerable<(IPAddress Address, bool HasGateway)> addresses) =>
-        addresses.Where(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork && !entry.Address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
-            .OrderBy(entry => entry.HasGateway ? 0 : IsOfATool(entry.Address) ? 1 : 2)
+    /// <param name="outward">The one that the way to the internet uses, if we know it.</param>
+    internal static IEnumerable<IPAddress> InOrder(IEnumerable<(IPAddress Address, bool HasGateway)> addresses, IPAddress? outward)
+    {
+        var usable = addresses.Where(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork && !entry.Address.ToString().StartsWith("169.254.", StringComparison.Ordinal)).ToList();
+        var home = usable.Where(entry => entry.HasGateway && !IsOfATool(entry.Address)).Select(entry => entry.Address).ToList();
+        var first = home.Find(address => address.Equals(outward)) ?? home.FirstOrDefault();
+        return usable.OrderBy(entry => entry.Address.Equals(first) ? 0 : IsOfATool(entry.Address) ? 1 : entry.HasGateway ? 2 : 3)
             .Select(entry => entry.Address)
             .Distinct();
+    }
+
+    /// <summary>No packet is sent: the system only chooses the way.</summary>
+    private static IPAddress? OutwardAddress()
+    {
+        try
+        {
+            using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            probe.Connect(IPAddress.Parse("192.0.2.1"), 9);  // One that is nobody's, for documents
+            return ((IPEndPoint)probe.LocalEndPoint!).Address;
+        }
+        catch (SocketException)
+        {
+            return null;  // No network
+        }
+    }
 
     /// <summary>100.64.0.0/10, where Tailscale and others have their networks.</summary>
     private static bool IsOfATool(IPAddress address) => address.GetAddressBytes() is [100, >= 64 and <= 127, ..];
 
     [LoggerMessage(LogLevel.Information, "Open to friends on port {Port}. The router: {Answer}")]
     private partial void LogOpen(int port, RouterAnswer answer);
+
+    [LoggerMessage(LogLevel.Information, "Where friends will look for this computer: {Places}")]
+    private partial void LogPlaces(string places);
 
     [LoggerMessage(LogLevel.Warning, "Port {Port} could not be opened to friends")]
     private partial void LogCannotOpen(Exception fault, int port);
