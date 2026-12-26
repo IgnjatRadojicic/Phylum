@@ -61,4 +61,8 @@ namespace Game {
 		const auto word = GetArgument(0);
 		return word == "on" || (word != "off" && !current);
 	}
+
+	bool MayGiveDevCommands(std::string_view address) {
+		return address == "127.0.0.1" || !address.starts_with("127.");
+	}
 }

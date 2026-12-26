@@ -34,6 +34,10 @@ namespace Game {
 			std::string mPlayer;
 			std::vector<std::string> mArguments;
 	};
+
+	// Whether commands are taken from there. Not from a friend who plays on this computer's server: their launcher's
+	// connection ends here, as 127.0.0.2 or above, while the player's own game is 127.0.0.1.
+	bool MayGiveDevCommands(std::string_view address);
 }
 
 #endif

@@ -142,7 +142,8 @@ namespace HTTP {
 	bool Session::is_local() const {
 		boost::beast::error_code error;
 		const auto endpoint = mStream.socket().remote_endpoint(error);
-		return !error && endpoint.address().is_loopback();
+		// Not all of 127.x.x.x: a friend who plays on this server comes from 127.0.0.2 or above (docs/signin.md).
+		return !error && (endpoint.address() == boost::asio::ip::address_v4::loopback() || endpoint.address() == boost::asio::ip::address_v6::loopback());
 	}
 
 	void Session::handle_read(boost::beast::error_code error, std::size_t bytes_transferred) {

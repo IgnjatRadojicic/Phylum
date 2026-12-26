@@ -44,3 +44,10 @@ TEST_CASE("a command can say whose hero it is for") {
 	CHECK(DevCommandLine("where").GetPlayer().empty());
 	CHECK(DevCommandLine("as friend").GetName().empty());
 }
+
+TEST_CASE("a friend who came through the launcher gives no commands") {
+	CHECK(Game::MayGiveDevCommands("127.0.0.1"));
+	CHECK(Game::MayGiveDevCommands("192.168.0.7")); // Another computer of a tester; the match still has to be theirs
+	CHECK_FALSE(Game::MayGiveDevCommands("127.0.0.2"));
+	CHECK_FALSE(Game::MayGiveDevCommands("127.0.0.4"));
+}

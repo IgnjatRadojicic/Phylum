@@ -9,6 +9,7 @@
 #include "sporenet/user.h"
 
 #include "game/botaccounts.h"
+#include "game/devcommandline.h"
 #include "game/devcommands.h"
 #include "game/gamemanager.h"
 #include "game/lua.h"
@@ -165,7 +166,8 @@ namespace Blaze {
 		}
 
 		const auto text = message.attributes.find(textAttribute);
-		if (text != message.attributes.end() && text->second.starts_with("!") && Game::DevCommands::AreEnabled() && game->GetRoster().IsHost(user->get_id())) {
+		if (text != message.attributes.end() && text->second.starts_with("!") && Game::DevCommands::AreEnabled() && game->GetRoster().IsHost(user->get_id())
+			&& Game::MayGiveDevCommands(request.get_client().get_address())) {
 			auto answer = message; // For the one who asked only
 			answer.attributes[textAttribute] = RunCommand(game, text->second.substr(1));
 			Deliver(user->get_id(), *user, answer);

@@ -13,7 +13,7 @@ curl --data "tp BossSecurityTeleporter" http://127.0.0.1/dev/command
 ```
 
 Use the port of `SERVER_HTTP_PORT`. Requests from other computers are refused, and in the chat only the one who made
-the match can give commands. Still leave them off on a server that others play on.
+the match can give commands. Friends who join through the launcher can give none. Still leave them off on a server that others play on.
 
 | Command | What it does |
 |---|---|
