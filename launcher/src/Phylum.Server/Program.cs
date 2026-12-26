@@ -76,6 +76,8 @@ async Task<int> RunAsync()
         .AddSingleton<ServerIdentity>()
         .AddSingleton<OpenedDoor>()
         .AddSingleton<Restarts>()
+        .AddSingleton<Pulse>()
+        .AddSingleton<CrashLogs>()
         .AddSystemd()
         .Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(110))  // Everybody gets their progress, then the game server saves
         .AddHostedService<GameHost>()

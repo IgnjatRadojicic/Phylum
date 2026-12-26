@@ -381,6 +381,11 @@ namespace Game {
 			std::cout << "Got API route." << std::endl;
 		});
 
+		// Whoever started this server asks here whether it still answers. Without a line in the log.
+		router->add("/alive", boost::beast::http::verb::get, [](HTTP::Session& session, HTTP::Response& response) {
+			response.result() = boost::beast::http::status::ok;
+		});
+
 		// Telemetry
 		router->add("/telemetryevent", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [](HTTP::Session& session, HTTP::Response& response) {
 			response.result() = boost::beast::http::status::ok;

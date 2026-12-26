@@ -19,6 +19,7 @@ internal sealed class Restarts(TimeProvider clock)
         {
             _crashes = 0;
         }
+        _started = clock.GetTimestamp();  // That run is over. A start that fails must not count as going on with it
         return Waits[Math.Min(_crashes++, Waits.Length - 1)];
     }
 }

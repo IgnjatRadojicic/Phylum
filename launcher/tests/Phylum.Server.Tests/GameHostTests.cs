@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Infrastructure;
 
 namespace Phylum.Server.Tests;
 
@@ -12,8 +13,10 @@ public sealed class GameHostTests : IDisposable
     private readonly OpenedDoor _opened = new();
     private readonly Life _life = new();
     private readonly GameHost _host;
+    private readonly Quick _quick = new();
+    private readonly LauncherFolders _folders = new(Path.Combine(Path.GetTempPath(), "phylum-none"), Path.Combine(Path.GetTempPath(), "phylum-none"), Path.GetTempPath());
 
-    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), _opened, new Restarts(TimeProvider.System), TimeProvider.System, _life, NullLogger<GameHost>.Instance);
+    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), _opened, new Restarts(TimeProvider.System), new Pulse(_quick), new CrashLogs(_folders, TimeProvider.System), TimeProvider.System, _life, NullLogger<GameHost>.Instance);
 
     public void Dispose()
     {
@@ -96,6 +99,28 @@ public sealed class GameHostTests : IDisposable
         await Until(() => _life.HasEnded);
         Assert.Equal(1, Environment.ExitCode);
         Assert.True(_games.Started.Single().IsStopped);
+    }
+
+    [Fact]
+    public async Task A_game_server_that_hangs_is_ended_by_force_and_starts_again()
+    {
+        await _host.StartAsync(default);
+        await Until(() => _opened.Now is not null);
+
+        _games.Started[0].Hangs = true;
+        await Until(() => _games.Started.Count == 2);
+
+        Assert.True(_games.Started[0].IsKilled);
+        Assert.Equal(1, Assert.Single(_doors.Opened).SentHome);
+        await _host.StopAsync(default);
+        Assert.False(_games.Started[1].IsKilled);
+    }
+
+    /// <summary>A clock whose waits are a thousand times shorter.</summary>
+    private sealed class Quick : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            base.CreateTimer(callback, state, dueTime > TimeSpan.Zero ? dueTime / 1000 : dueTime, period);
     }
 
     private sealed class Life : IHostApplicationLifetime, IDisposable

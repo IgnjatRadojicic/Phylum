@@ -18,6 +18,12 @@ public interface IServerSession : IAsyncDisposable
     /// <summary>Done when the server is gone, whether it was asked to or not.</summary>
     Task Ended { get; }
 
+    /// <summary>Whether it still answers. One that hangs is there, but nobody can sign in.</summary>
+    Task<bool> AnswersAsync(CancellationToken cancellation);
+
+    /// <summary>Ends it by force, without saving. For one that does not answer.</summary>
+    void Kill();
+
     /// <summary>Tells the server to let this player in with this ticket, once.</summary>
     Task AdmitAsync(Player player, SignInTicket ticket);
 

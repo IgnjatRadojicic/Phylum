@@ -103,6 +103,10 @@ public sealed class PlayServiceTests
 
         public ServerPorts Ports { get; } = new(8081, 42127);
 
+        public Task<bool> AnswersAsync(CancellationToken cancellation) => Task.FromResult(true);
+
+        public void Kill() { }
+
         public Task Ended { get; } = new TaskCompletionSource().Task;
 
         public Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation) =>

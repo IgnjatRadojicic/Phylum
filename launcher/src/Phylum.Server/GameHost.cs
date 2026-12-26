@@ -7,7 +7,7 @@ using Phylum.Launcher.Domain.Profiles;
 namespace Phylum.Server;
 
 /// <summary>Keeps the game server running and the door to it open, until the program is asked to end.</summary>
-internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, ServerIdentity identity, OpenedDoor opened, Restarts restarts, TimeProvider clock,
+internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, ServerIdentity identity, OpenedDoor opened, Restarts restarts, Pulse pulse, CrashLogs crashes, TimeProvider clock,
     IHostApplicationLifetime life, ILogger<GameHost> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -47,12 +47,17 @@ internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, Ser
             LogOpen(door.Port, door.Router);
             while (true)
             {
-                await Task.WhenAny(game.Ended, Task.Delay(Timeout.Infinite, stop));
-                if (stop.IsCancellationRequested)
+                if (await pulse.HangsAsync(game, stop))
                 {
-                    return true;
+                    LogHangs();
+                    game.Kill();
+                    await game.Ended;
                 }
-                LogCrashed();
+                else
+                {
+                    LogCrashed();
+                }
+                KeepLog();
                 await door.SendHomeAsync();  // As it was last saved. The rest is lost with the server
                 await game.DisposeAsync();
                 await Task.Delay(restarts.NextWait(), clock, stop);
@@ -71,6 +76,18 @@ internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, Ser
                 LogNotSaved();
             }
             await game.DisposeAsync();
+        }
+    }
+
+    private void KeepLog()
+    {
+        try
+        {
+            crashes.Keep();
+        }
+        catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
+        {
+            LogNotKept(fault);  // Such as a full disk. No reason to stay closed
         }
     }
 
@@ -98,6 +115,12 @@ internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, Ser
 
     [LoggerMessage(LogLevel.Error, "The game server has crashed. Everybody is sent home, and it starts again")]
     private partial void LogCrashed();
+
+    [LoggerMessage(LogLevel.Error, "The game server no longer answers. It is ended by force, everybody is sent home, and it starts again")]
+    private partial void LogHangs();
+
+    [LoggerMessage(LogLevel.Warning, "The log of the crash could not be kept")]
+    private partial void LogNotKept(Exception fault);
 
     [LoggerMessage(LogLevel.Error, "The game server did not start: {Error}. Again in {Wait}")]
     private partial void LogNoStart(PlayError error, TimeSpan wait);

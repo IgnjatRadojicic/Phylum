@@ -22,6 +22,18 @@ internal sealed class FakeGame(ServerPorts ports) : IServerSession
 
     public void Crash() => _ended.TrySetResult();
 
+    public bool Hangs { get; set; }
+
+    public bool IsKilled { get; private set; }
+
+    public Task<bool> AnswersAsync(CancellationToken cancellation) => Task.FromResult(!Hangs);
+
+    public void Kill()
+    {
+        IsKilled = true;
+        _ended.TrySetResult();
+    }
+
     public Task AdmitAsync(Player player, SignInTicket ticket) => Task.CompletedTask;
 
     public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);
@@ -93,6 +105,10 @@ internal sealed class FakeDoor(IServerSession server) : IOpenDoor
 
     public IReadOnlyList<Visitor> Visitors => Here;
 
+    public List<Visitor> Gone { get; } = [];
+
+    public IReadOnlyList<Visitor> Away => Gone;
+
     public event Action? Changed;
 
     public Invitation Invite() => Invitation.Create([new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, Port)], KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1));
@@ -104,10 +120,13 @@ internal sealed class FakeDoor(IServerSession server) : IOpenDoor
         return Task.CompletedTask;
     }
 
-    public Task RemoveAsync(KeyFingerprint visitor)
+    public TimeSpan GoodbyeTakes { get; init; }
+
+    public async Task RemoveAsync(KeyFingerprint visitor)
     {
+        await Task.Delay(GoodbyeTakes);
         Here.RemoveAll(one => one.Key == visitor);
-        return Task.CompletedTask;
+        Gone.RemoveAll(one => one.Key == visitor);
     }
 
     public ValueTask DisposeAsync()

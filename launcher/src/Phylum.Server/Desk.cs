@@ -27,55 +27,93 @@ internal sealed partial class Desk(LauncherFolders folders, OpenedDoor opened, I
         using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         Bind(socket, place);
         socket.Listen();
+        var callers = new List<Task>();
         try
         {
             while (true)
             {
-                using var caller = await socket.AcceptAsync(stop);
-                try
-                {
-                    using var time = CancellationTokenSource.CreateLinkedTokenSource(stop);
-                    time.CancelAfter(Patience);
-                    var order = await ReadAsync(caller, time.Token);
-                    await caller.SendAsync(Encoding.UTF8.GetBytes(await AnswerAsync(order) + "\n"), time.Token);
-                }
-                catch (Exception fault) when (fault is SocketException || fault is OperationCanceledException && !stop.IsCancellationRequested)
-                {
-                    LogBroken(fault.Message);
-                }
+                var caller = await socket.AcceptAsync(stop);
+                callers.RemoveAll(call => call.IsCompleted);
+                callers.Add(ServeAsync(caller, stop));  // One who takes long must not keep the next from giving orders
             }
         }
         catch (OperationCanceledException)
         {
             File.Delete(place);
+            await Task.WhenAll(callers);
         }
     }
 
-    internal async Task<string> AnswerAsync(string order)
+    private async Task ServeAsync(Socket caller, CancellationToken stop)
+    {
+        using (caller)
+        {
+            using var time = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            time.CancelAfter(Patience);
+            try
+            {
+                await caller.SendAsync(Encoding.UTF8.GetBytes(Answer(await ReadAsync(caller, time.Token)) + "\n"), time.Token);
+            }
+            catch (Exception fault) when (fault is SocketException or OperationCanceledException)
+            {
+                LogBroken(fault.Message);
+            }
+        }
+    }
+
+    private string Answer(string order)
     {
         if (opened.Now is not { } door)
         {
             return "The server is not open yet. Try again in a moment.";
         }
-        var parts = order.Split(' ', 2);
-        switch (parts)
+        switch (order.Split(' ', 2))
         {
             case ["invite"]:
                 return door.Invite().ToCode();
             case ["who"]:
-                var here = door.Visitors;
-                return here.Count == 0 ? "Nobody is here." : string.Join('\n', here.Select(visitor => visitor.Name.Value).Order(StringComparer.OrdinalIgnoreCase));
+                return Tell(door);
             case ["remove", var name]:
-                if (door.Visitors.FirstOrDefault(visitor => string.Equals(visitor.Name.Value, name, StringComparison.OrdinalIgnoreCase)) is not { } gone)
-                {
-                    return $"{name} is not here.";
-                }
-                await door.RemoveAsync(gone.Key);
-                LogRemoved(gone.Name.Value);
-                return $"{gone.Name.Value} is gone and needs a new code to come back.";
+                return Remove(door, name);
             default:
                 return "There is no such order.";
         }
+    }
+
+    private static string Tell(IOpenDoor door)
+    {
+        var all = door.Visitors.Select(visitor => visitor.Name.Value).Order(StringComparer.OrdinalIgnoreCase)
+            .Concat(door.Away.Select(visitor => $"{visitor.Name.Value} (gone, may come back)").Order(StringComparer.OrdinalIgnoreCase)).ToList();
+        return all.Count == 0 ? "Nobody is here." : string.Join('\n', all);
+    }
+
+    private string Remove(IOpenDoor door, string name)
+    {
+        var isHere = Find(door.Visitors, name);
+        if ((isHere ?? Find(door.Away, name)) is not { } gone)
+        {
+            return $"{name} is not here, and could not come back either.";
+        }
+        LogRemoved(gone.Name.Value);
+        _ = SendAwayAsync(door, gone);  // They get their progress first, which can take half a minute. Nobody has to wait for that
+        return isHere is null ? $"{gone.Name.Value} can come back only with a new code." : $"{gone.Name.Value} is being sent home, and can come back only with a new code.";
+    }
+
+    private static Visitor? Find(IReadOnlyList<Visitor> among, string name) =>
+        among.FirstOrDefault(visitor => string.Equals(visitor.Name.Value, name, StringComparison.OrdinalIgnoreCase));
+
+    private async Task SendAwayAsync(IOpenDoor door, Visitor gone)
+    {
+        try
+        {
+            await door.RemoveAsync(gone.Key);
+        }
+#pragma warning disable CA1031  // Nobody waits for this one, so it has to tell itself
+        catch (Exception fault)
+        {
+            LogNotRemoved(fault, gone.Name.Value);
+        }
+#pragma warning restore CA1031
     }
 
     private static void Bind(Socket socket, string place)
@@ -121,6 +159,9 @@ internal sealed partial class Desk(LauncherFolders folders, OpenedDoor opened, I
 
     [LoggerMessage(LogLevel.Information, "An order was not finished: {Reason}")]
     private partial void LogBroken(string reason);
+
+    [LoggerMessage(LogLevel.Error, "{Name} could not be sent home properly")]
+    private partial void LogNotRemoved(Exception fault, string name);
 
     [LoggerMessage(LogLevel.Information, "{Name} was sent away by the admin")]
     private partial void LogRemoved(string name);

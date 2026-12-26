@@ -414,6 +414,35 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task An_address_stays_with_its_guest_even_after_they_are_gone()
+    {
+        using var level = new UdpClient(new IPEndPoint(IPAddress.Loopback, _server.Ports.Levels[0]));
+        var ana = ProfileKey.New();
+        var before = await AddressOfAsync(level, ana);
+
+        // In a level her place is kept for a while, and she is known there by her address
+        var other = await AddressOfAsync(level, ProfileKey.New());
+
+        Assert.NotEqual(before, other);
+        Assert.Equal(before, await AddressOfAsync(level, ana));
+    }
+
+    /// <summary>Comes, sends one packet to the level, and is gone again.</summary>
+    private async Task<IPAddress> AddressOfAsync(UdpClient level, ProfileKey key)
+    {
+        var (link, stream, wire) = await EnterAsync(AnswerKind.Welcome, key);
+        await WaitUntilAsync(() => _door.Visitors.Count == 1);
+        Assert.True(link.TrySend([1, 0], [7]));
+        var address = (await level.ReceiveAsync(_stop.Token)).RemoteEndPoint.Address;
+        link.Close();
+        wire.Dispose();
+        await stream.DisposeAsync();
+        await link.DisposeAsync();
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+        return address;
+    }
+
+    [Fact]
     public async Task The_largest_server_can_be_visited_too()
     {
         _server.HaveLevels(new ServerSize(ServerSize.Most).Levels);
@@ -424,9 +453,9 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         Assert.Equal(ServerSize.Most + 1, visit.Ports.Levels.Count);
     }
 
-    private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)> EnterAsync(AnswerKind expected)
+    private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)> EnterAsync(AnswerKind expected, ProfileKey? key = null)
     {
-        var (link, stream) = await KnockAsync();
+        var (link, stream) = await KnockAsync(key);
         var wire = new Wire(stream);
         await wire.SendAsync(new Hello(Wire.Version, "Many Guests", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
         Assert.Equal(expected, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
@@ -733,6 +762,10 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         public ConcurrentBag<(Player Player, SignInTicket Ticket)> Admitted { get; } = [];
 
         public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9, Levels = _levels };
+
+        public Task<bool> AnswersAsync(CancellationToken cancellation) => Task.FromResult(true);
+
+        public void Kill() { }
 
         public Task Ended { get; } = new TaskCompletionSource().Task;
 

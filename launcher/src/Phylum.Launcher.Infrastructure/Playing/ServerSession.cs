@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
@@ -14,7 +16,7 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
     /// </summary>
     private static readonly TimeSpan ReadingTime = TimeSpan.FromMilliseconds(250);
 
-    private static readonly TimeSpan ReleaseTime = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ReleaseTime = TimeSpan.FromSeconds(10), AnswerTime = TimeSpan.FromSeconds(10);
 
     private readonly SemaphoreSlim _oneLine = new(1);
     private readonly Task _ended = process.WaitForExitAsync();
@@ -23,6 +25,36 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
     public ServerPorts Ports => ports;
 
     public Task Ended => _ended;
+
+    public async Task<bool> AnswersAsync(CancellationToken cancellation)
+    {
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        time.CancelAfter(AnswerTime);
+        try
+        {
+            // The system takes the connection even if the server hangs, so it has to say something. The same thread signs the players in
+            using var connection = new TcpClient();
+            await connection.ConnectAsync(IPAddress.Loopback, ports.Web, time.Token);
+            await connection.GetStream().WriteAsync("GET /alive HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"u8.ToArray(), time.Token);
+            return await connection.GetStream().ReadAsync(new byte[1], time.Token) > 0;
+        }
+        catch (Exception fault) when (fault is SocketException or IOException || fault is OperationCanceledException && !cancellation.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    public void Kill()
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // It has just ended
+        }
+    }
 
     public async Task AdmitAsync(Player player, SignInTicket ticket)
     {

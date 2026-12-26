@@ -37,12 +37,37 @@ public sealed class ServerTests : IDisposable
         Assert.True(Invitation.TryRead(await Desk.AskAsync(_folders, "invite", default), out _));
         Assert.Equal("Silver Gecko", await Desk.AskAsync(_folders, "who", default));
         Assert.Contains("is not here", await Desk.AskAsync(_folders, "remove Nobody", default), StringComparison.Ordinal);
-        Assert.Contains("needs a new code", await Desk.AskAsync(_folders, "remove silver gecko", default), StringComparison.Ordinal);
+        Assert.Contains("only with a new code", await Desk.AskAsync(_folders, "remove silver gecko", default), StringComparison.Ordinal);
         Assert.Equal("Nobody is here.", await Desk.AskAsync(_folders, "who", default));
+        ProfileName.TryCreate("Hollow", out var other);
+        door.Gone.Add(new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), other!, null));
+        Assert.Equal("Hollow (gone, may come back)", await Desk.AskAsync(_folders, "who", default));
+        Assert.Contains("only with a new code", await Desk.AskAsync(_folders, "remove Hollow", default), StringComparison.Ordinal);
+        Assert.Empty(door.Gone);
         Assert.Equal("There is no such order.", await Desk.AskAsync(_folders, "format the disk", default));
 
         await desk.StopAsync(default);
         Assert.Null(await Desk.AskAsync(_folders, "who", default));
+    }
+
+    [Fact]
+    public async Task Sending_somebody_away_is_answered_at_once_and_keeps_nobody_waiting()
+    {
+        var opened = new OpenedDoor();
+        using var desk = new Desk(_folders, opened, NullLogger<Desk>.Instance);
+        await desk.StartAsync(default);
+        await Task.Delay(200);
+        var door = new FakeDoor(new FakeGame(FakeGames.Usual)) { GoodbyeTakes = TimeSpan.FromSeconds(8) };
+        ProfileName.TryCreate("Silver Gecko", out var name);
+        door.Here.Add(new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), name!, null));
+        using var shown = opened.Show(door);
+
+        var removing = Desk.AskAsync(_folders, "remove Silver Gecko", default);
+        await Task.Delay(200);
+
+        Assert.NotNull(await Desk.AskAsync(_folders, "who", default).WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Contains("Silver Gecko", await removing.WaitAsync(TimeSpan.FromSeconds(12)), StringComparison.Ordinal);
+        await desk.StopAsync(default);
     }
 
     [Fact]
@@ -98,6 +123,25 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public void The_log_of_a_crash_is_kept_and_only_the_last_ones_stay()
+    {
+        Directory.CreateDirectory(_folders.Logs);
+        var clock = new Clock();
+        var crashes = new CrashLogs(_folders, clock);
+        crashes.Keep();
+        for (var i = 0; i < 12; ++i)
+        {
+            File.WriteAllText(Path.Combine(_folders.Logs, "server.log"), $"crash {i}");
+            crashes.Keep();
+            clock.Now = clock.Now.AddMinutes(1);
+        }
+
+        var kept = Directory.GetFiles(_folders.Logs, "crash-*.log").Order(StringComparer.Ordinal).Select(File.ReadAllText).ToList();
+        Assert.Equal(10, kept.Count);
+        Assert.Equal(("crash 2", "crash 11"), (kept[0], kept[^1]));
+    }
+
+    [Fact]
     public async Task The_servers_key_stays_when_its_name_changes()
     {
         var profiles = new MemoryProfiles();
@@ -121,6 +165,24 @@ public sealed class ServerTests : IDisposable
         clock.Now = clock.Now.AddHours(1);
 
         Assert.Equal(TimeSpan.FromSeconds(1), restarts.NextWait());
+    }
+
+    [Fact]
+    public void After_a_long_run_the_waits_grow_too_if_it_does_not_start_again()
+    {
+        var clock = new Clock();
+        var restarts = new Restarts(clock);
+        restarts.Started();
+        clock.Now = clock.Now.AddHours(3);
+
+        var waits = new List<TimeSpan>();
+        for (var i = 0; i < 4; ++i)
+        {
+            waits.Add(restarts.NextWait());
+            clock.Now += waits[^1];
+        }
+
+        Assert.Equal([1, 5, 30, 120], waits.Select(wait => wait.TotalSeconds));
     }
 
     [Theory]

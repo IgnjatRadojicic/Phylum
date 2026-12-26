@@ -15,6 +15,10 @@ internal sealed class LastingSession(IServerSession first) : IServerSession
 
     public Task Ended => _now.Ended;
 
+    public Task<bool> AnswersAsync(CancellationToken cancellation) => _now.AnswersAsync(cancellation);
+
+    public void Kill() => _now.Kill();
+
     /// <returns>False if it has other ports: the players' launchers know only the ones from before.</returns>
     public bool TryReplace(IServerSession next)
     {
