@@ -22,38 +22,34 @@ internal sealed class GuestRelay : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Socket> _open = [];
     private readonly List<Task> _running = [];
-    private readonly Socket?[] _packets = new Socket?[2];
-    private readonly Dictionary<IPEndPoint, byte>[] _flows = [[], []];
-    private readonly IPEndPoint?[][] _places = [new IPEndPoint?[256], new IPEndPoint?[256]];
-    private readonly byte[] _next = new byte[2];
+    private readonly PacketPort?[] _packets;
     private int _isDisposed;
 
-    private GuestRelay(QuicLink link) => _link = link;
+    private GuestRelay(QuicLink link, int packetPorts) => (_link, _packets) = (link, new PacketPort?[packetPorts]);
 
     /// <summary>For our own game: the host's ports, and those that had to move because something here has them.</summary>
     public ServerPorts Ports { get; private set; } = null!;
 
     /// <returns>Null if another program has a port that cannot be moved, such as another server of ours.</returns>
-    public static async Task<GuestRelay?> OpenAsync(QuicLink link, ServerPorts host, int levelPort)
+    public static async Task<GuestRelay?> OpenAsync(QuicLink link, ServerPorts host)
     {
-        var relay = new GuestRelay(link);
-        try
+        var ports = PacketHead.PortsOf(host);
+        var relay = new GuestRelay(link, ports.Count);
+        for (var i = 0; i < ports.Count; ++i)
         {
-            // The game gets these numbers from the server and nobody can change them on the way, so they must be free
-            relay.TakePackets(PacketKind.Level, levelPort);
-        }
-        catch (SocketException)
-        {
-            await relay.DisposeAsync();
-            return null;
-        }
-        try
-        {
-            relay.TakePackets(PacketKind.Quality, host.Quality);
-        }
-        catch (SocketException)
-        {
-            // Only the game's own measuring. It goes on without
+            try
+            {
+                relay.TakePackets((byte)i, ports[i]);
+            }
+            catch (SocketException) when (i == 0)
+            {
+                // Only the game's own measuring. It goes on without
+            }
+            catch (SocketException)
+            {
+                await relay.DisposeAsync();
+                return null;  // Better now than to stand before a level that never loads
+            }
         }
         var moved = new Dictionary<int, int>();
         try
@@ -158,7 +154,7 @@ internal sealed class GuestRelay : IAsyncDisposable
         }
     }
 
-    private void TakePackets(PacketKind kind, int port)
+    private void TakePackets(byte index, int port)
     {
         var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         _open.Add(socket);
@@ -167,11 +163,11 @@ internal sealed class GuestRelay : IAsyncDisposable
             socket.ExclusiveAddressUse = true;
         }
         socket.Bind(new IPEndPoint(IPAddress.Loopback, port));
-        _packets[(int)kind] = socket;
-        _running.Add(SendAsync(kind, socket));
+        var packets = _packets[index] = new PacketPort(index, socket);
+        _running.Add(SendAsync(packets));
     }
 
-    private async Task SendAsync(PacketKind kind, Socket socket)
+    private async Task SendAsync(PacketPort port)
     {
         var buffer = new byte[2048];
         var anybody = new IPEndPoint(IPAddress.Any, 0);
@@ -179,10 +175,10 @@ internal sealed class GuestRelay : IAsyncDisposable
         {
             try
             {
-                var received = await socket.ReceiveFromAsync(buffer, anybody, _stop.Token);
+                var received = await port.Socket.ReceiveFromAsync(buffer, anybody, _stop.Token);
                 if (received.ReceivedBytes <= PacketHead.LargestPacket)
                 {
-                    _link.TrySend([(byte)kind, FlowOf(kind, (IPEndPoint)received.RemoteEndPoint)], buffer.AsSpan(0, received.ReceivedBytes));
+                    _link.TrySend([port.Index, port.FlowOf((IPEndPoint)received.RemoteEndPoint)], buffer.AsSpan(0, received.ReceivedBytes));
                 }
             }
             catch (SocketException fault) when (fault.SocketErrorCode == SocketError.ConnectionReset)
@@ -200,35 +196,48 @@ internal sealed class GuestRelay : IAsyncDisposable
         }
     }
 
-    private byte FlowOf(PacketKind kind, IPEndPoint place)
-    {
-        var flows = _flows[(int)kind];
-        if (flows.TryGetValue(place, out var flow))
-        {
-            return flow;
-        }
-        flow = _next[(int)kind]++;
-        if (Interlocked.Exchange(ref _places[(int)kind][flow], place) is { } old)
-        {
-            flows.Remove(old);
-        }
-        flows.Add(place, flow);
-        return flow;
-    }
-
     /// <summary>Called by the connection, one packet at a time.</summary>
     private void Bring(ReadOnlySpan<byte> packet)
     {
-        if (PacketHead.TryRead(packet, out var head) && _packets[(int)head.Kind] is { } socket && Volatile.Read(ref _places[(int)head.Kind][head.Flow]) is { } place)
+        if (PacketHead.TryRead(packet, _packets.Length, out var head) && _packets[head.Port] is { } port && port.PlaceOf(head.Flow) is { } place)
         {
             try
             {
-                socket.SendTo(packet[PacketHead.Length..], place);
+                port.Socket.SendTo(packet[PacketHead.Length..], place);
             }
             catch (Exception fault) when (fault is SocketException or ObjectDisposedException)
             {
                 // The game has closed it
             }
         }
+    }
+
+    /// <summary>One of the server's ports for packets, on this computer, and the game's own ports that have sent something there.</summary>
+    private sealed class PacketPort(byte index, Socket socket)
+    {
+        private readonly Dictionary<IPEndPoint, byte> _flows = [];
+        private readonly IPEndPoint?[] _places = new IPEndPoint?[256];
+        private byte _next;
+
+        public byte Index { get; } = index;
+        public Socket Socket { get; } = socket;
+
+        /// <summary>Only for the one who reads the socket.</summary>
+        public byte FlowOf(IPEndPoint place)
+        {
+            if (_flows.TryGetValue(place, out var flow))
+            {
+                return flow;
+            }
+            flow = _next++;
+            if (Interlocked.Exchange(ref _places[flow], place) is { } old)
+            {
+                _flows.Remove(old);
+            }
+            _flows.Add(place, flow);
+            return flow;
+        }
+
+        public IPEndPoint? PlaceOf(byte flow) => Volatile.Read(ref _places[flow]);
     }
 }

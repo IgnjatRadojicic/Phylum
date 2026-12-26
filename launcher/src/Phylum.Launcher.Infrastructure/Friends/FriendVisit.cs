@@ -16,9 +16,6 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
 {
     private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
 
-    /// <summary>Another one only in tests, where both ends are on one computer.</summary>
-    internal int LevelPort { get; init; } = Stay.LevelPort;
-
     public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation)
     {
         // Our own server must not run meanwhile: it would write to the same progress, and has the ports that the game wants
@@ -67,7 +64,8 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 };
             }
             if (!SaveKey.TryCreate(answer.Account, out var account) || answer.Connections is not { Count: > 0 and <= 16 } connections
-                || connections.Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is <= 0 or > ushort.MaxValue))
+                || answer.Levels is not { Count: > 0 and <= PacketHead.MostLevels } levels
+                || connections.Concat(levels).Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is <= 0 or > ushort.MaxValue))
             {
                 return JoinError.OtherVersion;
             }
@@ -76,8 +74,8 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             {
                 await wire.SendAsync(MessageKind.Save, ours ?? [], cancellation);
             }
-            var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections.Distinct()], Quality = answer.Quality };
-            if (await GuestRelay.OpenAsync(link, ports, LevelPort) is not { } relay)
+            var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections.Distinct()], Quality = answer.Quality, Levels = levels };
+            if (await GuestRelay.OpenAsync(link, ports) is not { } relay)
             {
                 return JoinError.AlreadyPlaying;
             }

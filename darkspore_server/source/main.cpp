@@ -53,6 +53,7 @@ std::string Application::sCheckPart;
 bool Application::sCheckHeroes = false;
 std::string Application::sHeroFilter;
 std::optional<std::pair<size_t, size_t>> Application::sBotShare;
+std::optional<size_t> Application::sLevelsAtOnce;
 
 std::string Application::darksporeInstallPath = "../..";
 std::string Application::darksporeInstallVersion = "5.3.0.127";
@@ -90,6 +91,11 @@ Application& Application::InitApp(int argc, char* argv[]) {
                     i++;
                 }
                 sBotShare.emplace(share, std::max<size_t>(of, 1));
+            } else if (strcmp(argv[i], "--check-levels") == 0) {
+                sLevelsAtOnce = 4;
+                if (i + 1 < argc && std::sscanf(argv[i + 1], "%zu", &*sLevelsAtOnce) == 1) {
+                    i++;
+                }
             } else if (strcmp(argv[i], "--darkspore-path") == 0) {
                 i++;
                 darksporeInstallPath = std::string(argv[i]);
@@ -173,6 +179,14 @@ bool Application::OnInit() {
 		(void)Game::NounDatabase::Instance();
 		Game::GlobalLua::Instance().Initialize();
 		Game::BotSweep::WriteReport("script-bots.txt", sBotShare->first, sBotShare->second);
+		Game::GlobalLua::Instance().Shutdown();
+		exit(0);
+	}
+
+	if (sLevelsAtOnce) {
+		(void)Game::NounDatabase::Instance();
+		Game::GlobalLua::Instance().Initialize();
+		Game::BotSweep::WriteSideBySide("script-levels.txt", *sLevelsAtOnce);
 		Game::GlobalLua::Instance().Shutdown();
 		exit(0);
 	}

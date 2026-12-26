@@ -15,6 +15,10 @@ namespace Game {
 		public:
 			// This server takes the matches number `share`, `share + of`, `share + 2 * of` and so on.
 			static void WriteReport(const std::filesystem::path& reportPath, size_t share, size_t of);
+
+			// So many matches at the same time, each on a thread of its own as in a real server (--check-levels). Takes less than a
+			// minute. It is worth the most in a build that looks for data shared between threads (-fsanitize=thread).
+			static void WriteSideBySide(const std::filesystem::path& reportPath, size_t matches);
 	};
 }
 

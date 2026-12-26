@@ -60,6 +60,8 @@ namespace Game {
 				mConfig[CONFIG_SERVER_TELEMETRY_PORT] = value;
 			} else if (name == "SERVER_QOS_PORT") {
 				mConfig[CONFIG_SERVER_QOS_PORT] = value;
+			} else if (name == "SERVER_LEVEL_PORTS") {
+				mConfig[CONFIG_SERVER_LEVEL_PORTS] = value;
 			} else if (name == "SERVER_HTTP_PORT") {
 				mConfig[CONFIG_SERVER_HTTP_PORT] = value;
 			} else if (name == "SERVER_HTTP_TELEMETRY_PORT") {
@@ -112,6 +114,7 @@ namespace Game {
 		mConfig[CONFIG_SERVER_TICK_PORT] = "8999";
 		mConfig[CONFIG_SERVER_TELEMETRY_PORT] = "9988";
 		mConfig[CONFIG_SERVER_QOS_PORT] = "3660"; // Not 3659, where the game asks for its level
+		mConfig[CONFIG_SERVER_LEVEL_PORTS] = "3659,3661,3662,3663"; // As many levels can run at once
 		mConfig[CONFIG_SERVER_HTTP_PORT] = "8081";
 		mConfig[CONFIG_SERVER_HTTP_TELEMETRY_PORT] = "8080";
 		mConfig[CONFIG_SERVER_HTTP_QOS_PORT] = "17502";
@@ -198,6 +201,7 @@ namespace Game {
 				case CONFIG_SERVER_TICK_PORT: return "SERVER_TICK_PORT";
 				case CONFIG_SERVER_TELEMETRY_PORT: return "SERVER_TELEMETRY_PORT";
 				case CONFIG_SERVER_QOS_PORT: return "SERVER_QOS_PORT";
+				case CONFIG_SERVER_LEVEL_PORTS: return "SERVER_LEVEL_PORTS";
 				case CONFIG_SERVER_HTTP_PORT: return "SERVER_HTTP_PORT";
 				case CONFIG_SERVER_HTTP_TELEMETRY_PORT: return "SERVER_HTTP_TELEMETRY_PORT";
 				case CONFIG_SERVER_HTTP_QOS_PORT: return "SERVER_HTTP_QOS_PORT";

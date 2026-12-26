@@ -1,14 +1,11 @@
+using Phylum.Launcher.Application.Playing;
+
 namespace Phylum.Launcher.Infrastructure.Friends;
 
-/// <summary>What a packet of the game is for. Each kind has a port of its own at the server.</summary>
-internal enum PacketKind : byte
-{
-    Level = 0,
-    Quality = 1,
-}
-
-/// <summary>Goes before each packet between the launchers. <paramref name="Flow"/> tells the game's own ports apart: it takes a new one for each level.</summary>
-internal readonly record struct PacketHead(PacketKind Kind, byte Flow)
+/// <summary>Goes before each packet between the launchers.</summary>
+/// <param name="Port">Which of the server's ports it is for, by its place in <see cref="PortsOf"/>. Not by its number: a friend must not reach any other.</param>
+/// <param name="Flow">Tells the game's own ports apart: it takes a new one for each level.</param>
+internal readonly record struct PacketHead(byte Port, byte Flow)
 {
     public const int Length = 2;
 
@@ -18,9 +15,15 @@ internal readonly record struct PacketHead(PacketKind Kind, byte Flow)
     /// </summary>
     public const int LargestPacket = 1172;
 
-    public static bool TryRead(ReadOnlySpan<byte> packet, out PacketHead head)
+    /// <summary>More levels than a server has for now. So many a head could name, and a stranger's launcher could make us open.</summary>
+    public const int MostLevels = 200;
+
+    /// <summary>First the one for measuring, then the levels'. Both launchers count them in this order.</summary>
+    public static IReadOnlyList<int> PortsOf(ServerPorts ports) => [ports.Quality, .. ports.Levels];
+
+    public static bool TryRead(ReadOnlySpan<byte> packet, int ports, out PacketHead head)
     {
-        head = packet.Length >= Length ? new PacketHead((PacketKind)packet[0], packet[1]) : default;
-        return packet.Length > Length && Enum.IsDefined(head.Kind);
+        head = packet.Length >= Length ? new PacketHead(packet[0], packet[1]) : default;
+        return packet.Length > Length && head.Port < ports;
     }
 }

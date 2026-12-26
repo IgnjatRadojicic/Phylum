@@ -14,9 +14,6 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 /// <summary>One friend on our server, from the welcome until their progress is back with them.</summary>
 internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, int place, IServerSession server, ISaveStore saves, KnownSaves known, LauncherFolders folders, ILogger logger) : IDisposable
 {
-    /// <summary>Where the game wants its levels (docs/signin.md).</summary>
-    public const int LevelPort = 3659;
-
     /// <summary>So often the friend gets their progress while they play, if there is any. If the line breaks, no more than this is missing with them.</summary>
     private static readonly TimeSpan NewsEvery = TimeSpan.FromSeconds(20);
 
@@ -60,7 +57,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         var isOursNewer = await ReadOursAsync(cancellation) is not null
             && (await known.ContainsAsync(visitor.Key, hello.Save, cancellation) || await known.ContainsAsync(visitor.Key, hello.Last, cancellation));
         var needsSave = !isOursNewer;
-        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, needsSave), cancellation);
+        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels, needsSave), cancellation);
         if (needsSave)
         {
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -77,7 +74,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         link.AllowStreams(GameStreams);
         changed();
 
-        await using var relay = new HostRelay(link, ports, new IPAddress([127, 0, 0, (byte)place]), LevelPort);
+        await using var relay = new HostRelay(link, ports, new IPAddress([127, 0, 0, (byte)place]));
         var messages = Channel.CreateBounded<(MessageKind Kind, byte[] Content)>(4);
         using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var reading = ReadAsync(messages.Writer, listening.Token);

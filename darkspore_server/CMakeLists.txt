@@ -235,6 +235,7 @@ add_executable(recap_tests
     tests/arenatally_test.cpp
     tests/arenateams_test.cpp
     tests/countdown_test.cpp
+    tests/levelports_test.cpp
     tests/parties_test.cpp
     tests/tdf_test.cpp
     tests/partysteps_test.cpp
@@ -253,6 +254,7 @@ add_executable(recap_tests
     source/game/arenatally.cpp
     source/game/arenateams.cpp
     source/game/countdown.cpp
+    source/game/levelports.cpp
     source/game/partysteps.cpp
     source/game/partystrength.cpp
     source/game/scriptsource.cpp

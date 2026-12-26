@@ -18,7 +18,7 @@ internal sealed class HostRelay : IAsyncDisposable
 
     private readonly QuicLink _link;
     private readonly ServerPorts _ports;
-    private readonly int _levelPort;
+    private readonly IReadOnlyList<int> _packetPorts;
     private readonly IPAddress _from;
     private readonly CancellationTokenSource _stop = new();
     private readonly Dictionary<PacketHead, Flow> _flows = [];
@@ -26,9 +26,9 @@ internal sealed class HostRelay : IAsyncDisposable
     private int _connections;
     private int _isDisposed;
 
-    public HostRelay(QuicLink link, ServerPorts ports, IPAddress from, int levelPort)
+    public HostRelay(QuicLink link, ServerPorts ports, IPAddress from)
     {
-        (_link, _ports, _from, _levelPort) = (link, ports, from, levelPort);
+        (_link, _ports, _from, _packetPorts) = (link, ports, from, PacketHead.PortsOf(ports));
         link.DatagramReceived = Take;
         _running = AcceptAsync();
     }
@@ -115,7 +115,7 @@ internal sealed class HostRelay : IAsyncDisposable
     /// <summary>Called by the connection, one packet at a time.</summary>
     private void Take(ReadOnlySpan<byte> packet)
     {
-        if (!PacketHead.TryRead(packet, out var head))
+        if (!PacketHead.TryRead(packet, _packetPorts.Count, out var head))
         {
             return;
         }
@@ -147,7 +147,7 @@ internal sealed class HostRelay : IAsyncDisposable
             }
             var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { Blocking = false };
             socket.Bind(new IPEndPoint(_from, 0));
-            socket.Connect(IPAddress.Loopback, head.Kind == PacketKind.Level ? _levelPort : _ports.Quality);
+            socket.Connect(IPAddress.Loopback, _packetPorts[head.Port]);
             flow = new Flow(socket) { LastUsed = Environment.TickCount64 };
             _flows.Add(head, flow);
             _ = ReturnAsync(head, flow);
@@ -158,7 +158,7 @@ internal sealed class HostRelay : IAsyncDisposable
     private async Task ReturnAsync(PacketHead head, Flow flow)
     {
         var buffer = new byte[2048];
-        byte[] mark = [(byte)head.Kind, head.Flow];
+        byte[] mark = [head.Port, head.Flow];
         while (true)
         {
             try

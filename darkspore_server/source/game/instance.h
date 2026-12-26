@@ -14,6 +14,7 @@
 #include "player.h"
 #include "level.h"
 #include "levelgeometry.h"
+#include "levelports.h"
 #include "navigation.h"
 
 #include <cstdint>
@@ -131,9 +132,9 @@ namespace Game {
 	// Instance
 	class Instance {
 		private:
-			static InstancePtr Create(uint32_t id);
+			static InstancePtr Create(uint32_t id, LevelPorts::Lease port);
 
-			Instance(uint32_t id);
+			Instance(uint32_t id, LevelPorts::Lease port);
 
 		public:
 			~Instance();
@@ -243,6 +244,9 @@ namespace Game {
 
 			auto& GetCashOutData() { return mCashOutData; }
 			const auto& GetCashOutData() const { return mCashOutData; }
+
+			// Where the level listens, for the client to be told.
+			uint16_t GetPort() const { return mPort ? mPort->Get() : 0; }
 
 			auto& GetInfo() { return mData; }
 			const auto& GetInfo() const { return mData; }
@@ -440,6 +444,7 @@ namespace Game {
 			void DestroyWorld();
 
 		private:
+			std::optional<LevelPorts::Lease> mPort; // Until it has stopped
 			std::unique_ptr<RakNet::Server> mServer;
 			std::unique_ptr<ObjectManager> mObjectManager;
 			std::unique_ptr<Lua> mLua;

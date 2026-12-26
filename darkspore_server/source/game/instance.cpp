@@ -67,11 +67,12 @@ namespace {
 // Game
 namespace Game {
 	// Instance
-	InstancePtr Instance::Create(uint32_t id) {
-		return InstancePtr(new Instance(id));
+	InstancePtr Instance::Create(uint32_t id, LevelPorts::Lease port) {
+		return InstancePtr(new Instance(id, std::move(port)));
 	}
 
-	Instance::Instance(uint32_t id) : 
+	Instance::Instance(uint32_t id, LevelPorts::Lease port) :
+		mPort(std::move(port)),
 		mObjectives([this](const ObjectiveUpdate& update) { SendObjectiveUpdate(update); }) {
 		mData.id = id;
 	}
@@ -90,7 +91,7 @@ namespace Game {
 			CreateWorld();
 		}
 
-		mServer->start(Application::GetApp().GetHostAddress(), mData.hostNetwork.exip.port);
+		mServer->start(Application::GetApp().GetHostAddress(), GetPort());
 		mGameStartTime = utils::get_milliseconds();
 		return true;
 	}
@@ -102,6 +103,9 @@ namespace Game {
 	void Instance::CreateWorld() {
 		mObjectManager = std::make_unique<ObjectManager>(*this);
 		mLua = std::make_unique<Lua>(*this);
+		if (mPort && mPort->GetIndex() > 0) {
+			mLua->SetTracePath(std::format("script-live-{}.txt", mPort->GetIndex() + 1)); // Not mixed with that of the first
+		}
 		mModifiers = std::make_unique<ModifierSystem>(*this);
 		mSquadOverdrive = std::make_unique<SquadOverdrive>(*this);
 		mFightWatch = std::make_unique<FightWatch>(*this);
@@ -142,6 +146,7 @@ namespace Game {
 
 		DestroyWorld();
 		mServer.reset();
+		mPort.reset(); // The next level may have it now
 	}
 
 	void Instance::DestroyWorld() {

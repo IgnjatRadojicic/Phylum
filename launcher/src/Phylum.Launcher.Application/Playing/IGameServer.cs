@@ -42,6 +42,12 @@ public sealed record ServerPorts(int Web, int Redirector)
     /// <summary>Where the game asks how far away the server is (UDP).</summary>
     public int Quality { get; init; }
 
+    /// <summary>
+    /// The levels' own (UDP), one for each that can run at once. The game learns from the server which one is its level's, and nobody
+    /// can change that on the way: a friend's launcher needs the very same numbers.
+    /// </summary>
+    public IReadOnlyList<int> Levels { get; init; } = [];
+
     /// <summary>Where the game has to go in place of a port that another program on this computer has.</summary>
     public IReadOnlyDictionary<int, int> Moved { get; init; } = new Dictionary<int, int>();
 

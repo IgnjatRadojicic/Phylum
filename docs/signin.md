@@ -40,6 +40,10 @@ After a lost connection the game signs in again, and needs a new ticket.
 Every port is opened on `SERVER_HOST` only, `127.0.0.1` unless `config.xml` says otherwise. RakNet, which runs the levels,
 knows IPv4 addresses only.
 
+Each level has a port of its own, the first free one of `SERVER_LEVEL_PORTS` (`LevelPorts`): as many levels can run at once as
+there are ports. The game names a port when it asks for a level, always 3659, but the server decides and tells it. If none is
+free, the game says that it is unable to start the planet and stays on the ship.
+
 ## Not tried
 
 The pipe on Windows. The server takes it before it opens its console, which may put another input in its place.

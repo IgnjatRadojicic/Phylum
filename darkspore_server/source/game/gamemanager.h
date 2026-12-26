@@ -20,6 +20,7 @@ namespace Game {
 	class GameManager {
 		public:
 			// Game
+			// Null if as many levels run as the server has ports for.
 			static InstancePtr CreateGame();
 			static void RemoveGame(uint32_t id);
 			// Ends every game. For when the server closes, before what the games use is taken down.

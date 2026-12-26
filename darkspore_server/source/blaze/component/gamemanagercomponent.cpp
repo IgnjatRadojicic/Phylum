@@ -1394,7 +1394,7 @@ namespace Blaze {
 
 		const auto& game = Game::GameManager::CreateGame();
 		if (!game) {
-			// Should never happen?
+			request.reply(ErrorCode::GAMEMANAGER_ERR_GAME_FULL); // "Unable to start planet. Returning to ship."
 			return;
 		}
 
@@ -1413,6 +1413,9 @@ namespace Blaze {
 		gameInfo.hostNetwork = gameData.hostNetwork;
 		// The game names its own computer's address there, and would look for the level at it. The level is where this server is.
 		gameInfo.hostNetwork.exip.address = request.get_client().get_server_address().value_or(gameData.hostNetwork.exip.address);
+		// It names a port too, always the same one. The level has its own.
+		gameInfo.hostNetwork.exip.port = game->GetPort();
+		gameInfo.hostNetwork.inip.port = game->GetPort();
 		gameInfo.name = gameData.name;
 		gameInfo.settings = gameData.settings;
 		gameInfo.type = gameData.type;

@@ -44,7 +44,7 @@ internal enum AnswerKind
 internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last);
 
 /// <param name="NeedsSave">Whether the friend should send theirs now.</param>
-internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, bool NeedsSave = false);
+internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, IReadOnlyList<int>? Levels = null, bool NeedsSave = false);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(Hello))]
@@ -55,7 +55,7 @@ internal sealed partial class WireJson : JsonSerializerContext;
 internal sealed class Wire(Stream stream) : IDisposable
 {
     /// <summary>One more with every change to the messages, so that two launchers that cannot understand each other say so.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>A save with everything in the game has a little over one million bytes.</summary>
     private const int Largest = 8 * 1024 * 1024;

@@ -18,9 +18,12 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <regex>
 #include <span>
+#include <sstream>
 #include <thread>
+#include <vector>
 
 // Game
 namespace Game {
@@ -48,11 +51,11 @@ namespace Game {
 		// One match: two bots with three heroes each.
 		class Match {
 			public:
-				explicit Match(std::span<const SporeNet::TemplateCreaturePtr> heroes) : mGame(GameManager::CreateGame()) {
+				explicit Match(std::span<const SporeNet::TemplateCreaturePtr> heroes, size_t number = 0) : mGame(GameManager::CreateGame()) {
 					std::map<std::string, std::string> teams;
 					std::vector<int64_t> ids;
 					for (size_t i = 0; i < 2; ++i) {
-						const auto user = SporeNet::Get().GetUserManager().AddBot(std::format("Sweep{}", i));
+						const auto user = SporeNet::Get().GetUserManager().AddBot(std::format("Sweep{}", number * 2 + i));
 						user->ResetSquads();
 						for (size_t place = 0; place < inSquad; ++place) {
 							const auto& hero = heroes[(i * inSquad + place) % heroes.size()];
@@ -65,7 +68,7 @@ namespace Game {
 					mGame->ChooseArena(*ArenaTeams::Read(teams, ids));
 					mGame->CreateWorld();
 					auto& lua = mGame->GetLua();
-					lua.SetTracePath("script-bots-trace.txt");
+					lua.SetTracePath(number == 0 ? "script-bots-trace.txt" : std::format("script-bots-trace-{}.txt", number + 1));
 					lua.SetTraceObserver([this](const std::string& line) { Hear(line); });
 					for (uint8_t i = 0; i < 2; ++i) {
 						mPlayers[i] = mGame->AddPlayer(mUsers[i], i);
@@ -200,6 +203,29 @@ namespace Game {
 		const std::span<const SporeNet::TemplateCreaturePtr> all(heroes);
 		for (size_t first = share * inMatch; first < all.size(); first += of * inMatch) {
 			Match(all.subspan(first, std::min(inMatch, all.size() - first))).Run(report);
+		}
+		report << "done\n";
+	}
+
+	void BotSweep::WriteSideBySide(const std::filesystem::path& reportPath, size_t matches) {
+		auto heroes = SporeNet::Get().GetTemplateDatabase().List();
+		std::ranges::sort(heroes, {}, [](const auto& hero) { return hero->GetNoun(); });
+		std::ofstream report(reportPath);
+		// Set up one after the other, as the thread that talks to the clients does it
+		std::vector<std::unique_ptr<Match>> all;
+		for (size_t i = 0; i < matches; ++i) {
+			std::ranges::rotate(heroes, heroes.begin() + inMatch % heroes.size());
+			all.push_back(std::make_unique<Match>(heroes, i));
+		}
+		std::vector<std::ostringstream> told(matches);
+		{
+			std::vector<std::jthread> threads;
+			for (size_t i = 0; i < matches; ++i) {
+				threads.emplace_back([&match = *all[i], &out = told[i]] { match.Run(out); });
+			}
+		}
+		for (const auto& one : told) {
+			report << one.str();
 		}
 		report << "done\n";
 	}

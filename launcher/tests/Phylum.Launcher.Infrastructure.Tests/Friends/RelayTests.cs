@@ -16,7 +16,7 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
 
     private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(20));
     private readonly TcpListener _web = new(IPAddress.Loopback, 0), _redirector = new(IPAddress.Loopback, 0);
-    private readonly UdpClient _level = new(new IPEndPoint(IPAddress.Loopback, 0));
+    private readonly UdpClient _level = new(new IPEndPoint(IPAddress.Loopback, 0)), _otherLevel = new(new IPEndPoint(IPAddress.Loopback, 0));
     private readonly PeerIdentity _host = new(ProfileKey.New().ToArray()), _guest = new(ProfileKey.New().ToArray());
     private QuicLinkListener _listener = null!;
     private QuicLink _here = null!, _there = null!;
@@ -31,17 +31,19 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
         var connecting = QuicLink.ConnectAsync(_guest, new IPEndPoint(IPAddress.Loopback, _listener.Port), SHA256.HashData(_host.PublicKey), _stop.Token);
         _there = await _listener.AcceptAsync(_stop.Token);
         _here = (await connecting)!;
-        var ports = new ServerPorts(PortOf(_web.LocalEndpoint), PortOf(_redirector.LocalEndpoint));
-        _hostRelay = new HostRelay(_there, ports, Friend, PortOf(_level.Client.LocalEndPoint!));
-        // Both ends are on one computer here, so the friend's level port has to be another one than the server's
-        using (var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+        var ports = new ServerPorts(PortOf(_web.LocalEndpoint), PortOf(_redirector.LocalEndpoint)) { Levels = [PortOf(_level.Client.LocalEndPoint!), PortOf(_otherLevel.Client.LocalEndPoint!)] };
+        _hostRelay = new HostRelay(_there, ports, Friend);
+        // Both ends are on one computer here, so the friend's ports for levels have to be others than the server's
+        using (UdpClient first = new(new IPEndPoint(IPAddress.Loopback, 0)), second = new(new IPEndPoint(IPAddress.Loopback, 0)))
         {
-            LevelHere = PortOf(probe.Client.LocalEndPoint!);
+            (LevelHere, OtherLevelHere) = (PortOf(first.Client.LocalEndPoint!), PortOf(second.Client.LocalEndPoint!));
         }
-        _guestRelay = (await GuestRelay.OpenAsync(_here, ports, LevelHere))!;
+        _guestRelay = (await GuestRelay.OpenAsync(_here, ports with { Levels = [LevelHere, OtherLevelHere] }))!;
     }
 
     private int LevelHere { get; set; }
+
+    private int OtherLevelHere { get; set; }
 
     private static int PortOf(EndPoint place) => ((IPEndPoint)place).Port;
 
@@ -59,6 +61,7 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
         _web.Dispose();
         _redirector.Dispose();
         _level.Dispose();
+        _otherLevel.Dispose();
         _stop.Dispose();
     }
 
@@ -130,6 +133,33 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
 
         Assert.Equal([10], (await first.ReceiveAsync(_stop.Token)).Buffer);
         Assert.Equal([20], (await second.ReceiveAsync(_stop.Token)).Buffer);
+    }
+
+    [Fact]
+    public async Task Two_levels_at_once_do_not_mix()
+    {
+        using var game = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        await game.SendAsync(new byte[] { 1 }, new IPEndPoint(IPAddress.Loopback, LevelHere), _stop.Token);
+        await game.SendAsync(new byte[] { 2 }, new IPEndPoint(IPAddress.Loopback, OtherLevelHere), _stop.Token);
+        var first = await _level.ReceiveAsync(_stop.Token);
+        var second = await _otherLevel.ReceiveAsync(_stop.Token);
+        Assert.Equal([1], first.Buffer);
+        Assert.Equal([2], second.Buffer);
+
+        await _otherLevel.SendAsync(new byte[] { 20 }, second.RemoteEndPoint, _stop.Token);
+        var answer = await game.ReceiveAsync(_stop.Token);
+        Assert.Equal([20], answer.Buffer);
+        Assert.Equal(OtherLevelHere, answer.RemoteEndPoint.Port);
+    }
+
+    [Fact]
+    public async Task A_level_that_the_server_does_not_have_leads_nowhere()
+    {
+        Assert.True(_here.TrySend([3, 0], [1]));
+        Assert.True(_here.TrySend([2, 0], [2]));
+
+        Assert.Equal([2], (await _otherLevel.ReceiveAsync(_stop.Token)).Buffer);
+        Assert.Equal(0, _level.Available);
     }
 
     [Fact]

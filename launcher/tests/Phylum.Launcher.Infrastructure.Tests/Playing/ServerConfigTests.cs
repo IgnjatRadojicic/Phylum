@@ -11,16 +11,21 @@ public sealed class ServerConfigTests : IDisposable
     public void Dispose() => _temporary.Dispose();
 
     [Fact]
-    public void Leaves_the_port_free_that_the_game_wants_for_its_levels()
+    public void Every_port_is_there_once_those_for_levels_too()
     {
         Directory.CreateDirectory(_temporary.Folders.Server);
         var path = Path.Combine(_temporary.Folders.Server, "config.xml");
-        ServerConfig.Write(path);
+        var levels = ServerConfig.Write(path).Levels;
         var ports = XElement.Load(path).Elements()
             .Where(entry => entry.Attribute("key")!.Value.EndsWith("_PORT", StringComparison.Ordinal))
             .Select(entry => int.Parse(entry.Attribute("value")!.Value, CultureInfo.InvariantCulture))
             .ToList();
         Assert.Equal(9, ports.Distinct().Count());
-        Assert.DoesNotContain(3659, ports);
+        Assert.Empty(ports.Intersect(levels));
+        Assert.Equal(levels.Distinct(), levels);
+        // One that a server on this computer has right now is left out
+        Assert.Equal(levels.Order(), levels);
+        Assert.NotEmpty(levels);
+        Assert.Contains(XElement.Load(path).Elements(), entry => entry.Attribute("key")!.Value == "SERVER_LEVEL_PORTS" && entry.Attribute("value")!.Value == string.Join(',', levels));
     }
 }

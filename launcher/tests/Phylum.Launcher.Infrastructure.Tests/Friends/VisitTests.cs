@@ -21,7 +21,6 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     private readonly SilentServer _server = new();
     private readonly List<Visitor> _asked = [];
     private readonly Profile _hostProfile = Profile.Create(Name("Lunar Raptor")), _friend = Profile.Create(Name("Silver Gecko")) with { Picture = ProfilePicture.All[5] };
-    private readonly int _levelPort;
     private readonly TestLog _log;
     private bool _answer = true;
     private IOpenDoor _door = null!;
@@ -29,8 +28,6 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     public VisitTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         _log = new TestLog(output);
-        using var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        _levelPort = ((IPEndPoint)probe.Client.LocalEndPoint!).Port;
     }
 
     private static ProfileName Name(string text) => ProfileName.TryCreate(text, out var name) ? name : throw new InvalidOperationException(text);
@@ -54,7 +51,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }, _stop.Token)).Value!;
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) =>
-        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
+        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
             .StartAsync(_friend, invitation, new Progress<JoinStage>(), _stop.Token);
 
     private string AtHome => _home.SavePath(_friend.Save.Value);
@@ -130,7 +127,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         }
         var other = Profile.Create(Name("Stranger"));
 
-        var second = await new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
+        var second = await new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
             .StartAsync(other, invitation, new Progress<JoinStage>(), _stop.Token);
 
         Assert.Equal(JoinError.OldCode, second.Error);
@@ -608,7 +605,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
             // Their line breaks. The server still has them under this name
         }
         await WaitUntilAsync(() => _door.Visitors.Count == 0);
-        var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
+        var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
             .StartAsync(other, _door.Invite(), new Progress<JoinStage>(), _stop.Token);
         await using (var visit = start.Value!)
         {
@@ -653,11 +650,18 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
 
-        public SilentServer() => _listener.Start();
+        private readonly int _level;
+
+        public SilentServer()
+        {
+            _listener.Start();
+            using var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));  // A real one may run on this computer
+            _level = ((IPEndPoint)probe.Client.LocalEndPoint!).Port;
+        }
 
         public ConcurrentBag<(Player Player, SignInTicket Ticket)> Admitted { get; } = [];
 
-        public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9 };
+        public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9, Levels = [_level] };
 
         public Task AdmitAsync(Player player, SignInTicket ticket)
         {
