@@ -3,9 +3,11 @@
 #include "messagingcomponent.h"
 #include "gamemanagercomponent.h"
 #include "playgroupscomponent.h"
+#include "roomscomponent.h"
 #include "usersessioncomponent.h"
 
 #include "sporenet/instance.h"
+#include "sporenet/room.h"
 #include "sporenet/user.h"
 
 #include "game/botaccounts.h"
@@ -142,6 +144,7 @@ namespace Blaze {
 			case GameManagerComponent::Id: result = SendToMatch(request, message); break;
 			case PlaygroupsComponent::Id: result = SendToParty(request, message); break;
 			case UserSessionComponent::Id: result = SendToPlayer(request, message); break;
+			case RoomsComponent::Id: result = SendToRoom(request, message); break;
 		}
 		if (result != ErrorCode::NONE) {
 			request.reply(result);
@@ -187,6 +190,21 @@ namespace Blaze {
 		}
 		for (const auto& member : party->SeenBy(user->get_id()).members) {
 			Deliver(member.userId, *user, message);
+		}
+		return ErrorCode::NONE;
+	}
+
+	ErrorCode MessagingComponent::SendToRoom(Request& request, const ClientMessage& message) {
+		const auto& user = request.get_user();
+		const auto room = SporeNet::Get().GetRoomManager().GetRoomOf(user->get_id());
+		if (!room || room->GetId() != std::get<2>(message.target)) {
+			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
+		}
+		if (message.type != chat) {
+			return ErrorCode::MESSAGING_ERR_TARGET_TYPE_INVALID; // An invite is for one player
+		}
+		for (const auto memberId : room->GetMembers()) {
+			Deliver(memberId, *user, message);
 		}
 		return ErrorCode::NONE;
 	}

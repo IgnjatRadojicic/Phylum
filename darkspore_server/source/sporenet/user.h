@@ -148,10 +148,6 @@ namespace SporeNet {
 			// Auth
 			bool Logout(); // Whether the progress is saved
 
-			// Rooms
-			const RoomPtr& GetRoom() const;
-			void SetRoom(const RoomPtr& room);
-
 			// Held while the account is read or changed: the running game does so on its own thread, the web server on
 			// another. Keep it short, and ask for nothing else that waits meanwhile.
 			[[nodiscard]] std::unique_lock<std::recursive_mutex> Lock() const { return std::unique_lock(mMutex); }
@@ -196,8 +192,6 @@ namespace SporeNet {
 			std::string mAuthToken;
 
 			Game::InstancePtr mGame;
-
-			RoomPtr mRoom;
 
 			uint32_t mId = 0;
 			uint32_t mState = 0;

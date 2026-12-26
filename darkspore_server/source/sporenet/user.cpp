@@ -340,15 +340,6 @@ namespace SporeNet {
 		mParts.AddPart(std::move(part));
 	}
 
-	// Rooms
-	const RoomPtr& User::GetRoom() const {
-		return mRoom;
-	}
-
-	void User::SetRoom(const RoomPtr& room) {
-		mRoom = room;
-	}
-
 	// Storage
 	bool User::Logout() {
 		// A match holds this record, also one that has not noticed yet that the player is gone, and one that keeps their

@@ -9,6 +9,7 @@
 #include "component/gamemanagercomponent.h"
 #include "component/messagingcomponent.h"
 #include "component/playgroupscomponent.h"
+#include "component/roomscomponent.h"
 #include "component/usersessioncomponent.h"
 
 #include "utils/log.h"
@@ -256,6 +257,7 @@ namespace Blaze {
 	void Client::GiveUpPlaces(const SporeNet::User& user) {
 		GameManagerComponent::OnConnectionLost(user);
 		PlaygroupsComponent::Leave(user.get_id(), PlaygroupsComponent::LeaveReason::Disconnected);
+		RoomsComponent::Leave(user.get_id());
 	}
 
 	void Client::parse_packet(DataBuffer& message) {

@@ -31,6 +31,7 @@ namespace Blaze {
 			// Each brings the message to those it is for, or says what is wrong with it.
 			static ErrorCode SendToMatch(Request& request, const ClientMessage& message);
 			static ErrorCode SendToParty(Request& request, const ClientMessage& message);
+			static ErrorCode SendToRoom(Request& request, const ClientMessage& message);
 			static ErrorCode SendToPlayer(Request& request, const ClientMessage& message);
 			// Whether the sender may send this about an invite to a party, which also keeps the invite or ends it.
 			static bool HandleInvite(int64_t senderId, int64_t targetId, const ClientMessage& message);
