@@ -30,6 +30,8 @@ If the game closes right after the start, 32-bit libraries are probably missing,
 - **Debian and Ubuntu:** `sudo apt install libxrandr2:i386`
 - **Fedora:** `sudo dnf install libXrandr.i686`
 
+With several monitors, start the game on the main one: on another, it may not take your clicks.
+
 For playing with friends, Phylum needs OpenSSL 3 and `libnuma`. If **Open server** or **Join** says that encrypted connections do not work, install them: `sudo pacman -S --needed numactl openssl` on Arch, `sudo apt install libnuma1 libssl3` on Debian and Ubuntu. If you have set up a firewall, allow UDP port 42200.
 
 If it does not open because of FUSE, start it with `./PhylumLauncher.AppImage --appimage-extract-and-run`.

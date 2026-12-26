@@ -64,7 +64,10 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
                         await AnswerAsync(process, $"{account.Value} {(await newTicket()).Value}\n");
                         break;
                     default:
-                        LogOutput(line);
+                        if (!IsAboutFonts(line))
+                        {
+                            LogOutput(line);
+                        }
                         break;
                 }
             }
@@ -102,6 +105,15 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
 
     [LoggerMessage(LogLevel.Error, "The game cannot be started")]
     private partial void LogCannotStart(Exception fault);
+
+    /// <summary>
+    /// The game looks for one of its fonts by a wrong name, on every computer, and tells it in eight lines for each button of
+    /// the map. The texts are there all the same. In a log it only looks like a fault, and hides the real ones.
+    /// </summary>
+    private static bool IsAboutFonts(string line) => AboutFonts.Any(line.TrimStart().StartsWith);
+
+    private static readonly string[] AboutFonts =
+        ["Missing font \"", "Searching for font:", "Movie resource:", "Imports  ", ": \"../FontLibrary/", "Exported  ", "Searching GFxFontLib:", "Font not found."];
 
     [LoggerMessage(LogLevel.Information, "Game: {Line}")]
     private partial void LogOutput(string line);
