@@ -6,6 +6,7 @@
 #include <boost/asio.hpp>
 
 #include <chrono>
+#include <ostream> // MSVC needs it to print what a CHECK compares
 #include <thread>
 #include <vector>
 

@@ -3,6 +3,7 @@
 
 #include "game/levelports.h"
 
+#include <ostream> // MSVC needs it to print what a CHECK compares
 #include <utility>
 
 using Game::LevelPorts;
