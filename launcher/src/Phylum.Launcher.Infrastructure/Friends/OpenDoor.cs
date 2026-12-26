@@ -13,14 +13,12 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 /// <summary>The host's side: takes calls, asks the host about each new friend, and looks after those who are in.</summary>
 internal sealed partial class OpenDoor : IOpenDoor
 {
-    /// <summary>A party has four places, and one is the host's.</summary>
-    private const int MostVisitors = 3;
-
     /// <summary>Callers who have not shown yet that they were invited. From one address no more than a home full of friends.</summary>
     private const int MostStrangers = 24, MostFromOneAddress = 5;
 
     private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
+    private readonly int _mostVisitors;
     private readonly QuicLinkListener _listener;
     private readonly RouterDoor _router;
     private readonly IReadOnlyList<IPEndPoint> _places;
@@ -46,10 +44,11 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly List<IPAddress> _strangers = [];
     private readonly Task _running;
 
-    public OpenDoor(QuicLinkListener listener, RouterDoor router, IReadOnlyList<IPEndPoint> places, Profile host, IServerSession server,
+    public OpenDoor(ServerSize size, QuicLinkListener listener, RouterDoor router, IReadOnlyList<IPEndPoint> places, Profile host, IServerSession server,
         Func<Visitor, CancellationToken, Task<bool>> ask, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
     {
         (_listener, _router, _places, _server, _ask, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, ask, saves, known, folders, clock, logger);
+        _mostVisitors = size.Guests;
         (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
         _running = TakeCallsAsync();
     }
@@ -250,13 +249,13 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 return;
             }
-            if (_stays.Count >= MostVisitors)
+            if (_stays.Count >= _mostVisitors)
             {
                 stay = null!;
             }
             else
             {
-                var place = Enumerable.Range(2, MostVisitors).First(place => _stays.Values.All(other => other.Place != place));
+                var place = Enumerable.Range(2, _mostVisitors).First(place => _stays.Values.All(other => other.Place != place));
                 stay = new Stay(link, wire, new Visitor(key, FreeName(key, name), picture), place, _server, _saves, _known, _folders, _logger);
                 _stays.Add(key, stay);
             }
@@ -310,7 +309,7 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 return null;
             }
-            if (_stays.Count >= MostVisitors)
+            if (_stays.Count >= _mostVisitors)
             {
                 return AnswerKind.Full;  // The code stays good for when there is room
             }

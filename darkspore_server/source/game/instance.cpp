@@ -343,6 +343,7 @@ namespace Game {
 		}
 
 		const std::string levelName(mArena ? std::string_view(mArena->GetLevelName()) : mChainData.GetName());
+		const auto loadStart = utils::get_milliseconds();
 		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
 			mNavigation.Load(levelName);
@@ -379,6 +380,8 @@ namespace Game {
 			if (startAt >> start.x >> start.y >> start.z) {
 				std::ranges::fill(mPlayerSpawnpoints, mNavigation.Closest(start));
 			}
+			// On the thread that talks to everybody's game, so this long nobody else gets an answer
+			std::cout << "Loading the level's data took " << (utils::get_milliseconds() - loadStart) << " ms." << std::endl;
 		}
 
 		return mLevelLoaded;

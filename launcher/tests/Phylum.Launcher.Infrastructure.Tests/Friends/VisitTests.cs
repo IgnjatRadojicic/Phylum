@@ -23,6 +23,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     private readonly Profile _hostProfile = Profile.Create(Name("Lunar Raptor")), _friend = Profile.Create(Name("Silver Gecko")) with { Picture = ProfilePicture.All[5] };
     private readonly TestLog _log;
     private bool _answer = true;
+    private ServerSize _size = ServerSize.Home;
     private IOpenDoor _door = null!;
 
     public VisitTests(Xunit.Abstractions.ITestOutputHelper output)
@@ -44,7 +45,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, (visitor, _) =>
+    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, (visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
@@ -372,6 +373,58 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await _door.DisposeAsync();
 
         Assert.True(await visit.LeaveAsync());
+    }
+
+    [Fact]
+    public async Task Many_can_visit_a_large_server_each_with_an_address_of_their_own()
+    {
+        await _door.DisposeAsync();
+        _size = new ServerSize(30);
+        _door = await OpenAsync();
+        using var level = new UdpClient(new IPEndPoint(IPAddress.Loopback, _server.Ports.Levels[0]));
+        var guests = new List<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)>();
+        try
+        {
+            for (var i = 0; i < 30; ++i)
+            {
+                guests.Add(await EnterAsync(AnswerKind.Welcome));
+            }
+            await WaitUntilAsync(() => _door.Visitors.Count == 30);
+            var places = new HashSet<IPAddress>();
+            foreach (var guest in guests)
+            {
+                Assert.True(guest.Link.TrySend([1, 0], [7]));
+                places.Add((await level.ReceiveAsync(_stop.Token)).RemoteEndPoint.Address);
+            }
+            Assert.Equal(30, places.Count);
+            Assert.DoesNotContain(IPAddress.Loopback, places);  // That one is the host, who may do more
+
+            guests.Add(await EnterAsync(AnswerKind.Full));
+        }
+        finally
+        {
+            foreach (var guest in guests)
+            {
+                guest.Link.Close();
+                guest.Wire.Dispose();
+                await guest.Stream.DisposeAsync();
+                await guest.Link.DisposeAsync();
+            }
+        }
+    }
+
+    private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)> EnterAsync(AnswerKind expected)
+    {
+        var (link, stream) = await KnockAsync();
+        var wire = new Wire(stream);
+        await wire.SendAsync(new Hello(Wire.Version, "Many Guests", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        Assert.Equal(expected, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+        if (expected == AnswerKind.Welcome)
+        {
+            await wire.SendAsync(MessageKind.Save, ReadOnlyMemory<byte>.Empty, _stop.Token);
+            await wire.ReceiveAsync(MessageKind.Kept, _stop.Token);
+        }
+        return (link, stream, wire);
     }
 
     [Fact]

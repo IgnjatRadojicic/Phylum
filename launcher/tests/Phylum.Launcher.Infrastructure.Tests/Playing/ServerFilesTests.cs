@@ -1,3 +1,4 @@
+using Phylum.Launcher.Application.Playing;
 using System.Net;
 using System.Net.Sockets;
 using System.Xml.Linq;
@@ -21,7 +22,7 @@ public sealed class ServerFilesTests : IDisposable
     [Fact]
     public void The_server_is_only_for_this_computer_and_has_a_port_for_everything()
     {
-        var ports = ServerConfig.Write(_config);
+        var ports = ServerConfig.Write(_config, ServerSize.Home);
         var values = Read();
 
         Assert.Equal("127.0.0.1", values["SERVER_HOST"]);
@@ -34,10 +35,10 @@ public sealed class ServerFilesTests : IDisposable
     [Fact]
     public void Takes_another_port_when_one_is_in_use()
     {
-        var usual = ServerConfig.Write(_config);
+        var usual = ServerConfig.Write(_config, ServerSize.Home);
         using var other = new TcpListener(IPAddress.Loopback, usual.Web);
         other.Start();
-        Assert.NotEqual(usual.Web, ServerConfig.Write(_config).Web);
+        Assert.NotEqual(usual.Web, ServerConfig.Write(_config, ServerSize.Home).Web);
     }
 
     [Fact]

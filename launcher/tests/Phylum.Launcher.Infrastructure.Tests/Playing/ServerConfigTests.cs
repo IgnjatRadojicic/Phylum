@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Infrastructure.Playing;
 
 namespace Phylum.Launcher.Infrastructure.Tests.Playing;
@@ -15,7 +16,7 @@ public sealed class ServerConfigTests : IDisposable
     {
         Directory.CreateDirectory(_temporary.Folders.Server);
         var path = Path.Combine(_temporary.Folders.Server, "config.xml");
-        var levels = ServerConfig.Write(path).Levels;
+        var levels = ServerConfig.Write(path, new ServerSize(40)).Levels;
         var ports = XElement.Load(path).Elements()
             .Where(entry => entry.Attribute("key")!.Value.EndsWith("_PORT", StringComparison.Ordinal))
             .Select(entry => int.Parse(entry.Attribute("value")!.Value, CultureInfo.InvariantCulture))
@@ -25,7 +26,7 @@ public sealed class ServerConfigTests : IDisposable
         Assert.Equal(levels.Distinct(), levels);
         // One that a server on this computer has right now is left out
         Assert.Equal(levels.Order(), levels);
-        Assert.NotEmpty(levels);
+        Assert.Equal(41, levels.Count);
         Assert.Contains(XElement.Load(path).Elements(), entry => entry.Attribute("key")!.Value == "SERVER_LEVEL_PORTS" && entry.Attribute("value")!.Value == string.Join(',', levels));
     }
 }

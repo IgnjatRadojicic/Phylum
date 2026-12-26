@@ -11,7 +11,7 @@ using Phylum.Launcher.Quic;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
 
-internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore saves, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
+internal sealed partial class FriendDoor(ServerSize size, LauncherFolders folders, ISaveStore saves, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
 {
     /// <summary>The same each time, so that a port opened by hand stays right. If it is taken, any other does.</summary>
     internal int UsualPort { get; init; } = 42200;
@@ -46,7 +46,7 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
         {
             places.Add(new IPEndPoint(IPAddress.Loopback, listener.Port));  // No network at all. Only for a trial on this computer
         }
-        return new OpenDoor(listener, way, places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
+        return new OpenDoor(size, listener, way, places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
     }
 
     private QuicLinkListener? OpenListener(PeerIdentity identity)

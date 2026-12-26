@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.GameData;
@@ -25,7 +26,10 @@ namespace Phylum.Launcher.Infrastructure;
 public static class InfrastructureServices
 {
     /// <summary>Expects <see cref="LauncherFolders"/>, <see cref="ISteamFolders"/>, <see cref="IPlatformPrograms"/>, <see cref="GameService"/> and logging to be registered as well.</summary>
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services) => services
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    {
+        services.TryAddSingleton(ServerSize.Home);  // Unless somebody has registered another one
+        return services
         .AddSingleton<IProfileStore, JsonProfileStore>()
         .AddSingleton<ISaveStore, ServerSaveStore>()
         .AddSingleton<ISaveBackups, Backups>()
@@ -49,6 +53,7 @@ public static class InfrastructureServices
         .AddSingleton<IGameClient, GameClient>()
         .AddGameDataStep<GameDataUnpacker>()
         .AddGameDataStep<LevelDataWriter>();
+    }
 
     private static IServiceCollection AddGameDataStep<TWriter>(this IServiceCollection services) where TWriter : IGameDataWriter =>
         services.AddSingleton<ISetupStep>(provider =>
