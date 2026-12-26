@@ -6,6 +6,7 @@ using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Quic;
 
@@ -84,16 +85,25 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
         }
     }
 
-    /// <summary>For a friend in the same home, or in a private network tool: most routers do not lead back inside.</summary>
-    private static IEnumerable<IPAddress> HomeAddresses() =>
+    private static IEnumerable<IPAddress> HomeAddresses() => InOrder(
         NetworkInterface.GetAllNetworkInterfaces()
             .Where(network => network.OperationalStatus == OperationalStatus.Up && network.NetworkInterfaceType != NetworkInterfaceType.Loopback)
             .Select(network => network.GetIPProperties())
-            .OrderByDescending(network => network.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any)))
-            .SelectMany(network => network.UnicastAddresses)
+            .SelectMany(network => network.UnicastAddresses.Select(entry =>
+                (entry.Address, network.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == AddressFamily.InterNetwork && !gateway.Address.Equals(IPAddress.Any))))));
+
+    /// <summary>
+    /// For a friend in the same home, or in a private network tool: most routers do not lead back inside. A code holds only few
+    /// (<see cref="Invitation.MostPlaces"/>), and a computer can have many that are of no use to a friend, such as those of containers.
+    /// </summary>
+    internal static IEnumerable<IPAddress> InOrder(IEnumerable<(IPAddress Address, bool HasGateway)> addresses) =>
+        addresses.Where(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork && !entry.Address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
+            .OrderBy(entry => entry.HasGateway ? 0 : IsOfATool(entry.Address) ? 1 : 2)
             .Select(entry => entry.Address)
-            .Where(address => address.AddressFamily == AddressFamily.InterNetwork && !address.ToString().StartsWith("169.254.", StringComparison.Ordinal))
             .Distinct();
+
+    /// <summary>100.64.0.0/10, where Tailscale and others have their networks.</summary>
+    private static bool IsOfATool(IPAddress address) => address.GetAddressBytes() is [100, >= 64 and <= 127, ..];
 
     [LoggerMessage(LogLevel.Information, "Open to friends on port {Port}. The router: {Answer}")]
     private partial void LogOpen(int port, RouterAnswer answer);
