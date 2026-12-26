@@ -158,6 +158,8 @@ add_executable(recap_tests
     tests/accountname_test.cpp
     tests/playerstats_test.cpp
     tests/profilepage_test.cpp
+    tests/abilitytexts_test.cpp
+    tests/itemstattext_test.cpp
     tests/authtoken_test.cpp
     tests/signintickets_test.cpp
     tests/launcherorder_test.cpp
@@ -220,6 +222,8 @@ add_executable(recap_tests
     tests/elites_test.cpp
     tests/spawnpoints_test.cpp
     source/game/scriptsource.cpp
+    source/game/abilitytexts.cpp
+    source/game/itemstattext.cpp
     source/game/playerlevels.cpp
     source/game/itemstats.cpp
     source/game/itemvalues.cpp

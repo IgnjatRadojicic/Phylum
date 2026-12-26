@@ -25,6 +25,8 @@ namespace Game {
 		bool isBasic = false; // A suffix that a basic item can have
 		std::vector<std::string> partTypes;    // Empty fits all. Some names are cut off in front ("nse").
 		std::vector<std::string> scienceTypes;
+		std::vector<std::string> classTypes;   // Of a body part
+		std::string pictureKey;                // Of a body part, in the game's own packages
 		AttributeValues values {}; // Of a prefix or suffix
 
 		bool FitsLevel(uint32_t level) const;

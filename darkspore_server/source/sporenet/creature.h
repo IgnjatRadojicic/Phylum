@@ -152,6 +152,7 @@ namespace SporeNet {
 
 			const std::string& GetName() const;
 			const std::string& GetNameTextId() const { return mNameLocaleId; }
+			const std::string& GetDescriptionTextId() const { return mTextLocaleId; }
 
 			uint32_t GetNoun() const;
 			uint32_t GetAbility(uint8_t index) const;
@@ -211,6 +212,7 @@ namespace SporeNet {
 
 			std::string GetName() const;
 			std::string GetNameTextId() const;
+			std::string GetDescriptionTextId() const;
 
 			uint32_t GetNoun() const;
 			uint32_t GetAbility(uint8_t index) const;

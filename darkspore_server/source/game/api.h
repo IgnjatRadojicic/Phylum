@@ -83,6 +83,9 @@ namespace Game {
 			void add_common_keys(pugi::xml_node& node, bool success = true, uint32_t successStatus = 200);
 			void add_common_keys(rapidjson::Document& document);
 
+			// For the game's own web pages: without line breaks, since the game hands an answer to its page in one line of
+			// script. The profile page also counts the heroes by the nodes between the tags.
+			void set_page_body(HTTP::Response& response, pugi::xml_document& document) const;
 			void set_response_body(HTTP::Response& response, pugi::xml_document& xmlDocument, boost::beast::http::status result, unsigned int format = pugi::format_default) const;
 		
 		private:

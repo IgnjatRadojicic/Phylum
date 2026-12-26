@@ -45,6 +45,9 @@ namespace Game {
 			// Shares are fractions here (0.1), where the client shows percents (10).
 			static AttributeValues Of(const MeasuredItem& item);
 
+			// Whether the client shows it as percents.
+			static bool IsShare(AttributeType attribute);
+
 			// What a weapon multiplies its hero's damage by.
 			static float WeaponScale(uint32_t level);
 

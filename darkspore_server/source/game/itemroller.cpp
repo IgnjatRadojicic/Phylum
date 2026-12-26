@@ -59,6 +59,8 @@ namespace {
 			piece.isUnique = node.child("isUnique").text().as_bool();
 			piece.isBasic = node.child("isBasic").text().as_bool();
 			piece.scienceTypes = ReadNames(node.child("scienceTypes"));
+			piece.classTypes = ReadNames(node.child("classTypes"));
+			piece.pictureKey = node.child((kind + "PngKey").c_str()).text().as_string();
 			piece.partTypes = ReadNames(node.child("partTypes"));
 			if (std::string type = node.child((kind + "PartType").c_str()).text().as_string(); !type.empty()) {
 				std::ranges::transform(type, type.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
