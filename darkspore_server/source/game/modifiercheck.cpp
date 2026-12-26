@@ -544,6 +544,7 @@ namespace {
 				CheckEndlessScriptIsEnded();
 				CheckRankWithoutCast();
 				CheckMoveToTheDeadWaits();
+				CheckHealingIsScaled();
 				CheckReusedThreadHasPlainGlobals();
 				CheckChildThreadEndsWithIt();
 				CheckDamageReachesHandlers();
@@ -918,6 +919,29 @@ namespace {
 				Wait(400);
 				const bool ends = !lua.IsThreadRunning(ticket) && mState["ModifierCheckMoves"] == 3;
 				Report("move-to-the-dead-waits", ran && waits && ends, "waits=" + std::to_string(waits) + " ends=" + std::to_string(ends));
+			}
+
+			// Most of the game's scripts leave the scaling out and mean it. A missing snapshot ended the script, and
+			// anything brought back the dead.
+			void CheckHealingIsScaled() {
+				const auto healer = Spawn();
+				healer->SetAttributeValue(Game::AttributeType::HealIncrease, 1.f);
+				const auto target = Spawn();
+				const auto heal = [&](float health, const char* snapshot, const char* rest) {
+					target->SetHealth(health);
+					const sol::protected_function script = sol::state_view(mState).load(std::format(
+						"return (nGameObject.HealDamage({}, {}, 2, 0{}))", snapshot, target->GetId(), rest)).get<sol::protected_function>();
+					const sol::protected_function_result healed = script();
+					return healed.valid() ? healed.get<float>() : -1.f;
+				};
+				const auto own = std::format("nGameObject.GetAttributeSnapshot({})", healer->GetId());
+				const float unscaled = heal(5, own.c_str(), ", 0, false");
+				const float scaled = heal(5, own.c_str(), "");
+				const float byNobody = heal(5, "nil", "");
+				const float dead = heal(0, own.c_str(), "");
+				const float revived = heal(0, own.c_str(), ", 0, false, true");
+				Report("healing-is-scaled", unscaled == 2 && scaled > 3.9f && std::abs(scaled - byNobody * 2) < 0.1f && dead == 0 && revived == 2,
+					std::format("unscaled={} scaled={} nobody={} dead={} revived={}", unscaled, scaled, byNobody, dead, revived));
 			}
 
 			// A cast gives its thread the ability's environment. The thread is renewed when it is

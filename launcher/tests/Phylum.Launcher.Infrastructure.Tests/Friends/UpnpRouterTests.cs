@@ -49,10 +49,23 @@ public sealed class UpnpRouterTests : IDisposable
     }
 
     [Theory]
-    [InlineData("100.70.1.2")]
     [InlineData("192.168.1.2")]
+    [InlineData("10.0.0.2")]
+    [InlineData("172.16.0.2")]
+    public async Task Behind_a_second_router_the_first_stays_open_and_the_code_has_the_public_address(string told)
+    {
+        _router.Told = IPAddress.Parse(told);
+
+        await using var door = await OpenAsync();
+
+        Assert.Equal((RouterAnswer.SecondRouter, new IPEndPoint(_router.Outside, 42200)), (door.Answer, door.Outside));
+        Assert.DoesNotContain(_router.Calls, call => call.Contains("DeletePortMapping", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("100.70.1.2")]
     [InlineData("192.0.0.2")]  // DS-Lite: the provider's router has the real one
-    public async Task A_second_router_in_the_way_is_noticed(string told)
+    public async Task A_provider_that_shares_one_address_is_noticed(string told)
     {
         _router.Told = IPAddress.Parse(told);
 

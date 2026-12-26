@@ -94,6 +94,9 @@ Approximate: the client has the names and the values, but not the code, so the o
 `DifficultyTuning` has one value for each level, 1 at 1-1:
 
 - **Health** of anything but a hero × `HealthPercentIncrease`, 0.6 at 1-1 and 1.28 at 2-1 (`0x9e2d20`, `0x9e2430`).
+- **How much a heal gives** (`Healing`, 0x9e5d10): a hero's grows with the main attribute times the heal's coefficient, then `HealIncrease` and a
+  critical hit. Scripts that say nothing mean this; the sixth argument of `HealDamage` switches it off (0xa025c0). The dead only get health from
+  what is meant to bring them back.
 - **Healing** by anything but a hero × `DamagePercentIncrease`, 1 at 1-1 and 1.39 at 2-1 (`0x9e5d10`, `0x9e5a20`).
   That their damage uses it too is implied by its name. The damage roll did not ship.
 

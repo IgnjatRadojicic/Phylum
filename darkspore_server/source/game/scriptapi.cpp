@@ -1154,14 +1154,15 @@ namespace {
 		end
 
 		-- An amount is one number, or a table with the lowest and highest
-		function nGameObject.HealDamage(snapshot, targetId, amount, coefficient, descriptors, critical, canResurrect)
+		-- Scaled by the healer unless told not to (0xa025c0), and without a snapshot as by nobody.
+		function nGameObject.HealDamage(snapshot, targetId, amount, coefficient, descriptors, isScaled, canResurrect)
 			local target = get(targetId)
 			if not target then
 				return 0, false
 			end
 			local range = type(amount) == "table" and amount or { amount or 0, amount or 0 }
 			local healer = nAbility.GetCaster() or target
-			return target:Heal(healer, snapshot, range, coefficient or 0, descriptors or 0, critical == true, canResurrect == true)
+			return target:Heal(healer, snapshot or false, range, coefficient or 0, descriptors or 0, isScaled ~= false, canResurrect == true)
 		end
 
 		nAttribute = nAttribute or {}

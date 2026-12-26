@@ -24,11 +24,16 @@ If you do not want to install anything, take `PhylumLauncher-win-Portable.zip` a
 3. Allow it to run: in its properties, or with `chmod +x PhylumLauncher.AppImage`.
 4. Open it and press **Play** when it is ready.
 
+For playing with friends, Phylum needs OpenSSL 3 and `libnuma`. If **Open server** or **Join** says that encrypted connections do not work, install them: `sudo pacman -S --needed numactl openssl` on Arch, `sudo apt install libnuma1 libssl3` on Debian and Ubuntu. If you have set up a firewall, allow UDP port 42200.
+
+If it does not open because of FUSE, start it with `./PhylumLauncher.AppImage --appimage-extract-and-run`.
+
 ## Good to know
 
 - **Skipping the films:** press Escape while they play.
 - **Signing in:** the game does it by itself. If you see a login form, wait a moment and do not register.
 - **Updates** come by themselves. They install when you restart Phylum, never during a game.
+- **Going back to an older version** does not work: once you have played with a new version, the game can crash with an older one. The same goes for a profile that you export and open on a computer with an older Phylum.
 - **Uninstalling** keeps your progress. It is in `%LocalAppData%\Phylum` on Windows and in `~/.local/share/Phylum` on Linux. Delete that folder too if you want everything gone.
 
 ## Playing with friends

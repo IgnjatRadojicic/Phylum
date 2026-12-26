@@ -15,4 +15,5 @@ public interface IProfileFile
 }
 
 /// <param name="Progress">Null if the profile had not been played.</param>
-public sealed record ExportedProfile(ProfileId Id, ProfileName Name, ProfileKey Key, byte[]? Progress, ProfilePicture? Picture = null);
+/// <param name="Looks">Those of the heroes that were changed. Null for none, as in files from before 0.1.8.</param>
+public sealed record ExportedProfile(ProfileId Id, ProfileName Name, ProfileKey Key, byte[]? Progress, ProfilePicture? Picture = null, IReadOnlyList<HeroLook>? Looks = null);

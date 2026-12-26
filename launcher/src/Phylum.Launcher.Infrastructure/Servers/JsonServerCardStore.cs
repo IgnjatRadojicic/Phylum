@@ -37,7 +37,7 @@ internal sealed partial class JsonServerCardStore(LauncherFolders folders, ILogg
 
     public Task SaveAsync(ServerCard card, CancellationToken cancellation)
     {
-        var stored = new StoredServerCard(card.Name.Value, card.Description.Value, card.Icon?.Png.ToArray());
+        var stored = new StoredServerCard(card.Name.Value, card.Description.Value, card.Icon?.Content.ToArray());
         return SafeFile.WriteAsync(_path, JsonSerializer.SerializeToUtf8Bytes(stored, ServerCardJson.Default.StoredServerCard), cancellation);
     }
 

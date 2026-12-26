@@ -99,7 +99,7 @@ internal sealed partial class HostViewModel(IServerCardStore cards, IIconMaker i
     private void Show(ServerIcon? icon)
     {
         _icon = icon;
-        Preview.Icon = icon is null ? null : new Bitmap(new MemoryStream(icon.Png.ToArray()));
+        Preview.Icon = icon is null ? null : new Bitmap(new MemoryStream(icon.Content.ToArray()));
         RemovePictureCommand.NotifyCanExecuteChanged();
     }
 
