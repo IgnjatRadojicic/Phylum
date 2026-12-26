@@ -73,6 +73,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
             {
                 _server = result.Value;
                 _server.Door.Changed += RefreshLater;
+                _server.Broke += BreakLater;
                 RouterNotice = Explain(_server.Door.Router, _server.Door.Port);
                 IsOpen = true;
                 NewCode();
@@ -119,20 +120,43 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         _server = null;
         Notice = "Closing your server. Your friends get their progress first, which can take up to a minute";
         server.Door.Changed -= RefreshLater;
-        foreach (var question in Questions.ToList())
-        {
-            question.RefuseCommand.Execute(null);
-        }
+        RefuseAll();
         try
         {
             await Task.Run(async () => await server.DisposeAsync());
         }
         finally
         {
-            (Notice, Code, IsOpen) = (null, "", false);
-            Visitors.Clear();
-            EndUse();
+            Leave(null);
         }
+    }
+
+    private void BreakLater() => Dispatcher.UIThread.Post(Break);
+
+    private void Break()
+    {
+        if (_server is { } server)  // Not while it is being closed anyway
+        {
+            _server = null;
+            server.Door.Changed -= RefreshLater;
+            RefuseAll();
+            Leave("The game server stopped unexpectedly, and your friends were sent home. The last minutes of progress may be missing.");
+        }
+    }
+
+    private void RefuseAll()
+    {
+        foreach (var question in Questions.ToList())
+        {
+            question.RefuseCommand.Execute(null);
+        }
+    }
+
+    private void Leave(string? problem)
+    {
+        (Notice, IsProblem, Code, IsOpen) = (problem, problem is not null, "", false);
+        Visitors.Clear();
+        EndUse();
     }
 
     [RelayCommand]
