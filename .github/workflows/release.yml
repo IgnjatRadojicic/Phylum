@@ -57,10 +57,10 @@ jobs:
           path: D:/cpm
           key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
           restore-keys: cpm-${{ runner.os }}-  # An older one will do: each library is kept under its own version. Their sites are down at times
-      - uses: shogo82148/actions-setup-perl@v1
+      - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2  # v1.44.6. By commit: a tag can be moved, and this one could change the server
         with:
           perl-version: '5.30'
-      - uses: ilammy/setup-nasm@v1
+      - uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b  # v1.5.2
       - name: Build
         working-directory: darkspore_server
         run: |
@@ -74,9 +74,15 @@ jobs:
           path: darkspore_server/build/Release/recap_server.exe
           if-no-files-found: error
 
-  # Beside the servers, so that a fault in the launcher shows at once
+  # Beside the servers, so that a fault in the launcher shows at once. On both systems, because files behave differently
   launcher:
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        system: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.system }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v4

@@ -45,8 +45,9 @@ internal sealed class ZipLogPack(LauncherFolders folders, GameService games) : I
         // The launcher and the server may be writing to theirs right now
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         file.Position = Math.Max(0, file.Length - MaxSize);
-        using var reader = new StreamReader(file, Encoding.UTF8);
-        return await reader.ReadToEndAsync(cancellation);
+        using var content = new MemoryStream();
+        await file.CopyToAsync(content, cancellation);
+        return LogText.Read(content.ToArray(), LogText.OfThisComputer);
     }
 
     private static async Task AddAsync(ZipArchive zip, string name, string text, CancellationToken cancellation)

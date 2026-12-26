@@ -40,7 +40,7 @@ internal sealed partial class VelopackUpdater(ILogger<VelopackUpdater> logger) :
     public void Restart() => _manager.ApplyUpdatesAndRestart(_ready ?? throw new InvalidOperationException("No update was downloaded."));
 
     /// <summary>PHYLUM_UPDATES names a folder to use instead, for trying out an update before it is released.</summary>
-    private static IUpdateSource Source() => Environment.GetEnvironmentVariable("PHYLUM_UPDATES") is { Length: > 0 } folder
+    internal static IUpdateSource Source() => Environment.GetEnvironmentVariable("PHYLUM_UPDATES") is { Length: > 0 } folder
         ? new SimpleFileSource(new DirectoryInfo(folder))
         : new GithubSource(Releases, accessToken: null, prerelease: false);
 

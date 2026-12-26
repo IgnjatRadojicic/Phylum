@@ -63,6 +63,21 @@ internal sealed class MemorySaveStore : ISaveStore
 
     public Task<HeroLook?> ReadLookAsync(HeroLookId look, CancellationToken cancellation) => Task.FromResult<HeroLook?>(null);
 
+    public List<byte[]> Copies { get; } = [];
+
+    public Task KeepCopyAsync(SaveKey save, CancellationToken cancellation)
+    {
+        if (Saves.TryGetValue(save, out var now))
+        {
+            Copies.Add(now.Content);
+        }
+        return Task.CompletedTask;
+    }
+
+    public bool IsInUse { get; set; }
+
+    public Task<IDisposable?> HoldAsync(CancellationToken cancellation) => Task.FromResult<IDisposable?>(IsInUse ? null : new MemoryStream());
+
     public Task DeleteAsync(SaveKey save, CancellationToken cancellation)
     {
         Saves.Remove(save);

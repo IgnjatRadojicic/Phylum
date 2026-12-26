@@ -58,12 +58,28 @@ internal static class ServerConfig
         return Wanted.ToDictionary(port => port.Name, port =>
         {
             var chosen = port.Port;
-            while (!taken.Add(chosen))
+            while (!taken.Add(chosen) || !CanOpen(chosen))
             {
                 chosen = FreePort();
             }
             return chosen;
         });
+    }
+
+    /// <summary>Windows keeps some ports for itself, for example for Hyper-V, and lists them nowhere among those in use.</summary>
+    private static bool CanOpen(int port)
+    {
+        try
+        {
+            using var connections = new TcpListener(IPAddress.Loopback, port);
+            connections.Start();
+            using var packets = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
     }
 
     private static int FreePort()

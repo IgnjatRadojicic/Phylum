@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Infrastructure.Playing;
 using Phylum.Launcher.Infrastructure.Profiles;
 
 namespace Phylum.Launcher.Infrastructure.Tests.Profiles;
@@ -33,6 +34,26 @@ public sealed class ProfileStorageTests : IDisposable
         Assert.Equal((first.Id, first.Name, first.Save), (roster.Current!.Id, roster.Current.Name, roster.Current.Save));
         Assert.True(first.Key.Matches(roster.Current.Key));
         Assert.Equal([_home.ProfilesPath], Directory.GetFiles(_home.Folders.Data));
+    }
+
+    [Fact]
+    public async Task A_deleted_profile_leaves_no_copies_and_stays_during_a_game()
+    {
+        var profile = (await Service.CreateAsync("Mirelle")).Value!;
+        var other = (await Service.CreateAsync("Tovan")).Value!;
+        foreach (var save in (SaveKey[])[profile.Save, other.Save])
+        {
+            _home.AddServerSave(save.Value, "Someone");
+            await _home.Get<ISaveStore>().KeepCopyAsync(save, default);
+        }
+        using (_home.Get<SavesLock>().TryTake())
+        {
+            Assert.Equal(ProfileError.InUse, (await Service.DeleteAsync(profile.Id)).Error);
+        }
+        Assert.True((await Service.DeleteAsync(profile.Id)).IsSuccess);
+        Assert.False(File.Exists(_home.SavePath(profile.Save.Value)));
+        Assert.Empty(await _home.Get<ISaveBackups>().ListAsync(profile.Save, default));
+        Assert.Single(await _home.Get<ISaveBackups>().ListAsync(other.Save, default));
     }
 
     [Fact]

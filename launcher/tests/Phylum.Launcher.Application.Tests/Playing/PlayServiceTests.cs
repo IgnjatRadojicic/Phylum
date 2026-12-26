@@ -141,6 +141,8 @@ public sealed class PlayServiceTests
 
         public SaveKey? Account { get; private set; }
 
+        public PlayError? FindProblem(GameInstallation game) => null;
+
         public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
         {
             (Ports, Account) = (ports, account);

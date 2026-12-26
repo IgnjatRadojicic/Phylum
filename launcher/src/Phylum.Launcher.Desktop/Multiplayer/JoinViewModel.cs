@@ -4,14 +4,16 @@ using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
+using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
 /// <summary>Plays on a friend's server, with the code they sent.</summary>
-internal sealed partial class JoinViewModel(JoinService service, ProfileService profileService, RestoreService restores, ProfilesViewModel profiles, DoorViewModel door, PlayViewModel play, InUse inUse, TimeProvider clock) : ObservableObject
+internal sealed partial class JoinViewModel(JoinService service, ProfileService profileService, RestoreService restores, ProfilesViewModel profiles, DoorViewModel door, PlayViewModel play, SetupViewModel setup, InUse inUse, TimeProvider clock) : ObservableObject
 {
     private bool _hasPlayed;
+    private bool _isOver;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(JoinCommand))]
@@ -36,21 +38,23 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     public partial LossViewModel? Loss { get; private set; }
 
     /// <summary>Until the game is closed and the progress is back here.</summary>
-    [RelayCommand(CanExecute = nameof(HasCode), IncludeCancelCommand = true)]
+    [RelayCommand(CanExecute = nameof(CanJoin), IncludeCancelCommand = true)]
     private async Task Join(CancellationToken cancellation)
     {
         if ((await profileService.GetAsync(cancellation)).Current is not { } profile)
         {
             return;
         }
-        (Notice, IsProblem, _hasPlayed) = (null, false, false);
-        IsOwnServerInTheWay = door.IsNeeded;
-        if (IsOwnServerInTheWay || play.PlayCommand.IsRunning)
+        (Notice, IsProblem, _hasPlayed, _isOver) = (null, false, false, false);
+        // The own game first: closing the server would send friends home, and the game would still be in the way
+        var isPlaying = play.PlayCommand.IsRunning;
+        IsOwnServerInTheWay = door.IsNeeded && !isPlaying;
+        if (isPlaying || IsOwnServerInTheWay)
         {
             IsProblem = true;
-            Notice = IsOwnServerInTheWay
-                ? "Your own server is open. You can visit a friend once it is closed. Whoever is on it goes home."
-                : "Your own game is running. Close it, then join your friend.";
+            Notice = isPlaying
+                ? "Your own game is running. Close it, then join your friend."
+                : "Your own server is open. You can visit a friend once it is closed. Whoever is on it goes home.";
             return;
         }
         Loss = null;
@@ -58,7 +62,10 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         using var use = inUse.Enter();
         try
         {
-            var error = await service.JoinAsync(profile, Code, new Progress<JoinStage>(Show), cancellation);
+            var stages = new Progress<JoinStage>(Show);
+            // Not on this thread: every packet of the game would wait for whatever the window does
+            var error = await Task.Run(() => service.JoinAsync(profile, Code, stages, cancellation), CancellationToken.None);
+            _isOver = true;
             IsProblem = error is not null;
             Notice = error is { } reason ? Explain(reason, _hasPlayed) : "Back from your friend. Your progress is saved here.";
             if (error is null or JoinError.OldCode or JoinError.WrongCode or JoinError.HostSaidNo)
@@ -81,6 +88,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         }
         finally
         {
+            _isOver = true;
             CanGiveUp = false;
         }
         await profiles.RefreshAsync();
@@ -101,14 +109,14 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     private void Show(JoinStage stage)
     {
         // The last reports can come after the end
-        if (JoinCommand.IsRunning)
+        if (!_isOver)
         {
             (Notice, CanGiveUp) = (Describe(stage), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
             _hasPlayed |= stage is JoinStage.Playing;
         }
     }
 
-    private bool HasCode() => !string.IsNullOrWhiteSpace(Code);
+    private bool CanJoin() => !string.IsNullOrWhiteSpace(Code) && setup.State == SetupState.Ready;
 
     private static string Describe(JoinStage stage) => stage switch
     {
@@ -132,6 +140,9 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.AlreadyPlaying => "Darkspore or another Phylum is running on this computer. Close it, then try again.",
         JoinError.NoEncryption => "The part for encrypted connections does not work on this computer. Install Phylum again.",
         JoinError.GameNotFound => "Darkspore is no longer in its folder. Restart the launcher to look for it again.",
+        JoinError.ProgramsMissing => "Some of Phylum's own files are missing. Install Phylum again.",
+        JoinError.ProtonMissing => "Darkspore needs Proton on Linux. Install \"Proton Experimental\" in Steam, under Tools.",
+        JoinError.OtherGameVersion => "Phylum does not know this version of Darkspore. It works with the one from Steam.",
         JoinError.GameDidNotStart => "Darkspore did not start. Try again, or let Steam check the game's files.",
         JoinError.ConnectionLost when !hasPlayed => "Your friend's server was closed, or the connection broke off.",
         JoinError.ConnectionLost => "The connection to your friend broke off. The last minutes of progress may be missing.",

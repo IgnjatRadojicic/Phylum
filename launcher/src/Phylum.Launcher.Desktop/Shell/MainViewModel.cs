@@ -36,6 +36,19 @@ internal sealed partial class MainViewModel : ObservableObject
             {
                 profiles.LoadPicturesCommand.Execute(null);  // The setup is through, and has written them
             }
+            if (change.PropertyName == nameof(SetupViewModel.State))
+            {
+                play.PlayCommand.NotifyCanExecuteChanged();
+                multiplayer.Host.Door.OpenCommand.NotifyCanExecuteChanged();
+                multiplayer.Join.JoinCommand.NotifyCanExecuteChanged();
+            }
+        };
+        multiplayer.Host.Door.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(DoorViewModel.IsOpen) && !multiplayer.Host.Door.IsOpen)
+            {
+                IsAskingToQuit = false;  // There is nobody left to send home
+            }
         };
     }
 
@@ -61,7 +74,8 @@ internal sealed partial class MainViewModel : ObservableObject
     private async Task Load()
     {
         // First and beside the rest: if something below fails, an update may be what repairs it
-        var checking = Updates.CheckAsync();
+        // As its button does, so that the two never run side by side
+        var checking = Updates.CheckCommand.CanExecute(null) ? Updates.CheckCommand.ExecuteAsync(null) : Task.CompletedTask;
         await Settings.LoadAsync();
         await _profiles.LoadAsync();
         await _profiles.LoadPicturesAsync();

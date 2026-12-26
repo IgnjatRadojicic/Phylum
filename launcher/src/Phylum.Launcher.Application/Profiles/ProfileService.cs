@@ -83,6 +83,11 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
     /// <summary>Removes the profile and its progress for good.</summary>
     public async Task<Result<Profile, ProfileError>> DeleteAsync(ProfileId id, CancellationToken cancellation = default)
     {
+        using var hold = await saves.HoldAsync(cancellation);
+        if (hold is null)
+        {
+            return ProfileError.InUse;
+        }
         var roster = await profiles.LoadAsync(cancellation);
         if (roster.Find(id) is not { } profile)
         {
@@ -129,6 +134,7 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
         // The progress first: if storing the roster then fails, the save still finds its way back (AdoptSavesAsync)
         if (exported.Progress is not null)
         {
+            await saves.KeepCopyAsync(save, cancellation);  // There can be one that has lost its profile
             await saves.WriteAsync(save, await saves.TakeLooksAsync(exported.Progress, exported.Looks ?? [], cancellation), cancellation);
         }
         await profiles.SaveAsync(roster, cancellation);

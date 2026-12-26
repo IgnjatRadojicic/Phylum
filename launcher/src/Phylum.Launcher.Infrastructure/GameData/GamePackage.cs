@@ -26,8 +26,10 @@ internal sealed class GamePackage : IDisposable
         }
     }
 
-    /// <summary>The names in the order of the entries, such as "ZelemBoss.Phase".</summary>
-    public IEnumerable<string> ListAssets() => _reader.ListAssets();
+    /// <summary>The names in the order of the entries, such as "ZelemBoss.Phase". They become files, so none may lead to another folder.</summary>
+    /// <exception cref="InvalidDataException">One would.</exception>
+    public IEnumerable<string> ListAssets() => _reader.ListAssets().Select(name => name.AsSpan().ContainsAny('/', '\\', ':')
+        ? throw new InvalidDataException($"{_name}.package has an asset with a wrong name.") : name);
 
     public IEnumerable<DbpfEntry> OfType(uint type) => Entries.Where(entry => entry.Key.TypeId == type);
 

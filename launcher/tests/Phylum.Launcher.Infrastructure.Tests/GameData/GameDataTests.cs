@@ -2,7 +2,9 @@ using System.Xml.Linq;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Application.Setup;
+using Phylum.Launcher.Domain.Games;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Infrastructure.GameData;
 
 namespace Phylum.Launcher.Infrastructure.Tests.GameData;
 
@@ -43,10 +45,43 @@ public sealed class GameDataTests : IDisposable
     [Fact]
     public async Task Says_so_when_a_file_of_the_game_is_damaged()
     {
-        await _folders.Get<GameService>().ChooseAsync(TemporaryFolders.AddGame(_folders.Steam));
+        var game = TemporaryFolders.AddGame(_folders.Steam);
+        await _folders.Get<GameService>().ChooseAsync(game);
 
         Assert.Equal(SetupError.GameDamaged, await Steps()[0].RunAsync(new Reports(), default));
         Assert.False(await Steps()[0].IsDoneAsync(default));
+        // Nor does it keep the file from Steam, which has to replace it
+        using var free = new FileStream(Path.Combine(game, "Data", "AssetData_Binary.package"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [GameFact]
+    public async Task Says_so_when_a_file_is_damaged_in_the_middle()
+    {
+        var game = TemporaryFolders.AddGame(_folders.Steam);
+        foreach (var name in (string[])["AssetData_Binary.package", "ServerData.package"])
+        {
+            File.Copy(Path.Combine(GameFactAttribute.Game!, "Data", name), Path.Combine(game, "Data", name), overwrite: true);
+        }
+        var path = Path.Combine(game, "Data", "AssetData_Binary.package");
+        using (var file = File.OpenWrite(path))
+        {
+            file.Position = file.Length / 2;
+            file.Write([.. Enumerable.Repeat((byte)0xFF, 4096)]);
+        }
+        await _folders.Get<GameService>().ChooseAsync(game);
+        Assert.Equal(SetupError.GameDamaged, await Steps()[0].RunAsync(new Reports(), default));
+        using var free = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public async Task A_file_that_Steam_has_repaired_counts_as_new()
+    {
+        var game = new GameInstallation(TemporaryFolders.AddGame(_folders.Steam), "5.3.0.103");
+        var mark = new DataMark(Path.Combine(_folders.Steam, "mark"), 1);
+        await mark.WriteAsync(game, default);
+        Assert.True(await mark.FitsAsync(game, default));
+        await File.WriteAllTextAsync(Path.Combine(game.Folder, "Data", "Levels.package"), "repaired");
+        Assert.False(await mark.FitsAsync(game, default));
     }
 
     private ISetupStep[] Steps() => [.. _folders.Get<IEnumerable<ISetupStep>>().OrderBy(step => step.Stage)];

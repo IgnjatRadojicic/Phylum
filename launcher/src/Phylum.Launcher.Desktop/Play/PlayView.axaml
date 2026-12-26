@@ -18,14 +18,29 @@
       <Setter Property="Background" Value="#35510F" />
       <Setter Property="Foreground" Value="#B9D98A" />
     </Style>
+    <Style Selector="Panel.actions">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <!-- In a narrow window the buttons go below the name, which has no room beside them -->
+    <ContainerQuery Name="page" Query="max-width:860">
+      <Style Selector="Panel.actions">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="Margin" Value="0,16,0,0" />
+      </Style>
+      <Style Selector="StackPanel.player">
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+    </ContainerQuery>
   </UserControl.Styles>
-  <Grid RowDefinitions="*,Auto">
+  <Grid RowDefinitions="*,Auto" Container.Name="page" Container.Sizing="Width">
     <controls:LivingScene IsLive="{Binding Settings.IsAnimated}" />
     <TextBlock Text="PHYLUM" FontFamily="{StaticResource Lettering}" FontSize="58" LetterSpacing="2" Margin="48,44"
                FontWeight="Bold" VerticalAlignment="Top" HorizontalAlignment="Left" />
     <Border Grid.Row="1" Background="{StaticResource Ground}" Padding="48,20">
-      <Grid ColumnDefinitions="*,480" ColumnSpacing="24">
-        <StackPanel Orientation="Horizontal" Spacing="14" DataContext="{Binding Profiles.Current}"
+      <Grid ColumnDefinitions="*,480" ColumnSpacing="24" RowDefinitions="Auto,Auto">
+        <StackPanel Classes="player" Orientation="Horizontal" Spacing="14" DataContext="{Binding Profiles.Current}"
                     IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
           <profiles:ProfileImage Width="56" Height="56" />
           <StackPanel VerticalAlignment="Center">
@@ -33,28 +48,30 @@
             <TextBlock Classes="quiet" Text="{Binding Progress}" />
           </StackPanel>
         </StackPanel>
-        <setup:SetupBar Grid.Column="1" DataContext="{Binding Setup}" VerticalAlignment="Center"
-                        IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Running}}" />
-        <StackPanel Grid.Column="1" Spacing="8"
-                    IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.GameMissing}}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <Button Classes="primary play" Content="Get it from Steam" Command="{Binding Setup.GetGameCommand}" />
-            <Button Grid.Column="1" Classes="plain" Content="Choose folder" Height="64" Command="{Binding Setup.ChooseGameCommand}" />
+        <Panel Classes="actions">
+          <setup:SetupBar DataContext="{Binding Setup}" VerticalAlignment="Center"
+                          IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Running}}" />
+          <StackPanel Spacing="8"
+                      IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.GameMissing}}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <Button Classes="primary play" Content="Get it from Steam" Command="{Binding Setup.GetGameCommand}" />
+              <Button Grid.Column="1" Classes="plain" Content="Choose folder" Height="64" Command="{Binding Setup.ChooseGameCommand}" />
+            </Grid>
+            <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextWrapping="Wrap" TextAlignment="Center" />
+          </StackPanel>
+          <StackPanel Spacing="8"
+                      IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Failed}}">
+            <Button Classes="primary play" Content="Try again" Command="{Binding Setup.RunCommand}" />
+            <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextAlignment="Center" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8"
+                IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Ready}}">
+            <Button Classes="primary play" Content="Play" Command="{Binding PlayCommand}" />
+            <Button Grid.Column="1" Classes="plain" Content="Open to friends" Height="64"
+                    Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).OpenToFriendsCommand}" />
+            <TextBlock Grid.Row="1" Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" TextWrapping="Wrap" TextAlignment="Center" />
           </Grid>
-          <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextWrapping="Wrap" TextAlignment="Center" />
-        </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="8"
-                    IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Failed}}">
-          <Button Classes="primary play" Content="Try again" Command="{Binding Setup.RunCommand}" />
-          <TextBlock Classes="quiet" Text="{Binding Setup.Problem}" TextAlignment="Center" />
-        </StackPanel>
-        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="8"
-              IsVisible="{Binding Setup.State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Ready}}">
-          <Button Classes="primary play" Content="Play" Command="{Binding PlayCommand}" />
-          <Button Grid.Column="1" Classes="plain" Content="Open to friends" Height="64"
-                  Command="{Binding $parent[Window].((shell:MainViewModel)DataContext).OpenToFriendsCommand}" />
-          <TextBlock Grid.Row="1" Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" TextWrapping="Wrap" TextAlignment="Center" />
-        </Grid>
+        </Panel>
       </Grid>
     </Border>
   </Grid>
