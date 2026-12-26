@@ -5,7 +5,22 @@ namespace Phylum.Launcher.Desktop.Shell;
 
 internal sealed partial class MainWindow : Window
 {
+    /// <summary>The player has closed the window, and only a game keeps the launcher running.</summary>
+    private bool _endsWithGame;
+
     public MainWindow() => InitializeComponent();
+
+    /// <summary>Phylum was opened once more, maybe because this window was hidden during a game. Then it stays after it.</summary>
+    public void ComeBack()
+    {
+        _endsWithGame = false;
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+        Activate();
+    }
 
     protected override void OnLoaded(RoutedEventArgs e)
     {
@@ -42,7 +57,11 @@ internal sealed partial class MainWindow : Window
             }
             e.Cancel = true;
             Hide();
-            _ = CloseAfterAsync(main, game);
+            if (!_endsWithGame)
+            {
+                _endsWithGame = true;
+                _ = CloseAfterAsync(main, game);
+            }
         }
     }
 
@@ -52,7 +71,14 @@ internal sealed partial class MainWindow : Window
     private async Task CloseAfterAsync(MainViewModel main, Task game)
     {
         await game.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
-        if (main.Play.IsProblem || main.Multiplayer.Join.IsProblem || main.Multiplayer.Join.Loss is not null || game.IsFaulted)
+        if (!_endsWithGame)
+        {
+            return;  // It is shown again
+        }
+        _endsWithGame = false;
+        // Only of the game that has just ended: a join may have failed long before it
+        var isProblem = game == main.Play.PlayCommand.ExecutionTask ? main.Play.IsProblem : main.Multiplayer.Join.IsProblem || main.Multiplayer.Join.Loss is not null;
+        if (isProblem || game.IsFaulted)
         {
             Show();  // The player has to see it
         }
