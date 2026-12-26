@@ -31,6 +31,7 @@ internal sealed partial class Visit : IVisit
     private readonly TaskCompletionSource<bool> _goodbye = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _reading;
     private bool _hasBackup;
+    private int _looks;
     private bool _isDisposed;
 
     /// <param name="isRestored">Whether we went back to an earlier version, and this host has to take it first (<see cref="Restored"/>).</param>
@@ -128,6 +129,9 @@ internal sealed partial class Visit : IVisit
                 {
                     case MessageKind.Ticket when SignInTicket.TryRead(Encoding.ASCII.GetString(content), out var ticket):
                         _tickets.Writer.TryWrite(ticket);
+                        break;
+                    case MessageKind.Look when ++_looks <= Wire.MostLooks * 10:
+                        await _saves.KeepLookAsync(Wire.ReadLook(content), _stop.Token);
                         break;
                     case MessageKind.Save:
                         await StoreAsync(content);

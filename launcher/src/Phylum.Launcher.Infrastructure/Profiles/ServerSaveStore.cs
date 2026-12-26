@@ -53,33 +53,56 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<S
     public async Task<IReadOnlyList<HeroLook>> ReadLooksAsync(byte[] save, CancellationToken cancellation)
     {
         var looks = new List<HeroLook>();
-        foreach (var (_, id, version) in ServerSave.Read(save) is { } user ? ServerSave.ChangedHeroes(user) : [])
+        foreach (var id in LooksOf(save))
         {
-            var (large, thumb) = (PictureOf(id, version, "large"), PictureOf(id, version, "thumb"));
-            if (File.Exists(large) && File.Exists(thumb)
-                && HeroLook.TryCreate(id, await File.ReadAllBytesAsync(large, cancellation), await File.ReadAllBytesAsync(thumb, cancellation), out var look))
+            if (await ReadLookAsync(id, cancellation) is { } look)
             {
                 looks.Add(look);
             }
             else
             {
-                LogNoLook(id, version);
+                LogNoLook(id.Number, id.Hero);
             }
         }
         return looks;
     }
 
-    public async Task<byte[]> TakeLooksAsync(byte[] save, IReadOnlyList<HeroLook> looks, CancellationToken cancellation)
+    public IReadOnlyList<HeroLookId> LooksOf(byte[] save) =>
+        ServerSave.Read(save) is { } user ? [.. ServerSave.ChangedHeroes(user).Select(hero => new HeroLookId(hero.Id, hero.Version)).Distinct()] : [];
+
+    public bool HasLook(HeroLookId look) => File.Exists(PictureOf(look, "large")) && File.Exists(PictureOf(look, "thumb"));
+
+    public async Task<HeroLook?> ReadLookAsync(HeroLookId look, CancellationToken cancellation) =>
+        HasLook(look) && HeroLook.TryCreate(look.Hero, await File.ReadAllBytesAsync(PictureOf(look, "large"), cancellation),
+            await File.ReadAllBytesAsync(PictureOf(look, "thumb"), cancellation), out var found) ? found : null;
+
+    public async Task KeepLookAsync(HeroLook look, CancellationToken cancellation)
+    {
+        // The small one first: the server takes a look for complete by the large one
+        await SafeFile.WriteAsync(PictureOf(look.Id, "thumb"), look.Thumb, cancellation);
+        await SafeFile.WriteAsync(PictureOf(look.Id, "large"), look.Large, cancellation);
+    }
+
+    public Task<byte[]> TakeLooksAsync(byte[] save, IReadOnlyList<HeroLook> looks, CancellationToken cancellation) =>
+        TakeLooksAsync(save, looks, isOriginalWithout: true, cancellation);
+
+    public async Task<byte[]> NumberLooksAsync(byte[] save, CancellationToken cancellation) =>
+        await TakeLooksAsync(save, await ReadLooksAsync(save, cancellation), isOriginalWithout: false, cancellation);
+
+    private async Task<byte[]> TakeLooksAsync(byte[] save, IReadOnlyList<HeroLook> looks, bool isOriginalWithout, CancellationToken cancellation)
     {
         var user = ServerSave.Read(save) ?? throw new InvalidDataException("This is not a save.");
         var isChanged = false;
         foreach (var (hero, id, version) in ServerSave.ChangedHeroes(user).ToList())
         {
             var look = looks.FirstOrDefault(look => look.Hero == id);
-            if (look is not null)
+            if (look is null && !isOriginalWithout)
             {
-                await SafeFile.WriteAsync(PictureOf(id, look.Number, "large"), look.Large, cancellation);
-                await SafeFile.WriteAsync(PictureOf(id, look.Number, "thumb"), look.Thumb, cancellation);
+                continue;
+            }
+            if (look is not null && !HasLook(look.Id))
+            {
+                await KeepLookAsync(look, cancellation);
             }
             if (look?.Number != version)
             {
@@ -99,7 +122,7 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, ILogger<S
         return Task.CompletedTask;
     }
 
-    private string PictureOf(uint hero, uint version, string size) => Path.Combine(folders.HeroPictures, FormattableString.Invariant($"{hero}_{version}_{size}.png"));
+    private string PictureOf(HeroLookId look, string size) => Path.Combine(folders.HeroPictures, FormattableString.Invariant($"{look.Hero}_{look.Number}_{size}.png"));
 
     private string PathOf(SaveKey save) => Path.Combine(folders.Saves, save.Value + Ending);
 

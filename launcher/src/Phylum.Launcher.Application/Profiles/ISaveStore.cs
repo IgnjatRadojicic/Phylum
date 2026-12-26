@@ -23,6 +23,25 @@ public interface ISaveStore
     /// <returns>The save as it has to be here. The very same if it was right already.</returns>
     Task<byte[]> TakeLooksAsync(byte[] save, IReadOnlyList<HeroLook> looks, CancellationToken cancellation);
 
+    /// <summary>
+    /// Gives the changed heroes in this save the number of their look, for those whose pictures are here. Older versions counted
+    /// them instead, and then two players could have the same. A hero whose pictures are missing keeps its number.
+    /// </summary>
+    /// <returns>The save to use from now on. The very same if it was right already.</returns>
+    Task<byte[]> NumberLooksAsync(byte[] save, CancellationToken cancellation);
+
+    /// <summary>Stores a look that came from another computer. The save has its number already.</summary>
+    Task KeepLookAsync(HeroLook look, CancellationToken cancellation);
+
+    /// <summary>Whether its pictures are here.</summary>
+    bool HasLook(HeroLookId look);
+
+    /// <summary>The looks that the changed heroes in this save should have, whether their pictures are here or not.</summary>
+    IReadOnlyList<HeroLookId> LooksOf(byte[] save);
+
+    /// <summary>Null if its pictures are not here, or are none.</summary>
+    Task<HeroLook?> ReadLookAsync(HeroLookId look, CancellationToken cancellation);
+
     /// <summary>Gone for good. No error if there is none.</summary>
     Task DeleteAsync(SaveKey save, CancellationToken cancellation);
 }

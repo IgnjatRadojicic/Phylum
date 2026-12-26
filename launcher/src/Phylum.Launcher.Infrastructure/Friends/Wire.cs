@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
 
@@ -27,6 +28,9 @@ internal enum MessageKind : byte
 
     /// <summary>The host: that was all, goodbye.</summary>
     Bye = 8,
+
+    /// <summary>How one changed hero looks. Before the save that names it, and only if the other side does not have it.</summary>
+    Look = 9,
 }
 
 internal enum AnswerKind
@@ -41,10 +45,12 @@ internal enum AnswerKind
 /// <param name="Version">Of these messages. The connection itself has one as well.</param>
 /// <param name="Save">The hash of the progress as the friend has it (<see cref="KnownSaves.HashOf"/>). None: whatever the host has, the friend's counts.</param>
 /// <param name="Last">The hash of what this host sent last, if nothing has changed since. The host may have a newer one.</param>
-internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last);
+/// <param name="Looks">The looks that the friend has for this progress, as <see cref="Wire.Pack"/> writes them.</param>
+internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null);
 
 /// <param name="NeedsSave">Whether the friend should send theirs now.</param>
-internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, bool NeedsSave = false);
+/// <param name="Looks">Which of the friend's looks the host does not have, to be sent before the save.</param>
+internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, bool NeedsSave = false, IReadOnlyList<uint>? Looks = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(Hello))]
@@ -55,13 +61,19 @@ internal sealed partial class WireJson : JsonSerializerContext;
 internal sealed class Wire(Stream stream) : IDisposable
 {
     /// <summary>One more with every change to the messages, so that two launchers that cannot understand each other say so.</summary>
-    public const int Version = 2;
+    public const int Version = 4;  // 3 is the one with several levels at once
 
     /// <summary>A save with everything in the game has a little over one million bytes.</summary>
     private const int Largest = 8 * 1024 * 1024;
 
     /// <summary>All but a save. So a stranger who has said hello and nothing else cannot fill our memory.</summary>
     private const int LargestWord = 4 * 1024;
+
+    /// <summary>A player has at most a hundred heroes or so.</summary>
+    public const int MostLooks = 150;
+
+    /// <summary>The hero's number, the length of the large picture, and both pictures.</summary>
+    private const int LookHead = 8, LargestLook = LookHead + 2 * HeroLook.MaxBytes;
 
     private readonly SemaphoreSlim _oneAtATime = new(1);
 
@@ -88,6 +100,33 @@ internal sealed class Wire(Stream stream) : IDisposable
 
     public Task SendAsync(Answer answer, CancellationToken cancellation) => SendAsync(MessageKind.Answer, JsonSerializer.SerializeToUtf8Bytes(answer, WireJson.Default.Answer), cancellation);
 
+    public Task SendAsync(HeroLook look, CancellationToken cancellation)
+    {
+        var content = new byte[LookHead + look.Large.Length + look.Thumb.Length];
+        BinaryPrimitives.WriteUInt32BigEndian(content, look.Hero);
+        BinaryPrimitives.WriteInt32BigEndian(content.AsSpan(4), look.Large.Length);
+        look.Large.CopyTo(content.AsMemory(LookHead));
+        look.Thumb.CopyTo(content.AsMemory(LookHead + look.Large.Length));
+        return SendAsync(MessageKind.Look, content, cancellation);
+    }
+
+    /// <summary>Checks the pictures: they come from another computer, and the game reads them.</summary>
+    public static HeroLook ReadLook(byte[] content)
+    {
+        var length = content.Length > LookHead ? BinaryPrimitives.ReadInt32BigEndian(content.AsSpan(4)) : -1;
+        return length > 0 && length < content.Length - LookHead
+            && HeroLook.TryCreate(BinaryPrimitives.ReadUInt32BigEndian(content), content[LookHead..(LookHead + length)], content[(LookHead + length)..], out var look)
+            ? look : throw new WireException("The other launcher sent a look that is none.");
+    }
+
+    /// <summary>One number after the other, or a hundred of them would not fit into a hello.</summary>
+    public static IReadOnlyList<uint> Pack(IEnumerable<HeroLookId> looks) => [.. looks.Take(MostLooks).SelectMany(look => (uint[])[look.Hero, look.Number])];
+
+    public static IReadOnlyList<HeroLookId> Unpack(IReadOnlyList<uint>? looks) =>
+        [.. (looks ?? []).Chunk(2).Where(pair => pair.Length == 2).Take(MostLooks).Select(pair => new HeroLookId(pair[0], pair[1])).Distinct()];
+
+    private static int LargestOf(MessageKind kind) => kind switch { MessageKind.Save => Largest, MessageKind.Look => LargestLook, _ => LargestWord };
+
     /// <exception cref="IOException">The other side is gone, or says something that makes no sense.</exception>
     public Task<(MessageKind Kind, byte[] Content)> ReceiveAsync(CancellationToken cancellation) => ReceiveAnyAsync(expected: null, cancellation);
 
@@ -100,7 +139,7 @@ internal sealed class Wire(Stream stream) : IDisposable
         await stream.ReadExactlyAsync(head, cancellation);
         var kind = (MessageKind)head[0];
         var length = BinaryPrimitives.ReadInt32BigEndian(head.AsSpan(1));
-        if (!Enum.IsDefined(kind) || length < 0 || length > (kind == MessageKind.Save ? Largest : LargestWord))
+        if (!Enum.IsDefined(kind) || length < 0 || length > LargestOf(kind))
         {
             throw new WireException("The other launcher does not make sense.");
         }

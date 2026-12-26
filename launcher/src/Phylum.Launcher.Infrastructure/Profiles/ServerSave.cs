@@ -13,11 +13,18 @@ internal static class ServerSave
     /// <summary>No document type: one from a stranger could otherwise read other files or fill the memory.</summary>
     private static readonly XmlReaderSettings Strict = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
 
+    /// <summary>The server's own go five deep. Each line is indented by its depth when it is written, so a deep one of a few KB would fill the memory.</summary>
+    private const int DeepestSave = 20;
+
     /// <summary>Null if this is not a save.</summary>
     public static XElement? Read(byte[] content)
     {
         try
         {
+            if (IsTooDeep(content))
+            {
+                return null;
+            }
             using var reader = XmlReader.Create(new MemoryStream(content), Strict);
             var user = XDocument.Load(reader).Root;
             // The server knows no namespaces: it would read an <account xmlns="x"> that we do not see as the account
@@ -27,6 +34,19 @@ internal static class ServerSave
         {
             return null;
         }
+    }
+
+    private static bool IsTooDeep(byte[] content)
+    {
+        using var reader = XmlReader.Create(new MemoryStream(content), Strict);
+        while (reader.Read())
+        {
+            if (reader.Depth > DeepestSave)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static string PlayerName(XElement user) => user.Element("name")?.Value ?? "";
