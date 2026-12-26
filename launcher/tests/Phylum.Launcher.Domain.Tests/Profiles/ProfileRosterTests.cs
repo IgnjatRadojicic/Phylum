@@ -45,8 +45,8 @@ public class ProfileRosterTests
     [Fact]
     public void Numbers_a_name_that_is_taken()
     {
-        var roster = new ProfileRoster([_first, Profile.Create(Name("Mirelle 2"))], null);
-        Assert.Equal("Mirelle 3", roster.FreeName(Name("Mirelle")).Value);
+        var roster = new ProfileRoster([_first, Profile.Create(Name("Mirelle-2"))], null);
+        Assert.Equal("Mirelle-3", roster.FreeName(Name("Mirelle")).Value);
         Assert.Equal("Oskren", roster.FreeName(Name("Oskren")).Value);
     }
 

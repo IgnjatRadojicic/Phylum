@@ -209,7 +209,7 @@ public sealed class ProfileStorageTests : IDisposable
     [Fact]
     public void Every_name_it_can_suggest_is_valid() =>
         Assert.All(
-            RandomNameSuggester.First.SelectMany(a => RandomNameSuggester.Second.Select(b => $"{a} {b}")),
+            RandomNameSuggester.First.SelectMany(a => RandomNameSuggester.Second.Select(b => $"{a}{b}")),
             text => Assert.True(ProfileName.TryCreate(text, out _), text));
 
     private async Task<Profile> PlayedWithHeroesAsync()

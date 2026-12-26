@@ -158,6 +158,7 @@ add_executable(recap_tests
     tests/heropictures_test.cpp
     tests/accountname_test.cpp
     tests/typedname_test.cpp
+    tests/room_test.cpp
     tests/contacts_test.cpp
     tests/playerstats_test.cpp
     tests/profilepage_test.cpp
@@ -273,6 +274,7 @@ add_executable(recap_tests
     source/sporenet/heropictures.cpp
     source/sporenet/accountname.cpp
     source/sporenet/typedname.cpp
+    source/sporenet/room.cpp
     source/sporenet/contacts.cpp
     source/sporenet/playerstats.cpp
     source/sporenet/profilepage.cpp

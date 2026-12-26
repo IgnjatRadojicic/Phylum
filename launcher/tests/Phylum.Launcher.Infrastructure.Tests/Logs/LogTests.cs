@@ -46,6 +46,8 @@ public sealed class LogTests : IDisposable
             Listening on 127.0.0.1:3659 and 0.0.0.0, home 192.168.0.20, Darkspore 5.3.0.127
             std::vector of ::1
             ip:84.112.9.31, ::ffff:84.112.9.31
+            "MAC": "da:41:27:d0:5f:f4", DA-41-27-D0-5F-F4
+            "IP": 1416628511, "IP": 2887256579, "PORT": 3659
             """);
         Assert.Equal("""
             12:30:45 Silver Gecko is in, from (address):50122
@@ -53,7 +55,16 @@ public sealed class LogTests : IDisposable
             Listening on 127.0.0.1:3659 and 0.0.0.0, home 192.168.0.20, Darkspore 5.3.0.127
             std::vector of ::1
             ip:(address), (address):(address)
+            "MAC": "(network card)", (network card)
+            "IP": (address), "IP": 2887256579, "PORT": 3659
             """, clean);
+    }
+
+    [Fact]
+    public void Words_that_only_contain_a_name_stay_whole()
+    {
+        var clean = new LogScrubber("/home/ana", "ana", "ist").Clean("ListType of Banana at IST, ana_1 and ist: /home/ana/x");
+        Assert.Equal("ListType of Banana at (computer), (user)_1 and (computer): (home)/x", clean);
     }
 
     [Fact]

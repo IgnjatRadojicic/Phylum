@@ -80,7 +80,7 @@ public class ProfileServiceTests
     public async Task A_suggested_name_is_free()
     {
         await _home.Service.CreateAsync("Newcomer");
-        Assert.Equal("Newcomer 2", (await _home.Service.SuggestNameAsync()).Value);
+        Assert.Equal("Newcomer-2", (await _home.Service.SuggestNameAsync()).Value);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class ProfileServiceTests
 
         Assert.Equal(profile.Id, moved.Id);
         Assert.True(profile.Key.Matches(moved.Key));
-        Assert.Equal("Mirelle 2", moved.Name.Value);
+        Assert.Equal("Mirelle-2", moved.Name.Value);
         Assert.Equal([1, 2, 3], other.Saves.Saves[moved.Save].Content);
     }
 
@@ -142,7 +142,7 @@ public class ProfileServiceTests
         _home.Saves.Saves[Save("two@example.com")] = ("Oskren", []);
         _home.Saves.Saves[Save("three@example.com")] = ("<odd>", []);
         var adopted = await _home.Service.AdoptSavesAsync();
-        Assert.Equal(["Newcomer", "Oskren", "Oskren 2"], adopted.Select(p => p.Name.Value).Order());
+        Assert.Equal(["Newcomer", "Oskren", "Oskren-2"], adopted.Select(p => p.Name.Value).Order());
         Assert.Contains(adopted, p => p.Save == Save("one@example.com"));
         Assert.Empty(await _home.Service.AdoptSavesAsync());
     }

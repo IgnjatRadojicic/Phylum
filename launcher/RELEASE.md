@@ -30,6 +30,8 @@ If the game closes right after the start, 32-bit libraries are probably missing,
 - **Debian and Ubuntu:** `sudo apt install libxrandr2:i386`
 - **Fedora:** `sudo dnf install libXrandr.i686`
 
+With several monitors, start the game on the main one: on another, it may not take your clicks.
+
 For playing with friends, Phylum needs OpenSSL 3 and `libnuma`. If **Open server** or **Join** says that encrypted connections do not work, install them: `sudo pacman -S --needed numactl openssl` on Arch, `sudo apt install libnuma1 libssl3` on Debian and Ubuntu. If you have set up a firewall, allow UDP port 42200.
 
 If it does not open because of FUSE, start it with `./PhylumLauncher.AppImage --appimage-extract-and-run`.
@@ -51,6 +53,8 @@ This part is new and has been tried on few computers yet. You all need the same 
 - Send the code only to your friend, in a private message: it shows your internet address. Join only people you trust, because their server decides what happens to your heroes meanwhile.
 - If you come back with less than you had, Phylum tells you and can bring the old progress back. You find it later under **Profiles**, **Restore**.
 - If your router does not open the way by itself, Phylum says which port to open there.
+- If both of you cannot be reached from outside, use a private network such as Tailscale. Start it before you open the server. The page of your server says whether it is in the code.
+- **In the game:** on the ship, type `/invite` and your friend's name in the chat. You see each other once you are in one party. Then go to Navigation and start a level together.
 
 ## Is the file the real one?
 

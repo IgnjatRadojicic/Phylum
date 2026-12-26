@@ -5,7 +5,12 @@
 // Include
 #include "predefined.h"
 #include "blaze/types.h"
+
+#include <cstdint>
 #include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 // Blaze::TDF
 namespace Blaze::TDF {
@@ -73,28 +78,34 @@ namespace SporeNet {
 	using RoomCategoryPtr = std::shared_ptr<RoomCategory>;
 
 	// Room
-	class Room : public std::enable_shared_from_this<Room> {
+	// Players who see each other and talk, wherever on the ship or in a level they are. Lives on the network's thread.
+	class Room {
 		private:
-			Room(RoomManager& manager);
+			Room() = default;
 
 		public:
+			// Everybody of the largest server that the launcher makes has a place in one room.
+			static constexpr size_t mostMembers = 250;
+
 			uint32_t GetId() const { return mId; }
 			const auto& GetName() const { return mName; }
 
 			const auto& GetCategory() const { return mCategory; }
 			void SetCategory(const RoomCategoryPtr& category) { mCategory = category; }
 
-			//
-			void AddUser(const UserPtr& user);
-			void RemoveUser(const UserPtr& user);
+			// False if it is full, or the player is in it already.
+			bool Join(int64_t userId);
+			// False if the player is not in it.
+			bool Leave(int64_t userId);
+			bool Has(int64_t userId) const;
+			// Who came first is first.
+			const auto& GetMembers() const { return mMembers; }
 
 			// Blaze functions
-			void WriteTo(Blaze::TDF::Packet& packet);
+			void WriteTo(Blaze::TDF::Packet& packet) const;
 
 		private:
-			RoomManager& mManager;
-
-			std::map<uint64_t, UserPtr::weak_type> mUsers;
+			std::vector<int64_t> mMembers;
 
 			RoomCategoryPtr mCategory;
 
@@ -102,7 +113,6 @@ namespace SporeNet {
 			std::string mPassword;
 
 			uint32_t mId = 0;
-			uint32_t mCapacity = 1;
 
 			friend class RoomManager;
 	};
@@ -117,6 +127,11 @@ namespace SporeNet {
 			RoomManager();
 
 			RoomPtr GetRoom(uint32_t id) const;
+			// Null for one who is in none.
+			RoomPtr GetRoomOf(int64_t userId) const;
+			// The client names no room, only the category. This is the one the player is in already, or the first with a place, so
+			// that everybody comes together. Null if there is no such category.
+			RoomPtr FindLobby(uint32_t categoryId, int64_t userId);
 			RoomPtr CreateRoom(uint32_t id = 0);
 			void RemoveRoom(uint32_t id);
 

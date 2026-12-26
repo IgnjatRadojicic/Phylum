@@ -4,6 +4,7 @@ using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Infrastructure.Profiles;
 
+/// <summary>One word each: the game's chat reads a name only up to the first space, as in "/invite HollowGecko".</summary>
 internal sealed class RandomNameSuggester : INameSuggester
 {
     internal static readonly string[] First =
@@ -14,7 +15,7 @@ internal sealed class RandomNameSuggester : INameSuggester
 
     public ProfileName Suggest()
     {
-        var text = $"{Pick(First)} {Pick(Second)}";
+        var text = $"{Pick(First)}{Pick(Second)}";
         return ProfileName.TryCreate(text, out var name) ? name : throw new InvalidOperationException($"'{text}' is no valid name.");
     }
 

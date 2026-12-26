@@ -25,7 +25,7 @@ public sealed class ProfileName : IEquatable<ProfileName>
     /// <summary>The same name with a number behind it, shortened if it would get too long.</summary>
     public ProfileName WithNumber(int number)
     {
-        var ending = $" {number}";
+        var ending = $"-{number}";
         var start = Value.Length + ending.Length <= MaxLength ? Value : Value[..(MaxLength - ending.Length)].TrimEnd();
         return new ProfileName(start + ending);
     }

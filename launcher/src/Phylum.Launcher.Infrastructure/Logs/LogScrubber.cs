@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
@@ -24,6 +25,8 @@ internal sealed partial class LogScrubber(string home, string user, string compu
         text = Replace(text, user, "(user)");
         text = Replace(text, computer, "(computer)");
         text = Address().Replace(text, found => IsOnTheInternet(found.Value) ? "(address)" : found.Value);
+        text = NetworkCard().Replace(text, "(network card)");
+        text = AddressAsNumber().Replace(text, found => IsOnTheInternet(FromNumber(found.Groups[2].Value)) ? $"{found.Groups[1].Value}(address)" : found.Value);
         text = NameLine().Replace(text, "$1 (removed)");
         return SecretLine().Replace(text, "$1 (removed)");
     }
@@ -34,11 +37,23 @@ internal sealed partial class LogScrubber(string home, string user, string compu
             ? !UpnpRouter.IsPrivate(address) && !text.StartsWith(GameVersion, StringComparison.Ordinal)
             : !IPAddress.IsLoopback(address) && !address.Equals(IPAddress.IPv6Any) && !address.IsIPv6LinkLocal);
 
-    private static string Replace(string text, string name, string mark) =>
-        name.Length < ShortestName ? text : text.Replace(name, mark, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Only as a word of its own: a computer called "ist" must not take the middle out of "ListType".</summary>
+    private static string Replace(string text, string name, string mark) => name.Length < ShortestName ? text
+        : Regex.Replace(text, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])", mark, RegexOptions.IgnoreCase);
 
     [GeneratedRegex(@"(?:(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}|(?<![\w.:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4})(?!\w|\.\d)", RegexOptions.IgnoreCase)]
     private static partial Regex Address();
+
+    /// <summary>The game tells it to the server at each sign-in. Every one in the world is different.</summary>
+    [GeneratedRegex(@"(?<![\w:-])[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}(?![\w:-])", RegexOptions.IgnoreCase)]
+    private static partial Regex NetworkCard();
+
+    /// <summary>The server's log shows what game and server tell each other, with addresses as one number.</summary>
+    [GeneratedRegex(@"(""?IP""?\s*[:=]\s*)(\d{1,10})(?!\d)")]
+    private static partial Regex AddressAsNumber();
+
+    private static string FromNumber(string text) => uint.TryParse(text, out var number)
+        ? string.Create(CultureInfo.InvariantCulture, $"{number >> 24}.{(number >> 16) & 255}.{(number >> 8) & 255}.{number & 255}") : "";
 
     /// <summary>In the game's crash reports.</summary>
     [GeneratedRegex(@"^((?:Computer|User) name:)[^\r\n]*", RegexOptions.Multiline | RegexOptions.IgnoreCase)]

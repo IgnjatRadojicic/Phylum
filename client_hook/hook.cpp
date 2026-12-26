@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 
 namespace {
 
@@ -33,6 +34,7 @@ int portCount;
 
 decltype(&gethostbyname) realGetHostByName;
 decltype(&connect) realConnect;
+decltype(&LoadLibraryW) realLoadLibrary;
 
 using PrintList = int(__cdecl*)(char*, const char*, va_list);
 PrintList realPrintList;
@@ -155,18 +157,27 @@ int __cdecl OurPrint(char* into, const char* format, ...) {
 	return length;
 }
 
-// The game loads its web engine only for the first page. It then gets the one that is here already. If this fails, only
-// those pages can stay empty.
-void MendWebPages() {
-	static bool isDone;
-	if (isDone) return;
-	isDone = true;
-	const HMODULE engine = LoadLibraryW(L"EAWebKit.dll");
-	void** place = engine ? ImportOf(engine, "MSVCR90.dll", "sprintf") : nullptr;
+void MendWebPages(HMODULE engine) {
+	void** place = ImportOf(engine, "MSVCR90.dll", "sprintf");
 	HMODULE library = nullptr;
-	if (!place || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, static_cast<const wchar_t*>(*place), &library)) return;
+	if (!place || *place == reinterpret_cast<void*>(&OurPrint)
+		|| !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<const wchar_t*>(*place), &library))
+		return;
 	realPrintList = reinterpret_cast<PrintList>(reinterpret_cast<void*>(GetProcAddress(library, "vsprintf")));
 	if (realPrintList) Replace(place, reinterpret_cast<const void*>(&OurPrint));
+}
+
+// The game loads its web engine for the first page, and gives it back while it ends. We must not hold on to it: one that
+// stays longer is cleared away too late, and the game then ends with "R6025 pure virtual function call". So we only look
+// on when the game loads it. If this fails, only its pages can stay empty.
+HMODULE WINAPI OurLoadLibrary(const wchar_t* name) {
+	const HMODULE loaded = realLoadLibrary(name);
+	const wchar_t* file = name ? wcsrchr(name, L'\\') : nullptr;
+	file = file ? file + 1 : name;
+	const DWORD error = GetLastError();
+	if (loaded && file && _wcsicmp(file, L"EAWebKit.dll") == 0) MendWebPages(loaded);
+	SetLastError(error);
+	return loaded;
 }
 
 struct Answer {
@@ -236,7 +247,6 @@ void SignIn(uint8_t* screen, void* login) {
 
 // A member function of the game: it wants its object in ecx, and __fastcall gives us that one as the first value.
 void __fastcall OurOnConnected(uint8_t* screen, void*, void* login) {
-	MendWebPages();  // Here and not at the start: a library must not load another one while it is loaded itself
 	reinterpret_cast<void(__thiscall*)(void*, void*)>(OnConnected)(screen, login);
 	SignIn(screen, login);
 }
@@ -272,6 +282,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
 		&& AcceptOurCertificate()
 		&& Replace(reinterpret_cast<void*>(OnConnectedEntry), reinterpret_cast<const void*>(&OurOnConnected));
 	MendInviteButton();
+	ReplaceImport(game, "KERNEL32.dll", "LoadLibraryW", &OurLoadLibrary, realLoadLibrary);
 	Tell(ready ? "\nphylum ready\n" : "\nphylum other-game\n");
 	return ready;
 }

@@ -703,7 +703,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await using (var visit = start.Value!)
         {
             await WaitUntilAsync(() => _door.Visitors.Count == 1);
-            Assert.Equal("Silver Gecko 2", _door.Visitors[0].Name.Value);
+            Assert.Equal("Silver Gecko-2", _door.Visitors[0].Name.Value);
         }
         await WaitUntilAsync(() => _door.Visitors.Count == 0);
 

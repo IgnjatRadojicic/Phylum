@@ -3,6 +3,9 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>  <!-- For the generated calls of system functions -->
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Phylum.Launcher.Infrastructure.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

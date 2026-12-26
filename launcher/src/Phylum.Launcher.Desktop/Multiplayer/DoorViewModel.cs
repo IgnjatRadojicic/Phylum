@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -7,6 +8,7 @@ using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Domain.Friends;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
@@ -39,6 +41,10 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
 
     [ObservableProperty]
     public partial string CodeHint { get; private set; } = "";
+
+    /// <summary>Which friends the code leads here. Somebody who counts on Tailscale sees at once if it is missing.</summary>
+    [ObservableProperty]
+    public partial string ReachHint { get; private set; } = "";
 
     /// <summary>What the router said, if the player has to know.</summary>
     [ObservableProperty]
@@ -135,6 +141,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         {
             var invitation = server.Door.Invite();
             Code = invitation.ToCode();
+            ReachHint = Explain(invitation.Places, server.Door.Router);
             CodeHint = $"For one friend, until {invitation.Expires.ToLocalTime():HH:mm}. Send it only to your friend, in a private message: whoever has it can ask to join, and can see your internet address even after it has ended.";
         }
     }
@@ -192,12 +199,24 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         _use = null;
     }
 
+    private static string Explain(IReadOnlyList<IPEndPoint> places, RouterAnswer router)
+    {
+        var ways = places.Select(Ways.Of).Distinct().Order().Select(way => way switch
+        {
+            Way.Internet => router == RouterAnswer.Open ? "the internet" : "the internet, once the port is open",
+            Way.Home => "your home network",
+            Way.Tool => "Tailscale or a similar network",
+            _ => throw new InvalidOperationException($"No text for {way}."),
+        });
+        return $"This code leads to you through: {string.Join("; ", ways)}.";
+    }
+
     private static string? Explain(RouterAnswer answer, int port) => answer switch
     {
         RouterAnswer.Open => null,
         RouterAnswer.ByHand => $"Your router did not open the way by itself. For friends outside your home, open the UDP port {port} in the router's settings and lead it to this computer.",
-        RouterAnswer.Shared => "Friends outside your home cannot reach you: your internet provider or phone shares one address among many. Friends in your home network can. Or let a friend open the server.",
-        RouterAnswer.SecondRouter => $"Your router stands behind another one. If that one is yours as well, open the UDP port {port} there too and lead it to your router. If it is your provider's or a phone's, let a friend open the server.",
+        RouterAnswer.Shared => "Friends outside your home cannot reach you: your internet provider or phone shares one address among many. Friends in your home network can, and so can friends in a network such as Tailscale: start it first, then open your server again. Or let a friend open the server.",
+        RouterAnswer.SecondRouter => $"Your router stands behind another one. If that one is yours as well, open the UDP port {port} there too and lead it to your router. If it is your provider's or a phone's, use a network such as Tailscale, or let a friend open the server.",
         _ => throw new ArgumentOutOfRangeException(nameof(answer), answer, null),
     };
 
