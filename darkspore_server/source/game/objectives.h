@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,6 +38,7 @@ namespace Game {
 		uint32_t id = 0;
 		uint32_t handledEvents = 0;
 		bool isGroup = false; // One medal for the squad, and not one for each player
+		bool isTimeRequired = false; // Has to be gold before the time objective comes
 		uint32_t voiceover = 0;
 
 		std::function<void()> start;
@@ -76,12 +78,19 @@ namespace Game {
 		public:
 			static constexpr uint8_t allPlayers = 0xFF;
 
+			// The one that joins the others once they are done.
+			static constexpr const char* timeObjective = "FinishLevelQuickly";
+
 			using Publish = std::function<void(const ObjectiveUpdate& update)>;
+			using Announce = std::function<void(const ObjectiveRecord& added)>;
 
-			explicit Objectives(Publish publish);
+			explicit Objectives(Publish publish, Announce announce = [](const ObjectiveRecord&) {});
 
-			void Start(std::vector<ObjectiveScript> scripts, size_t players);
+			void Start(std::vector<ObjectiveScript> scripts, size_t players, std::optional<ObjectiveScript> time = std::nullopt);
 			void Send(const ObjectiveEvent& event);
+
+			// Adds the time objective when it is due.
+			void Update();
 
 			// A script's own number, for one player or allPlayers.
 			void SetNumber(uint32_t id, uint8_t player, uint32_t index, uint32_t value, bool publish, bool isShown);
@@ -90,7 +99,7 @@ namespace Game {
 			std::vector<ObjectiveRecord> GetRecords(bool isLevelOver) const;
 			std::array<MedalCount, ObjectiveRecord::maxPlayers> CountMedals() const;
 
-			// The ones a level of this pool has, in its order: all, or as many as the screen fits.
+			// The ones a level of this pool starts with, in its order.
 			static std::vector<std::string> Choose(std::vector<std::string> pool, const std::function<size_t(size_t count)>& roll);
 
 		private:
@@ -100,10 +109,15 @@ namespace Game {
 			};
 
 			ObjectiveMedal MedalOf(const Entry& entry, uint8_t player) const;
+			ObjectiveRecord Describe(const Entry& entry, bool isLevelOver) const;
+			bool IsTimeDue() const;
 
 		private:
 			Publish mPublish;
+			Announce mAnnounce;
 			std::vector<Entry> mEntries;
+			std::optional<ObjectiveScript> mTimeObjective; // Until it has joined
+			bool mHasProgress = false; // Since the last update
 			size_t mPlayers = 0;
 	};
 }

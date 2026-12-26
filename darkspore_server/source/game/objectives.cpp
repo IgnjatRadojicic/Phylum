@@ -3,25 +3,25 @@
 #include "objectives.h"
 
 #include <algorithm>
+#include <utility>
 
 // Game
 namespace Game {
 	namespace {
-		// What the client's screen fits, by Darkspin.
-		constexpr size_t mostObjectives = 5;
-
-		// The one that puts something of its own in the level, so it is always there (Darkspin's choice).
-		constexpr std::string_view crystals = "LootCrystals";
+		// In films of 24 levels nobody gets more than four medals, or five where the time objective came.
+		constexpr size_t objectivesAtStart = 4;
 
 		ObjectiveMedal ShownDuringLevel(ObjectiveMedal medal) {
 			return medal == ObjectiveMedal::Failed ? ObjectiveMedal::InProgress : medal;
 		}
 	}
 
-	Objectives::Objectives(Publish publish) : mPublish(std::move(publish)) {}
+	Objectives::Objectives(Publish publish, Announce announce) : mPublish(std::move(publish)), mAnnounce(std::move(announce)) {}
 
-	void Objectives::Start(std::vector<ObjectiveScript> scripts, size_t players) {
+	void Objectives::Start(std::vector<ObjectiveScript> scripts, size_t players, std::optional<ObjectiveScript> time) {
 		mPlayers = std::min(players, ObjectiveRecord::maxPlayers);
+		mTimeObjective = std::move(time);
+		mHasProgress = false;
 		mEntries.clear();
 		for (auto& script : scripts) {
 			mEntries.push_back({ std::move(script) });
@@ -53,6 +53,7 @@ namespace Game {
 		}
 
 		if (publish) {
+			mHasProgress = true;
 			const uint8_t shownPlayer = player == allPlayers ? 0 : player;
 			const auto medal = MedalOf(*entry, shownPlayer);
 			mPublish({
@@ -66,15 +67,44 @@ namespace Game {
 		}
 	}
 
+	void Objectives::Update() {
+		if (!mTimeObjective || !std::exchange(mHasProgress, false) || !IsTimeDue()) {
+			return;
+		}
+		mEntries.push_back({ std::move(*mTimeObjective) });
+		mTimeObjective.reset();
+		mEntries.back().script.start();
+		mAnnounce(Describe(mEntries.back(), false));
+	}
+
+	bool Objectives::IsTimeDue() const {
+		const auto isRequired = [](const Entry& entry) { return entry.script.isTimeRequired; };
+		const auto isGold = [this](const Entry& entry) {
+			for (uint8_t player = 0; player < mPlayers; ++player) {
+				if (MedalOf(entry, player) != ObjectiveMedal::Gold) {
+					return false;
+				}
+			}
+			return true;
+		};
+		return std::ranges::any_of(mEntries, isRequired)
+			&& std::ranges::all_of(mEntries, [&](const Entry& entry) { return !isRequired(entry) || isGold(entry); });
+	}
+
+	ObjectiveRecord Objectives::Describe(const Entry& entry, bool isLevelOver) const {
+		ObjectiveRecord record { .id = entry.script.id };
+		for (uint8_t player = 0; player < mPlayers; ++player) {
+			const auto medal = MedalOf(entry, player);
+			record.medals[player] = isLevelOver ? medal : ShownDuringLevel(medal);
+		}
+		record.numbers = entry.numbers; // The time objective sets its own while it is asked for the medal
+		return record;
+	}
+
 	std::vector<ObjectiveRecord> Objectives::GetRecords(bool isLevelOver) const {
 		std::vector<ObjectiveRecord> records;
 		for (const auto& entry : mEntries) {
-			ObjectiveRecord record { .id = entry.script.id, .numbers = entry.numbers };
-			for (uint8_t player = 0; player < mPlayers; ++player) {
-				const auto medal = MedalOf(entry, player);
-				record.medals[player] = isLevelOver ? medal : ShownDuringLevel(medal);
-			}
-			records.push_back(record);
+			records.push_back(Describe(entry, isLevelOver));
 		}
 		return records;
 	}
@@ -92,11 +122,8 @@ namespace Game {
 	}
 
 	std::vector<std::string> Objectives::Choose(std::vector<std::string> pool, const std::function<size_t(size_t count)>& roll) {
-		while (pool.size() > mostObjectives) {
-			const auto left = pool.begin() + static_cast<std::ptrdiff_t>(roll(pool.size()));
-			if (*left != crystals) {
-				pool.erase(left);
-			}
+		while (pool.size() > objectivesAtStart) {
+			pool.erase(pool.begin() + static_cast<std::ptrdiff_t>(roll(pool.size())));
 		}
 		return pool;
 	}

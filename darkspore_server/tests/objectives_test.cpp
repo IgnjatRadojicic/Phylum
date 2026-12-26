@@ -65,11 +65,53 @@ TEST_CASE("a medal is only missed once the level is over, and only by those who 
 	CHECK(objectives.CountMedals()[1].gold == 0);
 }
 
-TEST_CASE("a level has as many objectives as the screen fits, with the crystals among them") {
+TEST_CASE("the time objective joins once every objective that it needs is gold") {
+	std::vector<Game::ObjectiveRecord> added;
+	Objectives objectives([](const ObjectiveUpdate&) {}, [&added](const Game::ObjectiveRecord& record) { added.push_back(record); });
+	Objectives* self = &objectives;
+	int deaths = 0;
+	auto needed = CountDeaths(self, deaths);
+	needed.isTimeRequired = true;
+	const ObjectiveScript stayAlive { .id = 8, .start = [] {}, .status = [](uint8_t) { return ObjectiveMedal::Bronze; } };
+	const ObjectiveScript time { .id = 9, .isGroup = true, .start = [] {}, .status = [self](uint8_t) {
+		self->SetNumber(9, Objectives::allPlayers, 0, 423, false, false);
+		return ObjectiveMedal::Gold;
+	} };
+	objectives.Start({ needed, stayAlive }, 1, time);
+
+	objectives.Send({ ObjectiveEventType::Death });
+	objectives.Update();
+	CHECK(added.empty());
+
+	objectives.Send({ ObjectiveEventType::Death });
+	objectives.Update();
+	REQUIRE(added.size() == 1);
+	CHECK(added[0].id == 9);
+	CHECK(added[0].numbers[0][0] == 423);
+	CHECK(objectives.GetRecords(true).size() == 3);
+	CHECK(objectives.CountMedals()[0].gold == 2);
+
+	objectives.Send({ ObjectiveEventType::Death });
+	objectives.Update();
+	CHECK(added.size() == 1);
+}
+
+TEST_CASE("without an objective that it needs, the time objective stays away") {
+	int added = 0;
+	Objectives objectives([](const ObjectiveUpdate&) {}, [&added](const Game::ObjectiveRecord&) { ++added; });
+	Objectives* self = &objectives;
+	int deaths = 2;
+	objectives.Start({ CountDeaths(self, deaths) }, 1, ObjectiveScript { .id = 9, .start = [] {}, .status = [](uint8_t) { return ObjectiveMedal::Gold; } });
+	objectives.Send({ ObjectiveEventType::Death });
+	objectives.Update();
+	CHECK(added == 0);
+}
+
+TEST_CASE("a level starts with four of the objectives it can have") {
 	const auto first = [](size_t) -> size_t { return 0; };
 	CHECK(Objectives::Choose({ "a", "b" }, first) == std::vector<std::string> { "a", "b" });
 
 	size_t next = 0;
-	const auto chosen = Objectives::Choose({ "LootCrystals", "a", "b", "c", "d", "e" }, [&next](size_t) { return next++; });
-	CHECK(chosen == std::vector<std::string> { "LootCrystals", "b", "c", "d", "e" });
+	const auto chosen = Objectives::Choose({ "a", "b", "c", "d", "e", "f" }, [&next](size_t) { return next++; });
+	CHECK(chosen == std::vector<std::string> { "b", "d", "e", "f" });
 }

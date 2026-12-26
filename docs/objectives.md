@@ -1,6 +1,6 @@
 # Objectives and medals
 
-Every planet of the campaign shows five goals, such as "Defeat all Darkspore on the planet". Each gives a
+Every planet of the campaign starts with four goals, such as "Defeat all Darkspore on the planet". Each gives a
 bronze, silver or gold medal, and the medals decide the chance of a rare item at the end
 ([missionend.md](missionend.md)).
 
@@ -24,11 +24,24 @@ A goal keeps its own data in the private table of its context. Other scripts rea
 ## Which goals a planet has
 
 `levelobjectives/<level>.xml` lists what the planet can have. The server leaves out goals that the level
-cannot meet, such as "Access all obelisks" where there are none, and takes five of the rest. "Collect dropped
-crystals" is always among them when it is possible.
+cannot meet, such as "Access all obelisks" where there are none, and takes any four of the rest.
 
-How many are shown, the crystals and the obelisk check come from Darkspin. The game's own choice was made on
-EA's server, and nothing in the client says how.
+Four comes from films of the original: in 24 levels nobody gets more medals than that, or five where the time
+objective came. Darkspin always takes "Collect dropped crystals", but the film of 2-2 shows four others and four
+medals. The obelisk check comes from Darkspin. The game's own choice was made on EA's server, and nothing in the
+client says how. "Damage Darkspore often" is in the films up to 4-1 and then never again, so an update of the
+game took it out of the list before our version.
+
+## The time objective
+
+"Finish the level quickly" joins in the middle of a level: gold within 10 minutes, silver within 15, bronze within
+20. Seven of the scripts have `timeObjectiveRequires`, which are those that can be done before the end. Once all of
+these that the level has are gold, the server adds the time objective (`ObjectiveAdd`, 0x537bf0). The client shows
+a clock at the top right for as long as it has that objective (0x423120), with the time from `GameState`: from the
+start of the level to the death of its boss, where it stops.
+
+The films show it in 1-1, 1-2, 2-1, 3-1, 4-1 and 6-3, the six levels that end with five medals. That gold is
+needed, and not any medal, follows from them too: 1-3 ends with four medals and without the clock.
 
 ## Events
 

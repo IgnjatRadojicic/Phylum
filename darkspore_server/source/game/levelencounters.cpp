@@ -254,6 +254,7 @@ namespace Game {
 
 	void LevelEncounters::WinLevel(const BossFight& fight) {
 		mIsBossDead = true;
+		mGame.StopLevelClock();
 		mGame.GetLua().Trace(std::format("BOSS complete object={}", fight.boss));
 
 		RakNet::cAIDirector state;

@@ -299,6 +299,7 @@ namespace RakNet {
 			void ShowMissionResults(const ClientPtr& client);
 			void SendChainCashOutMessages(const ClientPtr& client);
 			void SendObjectivesInitForLevel(const ClientPtr& client);
+			void SendObjectiveAdd(const ClientPtr& client, const Game::ObjectiveRecord& added);
 			void SendObjectiveUpdate(const ClientPtr& client, const Game::ObjectiveUpdate& update);
 			void SendObjectivesComplete(const ClientPtr& client);
 			void SendDirectorState(const ClientPtr& client, const cAIDirector& director);
@@ -321,6 +322,7 @@ namespace RakNet {
 
 		private:
 			void WriteObjectives(BitStream& stream, bool isLevelOver) const;
+			static void WriteObjective(BitStream& stream, const Game::ObjectiveRecord& record);
 
 			Game::Instance& mGame;
 
