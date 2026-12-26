@@ -413,6 +413,17 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         }
     }
 
+    [Fact]
+    public async Task The_largest_server_can_be_visited_too()
+    {
+        _server.HaveLevels(new ServerSize(ServerSize.Most).Levels);
+
+        await using var visit = (await VisitAsync(_door.Invite())).Value;
+
+        Assert.NotNull(visit);
+        Assert.Equal(ServerSize.Most + 1, visit.Ports.Levels.Count);
+    }
+
     private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)> EnterAsync(AnswerKind expected)
     {
         var (link, stream) = await KnockAsync();
@@ -703,18 +714,25 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
 
-        private readonly int _level;
+        private IReadOnlyList<int> _levels = [];
 
         public SilentServer()
         {
             _listener.Start();
-            using var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));  // A real one may run on this computer
-            _level = ((IPEndPoint)probe.Client.LocalEndPoint!).Port;
+            HaveLevels(1);
+        }
+
+        /// <summary>On ports that are free: a real one may run on this computer.</summary>
+        public void HaveLevels(int count)
+        {
+            var probes = Enumerable.Range(0, count).Select(_ => new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))).ToList();
+            _levels = [.. probes.Select(probe => ((IPEndPoint)probe.Client.LocalEndPoint!).Port)];
+            probes.ForEach(probe => probe.Dispose());
         }
 
         public ConcurrentBag<(Player Player, SignInTicket Ticket)> Admitted { get; } = [];
 
-        public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9, Levels = [_level] };
+        public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9, Levels = _levels };
 
         public Task AdmitAsync(Player player, SignInTicket ticket)
         {

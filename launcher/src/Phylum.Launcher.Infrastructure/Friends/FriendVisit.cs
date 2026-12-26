@@ -64,7 +64,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 };
             }
             if (!SaveKey.TryCreate(answer.Account, out var account) || answer.Connections is not { Count: > 0 and <= 16 } connections
-                || answer.Levels is not { Count: > 0 and <= PacketHead.MostLevels } levels
+                || answer.Levels is not { Count: > 0 } levels || levels.Count > PacketHead.MostLevels
                 || connections.Concat(levels).Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is <= 0 or > ushort.MaxValue))
             {
                 return JoinError.OtherVersion;

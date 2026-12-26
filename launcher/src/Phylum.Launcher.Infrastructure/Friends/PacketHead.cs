@@ -15,8 +15,8 @@ internal readonly record struct PacketHead(byte Port, byte Flow)
     /// </summary>
     public const int LargestPacket = 1172;
 
-    /// <summary>More levels than a server has for now. So many a head could name, and a stranger's launcher could make us open.</summary>
-    public const int MostLevels = 200;
+    /// <summary>What the largest server has. A host could tell us any number of ports to open, and a head can name no more than 255.</summary>
+    public static readonly int MostLevels = new ServerSize(ServerSize.Most).Levels;
 
     /// <summary>First the one for measuring, then the levels'. Both launchers count them in this order.</summary>
     public static IReadOnlyList<int> PortsOf(ServerPorts ports) => [ports.Quality, .. ports.Levels];
