@@ -36,11 +36,10 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     private readonly Lock _gate = new();
     private readonly List<Invitation> _invitations = [];
-    private readonly HashSet<KeyFingerprint> _mayReturn = [];
     private readonly Dictionary<KeyFingerprint, Stay> _stays = [];
 
-    /// <summary>Whoever was in keeps their name as long as we are open: the server still knows them by it when their line has broken.</summary>
-    private readonly Dictionary<KeyFingerprint, ProfileName> _names = [];
+    /// <summary>Everybody who was ever let in, as long as we are open.</summary>
+    private readonly Dictionary<KeyFingerprint, Guest> _guests = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Task> _calls = [];
     private readonly List<IPAddress> _strangers = [];
@@ -86,7 +85,10 @@ internal sealed partial class OpenDoor : IOpenDoor
         Stay? stay;
         lock (_gate)
         {
-            _mayReturn.Remove(visitor);
+            if (_guests.TryGetValue(visitor, out var guest))
+            {
+                guest.MayReturn = false;
+            }
             _stays.TryGetValue(visitor, out stay);
         }
         if (stay is not null)
@@ -105,7 +107,10 @@ internal sealed partial class OpenDoor : IOpenDoor
         lock (_gate)
         {
             _invitations.Clear();
-            _mayReturn.Clear();
+            foreach (var guest in _guests.Values)
+            {
+                guest.MayReturn = false;
+            }
             stays = [.. _stays.Values];
         }
         // First everybody gets their progress, then the door closes
@@ -145,7 +150,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     {
         lock (_gate)
         {
-            return !_mayReturn.Contains(KeyFingerprint.Of(link.PeerKey));
+            return !MayReturn(KeyFingerprint.Of(link.PeerKey));
         }
     }
 
@@ -246,7 +251,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         lock (_gate)
         {
             // Again: the host may have sent them away while we waited, or closed, or they called twice at once
-            if (!_mayReturn.Contains(key) || _stays.ContainsKey(key))
+            if (!MayReturn(key) || _stays.ContainsKey(key))
             {
                 return;
             }
@@ -256,8 +261,9 @@ internal sealed partial class OpenDoor : IOpenDoor
             }
             else
             {
-                var place = Enumerable.Range(2, MostVisitors).First(place => _stays.Values.All(other => other.Place != place));
-                stay = new Stay(link, wire, new Visitor(key, FreeName(key, name), picture), place, _server, _saves, _known, _folders, _logger);
+                var guest = _guests[key];
+                guest.Name = FreeName(key, name);
+                stay = new Stay(link, wire, new Visitor(key, guest.Name, picture), guest.Address, _server, _saves, _known, _folders, _logger);
                 _stays.Add(key, stay);
             }
         }
@@ -289,16 +295,18 @@ internal sealed partial class OpenDoor : IOpenDoor
         await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), _stop.Token));  // They hang up once they have read it
     }
 
-    /// <summary>Two of the same name could not be told apart in the game, and it invites by name.</summary>
+    private bool MayReturn(KeyFingerprint key) => _guests.TryGetValue(key, out var guest) && guest.MayReturn;
+
+    /// <summary>Two of the same name could not be told apart in the game, and it invites by name. Whoever has had one keeps it.</summary>
     private ProfileName FreeName(KeyFingerprint key, ProfileName name)
     {
         var all = Enumerable.Range(2, 10_000).Select(name.WithNumber).Prepend(name);
-        if (!_names.TryGetValue(key, out var had) || !all.Contains(had))
+        if (_guests[key].Name is { } had && all.Contains(had))
         {
-            var taken = _names.Where(other => other.Key != key).Select(other => other.Value).Append(_myName).ToHashSet();
-            _names[key] = had = all.First(one => !taken.Contains(one));
+            return had;
         }
-        return had;
+        var taken = _guests.Where(other => other.Key != key).Select(other => other.Value.Name).Append(_myName).ToHashSet();
+        return all.First(one => !taken.Contains(one));
     }
 
     /// <returns>Why not, or null.</returns>
@@ -306,7 +314,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     {
         lock (_gate)
         {
-            if (_mayReturn.Contains(visitor.Key))
+            if (MayReturn(visitor.Key))
             {
                 return null;
             }
@@ -344,9 +352,20 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
         lock (_gate)
         {
-            _mayReturn.Add(visitor.Key);
+            if (!_guests.TryGetValue(visitor.Key, out var guest))
+            {
+                _guests.Add(visitor.Key, guest = new Guest(AddressOf(_guests.Count)));
+            }
+            guest.MayReturn = true;
         }
         return null;
+    }
+
+    /// <summary>127.0.0.2 and up. All of 127.x.x.x is this computer, so there is one for sixteen million.</summary>
+    private static IPAddress AddressOf(int guest)
+    {
+        var number = 0x7F00_0002 + guest;
+        return new IPAddress([(byte)(number >> 24), (byte)(number >> 16), (byte)(number >> 8), (byte)number]);
     }
 
     [LoggerMessage(LogLevel.Information, "{Name} is in, from {Remote}")]
@@ -363,4 +382,18 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     [LoggerMessage(LogLevel.Information, "A call from {Remote} ended: {Reason}")]
     private partial void LogEnded(IPEndPoint remote, string reason);
+
+    /// <summary>
+    /// What stays the same for one guest however often they go and come. The server knows them in a level by name and address, and keeps
+    /// their place there when their line breaks: if the next guest got the same address, they could take it.
+    /// </summary>
+    private sealed class Guest(IPAddress address)
+    {
+        public IPAddress Address { get; } = address;
+
+        /// <summary>Null until they are really in for the first time.</summary>
+        public ProfileName? Name { get; set; }
+
+        public bool MayReturn { get; set; }
+    }
 }

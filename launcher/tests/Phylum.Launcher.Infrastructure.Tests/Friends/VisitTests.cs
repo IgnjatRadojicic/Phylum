@@ -378,6 +378,40 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task An_address_stays_with_its_guest_even_after_they_are_gone()
+    {
+        var ana = ProfileKey.New();
+        var before = await AddressOfAsync(ana);
+
+        // In a level her place is kept for a while, and she is known there by her address
+        var other = await AddressOfAsync(ProfileKey.New());
+
+        Assert.NotEqual(before, other);
+        Assert.Equal(before, await AddressOfAsync(ana));
+    }
+
+    /// <summary>Comes, opens a connection to the server as a game does, and is gone again.</summary>
+    private async Task<IPAddress> AddressOfAsync(ProfileKey key)
+    {
+        var (link, stream) = await KnockAsync(key);
+        using var wire = new Wire(stream);
+        await wire.SendAsync(new Hello(Wire.Version, "Many Guests", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+        await wire.SendAsync(MessageKind.Save, ReadOnlyMemory<byte>.Empty, _stop.Token);
+        await wire.ReceiveAsync(MessageKind.Kept, _stop.Token);
+        await WaitUntilAsync(() => _door.Visitors.Count == 1);
+        var game = await link.OpenStreamAsync(_stop.Token);
+        await game.WriteAsync(new[] { (byte)(_server.Ports.Web >> 8), (byte)_server.Ports.Web }, _stop.Token);
+        var address = await _server.NextCallerAsync(_stop.Token);
+        link.Close();
+        await game.DisposeAsync();
+        await stream.DisposeAsync();
+        await link.DisposeAsync();
+        await WaitUntilAsync(() => _door.Visitors.Count == 0);
+        return address;
+    }
+
+    [Fact]
     public async Task Whom_the_friend_knows_is_not_the_hosts_business()
     {
         HaveProgress();
@@ -656,6 +690,12 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         public SilentServer() => _listener.Start();
 
         public ConcurrentBag<(Player Player, SignInTicket Ticket)> Admitted { get; } = [];
+
+        public async Task<IPAddress> NextCallerAsync(CancellationToken cancellation)
+        {
+            using var caller = await _listener.AcceptTcpClientAsync(cancellation);
+            return ((IPEndPoint)caller.Client.RemoteEndPoint!).Address;
+        }
 
         public ServerPorts Ports => new(((IPEndPoint)_listener.LocalEndpoint).Port, ((IPEndPoint)_listener.LocalEndpoint).Port) { Connections = [((IPEndPoint)_listener.LocalEndpoint).Port], Quality = 9 };
 

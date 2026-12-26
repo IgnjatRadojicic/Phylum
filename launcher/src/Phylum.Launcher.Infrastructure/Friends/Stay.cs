@@ -12,7 +12,7 @@ using Phylum.Launcher.Quic;
 namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>One friend on our server, from the welcome until their progress is back with them.</summary>
-internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, int place, IServerSession server, ISaveStore saves, KnownSaves known, LauncherFolders folders, ILogger logger) : IDisposable
+internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IPAddress address, IServerSession server, ISaveStore saves, KnownSaves known, LauncherFolders folders, ILogger logger) : IDisposable
 {
     /// <summary>Where the game wants its levels (docs/signin.md).</summary>
     public const int LevelPort = 3659;
@@ -37,9 +37,6 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
     private byte[] _lastSent = [], _lastKept = [];
 
     public Visitor Visitor => visitor;
-
-    /// <summary>The last part of their address on this computer, 127.0.0.x.</summary>
-    public int Place => place;
 
     public void Dispose() => _hasEnded.TrySetResult();
 
@@ -77,7 +74,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, in
         link.AllowStreams(GameStreams);
         changed();
 
-        await using var relay = new HostRelay(link, ports, new IPAddress([127, 0, 0, (byte)place]), LevelPort);
+        await using var relay = new HostRelay(link, ports, address, LevelPort);
         var messages = Channel.CreateBounded<(MessageKind Kind, byte[] Content)>(4);
         using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var reading = ReadAsync(messages.Writer, listening.Token);
