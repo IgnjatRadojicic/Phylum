@@ -40,13 +40,14 @@ If it does not open because of FUSE, start it with `./PhylumLauncher.AppImage --
 
 - **Skipping the films:** press Escape while they play.
 - **Signing in:** the game does it by itself. If you see a login form, wait a moment and do not register.
-- **Updates** come by themselves. They install when you restart Phylum, never during a game.
+- **Updates** come by themselves. They install when you restart Phylum, never during a game. After some of them, Phylum unpacks the game's data once more.
 - **Going back to an older version** does not work: once you have played with a new version, the game can crash with an older one. The same goes for a profile that you export and open on a computer with an older Phylum.
+- **Shutting the computer down** during a game is all right: Phylum saves first. Give it a moment.
 - **Uninstalling** keeps your progress. It is in `%LocalAppData%\Phylum` on Windows and in `~/.local/share/Phylum` on Linux. Delete that folder too if you want everything gone.
 
 ## Playing with friends
 
-This part is new and has been tried on few computers yet. You all need the same version of Phylum.
+This part is new and has been tried on few computers yet. You all need the same version of Phylum, and 0.1.12 cannot connect to an older one.
 
 - **You open your server:** click **Open to friends**, then **Open server**, and send your friend the code. It is for one friend. Phylum asks you before anybody comes in. If Windows asks whether Phylum may use the network, allow it.
 - **You join a friend:** put the code in under **Multiplayer** and click **Join**. Your heroes come along, and your progress comes back with you.
@@ -54,7 +55,7 @@ This part is new and has been tried on few computers yet. You all need the same 
 - If you come back with less than you had, Phylum tells you and can bring the old progress back. You find it later under **Profiles**, **Restore**.
 - If your router does not open the way by itself, Phylum says which port to open there.
 - If both of you cannot be reached from outside, use a private network such as Tailscale. Start it before you open the server. The page of your server says whether it is in the code.
-- **In the game:** on the ship, type `/invite` and your friend's name in the chat. You see each other once you are in one party. Then go to Navigation and start a level together.
+- **In the game:** on the ship, open the Social window. Its **Lobby** tab shows everybody on the server. Click **Invite** beside your friend's name, and you see each other once you are in one party. Then go to Navigation and start a level together. What you type in the chat goes to all of them.
 
 ## Is the file the real one?
 
