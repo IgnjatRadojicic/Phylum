@@ -30,8 +30,8 @@ public class ProfileNameTests
     [Fact]
     public void Stays_short_enough_with_a_number()
     {
-        Assert.Equal("Mirelle 2", Name("Mirelle").WithNumber(2).Value);
-        Assert.Equal("abcdefghijklmnopq 12", Name("abcdefghijklmnopqrst").WithNumber(12).Value);
+        Assert.Equal("Mirelle-2", Name("Mirelle").WithNumber(2).Value);
+        Assert.Equal("abcdefghijklmnopq-12", Name("abcdefghijklmnopqrst").WithNumber(12).Value);
     }
 
     private static ProfileName Name(string text) => ProfileName.TryCreate(text, out var name) ? name : throw new ArgumentException(text);

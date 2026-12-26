@@ -48,6 +48,7 @@
           <TextBlock Classes="quiet" FontSize="14" Text="Join only people you trust: during the visit, their server decides what happens to your heroes." />
           <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}"
                      IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button Classes="plain" Content="Close it and join" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
           <Grid ColumnDefinitions="220,Auto" ColumnSpacing="12" HorizontalAlignment="Left">
             <TextBox Text="{Binding Code}" PlaceholderText="Code from your friend" AutomationProperties.Name="Code from your friend"
                      IsEnabled="{Binding !JoinCommand.IsRunning}">
