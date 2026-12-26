@@ -3,6 +3,8 @@
 #define _SPORENET_CREATURE_HEADER
 
 // Include
+#include "herolook.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -221,8 +223,6 @@ namespace SporeNet {
 			CreatureClass GetClass() const;
 			CreatureParts GetEquipableParts() const;
 
-			const std::string& GetLargeImageURL() const;
-			const std::string& GetThumbImageURL() const;
 
 			float GetGearScore() const;
 			float GetGearScoreFlattened() const;
@@ -235,6 +235,8 @@ namespace SporeNet {
 
 			uint32_t GetVersion() const;
 			void SetVersion(uint32_t version);
+			// With this server's pictures and address, which may differ from those the save was made with.
+			HeroLook GetLook() const;
 			void SetImageURLs(std::string large, std::string thumb);
 
 			bool IsKnown() const { return mTemplate != nullptr; }

@@ -18,7 +18,7 @@
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
 #include "sporenet/vendor.h"
-#include "sporenet/heropictures.h"
+#include "sporenet/herolook.h"
 #include "sporenet/profilepage.h"
 #include "sporenet/shipupgrades.h"
 
@@ -264,26 +264,21 @@ namespace {
 	}
 
 	void SetHeroVersion(SporeNet::Creature& hero, uint32_t version) {
-		const auto address = [&](std::string_view size) {
-			return version == SporeNet::HeroPictures::originalVersion ? std::string() : std::format("http://{}:{}/creature_png/{}",
-				Game::Config::Get(Game::CONFIG_SERVER_HOST), Game::Config::Get(Game::CONFIG_SERVER_HTTP_PORT),
-				SporeNet::HeroPictures::NameOf(hero.GetId(), version, size));
-		};
 		hero.SetVersion(version);
-		hero.SetImageURLs(address("large"), address("thumb"));
+		auto look = hero.GetLook();
+		hero.SetImageURLs(std::move(look.largePicture), std::move(look.smallPicture));
 	}
 
 	SporeNet::ProfileHero DescribeHero(const SporeNet::Creature& hero) {
 		// One that was never edited has no picture of its own, but the one of its kind (scripts/hero_pictures.py).
 		const auto original = std::format("http://{}:{}/template_png/{}_thumb.png",
 			Game::Config::Get(Game::CONFIG_SERVER_HOST), Game::Config::Get(Game::CONFIG_SERVER_HTTP_PORT), hero.GetNoun());
-		const auto& large = hero.GetLargeImageURL();
-		const auto& thumb = hero.GetThumbImageURL();
+		const auto look = hero.GetLook();
 		return {
 			.id = hero.GetId(), .nameKey = SporeNet::ProfilePage::TextKey(hero.GetName(), hero.GetNameTextId()),
 			.type = to_string(hero.GetType()), .heroClass = to_string(hero.GetClass()),
 			.gearScore = hero.GetGearScore(), .itemPoints = hero.GetItemPoints(),
-			.largePicture = large.empty() ? original : large, .smallPicture = thumb.empty() ? original : thumb
+			.largePicture = look.largePicture.empty() ? original : look.largePicture, .smallPicture = look.smallPicture.empty() ? original : look.smallPicture
 		};
 	}
 
@@ -1715,15 +1710,9 @@ namespace Game {
 		auto [document, docResponse] = create_xml_response();
 		add_common_keys(docResponse, creature != nullptr);
 		if (creature) {
-			if (!GetHeroPictures().Has(creature->GetId(), creature->GetVersion())) {
-				// What the hero wore went with the picture, and is in the bag again.
-				user->get_parts().Equip(creature->GetId(), {});
-				creature->Update(0, creature->GetItemPoints(), "", "");
-				SetHeroVersion(*creature, SporeNet::HeroPictures::originalVersion);
-				user->Save();
-			}
+			// The save keeps the version and the items: the picture may come later.
 			auto docCreature = docResponse.append_child("creature");
-			utils::xml_add_text_node(docCreature, "version", creature->GetVersion());
+			utils::xml_add_text_node(docCreature, "version", creature->GetLook().version);
 		}
 
 		set_response_body(response, document, boost::beast::http::status::ok);

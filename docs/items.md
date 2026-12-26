@@ -41,8 +41,10 @@ level, and two pictures.
 
 - **The pictures are the hero.** As in Spore, the client builds the edited hero from the picture. `HeroPictures` keeps
   them by hero and version. Version 1 is the hero as EA made it and has no picture.
-- **A missing picture** makes the client ask `resetCreature` again and again before it lets the player in. The answer
-  is version 1, and the items go back into the bag.
+- **A missing picture** keeps the client at the login: it waits for it, or asks `resetCreature` again and again. A save
+  from another computer comes without them. So the client is told version 1 for such a hero (`HeroLook`), while the save
+  keeps its version and items, and the look is back once the picture is.
+- **The pictures' addresses** are made for each answer. Those in the save may have another server's host and port.
 - **In a level** the client keeps looks by a single number. An edited hero's holds its version and its id; an original
   one has its noun's (`HeroPictures::LookOf`, Darkspin's formula).
 - The client counts an item's rarity and market status from one (0x4acc60), the messages inside a level from zero.

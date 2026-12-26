@@ -265,6 +265,7 @@ add_executable(recap_tests
     source/game/itempowers.cpp
     source/sporenet/part.cpp
     source/sporenet/vendor.cpp
+    source/sporenet/herolook.cpp
     source/sporenet/heropictures.cpp
     source/sporenet/accountname.cpp
     source/sporenet/contacts.cpp

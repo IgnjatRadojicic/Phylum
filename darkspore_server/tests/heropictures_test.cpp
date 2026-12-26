@@ -1,8 +1,9 @@
 // Include
 #include <doctest/doctest.h>
 
-#include "sporenet/heropictures.h"
+#include "sporenet/herolook.h"
 
+using SporeNet::HeroLook;
 using SporeNet::HeroPictures;
 
 namespace {
@@ -50,4 +51,19 @@ TEST_CASE("Heroes of two accounts with one id do not share a picture") {
 	CHECK(pictures.Save(4, 2, picture, picture));
 	CHECK(pictures.NextVersion(4, HeroPictures::originalVersion) == 3);
 	CHECK(pictures.NextVersion(5, HeroPictures::originalVersion) == 2);
+}
+
+TEST_CASE("A hero whose picture is missing is shown as made by EA") {
+	const Folder folder;
+	const HeroPictures pictures(folder.path);
+	const auto missing = HeroLook::Of(4, 2, pictures, "http://here:80");
+	CHECK(missing.version == HeroPictures::originalVersion);
+	CHECK(missing.largePicture.empty());
+	CHECK(missing.smallPicture.empty());
+
+	CHECK(pictures.Save(4, 2, picture, picture));
+	const auto found = HeroLook::Of(4, 2, pictures, "http://here:80");
+	CHECK(found.version == 2);
+	CHECK(found.largePicture == "http://here:80/creature_png/4_2_large.png");
+	CHECK(found.smallPicture == "http://here:80/creature_png/4_2_thumb.png");
 }

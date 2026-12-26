@@ -465,7 +465,7 @@ namespace SporeNet {
 				utils::xml_add_text_node(heroNode, "noun_id", hero ? hero->GetNoun() : 0);
 				if (hero) {
 					utils::xml_add_text_node(heroNode, "name", hero->GetName());
-					utils::xml_add_text_node(heroNode, "version", hero->GetVersion());
+					utils::xml_add_text_node(heroNode, "version", hero->GetLook().version);
 					utils::xml_add_text_node(heroNode, "gear_score", hero->GetGearScore());
 					utils::xml_add_text_node(heroNode, "item_points", hero->GetItemPoints());
 				}
