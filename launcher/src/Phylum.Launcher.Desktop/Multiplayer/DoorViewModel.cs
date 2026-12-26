@@ -43,6 +43,11 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     [ObservableProperty]
     public partial string? RouterNotice { get; private set; }
 
+    /// <summary>Its firewall asks when the server opens for the first time, and we cannot see the answer. Null elsewhere.</summary>
+    public string? FirewallHint { get; } = OperatingSystem.IsWindows()
+        ? "If Windows asks whether Phylum may use the network, allow it. Otherwise nobody can come in."
+        : null;
+
     [RelayCommand(CanExecute = nameof(CanOpen))]
     private async Task Open()
     {
@@ -67,6 +72,11 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
             }
             (Notice, IsProblem) = result.IsSuccess ? (null, false) : (Explain(result.Error.Value), true);
         }
+        catch
+        {
+            Notice = null;  // The window shows the fault itself
+            throw;
+        }
         finally
         {
             if (!IsOpen)
@@ -85,7 +95,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
             return;
         }
         _server = null;
-        Notice = "Closing your server. Everybody gets their progress first";
+        Notice = "Closing your server. Your friends get their progress first, which can take up to a minute";
         server.Door.Changed -= RefreshLater;
         foreach (var question in Questions.ToList())
         {
@@ -130,6 +140,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         {
             var asked = new QuestionViewModel(visitor, profiles.ImageOf(visitor.Picture));
             Questions.Add(asked);
+            NewCode();  // Theirs is used up, whatever the answer is
             return asked;
         });
         try
@@ -150,13 +161,8 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         {
             return;
         }
-        var visitors = server.Door.Visitors;
-        if (visitors.Count > Visitors.Count)
-        {
-            NewCode();  // The last one is used up
-        }
         Visitors.Clear();
-        foreach (var visitor in visitors)
+        foreach (var visitor in server.Door.Visitors)
         {
             Visitors.Add(new VisitorViewModel(visitor, profiles.ImageOf(visitor.Picture), () => server.Door.RemoveAsync(visitor.Key)));
         }

@@ -20,6 +20,7 @@
             <Button Grid.Column="2" Classes="plain" Content="New code" Command="{Binding NewCodeCommand}" />
           </Grid>
           <TextBlock Classes="quiet" Text="{Binding CodeHint}" />
+          <TextBlock Classes="quiet" Text="{Binding FirewallHint}" IsVisible="{Binding FirewallHint, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <TextBlock Classes="quiet problem" Text="{Binding RouterNotice}" IsVisible="{Binding RouterNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
         <StackPanel Spacing="8">
