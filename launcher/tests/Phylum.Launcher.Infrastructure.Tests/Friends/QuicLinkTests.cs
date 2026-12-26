@@ -93,6 +93,27 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task What_has_arrived_can_be_read_after_the_other_side_hung_up()
+    {
+        var (guest, host) = await PairAsync();
+        await using var closing = guest;
+        await using var closingToo = host;
+        await using var asking = await guest.OpenStreamAsync(_stop.Token);
+        await using var answering = await host.AcceptStreamAsync(_stop.Token);
+        await answering.WriteAsync(new byte[] { 1, 2, 3 }, _stop.Token);
+        await Task.Delay(300);  // Until they are there
+
+        host.Close();
+        await guest.Closed.WaitAsync(Patience);
+        await Task.Delay(100);
+
+        var last = new byte[3];
+        await asking.ReadExactlyAsync(last, _stop.Token);
+        Assert.Equal([1, 2, 3], last);
+        await Assert.ThrowsAsync<IOException>(async () => await asking.ReadExactlyAsync(last, _stop.Token));  // But nobody said that this was all
+    }
+
+    [Fact]
     public async Task A_reader_who_takes_nothing_makes_the_writer_wait()
     {
         var (guest, host) = await PairAsync();

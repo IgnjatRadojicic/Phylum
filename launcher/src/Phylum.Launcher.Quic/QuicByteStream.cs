@@ -21,6 +21,8 @@ public sealed class QuicByteStream : Stream
     private long _unread;
     private ulong _held;            // Bytes we have, but have not told the library so
     private bool _hasEnded;         // Our side has said that nothing more comes
+    private bool _isAllHere;        // No more comes from the other side. Only the library's calls use it, one at a time
+    private volatile IOException? _fault;  // Why no more comes, if they did not say that this was all
     private int _isDisposed;
 
     private QuicByteStream()
@@ -70,6 +72,11 @@ public sealed class QuicByteStream : Stream
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         var result = await _received.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        if (result.IsCompleted && result.Buffer.IsEmpty && _fault is { } fault)
+        {
+            _received.Reader.AdvanceTo(result.Buffer.End);
+            throw new IOException(fault.Message, fault);
+        }
         var length = (int)Math.Min(buffer.Length, result.Buffer.Length);
         var taken = result.Buffer.Slice(0, length);
         System.Buffers.BuffersExtensions.CopyTo(taken, buffer.Span);
@@ -217,16 +224,16 @@ public sealed class QuicByteStream : Stream
                 break;
 
             case QUIC_STREAM_EVENT_TYPE.PEER_SEND_SHUTDOWN:
-                _received.Writer.Complete();
+                EndReceiving(null);
                 break;
 
             case QUIC_STREAM_EVENT_TYPE.PEER_SEND_ABORTED:
-                _received.Writer.Complete(new IOException("The other side broke off."));
+                EndReceiving("The other side broke off.");
                 break;
 
             case QUIC_STREAM_EVENT_TYPE.SHUTDOWN_COMPLETE:
                 _started.TrySetException(new IOException("The connection is over."));
-                _received.Writer.Complete(new IOException("The connection is over."));  // Nothing if it is complete already
+                EndReceiving("The connection is over.");
                 lock (_gate)
                 {
                     _handle = null;
@@ -236,6 +243,17 @@ public sealed class QuicByteStream : Stream
                 break;
         }
         return MsQuic.QUIC_STATUS_SUCCESS;
+    }
+
+    /// <summary>What has arrived can still be read. A fault given to the pipe itself would throw that away: often it is why the other side hung up.</summary>
+    private void EndReceiving(string? fault)
+    {
+        if (!_isAllHere)
+        {
+            _isAllHere = true;
+            _fault = fault is null ? null : new IOException(fault);
+            _received.Writer.Complete();
+        }
     }
 
     private unsafe int Take(ref QUIC_STREAM_EVENT._Anonymous_e__Union._RECEIVE_e__Struct arrived)

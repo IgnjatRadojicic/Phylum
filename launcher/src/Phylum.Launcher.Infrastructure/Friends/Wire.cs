@@ -54,7 +54,8 @@ internal sealed partial class WireJson : JsonSerializerContext;
 /// <summary>The launchers' own talk, on the first stream: a kind, a length, and so many bytes.</summary>
 internal sealed class Wire(Stream stream) : IDisposable
 {
-    public const int Version = 1;
+    /// <summary>One more with every change to the messages, so that two launchers that cannot understand each other say so.</summary>
+    public const int Version = 2;
 
     /// <summary>A save with everything in the game has a little over one million bytes.</summary>
     private const int Largest = 8 * 1024 * 1024;

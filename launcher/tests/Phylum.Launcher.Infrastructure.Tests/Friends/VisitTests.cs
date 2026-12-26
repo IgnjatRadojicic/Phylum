@@ -280,6 +280,25 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         Assert.Equal("7", XElement.Load(AtHost).Element("account")!.Element("chain_progression")!.Value);
     }
 
+    [Theory]
+    [InlineData(Wire.Version - 1, "Silver Gecko", nameof(AnswerKind.OtherVersion))]
+    [InlineData(Wire.Version + 1, "Silver Gecko", nameof(AnswerKind.OtherVersion))]
+    [InlineData(Wire.Version, "<no name>", nameof(AnswerKind.No))]
+    [InlineData(Wire.Version, "Silver Gecko", nameof(AnswerKind.OldCode))]
+    public async Task Who_is_refused_learns_why_even_if_they_read_it_late(int version, string name, string reason)
+    {
+        var (link, stream) = await KnockAsync();
+        await using var end = link;
+        await using var endOfStream = stream;
+        using var wire = new Wire(stream);
+        await wire.SendAsync(new Hello(version, name, null, new byte[10], new byte[32], null), _stop.Token);
+
+        await Task.Delay(700);
+
+        Assert.False(link.Closed.IsCompleted);  // Closing throws away what is still on its way
+        Assert.Equal(reason, $"{(await wire.ReceiveAnswerAsync(_stop.Token)).Kind}");
+    }
+
     [Fact]
     public async Task Nonsense_from_a_stranger_does_not_keep_the_door_from_closing()
     {
