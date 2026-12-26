@@ -33,6 +33,10 @@ internal static unsafe class QuicLibrary
         var config = new QUIC_REGISTRATION_CONFIG { AppName = name, ExecutionProfile = QUIC_EXECUTION_PROFILE.LOW_LATENCY };
         QUIC_HANDLE* handle;
         MsQuic.ThrowIfFailure(Table.RegistrationOpen(&config, &handle), "registration");
+        // Whoever calls has to show first that they are where they say (Retry). Else packets with made-up senders take all places of
+        // the listener. The library does it by itself only once calls fill so much of the memory, so: from nothing on
+        ushort percent = 0;
+        MsQuic.ThrowIfFailure(Table.SetParam(null, MsQuic.QUIC_PARAM_GLOBAL_RETRY_MEMORY_PERCENT, sizeof(ushort), &percent), "retry");
         return (nint)handle;
     }
 

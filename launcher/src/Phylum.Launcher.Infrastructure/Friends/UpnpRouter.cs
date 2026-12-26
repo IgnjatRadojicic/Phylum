@@ -17,6 +17,9 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
 
     private static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(3), AnswerTime = TimeSpan.FromSeconds(5);
 
+    /// <summary>Much more often than needed for an hour's lease: after the computer has slept, or got another address, friends soon find it again.</summary>
+    private static readonly TimeSpan RenewEvery = TimeSpan.FromMinutes(5);
+
     /// <summary>What a router calls the part of it that leads to the internet.</summary>
     private static readonly string[] Services = ["urn:schemas-upnp-org:service:WANIPConnection:2", "urn:schemas-upnp-org:service:WANIPConnection:1", "urn:schemas-upnp-org:service:WANPPPConnection:1"];
 
@@ -223,15 +226,12 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
                 _isForever = true;
                 (isDone, answer) = await MapAsync(0, cancellation);  // Then it stays until we close it
             }
-            else if (isDone)
-            {
-                _renewing = RenewAsync();
-            }
             if (!isDone)
             {
                 LogRefused(answer.Value.Trim());
                 return false;
             }
+            _renewing = RenewAsync();
             try
             {
                 var (hasTold, told) = await CallAsync("GetExternalIPAddress", [], cancellation);
@@ -259,7 +259,7 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
             try
             {
                 using var time = new CancellationTokenSource(AnswerTime);
-                await CallAsync("DeletePortMapping", [("NewRemoteHost", ""), ("NewExternalPort", Number(port)), ("NewProtocol", "UDP")], time.Token);
+                await UnmapAsync(time.Token);
             }
             catch (Exception fault) when (IsTheirs(fault, CancellationToken.None))
             {
@@ -279,12 +279,25 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         {
             try
             {
-                using var timer = new PeriodicTimer(TimeSpan.FromSeconds(LeaseSeconds / 2));
+                using var timer = new PeriodicTimer(RenewEvery);
                 while (await timer.WaitForNextTickAsync(_stop.Token))
                 {
                     try
                     {
-                        await MapAsync(LeaseSeconds, _stop.Token);
+                        var now = await OwnAddressAsync(control, _stop.Token);
+                        if (!now.Equals(here))
+                        {
+                            await UnmapAsync(_stop.Token);  // A router does not give a port to a second computer while the first has it
+                            here = now;
+                        }
+                        else if (_isForever)
+                        {
+                            continue;
+                        }
+                        if (await MapAsync(_isForever ? 0 : LeaseSeconds, _stop.Token) is { IsDone: false } refused)
+                        {
+                            LogNoLonger(refused.Answer.Value.Trim(), port);
+                        }
                     }
                     catch (Exception fault) when (IsTheirs(fault, _stop.Token))
                     {
@@ -297,6 +310,9 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
                 // Closed
             }
         }
+
+        private Task<(bool IsDone, XElement Answer)> UnmapAsync(CancellationToken cancellation) =>
+            CallAsync("DeletePortMapping", [("NewRemoteHost", ""), ("NewExternalPort", Number(port)), ("NewProtocol", "UDP")], cancellation);
 
         private Task<(bool IsDone, XElement Answer)> MapAsync(int seconds, CancellationToken cancellation) => CallAsync("AddPortMapping",
         [
@@ -324,6 +340,9 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         }
 
         private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+        [LoggerMessage(LogLevel.Warning, "The router no longer leads port {Port} to this computer: {Answer}")]
+        private partial void LogNoLonger(string answer, int port);
 
         [LoggerMessage(LogLevel.Information, "The router did not tell its address")]
         private partial void LogNoAddress(Exception fault);

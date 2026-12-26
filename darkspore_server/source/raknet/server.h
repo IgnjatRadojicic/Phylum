@@ -7,6 +7,8 @@
 // Include
 #include "predefined.h"
 #include "types.h"
+
+#include "game/config.h"
 #include "arenamessages.h"
 #include "client.h"
 
@@ -334,6 +336,8 @@ namespace RakNet {
 
 			// Thread
 			std::thread mThread;
+			// A line for each packet, some 5 MB in an hour of play (LOG_PACKETS).
+			const bool mLogsPackets = Game::Config::GetBool(Game::CONFIG_LOG_PACKETS);
 			std::mutex mMutex;
 
 			// Task queue

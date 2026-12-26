@@ -459,10 +459,9 @@ namespace RakNet {
 		if (!client->GetPlayer() && static_cast<PacketID>(packetType) != PacketID::HelloPlayerRequest) {
 			return;
 		}
-#if 1 // logging
-		std::cout << std::endl << "--- packet: " << (int)packetType << ", length: " << (packet->bitSize >> 3) << " gotten from raknet ---" << std::endl << std::endl;
-		std::cout << std::format("Recieved packet '{}', length: 0x{:02X}", to_string(static_cast<PacketID>(packetType)), packet->bitSize >> 3) << std::endl;
-#endif
+		if (mLogsPackets) {
+			std::cout << std::format("Received packet '{}', length: 0x{:02X}", to_string(static_cast<PacketID>(packetType)), packet->bitSize >> 3) << std::endl;
+		}
 		switch (static_cast<PacketID>(packetType)) {
 			case PacketID::HelloPlayerRequest: {
 				OnHelloPlayerRequest(client);
@@ -603,22 +602,15 @@ namespace RakNet {
 		}
 
 		mSelf->Send(&stream, HIGH_PRIORITY, delivery, 0, client->mSystemAddress, false);
-#if 1 // if logging
+		if (!mLogsPackets) {
+			return;
+		}
 		stream.ResetReadPointer();
-
 		PacketID packetType;
 		stream.Read(packetType);
-
-		switch (packetType) {
-			case PacketID::ObjectiveUpdated:
-			case PacketID::GameState:
-				break;
-
-			default:
-				std::cout << std::format("Sent packet '{}'", to_string(packetType)) << std::endl;
-				break;
+		if (packetType != PacketID::ObjectiveUpdated && packetType != PacketID::GameState) {
+			std::cout << std::format("Sent packet '{}'", to_string(packetType)) << std::endl;
 		}
-#endif
 	}
 
 	void Server::SendBroadcast(BitStream& stream) {

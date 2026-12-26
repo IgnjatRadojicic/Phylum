@@ -96,6 +96,8 @@ namespace Game {
 				mConfig[CONFIG_AI_MOBS] = value;
 			} else if (name == "DEV_COMMANDS") {
 				mConfig[CONFIG_DEV_COMMANDS] = value;
+			} else if (name == "LOG_PACKETS") {
+				mConfig[CONFIG_LOG_PACKETS] = value;
 			} else if (name == "TEMPLATE_CREATURE_PARTS_PATH") {
 				mConfig[CONFIG_TEMPLATE_CREATURE_PARTS_PATH] = value;
 			} else {
@@ -133,6 +135,7 @@ namespace Game {
 		mConfig[CONFIG_TEST_EVERYTHING_UNLOCKED] = "false";
 		mConfig[CONFIG_AI_MOBS] = "true";
 		mConfig[CONFIG_DEV_COMMANDS] = "false";
+		mConfig[CONFIG_LOG_PACKETS] = "false";
 
 		pugi::xml_document document;
 		if (auto parse_result = document.load_file(path.c_str())) {
@@ -220,6 +223,7 @@ namespace Game {
 				case CONFIG_TEST_EVERYTHING_UNLOCKED: return "TEST_EVERYTHING_UNLOCKED";
 				case CONFIG_AI_MOBS: return "AI_MOBS";
 				case CONFIG_DEV_COMMANDS: return "DEV_COMMANDS";
+				case CONFIG_LOG_PACKETS: return "LOG_PACKETS";
 				default: return "UNKNOWN";
 			}
 		};

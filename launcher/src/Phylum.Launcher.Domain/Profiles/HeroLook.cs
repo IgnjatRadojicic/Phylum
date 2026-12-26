@@ -27,6 +27,8 @@ public sealed class HeroLook
     /// </summary>
     public uint Number { get; }
 
+    public HeroLookId Id => new(Hero, Number);
+
     public ReadOnlyMemory<byte> Large { get; }
 
     public ReadOnlyMemory<byte> Thumb { get; }

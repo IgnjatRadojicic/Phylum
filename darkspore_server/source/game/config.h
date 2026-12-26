@@ -50,6 +50,7 @@ namespace Game {
 		CONFIG_AI_MOBS,
 		// true takes development commands (docs/devcommands.md)
 		CONFIG_DEV_COMMANDS,
+		CONFIG_LOG_PACKETS,
 		CONFIG_END
 	};
 

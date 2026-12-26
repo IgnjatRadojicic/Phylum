@@ -432,8 +432,12 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     {
         var (link, stream, wire) = await EnterAsync(AnswerKind.Welcome, key);
         await WaitUntilAsync(() => _door.Visitors.Count == 1);
-        Assert.True(link.TrySend([1, 0], [7]));
-        var address = (await level.ReceiveAsync(_stop.Token)).RemoteEndPoint.Address;
+        var receiving = level.ReceiveAsync(_stop.Token).AsTask();
+        while (await Task.WhenAny(receiving, Task.Delay(100)) != receiving)
+        {
+            link.TrySend([1, 0], [7]);  // As a game does it: again and again, until the way is open
+        }
+        var address = (await receiving).RemoteEndPoint.Address;
         link.Close();
         wire.Dispose();
         await stream.DisposeAsync();
@@ -465,6 +469,141 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
             await wire.ReceiveAsync(MessageKind.Kept, _stop.Token);
         }
         return (link, stream, wire);
+    }
+
+    [Fact]
+    public async Task A_guest_cannot_call_as_often_as_they_like()
+    {
+        var key = ProfileKey.New();
+        using (var level = new UdpClient(new IPEndPoint(IPAddress.Loopback, _server.Ports.Levels[0])))
+        {
+            Assert.NotNull(await AddressOfAsync(level, key));  // Invited, let in and gone again
+        }
+
+        var calls = new List<Quic.QuicLink>();
+        for (var i = 0; i < 10; ++i)
+        {
+            calls.Add(await CallAsync(key));
+        }
+        await WaitUntilAsync(() => calls.Count(call => call.Closed.IsCompleted) == 7);
+        await Task.Delay(300);
+
+        Assert.Equal(3, calls.Count(call => !call.Closed.IsCompleted));
+        foreach (var call in calls)
+        {
+            await call.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_new_backup_stays_even_if_the_clock_was_ahead_before()
+    {
+        var folder = Path.Combine(_home.Folders.Data, "before-visit");
+        Directory.CreateDirectory(folder);
+        for (var i = 10; i < 20; ++i)
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, $"{_friend.Save.Value}-209901{i}-120000-000.xml"), $"<user><name>{i}</name><account/></user>");
+        }
+
+        await Backups.KeepAsync(_home.Folders, BackupReason.BeforeVisit, _friend.Save, "<user><name>now</name><account/></user>"u8.ToArray(), _stop.Token);
+
+        var kept = Directory.GetFiles(folder).Select(File.ReadAllText).ToList();
+        Assert.Equal(10, kept.Count);
+        Assert.Contains(kept, text => text.Contains("now", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_looks_of_changed_heroes_travel_there_and_back()
+    {
+        HaveProgress();
+        var before = Look(4, content: 1);
+        ChangeHero(AtHome, _home, before, number: 3);  // As older versions counted them
+
+        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        {
+            await WaitUntilAsync(() => File.Exists(AtHost));
+            Assert.Equal(before.Large.ToArray(), PictureAt(_host, before));
+            Assert.Equal($"{before.Number}", VersionAt(AtHost));
+
+            // Edited on the host's server, and one that nobody has the pictures of
+            var after = Look(4, content: 2);
+            ChangeHero(AtHost, _host, after, after.Number);
+            WinLevels(9);
+            Assert.True(await visit.LeaveAsync());
+            Assert.Equal(after.Large.ToArray(), PictureAt(_home, after));
+            Assert.Equal($"{after.Number}", VersionAt(AtHome));
+        }
+    }
+
+    [Fact]
+    public async Task A_hero_whose_pictures_are_missing_keeps_its_number()
+    {
+        HaveProgress();
+        ChangeHero(AtHome, null, Look(4, content: 1), number: 77);
+
+        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        await WaitUntilAsync(() => File.Exists(AtHost));
+        Assert.Equal("77", VersionAt(AtHost));
+        WinLevels(9);
+        Assert.True(await visit.LeaveAsync());
+
+        Assert.Equal("77", VersionAt(AtHome));
+    }
+
+    [Fact]
+    public async Task Only_looks_that_were_asked_for_are_taken()
+    {
+        var (link, stream) = await KnockAsync();
+        await using var end = link;
+        await using var endOfStream = stream;
+        using var wire = new Wire(stream);
+        await wire.SendAsync(new Hello(Wire.Version, "Painter", null, _door.Invite().Secret.ToArray(), new byte[32], null), _stop.Token);
+        Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+        var look = Look(4, content: 1);
+
+        await wire.SendAsync(look, _stop.Token);
+
+        await Assert.ThrowsAnyAsync<IOException>(async () => await wire.ReceiveAsync(_stop.Token));
+        Assert.False(Directory.Exists(_host.Folders.HeroPictures));
+    }
+
+    private static HeroLook Look(uint hero, byte content)
+    {
+        Assert.True(HeroLook.TryCreate(hero, Png(HeroLook.LargeSide), Png(HeroLook.ThumbSide), out var look));
+        return look;
+
+        // Begins and ends as one of that size does
+        byte[] Png(int side) =>
+        [
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, (byte)(side >> 8), (byte)side, 0, 0, (byte)(side >> 8), (byte)side,
+            content, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        ];
+    }
+
+    private static void ChangeHero(string path, TemporaryFolders? pictures, HeroLook look, uint number)
+    {
+        var save = XElement.Load(path);
+        save.Element("creatures")?.Remove();
+        save.Add(new XElement("creatures", new XElement("creature", new XElement("id", look.Hero), new XElement("version", number))));
+        save.Save(path);
+        if (pictures is not null)
+        {
+            Directory.CreateDirectory(pictures.Folders.HeroPictures);
+            File.WriteAllBytes(Path.Combine(pictures.Folders.HeroPictures, $"{look.Hero}_{number}_large.png"), look.Large.ToArray());
+            File.WriteAllBytes(Path.Combine(pictures.Folders.HeroPictures, $"{look.Hero}_{number}_thumb.png"), look.Thumb.ToArray());
+        }
+    }
+
+    private static byte[] PictureAt(TemporaryFolders folders, HeroLook look) => File.ReadAllBytes(Path.Combine(folders.Folders.HeroPictures, $"{look.Hero}_{look.Number}_large.png"));
+
+    private static string VersionAt(string path) => XElement.Load(path).Element("creatures")!.Element("creature")!.Element("version")!.Value;
+
+    [Fact]
+    public void A_save_that_is_nested_deeply_is_none()
+    {
+        var deep = $"<user><name>x</name><account>{string.Concat(Enumerable.Repeat("<a>", 8000))}{string.Concat(Enumerable.Repeat("</a>", 8000))}</account></user>";
+
+        Assert.Null(FriendSave.ForHost(System.Text.Encoding.UTF8.GetBytes(deep), null, Name("Silver Gecko")));
     }
 
     [Fact]

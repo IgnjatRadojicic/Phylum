@@ -30,19 +30,52 @@ public sealed class HostService(ServerRunner runner, IFriendDoor door)
     }
 }
 
-public sealed class OpenServer(ServerUse server, IOpenDoor door) : IAsyncDisposable
+/// <summary>The door to the running server. If the server crashes, the door closes by itself.</summary>
+public sealed class OpenServer : IAsyncDisposable
 {
-    public IOpenDoor Door => door;
+    private readonly ServerUse _server;
+    private readonly Lazy<Task> _closing;
 
-    public async ValueTask DisposeAsync()
+    public OpenServer(ServerUse server, IOpenDoor door)
     {
+        (_server, Door) = (server, door);
+        _closing = new Lazy<Task>(CloseAsync);
+        _ = WatchAsync();
+    }
+
+    public IOpenDoor Door { get; }
+
+    /// <summary>The game server is gone without being asked to. Everybody was sent home and the door is closed. Called from any thread, once at most.</summary>
+    public event Action? Broke;
+
+    public async ValueTask DisposeAsync() => await _closing.Value;
+
+    private async Task WatchAsync()
+    {
+        await _server.Session.Ended;
+        if (_closing.IsValueCreated)
+        {
+            return;  // We have ended it ourselves
+        }
         try
         {
-            await door.DisposeAsync();
+            await _closing.Value;
         }
         finally
         {
-            await server.DisposeAsync();
+            Broke?.Invoke();
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        try
+        {
+            await Door.DisposeAsync();
+        }
+        finally
+        {
+            await _server.DisposeAsync();
         }
     }
 }

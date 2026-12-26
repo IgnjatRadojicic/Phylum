@@ -14,7 +14,7 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 /// <summary>The friend's side, until they are in. From then on it is <see cref="Visit"/>.</summary>
 internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
 {
-    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
+    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4), SendTime = TimeSpan.FromMinutes(2);
 
     public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation)
     {
@@ -45,10 +45,11 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             }
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
-            var ours = await saves.ReadAsync(profile.Save, cancellation);
+            var ours = await ReadOursAsync(profile.Save, cancellation);
             var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, invitation.Host, cancellation);
             var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, invitation.Host, ours, cancellation);
-            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last), cancellation);
+            await wire.SendAsync(new Hello(Wire.Version, profile.Name.Value, profile.Picture?.Number, invitation.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
+                Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook))), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(AnswerTime);
@@ -72,7 +73,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             progress.Report(JoinStage.SendingHeroes);
             if (answer.NeedsSave)
             {
-                await wire.SendAsync(MessageKind.Save, ours ?? [], cancellation);
+                await SendOursAsync(link, wire, ours, Wire.Unpack(answer.Looks), cancellation);
             }
             var ports = new ServerPorts(answer.Web, answer.Redirector) { Connections = [.. connections.Distinct()], Quality = answer.Quality, Levels = levels };
             if (await GuestRelay.OpenAsync(link, ports) is not { } relay)
@@ -97,6 +98,39 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 }
                 alone.Dispose();
             }
+        }
+    }
+
+    private async Task<byte[]?> ReadOursAsync(SaveKey save, CancellationToken cancellation)
+    {
+        var ours = await saves.ReadAsync(save, cancellation);
+        if (ours is null || await saves.NumberLooksAsync(ours, cancellation) is var numbered && ReferenceEquals(numbered, ours))
+        {
+            return ours;
+        }
+        await saves.WriteAsync(save, numbered, cancellation);  // Else it would be another save at each visit than the one here
+        return await saves.ReadAsync(save, cancellation);
+    }
+
+    /// <summary>First the looks that the host does not have. If it stops reading, we do not wait for ever.</summary>
+    private async Task SendOursAsync(QuicLink link, Wire wire, byte[]? ours, IReadOnlyList<HeroLookId> wanted, CancellationToken cancellation)
+    {
+        var has = ours is null ? [] : saves.LooksOf(ours);
+        foreach (var id in wanted.Where(has.Contains))
+        {
+            if (await saves.ReadLookAsync(id, cancellation) is { } look)
+            {
+                await WithinAsync(token => wire.SendAsync(look, token));
+            }
+        }
+        await WithinAsync(token => wire.SendAsync(MessageKind.Save, ours ?? [], token));
+
+        async Task WithinAsync(Func<CancellationToken, Task> send)
+        {
+            using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            time.CancelAfter(SendTime);
+            using var closing = time.Token.Register(link.Close);  // What is on its way cannot be called back in another way
+            await send(time.Token);
         }
     }
 

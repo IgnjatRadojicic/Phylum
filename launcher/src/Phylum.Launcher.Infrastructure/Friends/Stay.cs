@@ -26,6 +26,9 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
     /// <summary>More connections than the game ever has open.</summary>
     private const ushort GameStreams = 64;
 
+    /// <summary>The looks that the friend has at home, or got from us.</summary>
+    private readonly HashSet<HeroLookId> _theirLooks = [];
+
     private readonly TaskCompletionSource _shouldEnd = new(TaskCreationOptions.RunContinuationsAsynchronously), _hasEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     /// <summary>The server takes a moment to notice that the game's connections are gone.</summary>
     private static readonly TimeSpan SignOff = TimeSpan.FromMilliseconds(500);
@@ -54,12 +57,14 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
         var isOursNewer = await ReadOursAsync(cancellation) is not null
             && (await known.ContainsAsync(visitor.Key, hello.Save, cancellation) || await known.ContainsAsync(visitor.Key, hello.Last, cancellation));
         var needsSave = !isOursNewer;
-        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels, needsSave), cancellation);
+        _theirLooks.UnionWith(Wire.Unpack(hello.Looks));
+        var missing = _theirLooks.Where(look => needsSave && !saves.HasLook(look)).ToHashSet();
+        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels, needsSave, Wire.Pack(missing)), cancellation);
         if (needsSave)
         {
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(SaveComes);
-            var receiving = wire.ReceiveAsync(MessageKind.Save, time.Token);
+            var receiving = ReceiveSaveAsync(missing, time);
             if (await Task.WhenAny(receiving, _shouldEnd.Task) != receiving)
             {
                 await time.CancelAsync();  // Nothing of theirs is here yet, so there is nothing to send home either
@@ -83,6 +88,26 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
         {
             await listening.CancelAsync();
             await reading;
+        }
+    }
+
+    /// <summary>With the looks before it that we have asked for, and no others: they stay on this disk.</summary>
+    private async Task<byte[]> ReceiveSaveAsync(HashSet<HeroLookId> missing, CancellationTokenSource time)
+    {
+        while (true)
+        {
+            var (kind, content) = await wire.ReceiveAsync(time.Token);
+            switch (kind)
+            {
+                case MessageKind.Save:
+                    return content;
+                case MessageKind.Look when Wire.ReadLook(content) is var look && missing.Remove(look.Id):
+                    await saves.KeepLookAsync(look, time.Token);
+                    time.CancelAfter(SaveComes);  // Many of them on a slow line may take longer than one save
+                    break;
+                default:
+                    throw new WireException($"The other launcher sent {kind} in place of its progress.");
+            }
         }
     }
 
@@ -186,6 +211,14 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
         if (await ReadOursAsync(cancellation) is not { } save || SHA256.HashData(save) is var hash && hash.AsSpan().SequenceEqual(_lastSent))
         {
             return;
+        }
+        foreach (var id in saves.LooksOf(save).Where(look => !_theirLooks.Contains(look)))
+        {
+            if (await saves.ReadLookAsync(id, cancellation) is { } look)
+            {
+                await wire.SendAsync(look, cancellation);
+                _theirLooks.Add(id);
+            }
         }
         await known.AddAsync(visitor.Key, hash, cancellation);  // Before it goes out: they may get it and we never hear of it
         await wire.SendAsync(MessageKind.Save, save, cancellation);

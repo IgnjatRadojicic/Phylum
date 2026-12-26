@@ -53,6 +53,16 @@ internal sealed class MemorySaveStore : ISaveStore
         return Task.FromResult(save);
     }
 
+    public Task<byte[]> NumberLooksAsync(byte[] save, CancellationToken cancellation) => Task.FromResult(save);
+
+    public Task KeepLookAsync(HeroLook look, CancellationToken cancellation) => Task.CompletedTask;
+
+    public bool HasLook(HeroLookId look) => false;
+
+    public IReadOnlyList<HeroLookId> LooksOf(byte[] save) => [];
+
+    public Task<HeroLook?> ReadLookAsync(HeroLookId look, CancellationToken cancellation) => Task.FromResult<HeroLook?>(null);
+
     public Task DeleteAsync(SaveKey save, CancellationToken cancellation)
     {
         Saves.Remove(save);
