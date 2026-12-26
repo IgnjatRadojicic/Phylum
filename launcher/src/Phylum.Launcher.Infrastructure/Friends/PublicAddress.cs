@@ -7,7 +7,7 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>
 /// Asks a public server from which address our question came (STUN, RFC 8489): the one that the internet sees. The
-/// question says nothing about the player. Only needed when the router does not tell.
+/// question says nothing about the player. Only asked when the router does not tell.
 /// </summary>
 internal sealed class PublicAddress
 {
@@ -27,7 +27,7 @@ internal sealed class PublicAddress
             {
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
                 time.CancelAfter(3 * Patience);
-                var places = await Dns.GetHostAddressesAsync(host, AddressFamily.InterNetwork, time.Token);
+                var places = await Dns.GetHostAddressesAsync(host, AddressFamily.InterNetwork, time.Token).WaitAsync(time.Token);  // Without internet it does not listen to the token itself
                 if (places.Length > 0 && await AskAsync(new IPEndPoint(places[0], port), time.Token) is { } address)
                 {
                     return address;

@@ -51,6 +51,7 @@ public sealed class UpnpRouterTests : IDisposable
     [Theory]
     [InlineData("100.70.1.2")]
     [InlineData("192.168.1.2")]
+    [InlineData("192.0.0.2")]  // DS-Lite: the provider's router has the real one
     public async Task A_second_router_in_the_way_is_noticed(string told)
     {
         _router.Told = IPAddress.Parse(told);
@@ -81,6 +82,51 @@ public sealed class UpnpRouterTests : IDisposable
         Assert.Equal((RouterAnswer.ByHand, new IPEndPoint(_router.Outside, 42200)), (door.Answer, door.Outside));
     }
 
+    [Fact]
+    public async Task Nobody_else_is_asked_when_the_router_tells_the_address()
+    {
+        await using var door = await OpenAsync();
+
+        Assert.Equal(0, _router.StunQuestions);
+    }
+
+    [Fact]
+    public async Task A_router_that_opens_but_answers_too_late_is_told_to_close()
+    {
+        _router.Delay = TimeSpan.FromSeconds(6);
+
+        await using var door = await OpenAsync();
+
+        Assert.Equal(RouterAnswer.ByHand, door.Answer);
+        Assert.Contains(_router.Calls, call => call.Contains("DeletePortMapping", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Who_gives_up_meanwhile_leaves_no_open_port()
+    {
+        _router.Delay = TimeSpan.FromSeconds(3);
+        using var gaveUp = new CancellationTokenSource();
+        var opening = new UpnpRouter(new PublicAddress { Servers = [] }, NullLogger<UpnpRouter>.Instance) { Everybody = _router.SearchPlace }.OpenAsync(42200, gaveUp.Token);
+        while (_router.Calls.Count == 0)
+        {
+            await Task.Delay(20, _stop.Token);
+        }
+        await gaveUp.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening);
+        Assert.Contains(_router.Calls, call => call.Contains("DeletePortMapping", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_router_that_opens_without_a_readable_word_has_opened()
+    {
+        _router.SaysNothing = true;
+
+        await using var door = await OpenAsync();
+
+        Assert.Equal((RouterAnswer.Open, new IPEndPoint(_router.Outside, 42200)), (door.Answer, door.Outside));
+    }
+
     /// <summary>Answers on this computer as a router would, and as a STUN server.</summary>
     private sealed class PretendRouter : IDisposable
     {
@@ -102,6 +148,12 @@ public sealed class UpnpRouterTests : IDisposable
         public IPAddress Told { get; set; }
         public bool IsSilent { get; set; }
         public bool IsOnlyForever { get; set; }
+        public bool SaysNothing { get; set; }
+
+        /// <summary>How long it takes to open a port. The port is open then all the same.</summary>
+        public TimeSpan Delay { get; set; }
+
+        public int StunQuestions { get; private set; }
         public List<string> Calls { get; } = [];
         public IPEndPoint SearchPlace => (IPEndPoint)_search.Client.LocalEndPoint!;
         public int StunPort => ((IPEndPoint)_stun.Client.LocalEndPoint!).Port;
@@ -130,6 +182,7 @@ public sealed class UpnpRouterTests : IDisposable
             while (true)
             {
                 var question = await _stun.ReceiveAsync();
+                ++StunQuestions;
                 var answer = new byte[32];
                 BinaryPrimitives.WriteUInt32BigEndian(answer, 0x0101_000C);
                 question.Buffer.AsSpan(4, 16).CopyTo(answer.AsSpan(4));
@@ -144,8 +197,15 @@ public sealed class UpnpRouterTests : IDisposable
         {
             while (true)
             {
-                using var client = await _web.AcceptTcpClientAsync();
-                var stream = client.GetStream();
+                _ = AnswerAsync(await _web.AcceptTcpClientAsync());
+            }
+        }
+
+        private async Task AnswerAsync(TcpClient connection)
+        {
+            using (connection)
+            {
+                var stream = connection.GetStream();
                 var text = "";
                 var buffer = new byte[8192];
                 while (!IsWhole(text) && await stream.ReadAsync(buffer) is > 0 and var length)
@@ -153,6 +213,10 @@ public sealed class UpnpRouterTests : IDisposable
                     text += Encoding.UTF8.GetString(buffer, 0, length);
                 }
                 var (status, body) = Answer(text);
+                if (text.Contains("AddPortMapping", StringComparison.Ordinal))
+                {
+                    await Task.Delay(Delay);
+                }
                 await stream.WriteAsync(Encoding.UTF8.GetBytes($"HTTP/1.1 {status}\r\nContent-Type: text/xml\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\nConnection: close\r\n\r\n{body}"));
             }
         }
@@ -166,6 +230,10 @@ public sealed class UpnpRouterTests : IDisposable
                 return ("200 OK", $"""<root xmlns="urn:schemas-upnp-org:device-1-0"><device><deviceList><device><serviceList><service><serviceType>{Service}</serviceType><controlURL>/control</controlURL></service></serviceList></device></deviceList></device></root>""");
             }
             Calls.Add(request);
+            if (SaysNothing)
+            {
+                return ("200 OK", "");
+            }
             return IsOnlyForever && request.Contains("AddPortMapping", StringComparison.Ordinal) && !request.Contains("<NewLeaseDuration>0<", StringComparison.Ordinal)
                 ? ("500 Error", "<e><errorCode>725</errorCode></e>")
                 : ("200 OK", $"<e><NewExternalIPAddress>{Told}</NewExternalIPAddress></e>");

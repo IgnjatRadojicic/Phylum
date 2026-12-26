@@ -28,7 +28,6 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
 
     public async Task<RouterDoor> OpenAsync(int port, CancellationToken cancellation)
     {
-        var asking = publicAddress.FindAsync(cancellation);
         Door? door = null;
         try
         {
@@ -38,26 +37,34 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         {
             LogFailed(fault);
         }
-        var seen = await asking;
-        if (door is null)
+        if (door?.Outside is { } told)
         {
-            return new RouterDoor(RouterAnswer.ByHand, seen is null ? null : new IPEndPoint(seen, port), null);
+            // Behind a second router the first one's own address is no place on the internet
+            if (IsPrivate(told))
+            {
+                await door.DisposeAsync();
+                return new RouterDoor(RouterAnswer.Shared, null, null);
+            }
+            return new RouterDoor(RouterAnswer.Open, new IPEndPoint(told, port), door);
         }
-        // Behind a second router the first one's own address is no place on the internet. What the public server saw may differ
-        // for another reason, such as a VPN on this computer: then the router's word counts
-        if (door.Outside is { } told && IsPrivate(told))
+        IPAddress? seen;
+        try
+        {
+            seen = await publicAddress.FindAsync(cancellation);
+        }
+        catch when (door is not null)
         {
             await door.DisposeAsync();
-            return new RouterDoor(RouterAnswer.Shared, null, null);
+            throw;
         }
-        return (door.Outside ?? seen) is { } outside
-            ? new RouterDoor(RouterAnswer.Open, new IPEndPoint(outside, port), door)
-            : new RouterDoor(RouterAnswer.ByHand, null, door);
+        var outside = seen is null ? null : new IPEndPoint(seen, port);
+        return new RouterDoor(door is null || outside is null ? RouterAnswer.ByHand : RouterAnswer.Open, outside, door);
     }
 
-    /// <summary>Not on the internet: a home's, a provider's inner network (100.64.0.0/10), or none.</summary>
+    /// <summary>Not on the internet: a home's, a provider's inner network (100.64.0.0/10, or 192.0.0.0/24 with DS-Lite), one for tests, or none.</summary>
     internal static bool IsPrivate(IPAddress address) => address.GetAddressBytes() is
-        [0 or 10 or 127, ..] or [172, >= 16 and <= 31, ..] or [192, 168, ..] or [169, 254, ..] or [100, >= 64 and <= 127, ..];
+        [0 or 10 or 127, ..] or [172, >= 16 and <= 31, ..] or [192, 168, ..] or [192, 0, 0, _] or [169, 254, ..] or [100, >= 64 and <= 127, ..]
+        or [198, 18 or 19, ..] or [>= 224, ..];
 
     private async Task<Door?> OpenDoorAsync(int port, CancellationToken cancellation)
     {
@@ -87,8 +94,13 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
                             return door = attempt;
                         }
                     }
-                    catch (Exception fault) when (IsTheirs(fault, cancellation))
+                    catch (Exception fault)
                     {
+                        await attempt.CloseAsync();  // The port may be open all the same: only the answer did not come
+                        if (!IsTheirs(fault, cancellation))
+                        {
+                            throw;
+                        }
                         LogFailed(fault);
                     }
                 }
@@ -191,6 +203,7 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
 
         private readonly CancellationTokenSource _stop = new();
         private Task _renewing = Task.CompletedTask;
+        private bool _isForever;
 
         public IPAddress? Outside { get; private set; }
 
@@ -199,6 +212,7 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
             var (isDone, answer) = await MapAsync(LeaseSeconds, cancellation);
             if (!isDone && answer.Descendants().Any(element => element.Name.LocalName == "errorCode" && element.Value == OnlyForever))
             {
+                _isForever = true;
                 (isDone, answer) = await MapAsync(0, cancellation);  // Then it stays until we close it
             }
             else if (isDone)
@@ -225,6 +239,13 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
 
         public async ValueTask DisposeAsync()
         {
+            await CloseAsync();
+            http.Dispose();
+        }
+
+        /// <summary>Only the port. The connection to the router stays, for another try.</summary>
+        public async Task CloseAsync()
+        {
             await _stop.CancelAsync();
             await _renewing;
             try
@@ -232,11 +253,17 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
                 using var time = new CancellationTokenSource(AnswerTime);
                 await CallAsync("DeletePortMapping", [("NewRemoteHost", ""), ("NewExternalPort", Number(port)), ("NewProtocol", "UDP")], time.Token);
             }
-            catch (Exception fault) when (fault is HttpRequestException or OperationCanceledException or XmlException)
+            catch (Exception fault) when (IsTheirs(fault, CancellationToken.None))
             {
-                LogNotClosed(fault);
+                if (_isForever)
+                {
+                    LogStaysOpen(fault, port);
+                }
+                else
+                {
+                    LogNotClosed(fault);
+                }
             }
-            http.Dispose();
             _stop.Dispose();
         }
 
@@ -251,7 +278,7 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
                     {
                         await MapAsync(LeaseSeconds, _stop.Token);
                     }
-                    catch (Exception fault) when (fault is HttpRequestException or XmlException || fault is OperationCanceledException && !_stop.IsCancellationRequested)
+                    catch (Exception fault) when (IsTheirs(fault, _stop.Token))
                     {
                         LogNotRenewed(fault);
                     }
@@ -277,7 +304,15 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
             using var request = new HttpRequestMessage(HttpMethod.Post, control) { Content = new StringContent("<?xml version=\"1.0\"?>\r\n" + call.ToString(SaveOptions.DisableFormatting), Encoding.UTF8, "text/xml") };
             request.Headers.Add("SOAPAction", $"\"{service}#{action}\"");
             using var response = await http.SendAsync(request, cancellation);
-            return (response.IsSuccessStatusCode, Read(await response.Content.ReadAsStringAsync(cancellation)));
+            var text = await response.Content.ReadAsStringAsync(cancellation);
+            try
+            {
+                return (response.IsSuccessStatusCode, Read(text));
+            }
+            catch (XmlException)
+            {
+                return (response.IsSuccessStatusCode, new XElement("unreadable"));  // It has done what we asked, or not, all the same
+            }
         }
 
         private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
@@ -290,6 +325,9 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
 
         [LoggerMessage(LogLevel.Warning, "The router did not close the port. It does so by itself within the hour")]
         private partial void LogNotClosed(Exception fault);
+
+        [LoggerMessage(LogLevel.Warning, "The router did not close UDP port {Port} and will not do it by itself. It closes the next time that the server is opened and closed, or by hand in the router's settings")]
+        private partial void LogStaysOpen(Exception fault, int port);
 
         [LoggerMessage(LogLevel.Warning, "The router did not renew the port")]
         private partial void LogNotRenewed(Exception fault);
