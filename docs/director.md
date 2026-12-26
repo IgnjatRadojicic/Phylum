@@ -45,7 +45,7 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 3. The waves come. The table says 4 on levels 1 to 4, 5 up to 36, 6 up to 60, then 7. In the horde with the captain the first is a group for 150 challenge points and each later one for 21 more (`hordeBossChallenge`, `hordeBossChallengeRamp`); on the way each is for 150, unless the trigger says otherwise.
 4. When the last is dead, "horde complete" opens the doors.
 
-- **The group** (0x9fdd50) is filled like a spike's, from kinds that say `hordeLegal`. Minions: after 7 a neighbouring section's join, after 13 all. Specials: 20% as many as the difficulty allows (2 below 9, 3 below 21, 4 below 33), 5% two, 35% one.
+- **The group** (0x9fdd50) is filled like a spike's, from kinds that say `hordeLegal`. Minions: after 7 a neighbouring section's join, after 13 all. Specials: 20% as many as the difficulty allows (2 below 9, 3 below 21, 4 below 33), 5% two, 35% one. A section without a kind for hordes takes any of the level's, and if there is none, those not meant for one (0x9fdcc0).
 - **The number of waves** is the table `HordeDifficultyWave`, which the installer's parser calls `DamagePercentIncrease`. Footage shows a horde on the way having one or two fewer.
 - **The next wave** comes 1.8 s after the last one is dead, by footage (1.6 to 2 s). Each is announced with "Horde incoming!", the end with "Horde defeated!".
 - **A trigger** (0xa16130, 0xa161d0, 0xa16f40) counts each hero, the first one in, or all together, maybe after some seconds inside, maybe only once. A box is given in full sizes and turns with its marker.

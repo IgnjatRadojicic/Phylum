@@ -166,3 +166,22 @@ TEST_CASE("a horde leaves out kinds that may not be in one") {
 		CHECK(std::ranges::all_of(wave, [](uint32_t noun) { return noun == 1; }));
 	}
 }
+
+TEST_CASE("a horde takes any of the level's kinds where its section has none") {
+	std::mt19937 random(6);
+	// The third kind is the only one for hordes, and two of the three sections do not have to have it.
+	const auto roster = EnemyRoster::Split({ { 1, false }, { 2, false }, { 3, true } }, { { 101, false } }, random);
+	EnemyDirector director(roster, Challenge, 6);
+	for (const auto section : { Section::A, Section::B, Section::C }) {
+		const auto wave = director.HordeWave(section, 150.f, 1);
+		CHECK(wave.size() > 3);
+		CHECK(std::ranges::all_of(wave, [](uint32_t noun) { return noun == 3; }));
+	}
+}
+
+TEST_CASE("a horde takes those not meant for one before it stays empty") {
+	std::mt19937 random(7);
+	const auto roster = EnemyRoster::Split({ { 1, false }, { 2, false } }, { { 101, false } }, random);
+	EnemyDirector director(roster, Challenge, 7);
+	CHECK(director.HordeWave(Section::A, 150.f, 1).size() > 3);
+}
