@@ -16,6 +16,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
 {
     private OpenServer? _server;
     private IDisposable? _use;
+    private Task? _closing;
 
     /// <summary>Those who wait for an answer. The window shows them above every page.</summary>
     public ObservableCollection<QuestionViewModel> Questions { get; } = [];
@@ -87,9 +88,23 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     }
 
     /// <summary>Sends every friend their progress, then ends the server unless the player's own game still runs.</summary>
+    /// <remarks>Asked again meanwhile, such as by quitting, it is the same goodbye: whoever waits for it waits to its end.</remarks>
     [RelayCommand]
-    public async Task CloseAsync()
+    public Task CloseAsync()
     {
+        if (_closing is null or { IsCompleted: true })
+        {
+            _closing = SayGoodbyeAsync();
+        }
+        return _closing;
+    }
+
+    private async Task SayGoodbyeAsync()
+    {
+        if (OpenCommand.ExecutionTask is { IsCompleted: false } opening)
+        {
+            await opening.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        }
         if (_server is not { } server)
         {
             return;
@@ -130,6 +145,9 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         await clipboard.CopyAsync(Code);
         CodeHint = "Copied. Now send it to your friend in a private message.";
     }
+
+    /// <summary>From the click on open until the last goodbye: ending the launcher then would leave the server behind.</summary>
+    public bool IsNeeded => IsOpen || OpenCommand.IsRunning;
 
     private bool CanOpen() => !IsOpen;
 

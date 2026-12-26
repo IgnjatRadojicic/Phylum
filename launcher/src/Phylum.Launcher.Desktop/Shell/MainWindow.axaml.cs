@@ -29,7 +29,7 @@ internal sealed partial class MainWindow : Window
         {
             return;
         }
-        if (main.Multiplayer.Host.Door.IsOpen)
+        if (main.Multiplayer.Host.Door.IsNeeded)
         {
             e.Cancel = true;
             main.IsAskingToQuit = true;
