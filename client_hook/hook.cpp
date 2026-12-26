@@ -1,4 +1,5 @@
-// Runs inside the game. Leads its connections to our server on this computer, signs the player in, and mends one button.
+// Runs inside the game. Leads its connections to our server on this computer, signs the player in, and mends one button
+// and the pages of the game's web engine.
 // Nothing of the game's files is changed: all of this is in the running game's memory only.
 //
 // PHYLUM_PORTS in the environment tells which port to use in place of which, such as "80=8081,42127=42127".
@@ -8,6 +9,7 @@
 // The game writes there as well, in blocks that end in the middle of a line. So ours begin with a line end of their own.
 #include <winsock2.h>
 #include <windows.h>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -31,6 +33,9 @@ int portCount;
 
 decltype(&gethostbyname) realGetHostByName;
 decltype(&connect) realConnect;
+
+using PrintList = int(__cdecl*)(char*, const char*, va_list);
+PrintList realPrintList;
 
 void Tell(const char* line) {
 	DWORD written;
@@ -101,24 +106,67 @@ void MendInviteButton() {
 		FillCode(InviteByNumber, 0x90, sizeof toNumber);  // Instructions that do nothing
 }
 
-// The game names these two functions by number only: 52 is gethostbyname and 4 is connect.
-template <typename Function>
-bool ReplaceSocketFunction(WORD number, Function ours, Function& real) {
-	auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+// Where a loaded program or library keeps the address of a function that it takes from another library. The function is given
+// by its name, or as MAKEINTRESOURCE of its number.
+void** ImportOf(HMODULE in, const char* library, const char* function) {
+	auto* base = reinterpret_cast<uint8_t*>(in);
 	auto* head = reinterpret_cast<IMAGE_NT_HEADERS32*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
 	const auto imports = head->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
-	if (!imports) return false;
-	for (auto* library = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + imports); library->Name; ++library) {
-		if (_stricmp(reinterpret_cast<char*>(base + library->Name), "WS2_32.dll") != 0) continue;
-		auto* names = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + library->OriginalFirstThunk);
-		auto* functions = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + library->FirstThunk);
+	if (!imports) return nullptr;
+	for (auto* from = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + imports); from->Name; ++from) {
+		if (_stricmp(reinterpret_cast<char*>(base + from->Name), library) != 0) continue;
+		auto* names = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + from->OriginalFirstThunk);
+		auto* functions = reinterpret_cast<IMAGE_THUNK_DATA32*>(base + from->FirstThunk);
 		for (; names->u1.AddressOfData; ++names, ++functions) {
-			if (!IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal) || IMAGE_ORDINAL32(names->u1.Ordinal) != number) continue;
-			real = reinterpret_cast<Function>(functions->u1.Function);
-			return Replace(&functions->u1.Function, reinterpret_cast<const void*>(ours));
+			const bool byNumber = IMAGE_SNAP_BY_ORDINAL32(names->u1.Ordinal);
+			if (byNumber != !!IS_INTRESOURCE(function)) continue;
+			if (byNumber ? MAKEINTRESOURCEA(IMAGE_ORDINAL32(names->u1.Ordinal)) == function
+					: strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name, function) == 0)
+				return reinterpret_cast<void**>(&functions->u1.Function);
 		}
 	}
-	return false;
+	return nullptr;
+}
+
+template <typename Function>
+bool ReplaceImport(HMODULE in, const char* library, const char* function, Function ours, Function& real) {
+	void** place = ImportOf(in, library, function);
+	if (!place) return false;
+	real = reinterpret_cast<Function>(*place);
+	return Replace(place, reinterpret_cast<const void*>(ours));
+}
+
+// The web engine copies the name of each function that a page calls with "%S", from a text without an end, and ends the copy
+// itself afterwards. Windows' library stops at what it cannot convert, Wine's then copies nothing, so that the call gets lost
+// and the page stays empty. Names are plain letters, so we stop at the first thing that is none.
+int __cdecl OurPrint(char* into, const char* format, ...) {
+	va_list values;
+	va_start(values, format);
+	int length = 0;
+	if (strcmp(format, "%S") == 0) {
+		constexpr int longest = 255;  // The engine has room for 256
+		for (const auto* text = va_arg(values, const wchar_t*); length < longest && text[length] > 0 && text[length] < 0x7f; ++length)
+			into[length] = static_cast<char>(text[length]);
+		into[length] = '\0';
+	} else {
+		length = realPrintList(into, format, values);
+	}
+	va_end(values);
+	return length;
+}
+
+// The game loads its web engine only for the first page. It then gets the one that is here already. If this fails, only
+// those pages can stay empty.
+void MendWebPages() {
+	static bool isDone;
+	if (isDone) return;
+	isDone = true;
+	const HMODULE engine = LoadLibraryW(L"EAWebKit.dll");
+	void** place = engine ? ImportOf(engine, "MSVCR90.dll", "sprintf") : nullptr;
+	HMODULE library = nullptr;
+	if (!place || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, static_cast<const wchar_t*>(*place), &library)) return;
+	realPrintList = reinterpret_cast<PrintList>(reinterpret_cast<void*>(GetProcAddress(library, "vsprintf")));
+	if (realPrintList) Replace(place, reinterpret_cast<const void*>(&OurPrint));
 }
 
 struct Answer {
@@ -188,6 +236,7 @@ void SignIn(uint8_t* screen, void* login) {
 
 // A member function of the game: it wants its object in ecx, and __fastcall gives us that one as the first value.
 void __fastcall OurOnConnected(uint8_t* screen, void*, void* login) {
+	MendWebPages();  // Here and not at the start: a library must not load another one while it is loaded itself
 	reinterpret_cast<void(__thiscall*)(void*, void*)>(OnConnected)(screen, login);
 	SignIn(screen, login);
 }
@@ -216,8 +265,10 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
 		return FALSE;
 	}
 	ReadPorts();
-	const bool ready = ReplaceSocketFunction(52, &OurGetHostByName, realGetHostByName)
-		&& ReplaceSocketFunction(4, &OurConnect, realConnect)
+	const HMODULE game = GetModuleHandleW(nullptr);
+	// The game names these two functions by number only
+	const bool ready = ReplaceImport(game, "WS2_32.dll", MAKEINTRESOURCEA(52), &OurGetHostByName, realGetHostByName)
+		&& ReplaceImport(game, "WS2_32.dll", MAKEINTRESOURCEA(4), &OurConnect, realConnect)
 		&& AcceptOurCertificate()
 		&& Replace(reinterpret_cast<void*>(OnConnectedEntry), reinterpret_cast<const void*>(&OurOnConnected));
 	MendInviteButton();
