@@ -14,7 +14,10 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 /// <summary>The friend's side, until they are in. From then on it is <see cref="Visit"/>.</summary>
 internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
 {
-    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4), SendTime = TimeSpan.FromMinutes(2);
+    /// <summary>For one message to the host, on a slow line too.</summary>
+    internal TimeSpan SendTime { get; init; } = TimeSpan.FromMinutes(2);
+
+    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
 
     /// <summary>Another one only in tests, where both ends are on one computer.</summary>
     internal int LevelPort { get; init; } = Stay.LevelPort;

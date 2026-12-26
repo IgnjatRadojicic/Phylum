@@ -18,7 +18,10 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
     private static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(3), AnswerTime = TimeSpan.FromSeconds(5);
 
     /// <summary>Much more often than needed for an hour's lease: after the computer has slept, or got another address, friends soon find it again.</summary>
-    private static readonly TimeSpan RenewEvery = TimeSpan.FromMinutes(5);
+    internal TimeSpan RenewEvery { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>Which of this computer's addresses the router at that place knows it by.</summary>
+    internal Func<Uri, CancellationToken, Task<IPAddress>> OwnAddress { get; init; } = OwnAddressAsync;
 
     /// <summary>What a router calls the part of it that leads to the internet.</summary>
     private static readonly string[] Services = ["urn:schemas-upnp-org:service:WANIPConnection:2", "urn:schemas-upnp-org:service:WANIPConnection:1", "urn:schemas-upnp-org:service:WANPPPConnection:1"];
@@ -97,7 +100,7 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
                     {
                         continue;
                     }
-                    var attempt = new Door(http, control, type, port, await OwnAddressAsync(description, cancellation), logger);
+                    var attempt = new Door(http, control, type, port, await OwnAddress(description, cancellation), RenewEvery, OwnAddress, logger);
                     try
                     {
                         if (await attempt.TryOpenAsync(cancellation))
@@ -188,7 +191,6 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
             .SelectMany(network => network.UnicastAddresses)
             .FirstOrDefault(entry => entry.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
 
-    /// <summary>Which of this computer's addresses the router knows it by.</summary>
     private static async Task<IPAddress> OwnAddressAsync(Uri router, CancellationToken cancellation)
     {
         using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -208,7 +210,7 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
     private partial void LogFailed(Exception fault);
 
     /// <summary>The router's promise to lead one port to this computer.</summary>
-    private sealed partial class Door(HttpClient http, Uri control, string service, int port, IPAddress here, ILogger logger) : IAsyncDisposable
+    private sealed partial class Door(HttpClient http, Uri control, string service, int port, IPAddress here, TimeSpan renewEvery, Func<Uri, CancellationToken, Task<IPAddress>> ownAddress, ILogger logger) : IAsyncDisposable
     {
         private const string OnlyForever = "725";
 
@@ -279,12 +281,12 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
         {
             try
             {
-                using var timer = new PeriodicTimer(RenewEvery);
+                using var timer = new PeriodicTimer(renewEvery);
                 while (await timer.WaitForNextTickAsync(_stop.Token))
                 {
                     try
                     {
-                        var now = await OwnAddressAsync(control, _stop.Token);
+                        var now = await ownAddress(control, _stop.Token);
                         if (!now.Equals(here))
                         {
                             await UnmapAsync(_stop.Token);  // A router does not give a port to a second computer while the first has it
