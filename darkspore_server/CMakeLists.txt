@@ -157,7 +157,6 @@ add_executable(recap_tests
     tests/inventory_test.cpp
     tests/healing_test.cpp
     tests/heropictures_test.cpp
-    tests/herocost_test.cpp
     tests/chatguard_test.cpp
     tests/accountname_test.cpp
     tests/typedname_test.cpp
@@ -276,7 +275,6 @@ add_executable(recap_tests
     source/sporenet/vendor.cpp
     source/sporenet/herolook.cpp
     source/sporenet/heropictures.cpp
-    source/sporenet/herocost.cpp
     source/blaze/chatguard.cpp
     source/sporenet/accountname.cpp
     source/sporenet/typedname.cpp

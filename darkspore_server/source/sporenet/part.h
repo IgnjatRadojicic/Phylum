@@ -126,6 +126,9 @@ namespace SporeNet {
 
 			// Takes everything off a hero and puts these on. Changes nothing if one is not the player's to put on.
 			bool Equip(uint32_t creatureId, std::span<const uint32_t> ids);
+			// What Equip would cost: the price of its level for each item that was never worn. The rest is free, and nothing comes back for what is
+			// taken off. As the editor counts it (0x4cfbb0, 0x9cd3d0).
+			uint32_t PriceOfWearing(uint32_t creatureId, std::span<const uint32_t> ids) const;
 
 			// What the player sold is gone for good.
 			void ForgetSold();

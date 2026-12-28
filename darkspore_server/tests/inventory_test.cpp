@@ -2,9 +2,13 @@
 // Include
 #include <doctest/doctest.h>
 
+#include "sporenet/pay.h"
 #include "sporenet/vendor.h"
 
 #include <array>
+#include <span>
+#include <ostream>
+#include <limits>
 
 using namespace SporeNet;
 
@@ -64,6 +68,34 @@ TEST_CASE("Equipping takes off what is not in the list") {
 	CHECK_FALSE(parts.Equip(8, std::array { 1u, 3u }));
 	CHECK_FALSE(parts.Equip(8, std::array { 99u }));
 	CHECK(parts.Find(1)->GetEquippedToCreatureId() == 0);
+}
+
+TEST_CASE("Only an item that was never worn costs something to put on") {
+	auto parts = MakeParts(3);
+	for (const uint32_t id : { 1u, 2u, 3u }) {
+		parts.Find(id)->SetLevel(30);
+	}
+	parts.Find(3)->SetIsFlair(true);
+	CHECK(parts.PriceOfWearing(7, std::array { 1u }) == 50); // As the editor showed it
+	CHECK(parts.PriceOfWearing(7, std::array { 1u, 2u, 3u }) == 100); // A detail is free
+	CHECK(parts.PriceOfWearing(7, std::array { 1u, 1u }) == 50);
+	CHECK(parts.PriceOfWearing(7, std::array { 99u }) == 0); // And Equip refuses it
+
+	REQUIRE(parts.Equip(7, std::array { 1u }));
+	CHECK(parts.PriceOfWearing(7, std::array { 1u }) == 0); // On already, as when only the paint changes
+	CHECK(parts.PriceOfWearing(7, std::array { 1u, 2u }) == 50);
+	REQUIRE(parts.Equip(7, std::span<const uint32_t>()));
+	CHECK(parts.PriceOfWearing(8, std::array { 1u }) == 0); // Used
+}
+
+TEST_CASE("Nobody pays more DNA than they have, and it does not run over") {
+	constexpr auto most = std::numeric_limits<uint32_t>::max();
+	CHECK(SporeNet::Pay(100, 100) == 0);
+	CHECK(SporeNet::Pay(100, 0) == 100);
+	CHECK_FALSE(SporeNet::Pay(100, 101));
+	CHECK(SporeNet::Pay(100, -50) == 150);
+	CHECK(SporeNet::Pay(most - 10, -50) == most);
+	CHECK(SporeNet::Pay(0, std::numeric_limits<int64_t>::min()) == most);
 }
 
 TEST_CASE("The shop sells its weapons to players of the level") {

@@ -51,7 +51,7 @@ namespace Game {
 		// true takes development commands (docs/devcommands.md)
 		CONFIG_DEV_COMMANDS,
 		CONFIG_LOG_PACKETS,
-		// true gives no more DNA back for a hero's decoration than was paid (HeroCost). For servers where players do not know each other.
+		// true: the server works out itself what a hero edit costs. For servers where players do not know each other.
 		CONFIG_CHECK_HERO_COST,
 		// Each edit stores two pictures. 0: no limit
 		CONFIG_HERO_EDITS_PER_HOUR,

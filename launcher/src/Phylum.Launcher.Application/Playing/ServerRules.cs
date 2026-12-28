@@ -5,7 +5,7 @@ public sealed record ServerRules
 {
     public static readonly ServerRules Home = new();
 
-    /// <summary>Whether no more DNA comes back for a hero's decoration than was paid. The game itself says how much, and a changed one can say anything.</summary>
+    /// <summary>Whether the server works out itself what a hero edit costs. Else the game says it, and a changed one can say anything.</summary>
     public bool AreHeroCostsChecked { get; init; }
 
     /// <summary>Each edit leaves two pictures on the disk. 0: no limit.</summary>

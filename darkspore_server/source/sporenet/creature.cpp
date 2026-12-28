@@ -401,7 +401,6 @@ namespace SporeNet {
 
 		mGearScore = utils::xml_get_text_node<float>(node, "gear_score"); // Shows up as "level" ingame
 		mItemPoints = utils::xml_get_text_node<float>(node, "item_points");
-		mPaidDna = utils::xml_get_text_node<uint32_t>(node, "paid_dna");
 
 		mPngLargeUrl = utils::xml_get_text_node(node, "png_large_url");
 		mPngThumbUrl = utils::xml_get_text_node(node, "png_thumb_url");
@@ -414,7 +413,6 @@ namespace SporeNet {
 		utils::xml_add_text_node(node, "version", mVersion);
 		utils::xml_add_text_node(node, "gear_score", mGearScore);
 		utils::xml_add_text_node(node, "item_points", mItemPoints);
-		utils::xml_add_text_node(node, "paid_dna", mPaidDna);
 		utils::xml_add_text_node(node, "png_large_url", mPngLargeUrl);
 		utils::xml_add_text_node(node, "png_thumb_url", mPngThumbUrl);
 	}

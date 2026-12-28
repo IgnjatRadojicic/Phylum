@@ -18,7 +18,7 @@
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
 #include "sporenet/vendor.h"
-#include "sporenet/herocost.h"
+#include "sporenet/pay.h"
 #include "sporenet/herolook.h"
 #include "sporenet/profilepage.h"
 #include "sporenet/shipupgrades.h"
@@ -1858,22 +1858,19 @@ version = 1
 			}
 		}
 
-		// Taking decoration off gives DNA back, so the cost can be below 0.
-		const auto cost = creature ? SporeNet::PayForEdit({ .dna = user->get_account().dna, .paid = creature->GetPaidDna() }, uri.parameter<int32_t>("cost"),
-			Config::GetBool(CONFIG_CHECK_HERO_COST)) : std::nullopt;
-		const bool isSaved = cost && MayEditHero(*user) && user->get_parts().Equip(creatureId, parts);
+		// At home the client's word counts. Where players do not know each other the server works the price out itself.
+		const auto asked = uri.parameter<int32_t>("cost");
+		const int64_t cost = creature && Config::GetBool(CONFIG_CHECK_HERO_COST) ? user->get_parts().PriceOfWearing(creatureId, parts) : asked;
+		const auto dna = user ? SporeNet::Pay(user->get_account().dna, cost) : std::nullopt;
+		const bool isSaved = creature && dna && MayEditHero(*user) && user->get_parts().Equip(creatureId, parts);
 
 		auto [document, docResponse] = create_xml_response();
 		add_common_keys(docResponse, isSaved);
 		if (isSaved) {
-			// Never seen with the game as it is. If it is, our sum is wrong and not the player.
-			if (const auto asked = uri.parameter<int32_t>("cost"); asked < 0 && cost->paid == 0 && creature->GetPaidDna() < -static_cast<int64_t>(asked)
-				&& Config::GetBool(CONFIG_CHECK_HERO_COST)) {
-				std::cout << "HERO COST: " << user->get_name() << " asked for " << -static_cast<int64_t>(asked) << " DNA back for hero " << creatureId
-					<< " and got " << creature->GetPaidDna() << std::endl;
+			if (cost != asked) {
+				std::cout << "HERO COST: the game of " << user->get_name() << " said " << asked << " DNA for hero " << creatureId << ", and it was " << cost << std::endl;
 			}
-			user->get_account().dna = cost->dna;
-			creature->SetPaidDna(cost->paid);
+			user->get_account().dna = *dna;
 
 			// The client loads the hero from the picture of the version it is told.
 			const auto version = GetHeroPictures().Save(creatureId, base64_decode(uri.parameter("large"), true), base64_decode(uri.parameter("thumb"), true));

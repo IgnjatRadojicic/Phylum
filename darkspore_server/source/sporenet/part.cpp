@@ -1,6 +1,7 @@
 
 // Include
 #include "part.h"
+#include "partprice.h"
 
 #include "utils/functions.h"
 
@@ -300,6 +301,16 @@ namespace SporeNet {
 		part.mId = ++mLastId;
 		part.mEquippedToCreatureId = 0;
 		mItems.push_back(std::move(part));
+	}
+
+	uint32_t Parts::PriceOfWearing(uint32_t creatureId, std::span<const uint32_t> ids) const {
+		uint32_t price = 0;
+		for (const auto& part : mItems) {
+			if (part.mUsage == 0 && !part.mIsFlair && part.mEquippedToCreatureId != creatureId && std::ranges::find(ids, part.mId) != ids.end()) {
+				price += PriceOfLevel(part.mLevel);
+			}
+		}
+		return price;
 	}
 
 	bool Parts::Equip(uint32_t creatureId, std::span<const uint32_t> ids) {
