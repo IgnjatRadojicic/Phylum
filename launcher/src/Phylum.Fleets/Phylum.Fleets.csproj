@@ -8,5 +8,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <ProjectReference Include="../Phylum.Launcher.Application/Phylum.Launcher.Application.csproj" />
+    <ProjectReference Include="../Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

@@ -1,9 +1,11 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading.Channels;
+using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Fleets;
 
@@ -14,15 +16,26 @@ namespace Phylum.Fleets;
 internal sealed class FleetWire : IAsyncDisposable
 {
     /// <summary>One more with every change to the messages.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>The first byte of a connection: the fleet's talk, or one connection of a guest with its token.</summary>
     public const byte Talk = (byte)'T', GuestConnection = (byte)'G';
 
     public const int TokenLength = 16;
 
+    /// <summary>With one save. Nobody can edit so many heroes within seconds.</summary>
+    public const int MostNewLooks = 20;
+
     /// <summary>A fleet may have been broken into, so what it says is not trusted to be short.</summary>
     private const int Longest = 64 * 1024;
+
+    /// <summary>A save with everything in the game has a little over one million bytes.</summary>
+    private const int LongestSave = 8 * 1024 * 1024;
+
+    /// <summary>The hero's number and the length of the large picture.</summary>
+    private const int LookHead = 8;
+
+    private const int LongestLook = 1024 + LookHead + 2 * HeroLook.MaxBytes;
 
     /// <summary>Four bytes of address, the port's place, the flow.</summary>
     private const int PacketHeadLength = 6;
@@ -58,13 +71,50 @@ internal sealed class FleetWire : IAsyncDisposable
         Send(FleetMessage.Packet, content);
     }
 
+    /// <param name="content">Empty for a player who has none yet.</param>
+    public void SendSave(SaveKey save, ReadOnlySpan<byte> content) => Send(FleetMessage.Save, [.. HeadOf(save), .. content]);
+
+    public void SendLook(SaveKey save, HeroLook look)
+    {
+        var numbers = new byte[LookHead];
+        BinaryPrimitives.WriteUInt32BigEndian(numbers, look.Hero);
+        BinaryPrimitives.WriteInt32BigEndian(numbers.AsSpan(4), look.Large.Length);
+        Send(FleetMessage.Look, [.. HeadOf(save), .. numbers, .. look.Large.Span, .. look.Thumb.Span]);
+    }
+
+    /// <exception cref="IOException">It is none.</exception>
+    public static (SaveKey Save, byte[] Content) ReadSave(byte[] message)
+    {
+        var (save, start) = ReadHead(message);
+        return (save, message[start..]);
+    }
+
+    /// <summary>Checks the pictures: the game reads them.</summary>
+    /// <exception cref="IOException">It is none.</exception>
+    public static (SaveKey Save, HeroLook Look) ReadLook(byte[] message)
+    {
+        var (save, start) = ReadHead(message);
+        var content = message.AsSpan(start);
+        var length = content.Length > LookHead ? BinaryPrimitives.ReadInt32BigEndian(content[4..]) : -1;
+        return length > 0 && length < content.Length - LookHead
+            && HeroLook.TryCreate(BinaryPrimitives.ReadUInt32BigEndian(content), content.Slice(LookHead, length).ToArray(), content[(LookHead + length)..].ToArray(), out var look)
+            ? (save, look) : throw new IOException("A look that is none.");
+    }
+
+    /// <summary>Whose it is: the length of the save's name, and the name.</summary>
+    private static byte[] HeadOf(SaveKey save) => [(byte)save.Value.Length, .. Encoding.ASCII.GetBytes(save.Value)];
+
+    private static (SaveKey Save, int Length) ReadHead(byte[] message) =>
+        message.Length > 0 && message.Length > message[0] && SaveKey.TryCreate(Encoding.ASCII.GetString(message, 1, message[0]), out var save)
+            ? (save, 1 + message[0]) : throw new IOException("Progress of nobody.");
+
     /// <exception cref="IOException">The other side is gone, or says something that cannot be right.</exception>
     public async Task<(FleetMessage Kind, byte[] Content)> ReceiveAsync(CancellationToken cancellation)
     {
         var head = new byte[5];
         await _stream.ReadExactlyAsync(head, cancellation);
         var length = BinaryPrimitives.ReadInt32BigEndian(head);
-        if (length is < 0 or > Longest)
+        if (length < 0 || length > (FleetMessage)head[4] switch { FleetMessage.Save => LongestSave, FleetMessage.Look => LongestLook, _ => Longest })
         {
             throw new IOException($"A message of {length} bytes.");
         }

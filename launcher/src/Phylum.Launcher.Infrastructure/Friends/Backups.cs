@@ -41,6 +41,10 @@ internal sealed class Backups(LauncherFolders folders, SavesLock savesLock, Left
         }
     }
 
+    /// <summary>The copies of one kind, the oldest first.</summary>
+    public static IEnumerable<(DateTimeOffset Taken, string Path)> Kept(LauncherFolders folders, string kind, SaveKey save) =>
+        FilesOf(Path.Combine(folders.Data, kind), save).Select(path => (TimeOf(path, save)!.Value, path));
+
     /// <summary>All of the player's own. For a profile that is deleted.</summary>
     public static void DeleteAll(LauncherFolders folders, SaveKey save)
     {

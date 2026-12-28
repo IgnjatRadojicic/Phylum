@@ -103,6 +103,14 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
     public Task<KeyFingerprint?> RenewRecoveryCodeAsync(string name, CancellationToken cancellation) =>
         ChangeAsync(name, (_, account) => (account.RecoveryHash, account.SentRecoveryHash) = (null, null), cancellation);
 
+    /// <summary>Under which name their progress is stored.</summary>
+    public async Task<SaveKey?> SaveOfAsync(string name, CancellationToken cancellation)
+    {
+        await using var db = store.Open();
+        var upper = name.ToUpperInvariant();
+        return SaveKey.TryCreate(await db.Accounts.Where(one => one.NameKey == upper).Select(one => one.Save).SingleOrDefaultAsync(cancellation), out var save) ? save : null;
+    }
+
     public async Task<bool> IsKnownAsync(string name, CancellationToken cancellation)
     {
         await using var db = store.Open();

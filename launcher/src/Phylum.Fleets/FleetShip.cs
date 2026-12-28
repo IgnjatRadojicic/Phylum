@@ -3,16 +3,24 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Infrastructure.Profiles;
 
 namespace Phylum.Fleets;
 
+/// <param name="Saves">Where the game server has its accounts.</param>
+internal sealed record FleetGame(IServerSession Session, ISaveStore Saves, LeftoverPictures Pictures);
+
 /// <summary>The fleet's end: runs one game server and does what the door says. When either is gone, it ends, and is to be started again from outside.</summary>
-internal sealed partial class FleetShip(string place, string name, Func<ServerSize, ServerRules, CancellationToken, Task<IServerSession?>> start, ILogger logger)
+internal sealed partial class FleetShip(string place, string name, Func<ServerSize, ServerRules, CancellationToken, Task<FleetGame?>> start, ILogger logger)
 {
     private static readonly TimeSpan NextTry = TimeSpan.FromSeconds(2);
 
     private readonly ConcurrentDictionary<IPAddress, IGuestLine> _lines = [];
+
+    /// <summary>How often the door gets what is new. Tests do not wait so long.</summary>
+    public TimeSpan NewsEvery { get; init; } = FleetShelf.Usual;
 
     /// <returns>Whether everything was saved, because the door or <paramref name="stop"/> asked for the end.</returns>
     public async Task<bool> RunAsync(CancellationToken stop)
@@ -20,19 +28,22 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
         await using var wire = new FleetWire(await ReachDoorAsync(FleetWire.Talk, stop));
         wire.Send(FleetMessage.Hello, new FleetHello(FleetWire.Version, name), FleetJson.Default.FleetHello);
         var how = await wire.ReceiveAsync(FleetMessage.Start, FleetJson.Default.FleetStart, stop);
-        if (how.Guests is < 1 or > ServerSize.Most || await start(new ServerSize(how.Guests), how.Rules, stop) is not { } game)
+        if (how.Guests is < 1 or > ServerSize.Most || await start(new ServerSize(how.Guests), how.Rules, stop) is not var (game, saves, pictures))
         {
             LogNoGame();
             return false;
         }
         var isSaved = false;
+        using var shelf = new FleetShelf(saves, pictures, wire, NewsEvery, logger);
+        using var watch = new CancellationTokenSource();
+        var watching = shelf.WatchAsync(watch.Token);
         try
         {
             var ports = game.Ports;
             wire.Send(FleetMessage.Ready, new FleetReady(ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels), FleetJson.Default.FleetReady);
             LogReady(name);
             using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            var obeying = ObeyAsync(wire, game, over.Token);
+            var obeying = ObeyAsync(wire, game, shelf, over.Token);
             if (await Task.WhenAny(obeying, game.Ended) == game.Ended)
             {
                 LogCrashed();
@@ -41,6 +52,7 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
             if (await obeying is { } last)
             {
                 isSaved = await game.StopAsync();
+                await shelf.BringAllBackAsync();
                 wire.Send(FleetMessage.Done, new FleetDone(last.Id, isSaved), FleetJson.Default.FleetDone);
             }
         }
@@ -51,13 +63,16 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
                 await line.DisposeAsync();
             }
             isSaved = await game.StopAsync();
+            await watch.CancelAsync();
+            await watching;
+            await shelf.BringAllBackAsync();  // After a crash as well: as they were last saved. If the door is gone, nobody hears it
             await game.DisposeAsync();
         }
         return isSaved;
     }
 
     /// <returns>The order to stop, or null if the door is gone.</returns>
-    private async Task<FleetOrder?> ObeyAsync(FleetWire wire, IServerSession game, CancellationToken stop)
+    private async Task<FleetOrder?> ObeyAsync(FleetWire wire, IServerSession game, FleetShelf shelf, CancellationToken stop)
     {
         var doing = new List<Task>();
         using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -72,6 +87,11 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
                     {
                         line.Send(port, flow, packet);
                     }
+                    continue;
+                }
+                if (kind is FleetMessage.Save or FleetMessage.Look)
+                {
+                    shelf.Take(kind, content);
                     continue;
                 }
                 var order = kind == FleetMessage.Order ? FleetWire.Read(content, FleetJson.Default.FleetOrder) : throw new IOException($"The door sent {kind}.");
@@ -90,14 +110,17 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
                         break;
                     default:
                         doing.RemoveAll(one => one.IsCompleted);
-                        doing.Add(DoAsync(wire, game, order, over.Token));  // Some take seconds, and nobody else should wait for them
+                        doing.Add(DoAsync(wire, game, shelf, shelf.Arrived, order, over.Token));  // Some take seconds, and nobody else should wait for them
                         break;
                 }
             }
         }
         catch (Exception fault) when (fault is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
         {
-            LogNoDoor(fault.Message);
+            if (!stop.IsCancellationRequested)  // Else it is this fleet that ends
+            {
+                LogNoDoor(fault.Message);
+            }
             return null;
         }
         finally
@@ -114,7 +137,8 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
         _lines[guest] = line;
     }
 
-    private async Task DoAsync(FleetWire wire, IServerSession game, FleetOrder order, CancellationToken stop)
+    /// <param name="arrived">What the door sent before this order lies here.</param>
+    private async Task DoAsync(FleetWire wire, IServerSession game, FleetShelf shelf, Task arrived, FleetOrder order, CancellationToken stop)
     {
         var isDone = false;
         try
@@ -125,6 +149,11 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
                     isDone = await game.AnswersAsync(stop);
                     break;
                 case FleetAct.Admit when SaveOf(order) is { } save && ProfileName.TryCreate(order.Name, out var player) && SignInTicket.TryRead(order.Ticket ?? "", out var ticket):
+                    await arrived;
+                    if (!shelf.Has(save))
+                    {
+                        break;  // They would begin anew
+                    }
                     await game.AdmitAsync(new Player(save, player, ProfilePicture.TryCreate(order.Picture, out var picture) ? picture : null), ticket);
                     isDone = true;
                     break;
@@ -134,6 +163,11 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
                     break;
                 case FleetAct.Release when SaveOf(order) is { } save:
                     isDone = await game.ReleaseAsync(save, stop);
+                    await shelf.BringBackAsync(save);
+                    break;
+                case FleetAct.Forget when SaveOf(order) is { } save:
+                    await shelf.ForgetAsync(save);
+                    isDone = true;
                     break;
                 case FleetAct.Connect when order.Token is { Length: FleetWire.TokenLength } token && _lines.TryGetValue(GuestOf(order), out var line):
                     var socket = await line.ConnectAsync(order.Port, stop);

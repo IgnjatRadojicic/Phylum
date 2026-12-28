@@ -2,31 +2,41 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Fleets;
 
 /// <summary>The door's end: a game server that runs in a fleet, as if it ran here.</summary>
-internal sealed class FleetSession : IServerSession
+internal sealed partial class FleetSession : IServerSession
 {
     /// <summary>For one order. Letting go of a player takes the longest: the game server gets ten seconds for it.</summary>
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15), PingTime = TimeSpan.FromSeconds(12), BringTime = TimeSpan.FromSeconds(5), StopTime = TimeSpan.FromSeconds(75);
 
     private readonly FleetWire _wire;
-    private readonly ConcurrentDictionary<int, TaskCompletionSource<bool>> _orders = [];
+    private readonly ConcurrentDictionary<int, (TaskCompletionSource<bool> Done, FleetAct Act)> _orders = [];
     private readonly ConcurrentDictionary<IPAddress, FleetLine> _lines = [];
     private readonly ConcurrentDictionary<string, TaskCompletionSource<Socket>> _connecting;
     private readonly CancellationTokenSource _stop = new();
+    private readonly SaveVault _vault;
+    private readonly ILogger _logger;
+
+    /// <summary>
+    /// What the fleet brings back, and the word that it was all. One after the other, and apart from the game's packets: those must not wait
+    /// for the disk. Not many at once, or a fleet could fill the memory.
+    /// </summary>
+    private readonly Channel<(FleetMessage Kind, byte[] Content)> _coming = Channel.CreateBounded<(FleetMessage, byte[])>(8);
     private readonly Task _reading;
     private int _lastId;
     private bool? _endedWell;
     private int _isDisposed;
 
     /// <param name="connecting">Guests' connections that a fleet is about to bring, by their token.</param>
-    public FleetSession(FleetWire wire, string name, ServerPorts ports, ConcurrentDictionary<string, TaskCompletionSource<Socket>> connecting)
+    public FleetSession(FleetWire wire, string name, ServerPorts ports, ConcurrentDictionary<string, TaskCompletionSource<Socket>> connecting, SaveVault vault, ILogger logger)
     {
-        (_wire, Name, Ports, _connecting) = (wire, name, ports, connecting);
+        (_wire, Name, Ports, _connecting, _vault, _logger) = (wire, name, ports, connecting, vault, logger);
         _reading = ReadAsync();
     }
 
@@ -34,6 +44,7 @@ internal sealed class FleetSession : IServerSession
 
     public ServerPorts Ports { get; }
 
+    /// <summary>And everything that it brought back until then is stored.</summary>
     public Task Ended => _reading;
 
     public Task<bool> AnswersAsync(CancellationToken cancellation) => DoAsync(new FleetOrder(0, FleetAct.Ping), PingTime, cancellation);
@@ -49,13 +60,36 @@ internal sealed class FleetSession : IServerSession
         return line;
     }
 
-    public async Task AdmitAsync(Player player, SignInTicket ticket) =>
-        await DoAsync(new FleetOrder(0, FleetAct.Admit, Save: player.Save.Value, Name: player.Name.Value, Picture: player.Picture?.Number, Ticket: ticket.Value), Patience, CancellationToken.None);
+    /// <exception cref="IOException">They cannot play there, and what they have is not in danger.</exception>
+    public async Task AdmitAsync(Player player, SignInTicket ticket)
+    {
+        await _vault.LendAsync(player, this);
+        if (!await DoAsync(new FleetOrder(0, FleetAct.Admit, Save: player.Save.Value, Name: player.Name.Value, Picture: player.Picture?.Number, Ticket: ticket.Value), Patience, CancellationToken.None))
+        {
+            throw new IOException($"The fleet \"{Name}\" did not let {player.Name} in.");
+        }
+    }
 
     public async Task MuteAsync(SaveKey save, TimeSpan? length) =>
         await DoAsync(new FleetOrder(0, FleetAct.Mute, Save: save.Value, Seconds: length?.TotalSeconds), Patience, CancellationToken.None);
 
-    public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => DoAsync(new FleetOrder(0, FleetAct.Release, Save: save.Value), Patience, cancellation);
+    /// <returns>Whether the game server let go of them. Then their progress is here, and no longer there.</returns>
+    public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
+    {
+        if (!await DoAsync(new FleetOrder(0, FleetAct.Release, Save: save.Value), Patience, cancellation))
+        {
+            return false;
+        }
+        if (_vault.End(save, this))
+        {
+            await DoAsync(new FleetOrder(0, FleetAct.Forget, Save: save.Value), Patience, cancellation);
+        }
+        return true;
+    }
+
+    internal void Give(SaveKey save, HeroLook look) => _wire.SendLook(save, look);
+
+    internal void Give(SaveKey save, byte[]? content) => _wire.SendSave(save, content);
 
     public async Task<bool> StopAsync() => _endedWell ??= await DoAsync(new FleetOrder(0, FleetAct.Stop), StopTime, CancellationToken.None);
 
@@ -122,7 +156,7 @@ internal sealed class FleetSession : IServerSession
     {
         var id = Interlocked.Increment(ref _lastId);
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _orders[id] = done;
+        _orders[id] = (done, order.Act);
         try
         {
             if (Ended.IsCompleted)
@@ -143,6 +177,7 @@ internal sealed class FleetSession : IServerSession
     private async Task ReadAsync()
     {
         await Task.Yield();
+        var storing = StoreAsync();
         try
         {
             while (true)
@@ -158,10 +193,15 @@ internal sealed class FleetSession : IServerSession
                         break;
                     case FleetMessage.Done:
                         var done = FleetWire.Read(content, FleetJson.Default.FleetDone);
-                        if (_orders.TryGetValue(done.Id, out var order))
+                        if (_orders.TryGetValue(done.Id, out var order) && order.Act is FleetAct.Release or FleetAct.Stop)
                         {
-                            order.TrySetResult(done.IsDone);
+                            await _coming.Writer.WriteAsync((kind, content), _stop.Token);  // Only true once what came before it is stored
+                            break;
                         }
+                        order.Done?.TrySetResult(done.IsDone);
+                        break;
+                    case FleetMessage.Save or FleetMessage.Look:
+                        await _coming.Writer.WriteAsync((kind, content), _stop.Token);
                         break;
                     default:
                         throw new IOException($"The fleet sent {kind} at the wrong time.");
@@ -172,7 +212,53 @@ internal sealed class FleetSession : IServerSession
         {
             // Over. Ended says so
         }
+        _coming.Writer.Complete();
+        await storing;
+        _vault.EndAll(this);
     }
+
+    private async Task StoreAsync()
+    {
+        var looks = new Dictionary<SaveKey, List<HeroLook>>();
+        await foreach (var (kind, content) in _coming.Reader.ReadAllAsync())
+        {
+            try
+            {
+                switch (kind)
+                {
+                    case FleetMessage.Look:
+                        var (whose, look) = FleetWire.ReadLook(content);
+                        // For whoever does not play there, or too many, they are not even remembered
+                        if (_vault.IsLent(whose, this) && (looks.TryGetValue(whose, out var others) || looks.TryAdd(whose, others = [])) && others!.Count < FleetWire.MostNewLooks)
+                        {
+                            others.Add(look);
+                        }
+                        break;
+                    case FleetMessage.Save:
+                        var (save, bytes) = FleetWire.ReadSave(content);
+                        looks.Remove(save, out var theirs);
+                        await _vault.TakeBackAsync(save, this, bytes, theirs ?? []);
+                        break;
+                    default:
+                        var done = FleetWire.Read(content, FleetJson.Default.FleetDone);
+                        if (_orders.TryGetValue(done.Id, out var order))
+                        {
+                            order.Done.TrySetResult(done.IsDone);
+                        }
+                        break;
+                }
+            }
+#pragma warning disable CA1031  // Such as a full disk. The others' progress still has to be stored
+            catch (Exception fault)
+            {
+                LogNotStored(fault, Name);
+            }
+#pragma warning restore CA1031
+        }
+    }
+
+    [LoggerMessage(LogLevel.Error, "Progress that the fleet \"{Fleet}\" brought back could not be stored")]
+    private partial void LogNotStored(Exception fault, string fleet);
 }
 
 /// <summary>A guest's line to a game server in a fleet.</summary>

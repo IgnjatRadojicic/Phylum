@@ -9,6 +9,7 @@ using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Infrastructure.Profiles;
 using Phylum.Launcher.Linux;
 using Phylum.Server;
 using Phylum.Server.Accounts;
@@ -30,6 +31,8 @@ const string Help = """
     phylum-server mute NAME, MINUTES    they write nothing in the chat for so long
     phylum-server unmute NAME
     phylum-server newcode NAME    gives somebody a new recovery code at their next visit
+    phylum-server earlier NAME    what somebody had before their last visits
+    phylum-server restore NAME, NUMBER    gives them back one of those
     phylum-server setup FOLDER    reads what the server needs out of the game in that folder, once
 
     The data folder is PHYLUM_DATA, or /var/lib/phylum if it is there, or ~/.local/share/PhylumServer. Settings: appsettings.json in it.
@@ -43,7 +46,7 @@ switch (args)
         return await RunAsync();
     case ["setup", var game]:
         return await SetUpAsync(game);
-    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "mute" or "unmute" or "newcode", ..]:
+    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "mute" or "unmute" or "newcode" or "earlier" or "restore", ..]:
         if (await Desk.AskAsync(folders, args, stop.Token) is { } answer)
         {
             var isDone = answer is not (Desk.Failed or Desk.TooLong);
@@ -102,6 +105,8 @@ async Task<int> RunAsync()
         .AddSingleton<Restarts>()
         .AddSingleton<Pulse>()
         .AddSingleton<CrashLogs>()
+        .AddSingleton<LeftoverPictures>()
+        .AddSingleton<SaveVault>()
         .AddSystemd()
         .Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(110))  // Everybody gets their progress, then the game server saves
         .AddHostedService<GameHost>()

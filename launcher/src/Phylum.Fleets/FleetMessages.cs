@@ -22,6 +22,12 @@ internal enum FleetMessage : byte
 
     /// <summary>Either: one packet of a guest's game.</summary>
     Packet = 6,
+
+    /// <summary>Either: a player's progress. The door sends it before it lets them in, empty for one who has none. The fleet sends what is new.</summary>
+    Save = 7,
+
+    /// <summary>Either: how one changed hero looks. Before the save that names it.</summary>
+    Look = 8,
 }
 
 /// <param name="Version">Of these messages. Door and fleet come from one release, but an update may have reached only one of them.</param>
@@ -42,7 +48,12 @@ internal enum FleetAct
     Connect,
     Admit,
     Mute,
+
+    /// <summary>Let go of a player, and bring everything of theirs back.</summary>
     Release,
+
+    /// <summary>The door has it all: delete the copy.</summary>
+    Forget,
 
     /// <summary>Save everybody and end.</summary>
     Stop,

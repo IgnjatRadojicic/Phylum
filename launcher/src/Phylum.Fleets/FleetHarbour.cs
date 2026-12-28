@@ -8,7 +8,7 @@ using Phylum.Launcher.Application.Playing;
 namespace Phylum.Fleets;
 
 /// <summary>Where fleets come in: a socket that is a file. The door is an ordinary game server to those above, only that it waits for a fleet in place of starting one.</summary>
-internal sealed partial class FleetHarbour(string place, ServerSize size, ServerRules rules, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
+internal sealed partial class FleetHarbour(string place, ServerSize size, ServerRules rules, SaveVault vault, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
 {
     private static readonly TimeSpan HelloTime = TimeSpan.FromSeconds(10), StartTime = TimeSpan.FromMinutes(2);
 
@@ -116,7 +116,7 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
             wire.Send(FleetMessage.Start, new FleetStart(size.Guests, rules), FleetJson.Default.FleetStart);
             time.CancelAfter(StartTime);
             var ready = await wire.ReceiveAsync(FleetMessage.Ready, FleetJson.Default.FleetReady, time.Token);
-            _ready.Writer.TryWrite(new FleetSession(wire, name, PortsOf(ready), _connecting));
+            _ready.Writer.TryWrite(new FleetSession(wire, name, PortsOf(ready), _connecting, vault, logger));
             isKept = true;
             LogReady(name);
         }

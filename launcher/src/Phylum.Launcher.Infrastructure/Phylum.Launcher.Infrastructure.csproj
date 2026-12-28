@@ -10,5 +10,8 @@
     <ProjectReference Include="../Phylum.Launcher.Quic/Phylum.Launcher.Quic.csproj" />
     <InternalsVisibleTo Include="Phylum.Launcher.Infrastructure.Tests" />
     <InternalsVisibleTo Include="Phylum.Server.Tests" />
+    <InternalsVisibleTo Include="Phylum.Fleets" />
+    <InternalsVisibleTo Include="phylum-fleet" />
+    <InternalsVisibleTo Include="phylum-server" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using System.IO.Compression;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Phylum.Fleets;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Linux;
@@ -9,6 +10,8 @@ using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Infrastructure.Friends;
+using Phylum.Launcher.Infrastructure.Profiles;
 using Phylum.Server.Accounts;
 
 namespace Phylum.Server.Tests;
@@ -35,7 +38,7 @@ public sealed class ServerTests : IDisposable
     }
 
     private Orders OrdersFor(OpenedDoor opened) =>
-        new(opened, new AccountAdmin(_accounts, TimeProvider.System), new ServerIdentity(new MemoryProfiles(), _options), _options, TimeProvider.System, NullLogger<Orders>.Instance);
+        new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, TimeProvider.System, NullLogger<Orders>.Instance);
 
     [Fact]
     public async Task Only_its_own_user_can_give_orders_and_they_are_answered()
@@ -130,6 +133,21 @@ public sealed class ServerTests : IDisposable
         Assert.InRange((muted!.Value - DateTimeOffset.UtcNow).TotalMinutes, 59, 60);
         Assert.Equal("Silver Gecko 7 may write again.", await Do("unmute", "Silver", "Gecko", "7"));
         Assert.Equal([(gecko.Key, TimeSpan.FromHours(1)), (gecko.Key, null)], door.Muted);
+
+        Assert.Equal("There is nothing of Silver Gecko 7 from before.", await Do("earlier", "Silver Gecko 7"));
+        var save = Assert.IsType<Admission.Welcome>(await entry.AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default)).Account;
+        using var shelter = new Shelter(_folders);
+        shelter.Write(save, dna: 40);
+        await Backups.KeepAsync(_folders, SaveVault.Earlier, save, "<user><name>x</name><account><level>9</level><dna>70</dna></account></user>"u8.ToArray(), default);
+        Assert.Equal("1  just now: level 9, 70 DNA, 0 heroes, 0 levels finished", await Do("earlier", "Silver", "Gecko", "7"));
+        Assert.StartsWith("Which one?", await Do("restore", "Silver", "Gecko"), StringComparison.Ordinal);
+        Assert.StartsWith("There is no number 2.", await Do("restore", "Silver", "Gecko", "7,", "2"), StringComparison.Ordinal);
+        door.Here.Add(gecko);
+        Assert.StartsWith("Silver Gecko 7 is here.", await Do("restore", "Silver", "Gecko", "7", "1"), StringComparison.Ordinal);
+        door.Here.Clear();
+        Assert.StartsWith("Silver Gecko 7 has again what they had just now: level 9, 70 DNA", await Do("restore", "Silver", "Gecko", "7", "1"), StringComparison.Ordinal);
+        Assert.Equal("70", shelter.Read(save));
+        Assert.StartsWith("1  just now: level 3, 40 DNA", await Do("earlier", "Silver Gecko 7"), StringComparison.Ordinal);
         Assert.Contains("new recovery code", await Do("newcode", "Silver Gecko 7"), StringComparison.Ordinal);
 
         Task<string> Do(params string[] order) => orders.DoAsync(order, default);
@@ -344,7 +362,7 @@ public sealed class ServerTests : IDisposable
         Directory.CreateDirectory(_folders.Saves);
         Directory.CreateDirectory(_folders.HeroPictures);
         await using var services = new ServiceCollection().AddLogging().AddSingleton(_folders).AddSingleton(TimeProvider.System).AddInfrastructure().AddLinux().BuildServiceProvider();
-        using var keeper = new PictureKeeper(_folders, services.GetRequiredService<ISaveStore>(), TimeProvider.System, NullLogger<PictureKeeper>.Instance);
+        var pictures = new LeftoverPictures(_folders, services.GetRequiredService<ISaveStore>(), TimeProvider.System);
         var save = Path.Combine(_folders.Saves, $"{SaveKey.NewAccount().Value}.xml");
         await File.WriteAllTextAsync(save, "<user><name>One</name><account/><creatures><creature><id>4</id><version>100</version></creature></creatures></user>");
         foreach (var name in new[] { "4_100_large.png", "4_100_thumb.png", "4_99_large.png", "4_99_thumb.png", "notes.png" })
@@ -354,13 +372,13 @@ public sealed class ServerTests : IDisposable
         }
         await File.WriteAllTextAsync(Path.Combine(_folders.HeroPictures, "4_98_large.png"), "x");  // Edited just now
 
-        Assert.Equal(2, await keeper.ClearAsync(default));
+        Assert.Equal(2, await pictures.ClearAsync(PictureKeeper.StaysAtLeast, default));
         Assert.Equal(["4_100_large.png", "4_100_thumb.png", "4_98_large.png", "notes.png"], Directory.GetFiles(_folders.HeroPictures).Select(Path.GetFileName).Order(StringComparer.Ordinal));
 
         // With one save damaged, nobody knows what it needs
         File.SetLastWriteTimeUtc(Path.Combine(_folders.HeroPictures, "4_98_large.png"), DateTime.UtcNow.AddDays(-30));
         await File.WriteAllTextAsync(Path.Combine(_folders.Saves, $"{SaveKey.NewAccount().Value}.xml"), "<user><na");
-        await Assert.ThrowsAsync<InvalidDataException>(() => keeper.ClearAsync(default));
+        await Assert.ThrowsAsync<InvalidDataException>(() => pictures.ClearAsync(PictureKeeper.StaysAtLeast, default));
         Assert.True(File.Exists(Path.Combine(_folders.HeroPictures, "4_98_large.png")));
     }
 

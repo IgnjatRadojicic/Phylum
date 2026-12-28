@@ -21,13 +21,16 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(30));
     private readonly GameOfATest _game = new();
     private readonly ServerRules _rules = new() { AreHeroCostsChecked = true, HeroEditsPerHour = 7, Chat = new ChatRules { BlockedWords = ["darn"], Lobby = false } };
+    private readonly Shelter _door, _fleet;
     private FleetHarbour _harbour = null!;
+
+    public FleetTests() => (_door, _fleet) = (new Shelter(Path.Combine(_folder, "door")), new Shelter(Path.Combine(_folder, "fleet")));
 
     private string Place => Path.Combine(_folder, "door.sock");
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(Place, new ServerSize(5), _rules, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(Place, new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -41,13 +44,15 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     public void Dispose()
     {
         _game.Dispose();
+        _door.Dispose();
+        _fleet.Dispose();
         _stop.Dispose();
     }
 
     private Task<bool> StartFleet(CancellationToken stop = default) => new FleetShip(Place, "One", (size, rules, _) =>
     {
         (_game.Size, _game.Rules) = (size, rules);
-        return Task.FromResult<IServerSession?>(_game);
+        return Task.FromResult<FleetGame?>(new FleetGame(_game, _fleet.Saves, _fleet.Pictures));
     }, NullLogger.Instance).RunAsync(stop);
 
     private async Task<FleetSession> NextAsync() => (FleetSession)(await _harbour.StartAsync(_stop.Token)).Value!;
@@ -316,7 +321,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         return Encoding.ASCII.GetString(all.ToArray());
     }
 
-    private sealed class GameOfATest : IServerSession, IDisposable
+    internal sealed class GameOfATest : IServerSession, IDisposable
     {
         private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TcpListener _redirector = new(IPAddress.Loopback, 0);
@@ -341,6 +346,9 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         public ServerRules? Rules { get; set; }
 
         public bool LetsGo { get; set; } = true;
+
+        /// <summary>What the game server writes when it lets go of a player, or of all at its end (null).</summary>
+        public Action<SaveKey?>? Saving { get; set; }
 
         public bool IsStopped { get; private set; }
 
@@ -375,11 +383,16 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
         {
             await Hear($"release {save}");
+            Saving?.Invoke(save);
             return LetsGo;
         }
 
         public Task<bool> StopAsync()
         {
+            if (!IsStopped && !_hasCrashed)
+            {
+                Saving?.Invoke(null);
+            }
             IsStopped = true;
             _ended.TrySetResult();
             return Task.FromResult(!_hasCrashed);

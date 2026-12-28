@@ -1,14 +1,16 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Servers;
+using Phylum.Fleets;
 using Phylum.Server.Accounts;
 
 namespace Phylum.Server;
 
 /// <summary>What the admin can tell the server to do, and what it answers.</summary>
-internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, ServerIdentity identity, ServerOptions options, TimeProvider clock, ILogger<Orders> logger)
+internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, TimeProvider clock, ILogger<Orders> logger)
 {
     /// <param name="order">As typed: the order first, then what it needs.</param>
     public async Task<string> DoAsync(IReadOnlyList<string> order, CancellationToken cancellation)
@@ -34,6 +36,9 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["mute", ..] => "For how many minutes? Such as: mute Silver Gecko, 60.",
             ["unmute", _, ..] => await MuteAsync(door, NameIn(order), null, cancellation),
             ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
+            ["earlier", _, ..] => await EarlierAsync(NameIn(order), cancellation),
+            ["restore", _, .. , var number] when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), which, cancellation),
+            ["restore", ..] => "Which one? \"earlier\" shows them with their numbers. Such as: restore Silver Gecko, 2.",
             _ => "There is no such order.",
         };
     }
@@ -132,6 +137,35 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         return length is { } time ? $"{name} writes nothing in the chat for {time.TotalMinutes:0} minutes." : $"{name} may write again.";
     }
 
+    private async Task<string> EarlierAsync(string name, CancellationToken cancellation) => await accounts.SaveOfAsync(name, cancellation) is { } save
+        ? List((await vault.EarlierAsync(save, cancellation)).Select((one, i) => $"{i + 1}  {Tell(one)}"), $"There is nothing of {name} from before.") : Unknown(name);
+
+    private async Task<string> RestoreAsync(IOpenDoor door, string name, int number, CancellationToken cancellation)
+    {
+        if (await accounts.SaveOfAsync(name, cancellation) is not { } save)
+        {
+            return Unknown(name);
+        }
+        if (door.Visitors.Any(visitor => string.Equals(visitor.Name.Value, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return $"{name} is here. Send them home first: remove {name}";
+        }
+        var all = await vault.EarlierAsync(save, cancellation);
+        if (number < 1 || number > all.Count)
+        {
+            return $"There is no number {number}. \"earlier {name}\" shows them.";
+        }
+        if (!await vault.RestoreAsync(save, all[number - 1].Taken, cancellation))
+        {
+            return "That did not work. Try again in a moment.";
+        }
+        LogRestored(name, all[number - 1].Taken);
+        return $"{name} has again what they had {Tell(all[number - 1])}. What they had until now is number 1 of \"earlier\".";
+    }
+
+    private string Tell((DateTimeOffset Taken, SaveContents Contents) one) => string.Create(CultureInfo.InvariantCulture,
+        $"{Since(one.Taken.UtcDateTime)}: level {one.Contents.Level}, {one.Contents.Dna} DNA, {one.Contents.Heroes} heroes, {one.Contents.Progress.LevelsDone} levels finished");
+
     private const string Forever = "forever";
 
     private static bool IsLength(string word) => word == Forever || int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var days) && days is > 0 and <= 36500;
@@ -157,6 +191,9 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
 
     [LoggerMessage(LogLevel.Information, "{Name} was put on the whitelist by the admin")]
     private partial void LogAllowed(string name);
+
+    [LoggerMessage(LogLevel.Warning, "{Name} got back the progress of {Taken}, by the admin")]
+    private partial void LogRestored(string name, DateTimeOffset taken);
 
     [LoggerMessage(LogLevel.Information, "{Name} was banned by the admin")]
     private partial void LogBanned(string name);

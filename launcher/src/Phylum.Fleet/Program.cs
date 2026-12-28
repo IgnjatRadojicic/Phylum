@@ -5,7 +5,9 @@ using Microsoft.Extensions.Logging;
 using Phylum.Fleets;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Infrastructure.Profiles;
 using Phylum.Launcher.Linux;
 
 [assembly: SupportedOSPlatform("linux")]
@@ -57,7 +59,7 @@ void Stop(PosixSignalContext signal)
     stop.Cancel();
 }
 
-async Task<IServerSession?> StartAsync(ServerSize size, ServerRules rules, CancellationToken cancellation)
+async Task<FleetGame?> StartAsync(ServerSize size, ServerRules rules, CancellationToken cancellation)
 {
     services = new ServiceCollection()
         .AddLogging(log => log.AddSimpleConsole(line => (line.SingleLine, line.TimestampFormat) = (true, "HH:mm:ss ")))
@@ -68,6 +70,8 @@ async Task<IServerSession?> StartAsync(ServerSize size, ServerRules rules, Cance
         .AddLinux()
         .AddSingleton(TimeProvider.System)
         .AddSingleton<GameService>()
+        .AddSingleton<LeftoverPictures>()
         .BuildServiceProvider();
-    return (await services.GetRequiredService<IGameServer>().StartAsync(cancellation)).Value;
+    return (await services.GetRequiredService<IGameServer>().StartAsync(cancellation)).Value is { } session
+        ? new FleetGame(session, services.GetRequiredService<ISaveStore>(), services.GetRequiredService<LeftoverPictures>()) : null;
 }

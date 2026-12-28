@@ -1,0 +1,282 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Xml.Linq;
+using Microsoft.Extensions.Logging;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Infrastructure.Files;
+using Phylum.Launcher.Infrastructure.Friends;
+using Phylum.Launcher.Infrastructure.Profiles;
+
+namespace Phylum.Fleets;
+
+/// <summary>
+/// The door's side of all progress. Every save belongs here, and a fleet has a copy of a player's for as long as they play there. What it brings
+/// back is looked at before it takes the old one's place: a fleet runs the game server, and that may have been broken into.
+/// </summary>
+internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore saves, TimeProvider clock, ILogger<SaveVault> logger) : IDisposable
+{
+    /// <summary>In the door's data folder: as they were before a visit, and what was refused last.</summary>
+    internal const string Earlier = "before-playing", Refused = "refused-saves";
+
+    /// <summary>The last ten are kept. Somebody who comes and goes all the time must not push out the ones that matter.</summary>
+    private static readonly TimeSpan BetweenEarlier = TimeSpan.FromHours(1);
+
+    private readonly ConcurrentDictionary<SaveKey, Loan> _loans = [];
+    private readonly SaveCheck _check = new(clock);
+    private readonly SemaphoreSlim _numbering = new(1);
+    private HashSet<string>? _numbers;
+
+    public void Dispose() => _numbering.Dispose();
+
+    /// <summary>Gives the fleet the player's save, unless it has it already. One that has it from an earlier stay brings it back first.</summary>
+    /// <exception cref="IOException">It cannot be. Then they must not play there: they would begin anew, or in two places at once.</exception>
+    public async Task LendAsync(Player player, FleetSession to)
+    {
+        Loan loan;
+        while (true)
+        {
+            loan = new Loan(to, player);
+            var other = _loans.GetOrAdd(player.Save, loan);
+            if (other == loan)
+            {
+                break;
+            }
+            if (other.Fleet == to)
+            {
+                await other.Given.Task;
+                return;
+            }
+            if (!await other.Fleet.ReleaseAsync(player.Save, CancellationToken.None) && !other.Fleet.Ended.IsCompleted)
+            {
+                throw new IOException($"The fleet \"{other.Fleet.Name}\" does not let go of {player.Name}.");
+            }
+            _loans.TryRemove(new KeyValuePair<SaveKey, Loan>(player.Save, other));
+        }
+        try
+        {
+            var save = await saves.ReadAsync(player.Save, CancellationToken.None);
+            if (save is not null)
+            {
+                await KeepEarlierAsync(player.Save, save);
+                foreach (var look in await saves.ReadLooksAsync(save, CancellationToken.None))
+                {
+                    to.Give(player.Save, look);
+                }
+            }
+            to.Give(player.Save, save);
+            loan.Given.SetResult();
+        }
+        catch (Exception fault)
+        {
+            _loans.TryRemove(new KeyValuePair<SaveKey, Loan>(player.Save, loan));
+            var told = new IOException($"The save of {player.Name} could not be handed over.", fault);  // A damaged one as well. Without it they would begin anew
+            loan.Given.SetException(told);
+            _ = loan.Given.Task.Exception;
+            throw told;
+        }
+    }
+
+    /// <summary>What a fleet brings back takes the old one's place, if it can be true.</summary>
+    /// <param name="looks">Of heroes that were changed there.</param>
+    public async Task TakeBackAsync(SaveKey save, FleetSession from, byte[] content, IReadOnlyList<HeroLook> looks)
+    {
+        if (!_loans.TryGetValue(save, out var loan) || loan.Fleet != from)
+        {
+            LogNotTheirs(from.Name, save.Value);
+            return;
+        }
+        var name = loan.Player.Name.Value;
+        if (ServerSave.Read(content) is not { } user)
+        {
+            LogNoSave(from.Name, name);
+            return;
+        }
+        var before = await ReadAsync(save);
+        var (absurd, odd) = _check.Look(save, user, before);
+        if (absurd is not null)
+        {
+            if (!loan.IsRefused)
+            {
+                LogRefused(from.Name, name, absurd, Refused);
+            }
+            loan.IsRefused = true;
+            // In case it was right after all, and the limit is wrong
+            await SafeFile.WriteAsync(Path.Combine(folders.Data, Refused, save.Value + ".xml"), ServerSave.WithoutPassword(user), CancellationToken.None);
+            return;
+        }
+        if (odd is not null && !loan.IsOdd)
+        {
+            loan.IsOdd = true;
+            LogOdd(from.Name, name, odd);
+        }
+        user.SetElementValue("name", name);
+        user.Element("account")!.SetElementValue("id", before is not null && NumberIn(before) is { Length: > 0 } number ? number : await NewNumberAsync(NumberIn(user)));
+        await TakeLooksAsync(user, looks);
+        await saves.WriteAsync(save, ServerSave.WithoutPassword(user), CancellationToken.None);
+    }
+
+    public bool IsLent(SaveKey save, FleetSession to) => _loans.TryGetValue(save, out var loan) && loan.Fleet == to;
+
+    /// <summary>The fleet has let go of the player, and has brought everything back.</summary>
+    /// <returns>Whether it had them.</returns>
+    public bool End(SaveKey save, FleetSession from) => _loans.TryGetValue(save, out var loan) && loan.Fleet == from && _loans.TryRemove(new KeyValuePair<SaveKey, Loan>(save, loan));
+
+    /// <summary>The fleet is gone.</summary>
+    public void EndAll(FleetSession from)
+    {
+        foreach (var (save, loan) in _loans.Where(one => one.Value.Fleet == from))
+        {
+            _loans.TryRemove(new KeyValuePair<SaveKey, Loan>(save, loan));
+        }
+    }
+
+    /// <summary>What there is to go back to, the newest first.</summary>
+    public async Task<IReadOnlyList<(DateTimeOffset Taken, SaveContents Contents)>> EarlierAsync(SaveKey save, CancellationToken cancellation)
+    {
+        var found = new List<(DateTimeOffset, SaveContents)>();
+        foreach (var (taken, path) in Backups.Kept(folders, Earlier, save).Reverse())
+        {
+            if (ServerSave.Read(await SafeFile.ReadAsync(path, cancellation)) is { } user)
+            {
+                found.Add((taken, ServerSave.Contents(user)));
+            }
+        }
+        return found;
+    }
+
+    /// <summary>Puts the player back to how they were then. What they have now is kept first.</summary>
+    /// <returns>False if they are playing, or there is no such save.</returns>
+    public async Task<bool> RestoreAsync(SaveKey save, DateTimeOffset taken, CancellationToken cancellation)
+    {
+        // Their line may have broken, and the fleet still has them
+        if (_loans.TryGetValue(save, out var loan) && !await loan.Fleet.ReleaseAsync(save, cancellation) || Backups.Kept(folders, Earlier, save).FirstOrDefault(one => one.Taken == taken).Path is not { } path
+            || ServerSave.Read(await SafeFile.ReadAsync(path, cancellation)) is not { } user)
+        {
+            return false;
+        }
+        if (await ReadAsync(save) is { } now)
+        {
+            await Backups.KeepAsync(folders, Earlier, save, ServerSave.WithoutPassword(now), cancellation);
+        }
+        await saves.WriteAsync(save, ServerSave.WithoutPassword(user), cancellation);
+        return true;
+    }
+
+    private async Task KeepEarlierAsync(SaveKey save, byte[] content)
+    {
+        var last = Backups.Kept(folders, Earlier, save).Select(one => one.Taken).LastOrDefault();
+        if (last > clock.GetUtcNow() - BetweenEarlier && last <= clock.GetUtcNow())
+        {
+            return;
+        }
+        try
+        {
+            await Backups.KeepAsync(folders, Earlier, save, content, CancellationToken.None);
+        }
+        catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
+        {
+            LogNotKept(fault, save.Value);  // No reason to keep anybody from playing
+        }
+    }
+
+    /// <summary>
+    /// Only those that a hero in the save has and that are not here yet. So a fleet can neither fill the disk with others nor put its own in the
+    /// place of another player's. A hero whose pictures are nowhere gets its original look: the game would not get past the login.
+    /// </summary>
+    private async Task TakeLooksAsync(XElement user, IReadOnlyList<HeroLook> looks)
+    {
+        foreach (var (hero, id, version) in ServerSave.ChangedHeroes(user).ToList())
+        {
+            var look = new HeroLookId(id, version);
+            if (saves.HasLook(look))
+            {
+                continue;
+            }
+            if (looks.FirstOrDefault(one => one.Id == look) is { } brought)
+            {
+                await saves.KeepLookAsync(brought, CancellationToken.None);
+            }
+            else
+            {
+                ServerSave.SetLook(hero, null);
+            }
+        }
+    }
+
+    /// <summary>The game server gives a new player one by chance. Two players on one server must never have the same.</summary>
+    private async Task<string> NewNumberAsync(string wanted)
+    {
+        await _numbering.WaitAsync();
+        try
+        {
+            if (_numbers is null)
+            {
+                var numbers = new HashSet<string>();
+                foreach (var path in Directory.Exists(folders.Saves) ? Directory.EnumerateFiles(folders.Saves, "*.xml") : [])
+                {
+                    if (ServerSave.Read(await SafeFile.ReadAsync(path, CancellationToken.None)) is { } user)
+                    {
+                        numbers.Add(NumberIn(user));
+                    }
+                }
+                _numbers = numbers;
+            }
+            while (!int.TryParse(wanted, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number == 0 || !_numbers.Add(wanted))
+            {
+                wanted = RandomNumberGenerator.GetInt32(1, int.MaxValue).ToString(CultureInfo.InvariantCulture);
+            }
+            return wanted;
+        }
+        finally
+        {
+            _numbering.Release();
+        }
+    }
+
+    private static string NumberIn(XElement user) => user.Element("account")?.Element("id")?.Value ?? "";
+
+    /// <summary>Null as well if ours is damaged: what comes back can only be better.</summary>
+    private async Task<XElement?> ReadAsync(SaveKey save)
+    {
+        try
+        {
+            return await saves.ReadAsync(save, CancellationToken.None) is { } content ? ServerSave.Read(content) : null;
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private sealed class Loan(FleetSession fleet, Player player)
+    {
+        public FleetSession Fleet => fleet;
+
+        public Player Player => player;
+
+        public TaskCompletionSource Given { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool IsRefused { get; set; }
+
+        public bool IsOdd { get; set; }
+    }
+
+    [LoggerMessage(LogLevel.Error, "The fleet \"{Fleet}\" sent progress of {Save}, who does not play there. It is not taken")]
+    private partial void LogNotTheirs(string fleet, string save);
+
+    [LoggerMessage(LogLevel.Error, "The fleet \"{Fleet}\" sent something that is no save for {Name}. The old one stays")]
+    private partial void LogNoSave(string fleet, string name);
+
+    [LoggerMessage(LogLevel.Error, "The fleet \"{Fleet}\" says what cannot be of {Name}: {What}. The old save stays, and what was sent is in the folder {Folder}")]
+    private partial void LogRefused(string fleet, string name, string what, string folder);
+
+    [LoggerMessage(LogLevel.Warning, "In the fleet \"{Fleet}\", {Name} won a lot at once: {What}. It is taken")]
+    private partial void LogOdd(string fleet, string name, string what);
+
+    [LoggerMessage(LogLevel.Warning, "No copy of the save {Save} could be kept from before this visit")]
+    private partial void LogNotKept(Exception fault, string save);
+}

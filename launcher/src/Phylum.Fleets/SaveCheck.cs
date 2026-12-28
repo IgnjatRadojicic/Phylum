@@ -1,0 +1,89 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Xml.Linq;
+using Phylum.Launcher.Domain.Campaign;
+using Phylum.Launcher.Domain.Profiles;
+
+namespace Phylum.Fleets;
+
+/// <summary>
+/// Whether what a fleet brings back can be true at all. Somebody who has broken into one could write a million DNA into a save, and the door sees
+/// only the result. So only what nobody could ever win is refused: an honest player must never lose progress to this.
+/// </summary>
+internal sealed class SaveCheck(TimeProvider clock)
+{
+    /// <param name="Most">No save can have more, however long somebody plays.</param>
+    /// <param name="AtOnce">So much more is never questioned. 0: only <paramref name="Most"/> counts.</param>
+    /// <param name="PerMinute">So much of <paramref name="AtOnce"/> comes back each minute.</param>
+    private sealed record Limit(string What, Func<XElement, long> Of, long Most, long AtOnce = 0, long PerMinute = 0);
+
+    /// <summary>
+    /// Early levels give about 200 DNA and 40 experience a minute, the last ones perhaps 5,000 DNA. Selling a whole bag at the end of the game
+    /// brings about 115,000 at once.
+    /// </summary>
+    private static readonly Limit[] Limits =
+    [
+        new("DNA", user => Account(user, "dna"), 1_000_000_000, 250_000, 20_000),
+        new("experience", user => Account(user, "xp"), 2_410_500, 100_000, 5_000),
+        new("finished levels", user => Account(user, "chain_progression"), CampaignProgress.LevelCount, 5, 1),
+        new("items", user => Items(user).Count(), 5_000, 500, 50),
+        new("level", user => Account(user, "level"), 100),
+        new("item level", user => Items(user).Select(item => Number(item.Element("level"))).DefaultIfEmpty().Max(), 400),
+        new("heroes", user => user.Elements("creatures").Elements("creature").Count(), 150),
+        new("heroes to choose", user => Account(user, "creature_rewards"), 200),
+        new("room for items", user => Account(user, "unlock_inventory"), 600),
+        new("places for catalysts", user => Account(user, "unlock_catalysts"), 9),
+        new("planets in a row", user => Account(user, "unlock_fuel_tanks"), 5),
+        new("squads", user => Account(user, "unlock_pve_decks"), 3),
+    ];
+
+    /// <summary>What each player may still win at once, and since when. Forgotten when the door ends, and then they have all of it again.</summary>
+    private readonly ConcurrentDictionary<SaveKey, (long[] Left, DateTimeOffset At)> _left = [];
+
+    /// <param name="before">What the door has. Null for a player's first save.</param>
+    /// <returns>What cannot be, in words for the host, or null. And what is only odd: more than half of what is allowed at once.</returns>
+    public (string? Absurd, string? Odd) Look(SaveKey save, XElement now, XElement? before)
+    {
+        var time = clock.GetUtcNow();
+        var (had, since) = _left.TryGetValue(save, out var last) ? last : ([.. Limits.Select(limit => limit.AtOnce)], time);
+        var minutes = Math.Max(0, (time - since).TotalMinutes);
+        var left = new long[Limits.Length];
+        string? odd = null;
+        for (var i = 0; i < Limits.Length; ++i)
+        {
+            var limit = Limits[i];
+            var (old, value) = (before is null ? 0 : limit.Of(before), limit.Of(now));
+            if (value > limit.Most && value > old)  // What was already there is not this fleet's doing
+            {
+                return (Tell(limit, old, value), null);
+            }
+            if (limit.AtOnce == 0)
+            {
+                continue;
+            }
+            // What is spent counts back: somebody may sell a bag, buy it back, and sell it again
+            left[i] = Math.Min(limit.AtOnce, had[i] + (long)Math.Min(limit.AtOnce, minutes * limit.PerMinute) - (value - old));
+            if (left[i] < 0)
+            {
+                return (Tell(limit, old, value), null);
+            }
+            if (value > old && left[i] < limit.AtOnce / 2)
+            {
+                odd ??= Tell(limit, old, value);
+            }
+        }
+        _left[save] = (left, time);
+        return (null, odd);
+    }
+
+    private static string Tell(Limit limit, long old, long value) => string.Create(CultureInfo.InvariantCulture, $"{limit.What} from {old} to {value}");
+
+    private static IEnumerable<XElement> Items(XElement user) => user.Elements("parts").Elements();
+
+    private static long Account(XElement user, string name) => Number(user.Element("account")?.Element(name));
+
+    /// <summary>As the game server reads it: 32 bits without a sign, so -1 is the largest there is. What is no number counts as more than anything.</summary>
+    private static long Number(XElement? element) => element is null || element.Value.Length == 0 ? 0
+        : long.TryParse(element.Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) ? number < 0 ? uint.MaxValue : Math.Min(number, uint.MaxValue)
+        : uint.MaxValue;
+}
