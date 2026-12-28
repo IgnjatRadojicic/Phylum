@@ -8,6 +8,7 @@ using Phylum.Fleets;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Infrastructure.Friends;
+using Phylum.Launcher.Quic;
 
 namespace Phylum.Server.Tests;
 
@@ -104,6 +105,33 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task A_players_launcher_reaches_the_game_server_through_the_door()
+    {
+        _ = StartFleet();
+        await using var session = await NextAsync();
+        PeerIdentity host = new(ProfileKey.New().ToArray()), guest = new(ProfileKey.New().ToArray());
+        await using var listener = QuicLinkListener.Open(host, new IPEndPoint(IPAddress.Loopback, 0));
+        var connecting = QuicLink.ConnectAsync(guest, new IPEndPoint(IPAddress.Loopback, listener.Port), null, _stop.Token);
+        await using var there = await listener.AcceptAsync(_stop.Token);
+        await using var here = (await connecting)!;
+        there.AllowStreams(8);
+        await using var relay = new HostRelay(there, session.Ports, session.OpenLine(Guest));
+
+        await using var stream = await here.OpenStreamAsync(_stop.Token);
+        var port = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(port, (ushort)session.Ports.Web);
+        await stream.WriteAsync((byte[])[.. port, .. "GET /"u8], _stop.Token);
+        using var server = await _game.Web.AcceptSocketAsync(_stop.Token);
+        var asked = new byte[5];
+        await server.ReceiveAsync(asked, _stop.Token);
+        await server.SendAsync("page"u8.ToArray(), _stop.Token);
+        var page = new byte[4];
+        await stream.ReadExactlyAsync(page, _stop.Token);
+
+        Assert.Equal(("GET /", "page", Guest), (Encoding.ASCII.GetString(asked), Encoding.ASCII.GetString(page), ((IPEndPoint)server.RemoteEndPoint!).Address));
+    }
+
+    [Fact]
     public async Task Many_connections_at_once_do_not_get_mixed_up()
     {
         _ = StartFleet();
@@ -190,6 +218,19 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
 
         Assert.True(await fleet);
         Assert.True(_game.IsStopped);
+    }
+
+    [Fact]
+    public async Task The_harbour_can_be_closed_twice()
+    {
+        var fleet = StartFleet();
+        await (await NextAsync()).DisposeAsync();
+        await fleet;
+
+        await _harbour.DisposeAsync();
+        await _harbour.DisposeAsync();  // The program knows it under two names, and closes both
+
+        Assert.False(File.Exists(Place));
     }
 
     [Fact]

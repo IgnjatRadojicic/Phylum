@@ -17,6 +17,7 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
     private readonly CancellationTokenSource _stop = new();
     private Task _running = Task.CompletedTask;
     private Socket? _socket;
+    private int _isDisposed;
 
     /// <summary>From here on fleets can come.</summary>
     public void Open()
@@ -44,6 +45,10 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+        {
+            return;
+        }
         await _stop.CancelAsync();
         _socket?.Dispose();
         await _running;
