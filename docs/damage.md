@@ -11,6 +11,9 @@ and script calls to `nGameObject.TakeDamage` both go through it.
    - chance = min(defense / DefenseRatingPerPercent, cap × 100) %
    - DefenseRatingPerPercent is the `RatingConversion` value for the current level (10 at 1-1).
    - The cap is `DodgePercentCap` or `ResistPercentCap` from MagicNumbers (both 0.8).
+   - The dodge cap does not hold for the incorporeal (Ghostform): they dodge every physical hit, as the ability's
+     text says and a film of Wraith on 2-2 shows. Energy hits land, but shots pass and lasers leave them out
+     (`Incorporeal` in the laser scripts).
    - A dodged or resisted hit does no damage. The client is told `Dodge` or `Resist`.
 3. **Base damage.** A random value in the damage range, times the damage multiplier (never below 0).
 4. **Critical.** `AutoCrit` always crits. Otherwise the chance is `CriticalRating / (perPercent × 100)`.

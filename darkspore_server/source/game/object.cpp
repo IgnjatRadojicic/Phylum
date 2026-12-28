@@ -2106,6 +2106,7 @@ namespace Game {
 		HitDefense defense;
 		defense.physicalDefense = GetAttributeValue(AttributeType::PhysicalDefense);
 		defense.energyDefense = GetAttributeValue(AttributeType::EnergyDefense);
+		defense.isIncorporeal = GetAttributeValue(AttributeType::Incorporeal) > 0;
 		auto& modifiers = GetGame().GetModifiers();
 		const auto towardsAttacker = -direction;
 		const auto* arena = GetGame().GetArena();
