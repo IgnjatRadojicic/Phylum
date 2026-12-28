@@ -92,13 +92,14 @@ if(MSVC)
     # which cmd treats as a drive change, so nmake "runs" the compiler without compiling anything.
     set(ENV{CC} cl)
 endif()
+# The game speaks SSLv3 with RC4 and nothing newer. 3.5 is the last with both, and gets fixes until April 2030: 4.0 has no SSLv3 any more.
 CPMAddPackage(
     GIT_REPOSITORY https://github.com/jimmy-park/openssl-cmake.git
     GIT_TAG 9f0eb150763420789a38787554a839447ec5f88c
-    OPTIONS "OPENSSL_TARGET_VERSION 1.1.1b"
+    OPTIONS "OPENSSL_TARGET_VERSION 3.5.10"
             "OPENSSL_ENABLE_PARALLEL OFF"
             "OPENSSL_BUILD_VERBOSE ON"
-            "OPENSSL_CONFIGURE_OPTIONS enable-ssl3\\\\;enable-ssl3-method\\\\;enable-weak-ssl-ciphers"
+            "OPENSSL_CONFIGURE_OPTIONS enable-ssl3\\\\;enable-ssl3-method\\\\;enable-weak-ssl-ciphers\\\\;no-module"  # no-module: RC4 is built in, not a file beside the server
             "OPENSSL_CONFIGURE_VERBOSE ON")
 target_link_libraries(recap_server PRIVATE OpenSSL::SSL OpenSSL::Crypto OpenSSL::applink)
 

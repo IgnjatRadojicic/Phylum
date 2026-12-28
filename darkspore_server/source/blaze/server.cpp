@@ -3,7 +3,11 @@
 #include "server.h"
 
 #include <boost/bind/bind.hpp>
+#include <openssl/provider.h>
+
 #include <iostream>
+#include <stdexcept>
+#include <string>
 
 // Blaze
 namespace Blaze {
@@ -44,16 +48,31 @@ bhzYZC4FokU2LZWUUDUCQCOdlEVsk42T36t837wE4HCpfw4Zdk1+ZgumkKXJmt+c
 -----END RSA PRIVATE KEY-----
 )";
 
+	namespace {
+		// What the game speaks: SSLv3 with RC4. OpenSSL keeps RC4 among the old things that nobody gets unless they ask, and looks only
+		// when a context is made. Players reach this through the launchers' own encryption (docs/signin.md).
+		boost::asio::ssl::context MakeContext() {
+			for (const auto* provider : { "default", "legacy" }) {
+				if (!OSSL_PROVIDER_load(nullptr, provider)) {
+					throw std::runtime_error(std::string("OpenSSL has no provider \"") + provider + '"');
+				}
+			}
+			return boost::asio::ssl::context(boost::asio::ssl::context::sslv3);
+		}
+	}
+
 	// Server
 	Server::Server(boost::asio::io_context& io_service, boost::asio::ip::address ip, uint16_t port) :
 		mIoService(io_service),
 		mAcceptor(io_service, boost::asio::ip::tcp::endpoint(ip, port)),
-		mContext(boost::asio::ssl::context::sslv3)
+		mContext(MakeContext())
 	{
 		auto nativeHandle = mContext.native_handle();
 
 		SSL_CTX_set_security_level(nativeHandle, 0);
-		SSL_CTX_set_cipher_list(nativeHandle, "RC4-MD5:RC4-SHA");
+		if (SSL_CTX_set_cipher_list(nativeHandle, "RC4-MD5:RC4-SHA") != 1) {
+			throw std::runtime_error("OpenSSL has no RC4, and the game knows nothing newer.");
+		}
 
 		if (SSL_CTX_set_default_verify_paths(nativeHandle) != 1) {
 			std::cout << "SSL_CTX: Could not set default verify paths" << std::endl;

@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - develop
+      - servers
   pull_request:
     branches:
       - main
