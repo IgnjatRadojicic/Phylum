@@ -44,6 +44,9 @@ and the server does the same (`AbilityCost`):
    Any other's is multiplied by 1 - `CooldownScale`. Overdrive adds 0.4 to `CooldownScale`.
    A negative `CooldownScale` lengthens cooldowns.
 
+Between two abilities a creature waits 500 ms (1000 in the arena; 0x9ddbe0, 0x9ddc30, 0x9dfdc0), hero and enemy alike. A
+basic attack does not wait for it, and one marked `noGlobalCooldown` neither waits nor starts it.
+
 A manual ability (`cooldownType`, 45 of them) pays when its script says so, at the hit. Its cooldown still counts from the
 start of the cast (0x9e0360).
 

@@ -43,8 +43,8 @@ namespace Game {
 			mCost.cooldownMs = 0;
 		}
 
-		// EA has enemies wait too. Ours do not yet: it changes how hard they are.
-		mStartsShared = caster.IsPlayerControlled() && !isFree && ability.HasGlobalCooldown();
+		// Enemies too: the client asks for no player where a cast starts it (0x9e0ccc).
+		mStartsShared = !isFree && ability.HasGlobalCooldown();
 		mWaitsForShared = mStartsShared && !utils::enum_wrapper { ability.GetDescriptors() }.test(Descriptors::IsBasic);
 	}
 
