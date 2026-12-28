@@ -86,6 +86,18 @@ internal sealed partial class Visit : IVisit
         }
     }
 
+    public async Task ConfirmRecoveryCodeAsync()
+    {
+        try
+        {
+            await _wire.SendAsync(MessageKind.RecoveryKept, ReadOnlyMemory<byte>.Empty, _stop.Token);
+        }
+        catch (IOException fault)
+        {
+            LogNoRecoveryCode(fault);  // Then the server makes another one at the next visit. This one works as well until then
+        }
+    }
+
     public async Task<bool> LeaveAsync()
     {
         try

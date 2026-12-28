@@ -51,6 +51,7 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         if (visit.NeedsRecoveryCode && wishes?.ShowRecoveryCode is { } show && await visit.NewRecoveryCodeAsync() is { } recovery)
         {
             await show(recovery.ToCode(), cancellation);  // Before the game covers everything
+            await visit.ConfirmRecoveryCodeAsync();
         }
         progress.Report(JoinStage.StartingGame);
         var playing = client.RunAsync(game, visit.Ports, visit.Account, visit.NewTicketAsync, () => progress.Report(JoinStage.Playing));

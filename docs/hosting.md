@@ -79,17 +79,19 @@ Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
 | `address` | Shows what players put in to join. It is no secret and does not end |
 | `invite` | Makes a code for one player, good for 24 hours. It puts them on the whitelist |
 | `waiting` | Who wants to join and is not on the whitelist |
-| `allow NAME` | Puts them on it. If two have the same name, use the number that `waiting` shows |
+| `allow NAME` | Puts them on it. If two have the same name, use the number that `waiting` shows, such as `allow @3` |
 | `who` | Who is here right now |
 | `players` | Everybody who has an account |
 | `remove NAME` | Sends somebody home and takes them off the whitelist. On a public server they can come back |
-| `ban NAME DAYS REASON` | Such as `ban Silver Gecko 7 insults others`. The player gets to read the reason. `forever` works in place of the days |
+| `ban NAME, DAYS REASON` | Such as `ban Silver Gecko, 7 insults others`. The player gets to read the reason. `forever` works in place of the days. The comma shows where the name ends: some have numbers in them |
 | `unban NAME` | Takes all bans back |
+| `newcode NAME` | Gives somebody a new recovery code at their next visit, if they lost the old one but not their key |
 
 - **Names prove nothing, keys do.** The first with a name on your server owns it. Somebody else who calls themselves the same is refused, or gets another name if you allow them.
-- **Lost keys:** each player gets a recovery code at the first visit. With it they get their account back on another computer. You cannot see these codes. Without code and key,
+- **Lost keys** (needs a launcher that has the pages for it): each player gets a recovery code at the first visit. With it they get their account back on another computer. You cannot see these codes. Without code and key,
   an account cannot be given back yet.
-- **Public servers:** a banned player can make a new key and come back as somebody new. Only three new accounts a day from one internet address make that harder, but not impossible.
+- **Public servers:** a banned player can make a new key and come back as somebody new. Only three new accounts a day from one internet address make that harder, but not impossible. When more than 120
+  new players come within an hour, the next ones have to wait.
 - **It crashes or hangs:** it starts again by itself within two minutes, and players just join again. What was won since
   the last save is lost. The end of the log stays as `logs/crash-….log` in the data folder.
 - **Backups** hold the accounts, all progress and the server's key, so keep them private. With PostgreSQL the accounts are not in them: use `pg_dump` as well. They are on the same disk: copy them elsewhere now and then.

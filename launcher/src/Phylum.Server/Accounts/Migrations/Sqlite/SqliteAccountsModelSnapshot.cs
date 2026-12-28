@@ -56,6 +56,14 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SentRecoveryHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UsedRecoveryHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Key")
@@ -68,6 +76,9 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                         .IsUnique();
 
                     b.HasIndex("Save")
+                        .IsUnique();
+
+                    b.HasIndex("SentRecoveryHash")
                         .IsUnique();
 
                     b.ToTable("Accounts");

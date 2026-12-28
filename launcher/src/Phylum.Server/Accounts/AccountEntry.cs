@@ -28,19 +28,23 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
         using var change = await store.ChangeAsync(cancellation);
         await using var db = store.Open();
         var key = AccountKey.Of(caller.Who.Key);
-        KeyFingerprint? replaced = null;
+        var isRedeeming = false;
         var account = await db.Accounts.SingleOrDefaultAsync(one => one.Key == key, cancellation);
         if (caller.Recovery is { } recovery)
         {
-            if (account is not null)
-            {
-                return new Admission.Refused(Refusal.HasAccount);
-            }
             var hash = recovery.Hash;
-            account = await db.Accounts.SingleOrDefaultAsync(one => one.RecoveryHash == hash, cancellation);
             if (account is null)
             {
-                return new Admission.Refused(Refusal.WrongRecoveryCode);
+                account = await db.Accounts.SingleOrDefaultAsync(one => one.RecoveryHash == hash || one.SentRecoveryHash == hash, cancellation);
+                if (account is null)
+                {
+                    return new Admission.Refused(Refusal.WrongRecoveryCode);
+                }
+                isRedeeming = true;
+            }
+            else if (account.UsedRecoveryHash != hash)  // Else they have it back already, and only the answer was lost
+            {
+                return new Admission.Refused(Refusal.HasAccount);
             }
         }
         if (account is not null && await db.Bans.InForce(Now).Where(ban => ban.AccountId == account.Id).OrderByDescending(ban => ban.Until == null).ThenByDescending(ban => ban.Until)
@@ -48,20 +52,18 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
         {
             return new Admission.Refused(Refusal.Banned, ban.Reason, ban.Until is { } until ? new DateTimeOffset(until) : null);
         }
-        if (caller.Recovery is not null)
+        if (isRedeeming)
         {
             // The code has done its work. They need a new one: this one may have been seen
-            replaced = AccountKey.Read(account!.Key);
-            (account.Key, account.RecoveryHash) = (key, null);
+            (account!.Key, account.UsedRecoveryHash, account.RecoveryHash, account.SentRecoveryHash) = (key, caller.Recovery!.Hash, null, null);
         }
 
         var invite = await FindInviteAsync(db, caller, cancellation);
         if (options.Entry == EntryKind.Whitelist && account is not { IsAllowed: true } && invite is null)
         {
-            var refused = caller.Secret.Length > 0 ? Refusal.OldCode : Refusal.NotOnList;
-            await RememberAsync(db, caller, key, cancellation);
+            var isNoted = await RememberAsync(db, caller, account, key, cancellation);
             await db.SaveChangesAsync(cancellation);  // With the new key of whoever got their account back
-            return new Admission.Refused(refused);
+            return new Admission.Refused(caller.Secret.Length > 0 ? Refusal.OldCode : isNoted ? Refusal.NotOnList : Refusal.TooManyNew);
         }
         if (account is null)
         {
@@ -70,22 +72,23 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
             {
                 return new Admission.Refused(Refusal.NameTaken);  // The code is not used up by that
             }
-            if (invite is null && !newcomers.TryTake(caller.From))
+            if (invite is null && newcomers.TakeAccount(caller.From) is not Newcomer.Fine and var tooMany)
             {
-                return new Admission.Refused(Refusal.TooManyNew);
+                return new Admission.Refused(tooMany == Newcomer.TooManyInAll ? Refusal.TooManyNewHere : Refusal.TooManyNew);
             }
             account = AccountKey.NewAccount(caller.Who.Name, key, Now);
             db.Accounts.Add(account);
         }
         account.LastSeenAt = Now;
-        if (invite is not null && !account.IsAllowed)
+        if (invite is not null)
         {
+            // Used up even if they were on the list: kept, it would bring them back after the admin has taken them off
             (account.IsAllowed, invite.UsedBy, invite.UsedAt) = (true, account, Now);
         }
         db.Requests.RemoveRange(await db.Requests.Where(one => one.Key == key).ToListAsync(cancellation));
         await db.SaveChangesAsync(cancellation);
         return SaveKey.TryCreate(account.Save, out var save) && ProfileName.TryCreate(account.Name, out var here)
-            ? new Admission.Welcome(save, here, StaysHere: true, NeedsRecoveryCode: account.RecoveryHash is null, Replaces: replaced)
+            ? new Admission.Welcome(save, here, StaysHere: true, NeedsRecoveryCode: account.RecoveryHash is null)
             : throw new InvalidDataException($"Account {account.Id} is damaged.");
     }
 
@@ -111,9 +114,25 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
         {
             return null;
         }
-        account.RecoveryHash = code.Hash;
+        if (account.RecoveryHash is not null)
+        {
+            return null;
+        }
+        account.SentRecoveryHash = code.Hash;
         await db.SaveChangesAsync(cancellation);
         return code;
+    }
+
+    public async Task ConfirmRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation)
+    {
+        var text = AccountKey.Of(key);
+        using var change = await store.ChangeAsync(cancellation);
+        await using var db = store.Open();
+        if (await db.Accounts.SingleOrDefaultAsync(one => one.Key == text, cancellation) is { SentRecoveryHash: { } sent } account)
+        {
+            (account.RecoveryHash, account.SentRecoveryHash) = (sent, null);
+            await db.SaveChangesAsync(cancellation);
+        }
     }
 
     private async Task<Invite?> FindInviteAsync(AccountsDb db, Caller caller, CancellationToken cancellation)
@@ -127,19 +146,23 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
     }
 
     /// <summary>For the admin's list of those who want to join.</summary>
-    private async Task RememberAsync(AccountsDb db, Caller caller, string key, CancellationToken cancellation)
+    /// <returns>False if there is no more room for one from their home.</returns>
+    private async Task<bool> RememberAsync(AccountsDb db, Caller caller, Account? account, string key, CancellationToken cancellation)
     {
+        // Whoever is known here asks under the name they have here. Else somebody who was sent away could ask as somebody else
+        var (name, nameKey) = account is null ? (caller.Who.Name.Value, Account.KeyOf(caller.Who.Name)) : (account.Name, account.NameKey);
         if (await db.Requests.SingleOrDefaultAsync(one => one.Key == key, cancellation) is { } earlier)
         {
-            (earlier.Name, earlier.NameKey, earlier.AskedAt) = (caller.Who.Name.Value, Account.KeyOf(caller.Who.Name), Now);
-            return;
+            (earlier.Name, earlier.NameKey, earlier.AskedAt) = (name, nameKey, Now);
+            return true;
         }
-        if (!newcomers.TryTake(caller.From))
+        if (newcomers.TakeRequest(caller.From) != Newcomer.Fine)
         {
-            return;  // Else one alone could fill the list
+            return false;  // Else one alone could fill the list
         }
         db.Requests.RemoveRange(await db.Requests.OrderByDescending(one => one.AskedAt).ThenByDescending(one => one.Id).Skip(MostRequests - 1).ToListAsync(cancellation));
-        db.Requests.Add(new Request { Key = key, Name = caller.Who.Name.Value, NameKey = Account.KeyOf(caller.Who.Name), AskedAt = Now });
+        db.Requests.Add(new Request { Key = key, Name = name, NameKey = nameKey, AskedAt = Now });
+        return true;
     }
 }
 

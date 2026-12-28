@@ -47,8 +47,11 @@ public interface IVisit : IAsyncDisposable
     /// <summary>Whether we have an account there and no recovery code yet.</summary>
     bool NeedsRecoveryCode { get; }
 
-    /// <summary>A new recovery code for our account there. The one before no longer counts. Null if the server gave none.</summary>
+    /// <summary>A recovery code for our account there. Null if the server gave none.</summary>
     Task<RecoveryCode?> NewRecoveryCodeAsync();
+
+    /// <summary>The player has written it down. Without this, the server makes another one at the next visit.</summary>
+    Task ConfirmRecoveryCodeAsync();
 
     /// <summary>After our game is closed: gets the last progress and says goodbye.</summary>
     /// <returns>Whether the progress is here.</returns>
@@ -89,6 +92,9 @@ public enum JoinError
 
     /// <summary>Too many new players came from our address lately. Tomorrow it works again.</summary>
     TooManyNew,
+
+    /// <summary>Too many new players are joining there right now, from everywhere. In an hour it works again.</summary>
+    TooManyNewThere,
     WrongRecoveryCode,
 
     /// <summary>Our profile has an account there already, so it cannot take another one back.</summary>

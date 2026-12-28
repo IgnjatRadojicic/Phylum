@@ -32,9 +32,12 @@ internal enum MessageKind : byte
     /// <summary>How one changed hero looks. Before the save that names it, and only if the other side does not have it.</summary>
     Look = 9,
 
-    /// <summary>The player: make me a recovery code, the one before no longer counts. Only on a server with accounts.</summary>
+    /// <summary>The player: make me a recovery code, I have none. Only on a server with accounts.</summary>
     RecoveryPlease = 10,
     Recovery = 11,
+
+    /// <summary>The player: I have written it down.</summary>
+    RecoveryKept = 12,
 }
 
 internal enum AnswerKind
@@ -50,6 +53,7 @@ internal enum AnswerKind
     Banned,
     NameTaken,
     TooManyNew,
+    TooManyNewHere,
     WrongRecoveryCode,
     HasAccount,
 }

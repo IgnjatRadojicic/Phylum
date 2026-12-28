@@ -14,6 +14,9 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
 {
     private const int LongestOrder = 1000;
 
+    /// <summary>The answers that mean that nothing was done.</summary>
+    public const string Failed = "The server could not do that. Its log says why.", TooLong = "That is too long.";
+
     /// <summary>Between the words of an order: a name may have spaces.</summary>
     private const char Between = '\t';
 
@@ -59,13 +62,28 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
             catch (Exception fault) when (fault is SocketException or OperationCanceledException)
             {
                 LogBroken(fault.Message);
+                await TryTellAsync(caller);
             }
 #pragma warning disable CA1031  // Such as a database that is away. The next order may work
             catch (Exception fault)
             {
                 LogFailed(fault);
+                await TryTellAsync(caller);
             }
 #pragma warning restore CA1031
+        }
+    }
+
+    /// <summary>Without a word, an admin could believe that a ban had worked.</summary>
+    private static async Task TryTellAsync(Socket caller)
+    {
+        try
+        {
+            await caller.SendAsync(Encoding.UTF8.GetBytes(Failed + "\n"));
+        }
+        catch (SocketException)
+        {
+            // Gone. The other end takes silence for a failure too
         }
     }
 
@@ -96,6 +114,11 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
     /// <returns>Its answer, or null if none is running, or it belongs to another user.</returns>
     public static async Task<string?> AskAsync(LauncherFolders folders, IEnumerable<string> order, CancellationToken cancellation)
     {
+        var words = Encoding.UTF8.GetBytes(string.Join(Between, order.Select(word => word.Replace(Between, ' ').ReplaceLineEndings(" "))) + "\n");
+        if (words.Length > LongestOrder)
+        {
+            return TooLong;
+        }
         using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         try
         {
@@ -105,9 +128,9 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
         {
             return null;
         }
-        await socket.SendAsync(Encoding.UTF8.GetBytes(string.Join(Between, order.Select(word => word.Replace(Between, ' ').ReplaceLineEndings(" "))) + "\n"), cancellation);
+        await socket.SendAsync(words, cancellation);
         using var reader = new StreamReader(new NetworkStream(socket));
-        return (await reader.ReadToEndAsync(cancellation)).TrimEnd('\n');
+        return (await reader.ReadToEndAsync(cancellation)).TrimEnd('\n') is { Length: > 0 } answer ? answer : Failed;
     }
 
     [LoggerMessage(LogLevel.Information, "An order was not finished: {Reason}")]

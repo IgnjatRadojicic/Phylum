@@ -209,15 +209,16 @@ internal sealed partial class OpenDoor : IOpenDoor
         await using (link)
         {
             var key = KeyFingerprint.Of(link.PeerKey);
-            // Whoever is welcome is none: they have proven their key before we get to see the call
-            var isStranger = !await IsWelcomeAsync(key);
-            if (isStranger ? !TryKnock(from) : !TryCall(key))
-            {
-                return;
-            }
-            var isGuest = !isStranger;
+            var (isStranger, isGuest) = (false, false);
             try
             {
+                // Whoever is welcome is no stranger: they have proven their key before we get to see the call
+                var isWelcome = await IsWelcomeAsync(key);
+                if (isWelcome ? !TryCall(key) : !TryKnock(from))
+                {
+                    return;
+                }
+                (isStranger, isGuest) = (!isWelcome, isWelcome);
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 time.CancelAfter(HelloTime);
                 await using var stream = await link.AcceptStreamAsync(time.Token);
@@ -282,23 +283,19 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
 
         wasInvited();
-        foreach (var before in new[] { welcome.Replaces, key }.OfType<KeyFingerprint>())
+        // By the account, not only by the key: their launcher broke off and is back before we noticed, or they have just got their account
+        // back, and somebody is in with the key that they lost
+        List<Stay> earlier;
+        lock (_gate)
         {
-            Stay? earlier;
-            lock (_gate)
-            {
-                _stays.TryGetValue(before, out earlier);
-            }
-            if (earlier is not null)
-            {
-                await earlier.EndAsync();  // Their launcher broke off and is back before we noticed, or somebody is in with the key that they lost
-            }
+            earlier = [.. _stays.Where(other => other.Key == key || other.Value.Account == welcome.Account).Select(other => other.Value)];
         }
+        await Task.WhenAll(earlier.Select(stay => stay.EndAsync()));
         Stay? stay = null;
         lock (_gate)
         {
             // We may have closed while we waited, or they called twice at once
-            if (_isClosing || _stays.ContainsKey(key))
+            if (_isClosing || _stays.ContainsKey(key) || _stays.Values.Any(other => other.Account == welcome.Account))
             {
                 return;
             }
@@ -354,6 +351,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         Refusal.Banned => AnswerKind.Banned,
         Refusal.NameTaken => AnswerKind.NameTaken,
         Refusal.TooManyNew => AnswerKind.TooManyNew,
+        Refusal.TooManyNewHere => AnswerKind.TooManyNewHere,
         Refusal.WrongRecoveryCode => AnswerKind.WrongRecoveryCode,
         Refusal.HasAccount => AnswerKind.HasAccount,
         _ => AnswerKind.No,

@@ -33,7 +33,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
     /// <summary>The server takes a moment to notice that the game's connections are gone.</summary>
     private static readonly TimeSpan SignOff = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>In one stay. Each one makes the last useless, so nobody needs more.</summary>
+    /// <summary>In one stay. Nobody needs more.</summary>
     private const int MostRecoveryCodes = 5;
 
     private readonly SaveKey _account = welcome.Account;
@@ -41,6 +41,8 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
     private byte[] _lastSent = [], _lastKept = [];
 
     public Visitor Visitor => visitor;
+
+    public SaveKey Account => _account;
 
     public void Dispose() => _hasEnded.TrySetResult();
 
@@ -161,6 +163,10 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
 
             case MessageKind.RecoveryPlease when ++_recoveryCodes <= MostRecoveryCodes && await entry.NewRecoveryCodeAsync(visitor.Key, cancellation) is { } code:
                 await wire.SendAsync(MessageKind.Recovery, Encoding.ASCII.GetBytes(code.ToCode()), cancellation);
+                return true;
+
+            case MessageKind.RecoveryKept:
+                await entry.ConfirmRecoveryCodeAsync(visitor.Key, cancellation);
                 return true;
 
             case MessageKind.Kept:

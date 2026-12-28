@@ -22,6 +22,8 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                     Key = table.Column<string>(type: "TEXT", maxLength: 32, nullable: false),
                     Save = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     RecoveryHash = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    SentRecoveryHash = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
+                    UsedRecoveryHash = table.Column<string>(type: "TEXT", maxLength: 64, nullable: true),
                     IsAllowed = table.Column<bool>(type: "INTEGER", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     LastSeenAt = table.Column<DateTime>(type: "TEXT", nullable: false)
@@ -115,6 +117,12 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                 name: "IX_Accounts_Save",
                 table: "Accounts",
                 column: "Save",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Accounts_SentRecoveryHash",
+                table: "Accounts",
+                column: "SentRecoveryHash",
                 unique: true);
 
             migrationBuilder.CreateIndex(

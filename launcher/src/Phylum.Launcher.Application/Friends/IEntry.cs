@@ -23,8 +23,13 @@ public interface IEntry
     /// <summary>They were sent away.</summary>
     void Forget(KeyFingerprint key);
 
-    /// <summary>A new recovery code in place of the old one. Null where there are no accounts.</summary>
+    /// <summary>
+    /// A recovery code for an account that has none. It counts for good once the player has it (<see cref="ConfirmRecoveryCodeAsync"/>).
+    /// Null where there are no accounts, and for one that has a code: else whoever steals a key could make the owner's code useless.
+    /// </summary>
     Task<RecoveryCode?> NewRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation);
+
+    Task ConfirmRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation);
 }
 
 /// <summary>Somebody at the door.</summary>
@@ -39,11 +44,10 @@ public abstract record Admission
     }
 
     /// <param name="Name">What they are called here. Null: as they say, with a number behind it if somebody has that name.</param>
-    /// <param name="Account">Under which the game server keeps them.</param>
+    /// <param name="Account">Under which the game server keeps them. Whoever is in with the same one has to go first.</param>
     /// <param name="StaysHere">Whether their progress belongs to this server. Else it comes with them and goes home again.</param>
     /// <param name="NeedsRecoveryCode">Whether they have none yet.</param>
-    /// <param name="Replaces">The key they had before, if they have just got their account back. Whoever is in with that one has to go.</param>
-    public sealed record Welcome(SaveKey Account, ProfileName? Name = null, bool StaysHere = false, bool NeedsRecoveryCode = false, KeyFingerprint? Replaces = null) : Admission;
+    public sealed record Welcome(SaveKey Account, ProfileName? Name = null, bool StaysHere = false, bool NeedsRecoveryCode = false) : Admission;
 
     /// <param name="Text">What the host has to say about it.</param>
     public sealed record Refused(Refusal Why, string? Text = null, DateTimeOffset? Until = null) : Admission;
@@ -69,6 +73,9 @@ public enum Refusal
 
     /// <summary>Too many new players came from their address lately.</summary>
     TooManyNew,
+
+    /// <summary>Too many new players came from everywhere.</summary>
+    TooManyNewHere,
 
     /// <summary>No account has this recovery code.</summary>
     WrongRecoveryCode,

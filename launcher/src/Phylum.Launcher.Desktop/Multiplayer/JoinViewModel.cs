@@ -139,6 +139,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.Banned => "You are banned on this server.",
         JoinError.NameTaken => "Another player has your name on this server. Choose another one.",
         JoinError.TooManyNew => "Too many new players came from your internet address lately. Try again tomorrow.",
+        JoinError.TooManyNewThere => "Too many new players are joining this server right now. Try again in an hour.",
         JoinError.WrongRecoveryCode => "No account on this server has this recovery code.",
         JoinError.HasAccount => "This profile has an account on this server already. Use another profile to get the lost one back.",
         JoinError.Full => "Your friend's server is full.",

@@ -91,7 +91,7 @@ public sealed class AccountTests : IDisposable
     {
         await OpenAsync(database, EntryKind.Public);
 
-        var all = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => ComeAsync("Ana", NewKey(), from: $"203.0.113.{i}")));
+        var all = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => Task.Run(() => ComeAsync("Ana", NewKey(), from: $"203.0.113.{i}"))));
 
         Assert.Single(all, one => one is Admission.Welcome);
     }
@@ -151,7 +151,7 @@ public sealed class AccountTests : IDisposable
 
         // By the number it is clear, and the name stays hers
         var number = Assert.Single(await _admin.WaitingAsync(default)).Number;
-        Assert.Equal(new Allowed(AllowResult.Done, "Ana-2"), await _admin.AllowAsync($"{number}", default));
+        Assert.Equal(new Allowed(AllowResult.Done, "Ana-2"), await _admin.AllowAsync($"@{number}", default));
         Assert.Equal(AllowResult.Unknown, (await _admin.AllowAsync("Nobody", default)).Result);
     }
 
@@ -207,24 +207,100 @@ public sealed class AccountTests : IDisposable
         Assert.Null(await _admin.BanAsync("Nobody", null, "", default));
     }
 
+    private async Task<RecoveryCode> GetCodeAsync(KeyFingerprint key)
+    {
+        var code = await _entry.NewRecoveryCodeAsync(key, default);
+        await _entry.ConfirmRecoveryCodeAsync(key, default);
+        return code!;
+    }
+
     [Theory, MemberData(nameof(Databases))]
     public async Task Whoever_lost_their_key_gets_the_account_back_once(string database)
     {
         await OpenAsync(database, EntryKind.Whitelist);
         var (before, after) = (NewKey(), NewKey());
         var account = AssertIn(await ComeAsync("Ana", before, await InviteAsync())).Account;
-        var old = await _entry.NewRecoveryCodeAsync(before, default);
-        var code = await _entry.NewRecoveryCodeAsync(before, default);
+        var code = await GetCodeAsync(before);
         Assert.False(AssertIn(await ComeAsync("Ana", before)).NeedsRecoveryCode);
 
-        AssertRefused(Refusal.WrongRecoveryCode, await ComeAsync("Ana", after, recovery: old));
+        AssertRefused(Refusal.WrongRecoveryCode, await ComeAsync("Ana", after, recovery: RecoveryCode.New()));
         var back = AssertIn(await ComeAsync("New Computer", after, recovery: code));
 
-        Assert.Equal((account, "Ana", before, true), (back.Account, back.Name!.Value, back.Replaces, back.NeedsRecoveryCode));
+        Assert.Equal((account, "Ana", true), (back.Account, back.Name!.Value, back.NeedsRecoveryCode));
         Assert.False(await _entry.IsWelcomeAsync(before, default));  // Whoever has the lost key now has nothing
         AssertRefused(Refusal.WrongRecoveryCode, await ComeAsync("Ana", NewKey(), recovery: code));
-        AssertRefused(Refusal.HasAccount, await ComeAsync("Ana", after, recovery: await _entry.NewRecoveryCodeAsync(after, default)));
+        AssertRefused(Refusal.HasAccount, await ComeAsync("Ana", after, recovery: RecoveryCode.New()));
         Assert.Null(await _entry.NewRecoveryCodeAsync(NewKey(), default));
+    }
+
+    [Theory, MemberData(nameof(Databases))]
+    public async Task If_the_answer_is_lost_the_same_code_works_again_with_the_same_key(string database)
+    {
+        await OpenAsync(database, EntryKind.Public);
+        var (before, after) = (NewKey(), NewKey());
+        AssertIn(await ComeAsync("Ana", before));
+        var code = await GetCodeAsync(before);
+        AssertIn(await ComeAsync("Ana", after, recovery: code));
+
+        AssertIn(await ComeAsync("Ana", after, recovery: code));
+    }
+
+    [Theory, MemberData(nameof(Databases))]
+    public async Task A_recovery_code_that_nobody_saw_is_made_again_but_a_known_one_is_safe(string database)
+    {
+        await OpenAsync(database, EntryKind.Public);
+        var ana = NewKey();
+        AssertIn(await ComeAsync("Ana", ana));
+        var lost = await _entry.NewRecoveryCodeAsync(ana, default);
+        Assert.True(AssertIn(await ComeAsync("Ana", ana)).NeedsRecoveryCode);
+
+        var code = await GetCodeAsync(ana);
+
+        Assert.Null(await _entry.NewRecoveryCodeAsync(ana, default));  // Else a thief of the key could make hers useless
+        AssertRefused(Refusal.WrongRecoveryCode, await ComeAsync("Ana", NewKey(), recovery: lost));
+        Assert.Equal(ana, await _admin.RenewRecoveryCodeAsync("Ana", default));
+        Assert.True(AssertIn(await ComeAsync("Ana", ana)).NeedsRecoveryCode);
+        AssertRefused(Refusal.WrongRecoveryCode, await ComeAsync("Ana", NewKey(), recovery: code));
+    }
+
+    [Theory, MemberData(nameof(Databases))]
+    public async Task Who_was_taken_off_the_list_cannot_ask_as_somebody_else(string database)
+    {
+        await OpenAsync(database, EntryKind.Whitelist);
+        var bo = NewKey();
+        AssertIn(await ComeAsync("Bo", bo, await InviteAsync()));
+        await _admin.TakeOffAsync("Bo", default);
+
+        AssertRefused(Refusal.NotOnList, await ComeAsync("Ana", bo));
+
+        var waiting = Assert.Single(await _admin.WaitingAsync(default));
+        Assert.Equal(("Bo", true, AccountKey.Of(bo)[..4]), (waiting.Name, waiting.IsKnown, waiting.KeyStart));
+        Assert.Equal(AllowResult.Unknown, (await _admin.AllowAsync("Ana", default)).Result);
+    }
+
+    [Theory, MemberData(nameof(Databases))]
+    public async Task A_code_that_was_brought_along_does_not_undo_a_removal(string database)
+    {
+        await OpenAsync(database, EntryKind.Whitelist);
+        var (bo, second) = (NewKey(), await InviteAsync());
+        AssertIn(await ComeAsync("Bo", bo, await InviteAsync()));
+        AssertIn(await ComeAsync("Bo", bo, second));
+        await _admin.TakeOffAsync("Bo", default);
+
+        AssertRefused(Refusal.OldCode, await ComeAsync("Bo", bo, second));
+    }
+
+    [Theory, MemberData(nameof(Databases))]
+    public async Task Few_homes_cannot_keep_others_from_asking(string database)
+    {
+        await OpenAsync(database, EntryKind.Whitelist);
+        for (var i = 0; i < NewcomerLimit.MostInAll + 5; ++i)
+        {
+            AssertRefused(Refusal.NotOnList, await ComeAsync($"Spam {i}", NewKey(), from: $"198.51.{i / 200}.{i % 200}"));
+        }
+
+        AssertRefused(Refusal.NotOnList, await ComeAsync("Ana", NewKey()));
+        Assert.Equal("Ana", (await _admin.WaitingAsync(default))[0].Name);
     }
 
     [Theory, MemberData(nameof(Databases))]
@@ -233,7 +309,7 @@ public sealed class AccountTests : IDisposable
         await OpenAsync(database, EntryKind.Public);
         var ana = NewKey();
         AssertIn(await ComeAsync("Ana", ana));
-        var code = await _entry.NewRecoveryCodeAsync(ana, default);
+        var code = await GetCodeAsync(ana);
         await _admin.BanAsync("Ana", null, "cheats", default);
 
         AssertRefused(Refusal.Banned, await ComeAsync("Ana", NewKey(), recovery: code));
@@ -245,7 +321,8 @@ public sealed class AccountTests : IDisposable
         await OpenAsync(database, EntryKind.Whitelist);
         for (var i = 0; i < 10; ++i)
         {
-            AssertRefused(Refusal.NotOnList, await ComeAsync($"Spam {i}", NewKey()));
+            // Whoever is not noted must not believe that they are
+            AssertRefused(i < NewcomerLimit.MostFromOne ? Refusal.NotOnList : Refusal.TooManyNew, await ComeAsync($"Spam {i}", NewKey()));
         }
 
         Assert.Equal(NewcomerLimit.MostFromOne, (await _admin.WaitingAsync(default)).Count);
@@ -257,10 +334,10 @@ public sealed class AccountTests : IDisposable
         await OpenAsync("Sqlite", EntryKind.Whitelist);
         var (code, ana) = (await InviteAsync(), NewKey());
         AssertIn(await ComeAsync("Ana", ana, code));
-        var recovery = await _entry.NewRecoveryCodeAsync(ana, default);
+        var recovery = await GetCodeAsync(ana);
 
         await using var db = _store.Open();
-        Assert.Equal(recovery!.Hash, (await db.Accounts.SingleAsync()).RecoveryHash);
+        Assert.Equal(recovery.Hash, (await db.Accounts.SingleAsync()).RecoveryHash);
         var hash = (await db.Invites.SingleAsync()).SecretHash;
         Assert.DoesNotContain(Convert.ToHexStringLower(code.Secret), hash, StringComparison.Ordinal);
         Assert.Equal(64, hash.Length);
@@ -275,10 +352,25 @@ public sealed class AccountTests : IDisposable
         var limit = new NewcomerLimit(_clock);
         for (var i = 0; i < NewcomerLimit.MostFromOne; ++i)
         {
-            Assert.True(limit.TryTake(IPAddress.Parse(first)));
+            Assert.Equal(Newcomer.Fine, limit.TakeAccount(IPAddress.Parse(first)));
         }
 
-        Assert.Equal(isOther, limit.TryTake(IPAddress.Parse(second)));
+        Assert.Equal(isOther ? Newcomer.Fine : Newcomer.TooManyFromThere, limit.TakeAccount(IPAddress.Parse(second)));
+        Assert.Equal(Newcomer.Fine, limit.TakeRequest(IPAddress.Parse(first)));  // Counted apart
+    }
+
+    [Fact]
+    public void When_very_many_come_from_everywhere_the_answer_says_so()
+    {
+        var limit = new NewcomerLimit(_clock);
+        for (var i = 0; i < NewcomerLimit.MostInAll; ++i)
+        {
+            Assert.Equal(Newcomer.Fine, limit.TakeAccount(IPAddress.Parse($"198.51.100.{i}")));
+        }
+
+        Assert.Equal(Newcomer.TooManyInAll, limit.TakeAccount(IPAddress.Parse("203.0.113.7")));
+        _clock.Now += TimeSpan.FromMinutes(61);
+        Assert.Equal(Newcomer.Fine, limit.TakeAccount(IPAddress.Parse("203.0.113.7")));
     }
 
     private sealed class HandClock : TimeProvider

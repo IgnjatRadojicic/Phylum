@@ -327,16 +327,16 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     /// <summary>A stranger's launcher that says what it likes.</summary>
-    private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream)> KnockAsync(ProfileKey? key = null)
+    private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream)> KnockAsync(ProfileKey? key = null, int? port = null)
     {
-        var link = await CallAsync(key ?? ProfileKey.New());
+        var link = await CallAsync(key ?? ProfileKey.New(), port);
         return (link, await link.OpenStreamAsync(_stop.Token));
     }
 
-    private async Task<Quic.QuicLink> CallAsync(ProfileKey key)
+    private async Task<Quic.QuicLink> CallAsync(ProfileKey key, int? port = null)
     {
         var host = System.Security.Cryptography.SHA256.HashData(_hostProfile.Key.PublicKey.Span);
-        return (await Quic.QuicLink.ConnectAsync(new Quic.PeerIdentity(key.ToArray()), new IPEndPoint(IPAddress.Loopback, _door.Port), host, _stop.Token))!;
+        return (await Quic.QuicLink.ConnectAsync(new Quic.PeerIdentity(key.ToArray()), new IPEndPoint(IPAddress.Loopback, port ?? _door.Port), host, _stop.Token))!;
     }
 
     [Fact]
@@ -527,6 +527,9 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
             Assert.Equal("Ana There", door.Visitors[0].Name.Value);  // As her account is called, not her profile
             Assert.True(visit.NeedsRecoveryCode);
             Assert.Equal(server.Recovery.ToCode(), (await visit.NewRecoveryCodeAsync())!.ToCode());
+            Assert.False(server.HasConfirmed);
+            await visit.ConfirmRecoveryCodeAsync();
+            await WaitUntilAsync(() => server.HasConfirmed);
             _host.AddServerSave(server.Account.Value, "Ana There");  // What she wins there
             Assert.True(await visit.LeaveAsync());
         }
@@ -535,6 +538,100 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         Assert.False(File.Exists(AtHost));
         Assert.True(File.Exists(_host.SavePath(server.Account.Value)));
         Assert.False(Directory.Exists(Path.Combine(_home.Folders.Data, "before-visit")));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task A_server_that_wants_our_own_progress_is_left(bool staysHere, bool needsSave)
+    {
+        HaveProgress();
+        await using var host = await MaliciousHost.OpenAsync();
+        var visiting = VisitAsync(host.Address);
+        using var wire = await host.WelcomeAsync(new Answer(AnswerKind.Welcome, _friend.Save.Value, 40001, 40002, 40003, [40002], [40004], needsSave, StaysHere: staysHere), _stop.Token);
+
+        Assert.Equal(KnownSaves.HashOf(null), host.Hello!.Save);  // It does not even hear whether we have any
+        Assert.Equal(JoinError.HostSaidNo, (await visiting).Error);
+    }
+
+    [Fact]
+    public async Task A_server_with_accounts_cannot_write_over_our_own_progress()
+    {
+        HaveProgress();
+        var before = await File.ReadAllBytesAsync(AtHome);
+        await using var host = await MaliciousHost.OpenAsync();
+        var visiting = VisitAsync(host.Address);
+        using var wire = await host.WelcomeAsync(new Answer(AnswerKind.Welcome, _friend.Save.Value, 40001, 40002, 40003, [40002], [40004], StaysHere: true), _stop.Token);
+        await using var visit = (await visiting).Value!;
+
+        await wire.SendAsync(MessageKind.Save, before, _stop.Token);
+
+        await Assert.ThrowsAnyAsync<IOException>(async () => await wire.ReceiveAsync(_stop.Token));  // We hang up
+        Assert.Equal(before, await File.ReadAllBytesAsync(AtHome));
+        Assert.False(await visit.LeaveAsync());
+    }
+
+    [Fact]
+    public async Task Nobody_is_in_twice_on_one_account()
+    {
+        await using var door = await OpenAsync(new AccountsOfATest());  // Everybody has the same
+        await using var first = (await VisitAsync(Address(door))).Value!;
+        await WaitUntilAsync(() => door.Visitors.Count == 1);
+        var key = door.Visitors[0].Key;
+
+        // As after a recovery: another key, the same account
+        var (link, stream) = await KnockAsync(ProfileKey.New(), door.Port);
+        await using var end = link;
+        await using var endOfStream = stream;
+        using var wire = new Wire(stream);
+        await wire.SendAsync(new Hello(Wire.Version, "Ana", null, null, null, null), _stop.Token);
+        Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+
+        Assert.NotEqual(key, Assert.Single(door.Visitors).Key);
+    }
+
+    /// <summary>Says what the test wants, whatever is right.</summary>
+    private sealed class MaliciousHost : IAsyncDisposable
+    {
+        private readonly ProfileKey _key = ProfileKey.New();
+        private Quic.QuicLinkListener _listener = null!;
+        private Quic.QuicLink? _link;
+        private Quic.QuicByteStream? _stream;
+
+        public Hello? Hello { get; private set; }
+
+        public ServerAddress Address => ServerAddress.TryCreate("127.0.0.1", _listener.Port, KeyFingerprint.Of(_key.PublicKey.Span), out var address) ? address : throw new InvalidOperationException();
+
+        public static Task<MaliciousHost> OpenAsync()
+        {
+            var host = new MaliciousHost();
+            host._listener = Quic.QuicLinkListener.Open(new Quic.PeerIdentity(host._key.ToArray()), new IPEndPoint(IPAddress.Loopback, 0));
+            return Task.FromResult(host);
+        }
+
+        public async Task<Wire> WelcomeAsync(Answer answer, CancellationToken cancellation)
+        {
+            _link = await _listener.AcceptAsync(cancellation);
+            _stream = await _link.AcceptStreamAsync(cancellation);
+            var wire = new Wire(_stream);
+            Hello = await wire.ReceiveHelloAsync(cancellation);
+            await wire.SendAsync(answer, cancellation);
+            return wire;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_stream is not null)
+            {
+                await _stream.DisposeAsync();
+            }
+            if (_link is not null)
+            {
+                await _link.DisposeAsync();
+            }
+            await _listener.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -601,6 +698,14 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         }
 
         public Task<RecoveryCode?> NewRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation) => Task.FromResult<RecoveryCode?>(Recovery);
+
+        public bool HasConfirmed { get; private set; }
+
+        public Task ConfirmRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation)
+        {
+            HasConfirmed = true;
+            return Task.CompletedTask;
+        }
     }
 
     [Fact]

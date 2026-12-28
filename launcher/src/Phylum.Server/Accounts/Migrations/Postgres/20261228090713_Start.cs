@@ -23,6 +23,8 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                     Key = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                     Save = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     RecoveryHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    SentRecoveryHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    UsedRecoveryHash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                     IsAllowed = table.Column<bool>(type: "boolean", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     LastSeenAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
@@ -116,6 +118,12 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                 name: "IX_Accounts_Save",
                 table: "Accounts",
                 column: "Save",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Accounts_SentRecoveryHash",
+                table: "Accounts",
+                column: "SentRecoveryHash",
                 unique: true);
 
             migrationBuilder.CreateIndex(

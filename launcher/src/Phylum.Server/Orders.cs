@@ -22,12 +22,14 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["address"] => await AddressAsync(door, cancellation),
             ["invite"] => (await door.InviteAsync(cancellation)).ToCode(),
             ["who"] => List(door.Visitors.Select(visitor => visitor.Name.Value).Order(StringComparer.OrdinalIgnoreCase), "Nobody is here."),
-            ["waiting"] => List((await accounts.WaitingAsync(cancellation)).Select(one => $"{one.Number,5}  {one.Name}  ({Since(one.AskedAt)})"), "Nobody waits."),
+            ["waiting"] => List((await accounts.WaitingAsync(cancellation)).Select(one =>
+                $"{AccountAdmin.NumberSign}{one.Number}  {one.Name}  ({Since(one.AskedAt)}, key {one.KeyStart}{(one.IsKnown ? ", has an account here" : "")})"), "Nobody waits."),
             ["players"] => List((await accounts.PlayersAsync(cancellation)).Select(Describe), "Nobody has played here yet."),
             ["allow", _, ..] => await AllowAsync(NameIn(order), cancellation),
             ["remove", _, ..] => await RemoveAsync(door, NameIn(order), cancellation),
             ["ban", _, _, ..] => await BanAsync(door, order, cancellation),
             ["unban", _, ..] => await accounts.UnbanAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} is no longer banned.",
+            ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
             _ => "There is no such order.",
         };
     }
@@ -50,7 +52,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         return done.Result switch
         {
             AllowResult.Done => $"{done.Name} can join now.",
-            AllowResult.SeveralHaveThisName => $"More than one player goes by {who}. Use the number that \"waiting\" shows.",
+            AllowResult.SeveralHaveThisName => $"More than one player goes by {who}. Use the number that \"waiting\" shows, such as: allow @3.",
             _ => $"{who} has not asked to join, and is not known here.",
         };
     }
@@ -65,18 +67,31 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             return options.Entry == EntryKind.Whitelist ? Unknown(name) : $"{name} is not here.";
         }
         SendHome(door, gone, name);
-        return options.Entry == EntryKind.Whitelist ? $"{name} is off the list." : $"{name} is being sent home, and can come back. To keep somebody away, use \"ban\".";
+        return key is not null ? $"{name} is off the list." : $"{name} is being sent home, and can come back. To keep somebody away, use \"ban\".";
     }
 
-    /// <summary>The name, then for how many days or "forever", then the reason. A name with a number of its own has to stand in quotes.</summary>
+    /// <summary>The name, then for how many days or "forever", then the reason. A comma after the name makes it clear where that ends.</summary>
     private async Task<string> BanAsync(IOpenDoor door, IReadOnlyList<string> order, CancellationToken cancellation)
     {
-        var place = order.Skip(2).TakeWhile(word => !IsLength(word)).Count() + 2;
-        if (place == order.Count)
+        var lengths = Enumerable.Range(2, order.Count - 2).Where(i => IsLength(order[i])).ToList();
+        if (lengths.Count == 0)
         {
-            return "For how long? Such as: ban Silver Gecko 7 insults others. Or \"forever\" in place of the days.";
+            return "For how long? Such as: ban Silver Gecko, 7 insults others. Or \"forever\" in place of the days.";
         }
-        var name = string.Join(' ', order.Take(place).Skip(1));
+        var place = lengths.FirstOrDefault(i => order[i - 1].EndsWith(','), -1);
+        if (place < 0)
+        {
+            place = lengths[0];
+            // A name can have a number in it. "Ana 7" may be somebody who wants "Ana" to be banned in their place
+            foreach (var other in lengths.Skip(1))
+            {
+                if (await accounts.IsKnownAsync(NameBefore(other), cancellation))
+                {
+                    return $"Do you mean {NameBefore(place)} or {NameBefore(other)}? Put a comma after the name, such as: ban {NameBefore(other)}, {order[other]}";
+                }
+            }
+        }
+        var name = NameBefore(place);
         TimeSpan? length = order[place] == Forever ? null : TimeSpan.FromDays(int.Parse(order[place], CultureInfo.InvariantCulture));
         if (await accounts.BanAsync(name, length, string.Join(' ', order.Skip(place + 1)), cancellation) is not { } key)
         {
@@ -85,6 +100,8 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         LogBanned(name);
         SendHome(door, key, name);
         return length is null ? $"{name} is banned for ever." : $"{name} is banned until {(clock.GetUtcNow() + length.Value).UtcDateTime:yyyy-MM-dd HH:mm} UTC.";
+
+        string NameBefore(int end) => string.Join(' ', order.Take(end).Skip(1)).TrimEnd(',');
     }
 
     /// <summary>They have a moment to leave properly, which can take half a minute. Nobody has to wait for that.</summary>

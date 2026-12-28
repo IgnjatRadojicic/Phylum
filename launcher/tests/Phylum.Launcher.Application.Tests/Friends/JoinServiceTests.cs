@@ -56,6 +56,7 @@ public sealed class JoinServiceTests
             Name = new FixedName("Ana").Suggest(),
             ShowRecoveryCode = (code, _) =>
             {
+                Assert.False(_visits.HasConfirmed);
                 shown.Add((code, _client.Runs));
                 return Task.CompletedTask;
             },
@@ -64,6 +65,7 @@ public sealed class JoinServiceTests
         Assert.Null(error);
         Assert.Equal((address, "Ana", null), (_visits.Last!.Address, _visits.Last.Name!.Value, _visits.Last.Invitation));
         Assert.Equal([(_visits.Recovery.ToCode(), 0)], shown);
+        Assert.True(_visits.HasConfirmed);
         Assert.Equal(1, _client.Runs);
         Assert.Equal(JoinError.WrongCode, await JoinAsync(address.ToString()[..^3], null));
     }
@@ -90,6 +92,8 @@ public sealed class JoinServiceTests
 
         public RecoveryCode? Recovery { get; set; }
 
+        public bool HasConfirmed { get; set; }
+
         public Action WhenStarted { get; set; } = () => { };
 
         public bool IsDisposed { get; set; }
@@ -112,6 +116,12 @@ public sealed class JoinServiceTests
         public bool NeedsRecoveryCode => visits.Recovery is not null;
 
         public Task<RecoveryCode?> NewRecoveryCodeAsync() => Task.FromResult(visits.Recovery);
+
+        public Task ConfirmRecoveryCodeAsync()
+        {
+            visits.HasConfirmed = true;
+            return Task.CompletedTask;
+        }
 
         public Task<SignInTicket> NewTicketAsync() => Task.FromResult(SignInTicket.New());
 

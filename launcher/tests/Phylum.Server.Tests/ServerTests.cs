@@ -55,7 +55,7 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("Silver Gecko", await Desk.AskAsync(_folders, ["who"], default));
         Assert.StartsWith("phylum://203.0.113.7/", await Desk.AskAsync(_folders, ["address"], default), StringComparison.Ordinal);
         Assert.Equal("Nobody is called No One here.", await Desk.AskAsync(_folders, ["remove", "No", "One"], default));
-        Assert.Equal("silver gecko is off the list.", await Desk.AskAsync(_folders, ["remove", "silver", "gecko"], default));
+        Assert.Equal("silver gecko is being sent home, and can come back. To keep somebody away, use \"ban\".", await Desk.AskAsync(_folders, ["remove", "silver", "gecko"], default));
         Assert.Equal("Nobody is here.", await Desk.AskAsync(_folders, ["who"], default));
         Assert.Equal("There is no such order.", await Desk.AskAsync(_folders, ["format", "the", "disk"], default));
 
@@ -97,7 +97,7 @@ public sealed class ServerTests : IDisposable
         var gecko = new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), name!, null);
         await entry.AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default);
 
-        Assert.Contains("Silver Gecko 7  (just now)", await Do("waiting"), StringComparison.Ordinal);
+        Assert.Matches("^@[0-9]+  Silver Gecko 7  \\(just now, key [0-9a-f]{4}\\)$", await Do("waiting"));
         Assert.Equal("Silver Gecko 7 can join now.", await Do("allow", "silver", "gecko", "7"));
         Assert.Equal("Nobody waits.", await Do("waiting"));
         door.Here.Add(gecko);
@@ -109,6 +109,13 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("Silver Gecko 7 is no longer banned.", await Do("unban", "Silver Gecko 7"));
         Assert.Equal("Silver Gecko 7 is banned for ever.", await Do("ban", "Silver Gecko 7", "forever"));
         Assert.Equal("Nobody is called Nobody here.", await Do("ban", "Nobody", "3"));
+        await Do("unban", "Silver Gecko 7");
+
+        // Somebody could choose a name so that a ban hits another
+        Assert.StartsWith("Do you mean Silver Gecko or Silver Gecko 7?", await Do("ban", "Silver", "Gecko", "7", "30", "cheats"), StringComparison.Ordinal);
+        Assert.StartsWith("Silver Gecko 7 is banned until ", await Do("ban", "Silver", "Gecko", "7,", "30", "cheats"), StringComparison.Ordinal);
+        Assert.Equal("Nobody is called Silver Gecko here.", await Do("ban", "Silver", "Gecko,", "7", "30", "cheats"));
+        Assert.Contains("new recovery code", await Do("newcode", "Silver Gecko 7"), StringComparison.Ordinal);
 
         Task<string> Do(params string[] order) => orders.DoAsync(order, default);
     }
@@ -130,6 +137,22 @@ public sealed class ServerTests : IDisposable
 
         Assert.Equal("Ana", Assert.Single(await new AccountAdmin(restored, TimeProvider.System).PlayersAsync(default)).Name);
         Assert.False(File.Exists(Path.Combine(_folders.Data, "backups", "accounts.tmp")));
+    }
+
+    [Fact]
+    public async Task An_order_that_fails_says_so()
+    {
+        var opened = new OpenedDoor();
+        using var desk = new Desk(_folders, OrdersFor(opened), NullLogger<Desk>.Instance);
+        await desk.StartAsync(default);
+        await Task.Delay(200);
+        using var shown = opened.Show(new FakeDoor(new FakeGame(FakeGames.Usual)));
+
+        // The tables were never made
+        Assert.Equal(Desk.Failed, await Desk.AskAsync(_folders, ["ban", "Ana", "7"], default));
+        Assert.Equal(Desk.TooLong, await Desk.AskAsync(_folders, ["ban", "Ana", "7", new string('x', 2000)], default));
+
+        await desk.StopAsync(default);
     }
 
     [Fact]

@@ -63,6 +63,14 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<string>("SentRecoveryHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("UsedRecoveryHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Key")
@@ -75,6 +83,9 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                         .IsUnique();
 
                     b.HasIndex("Save")
+                        .IsUnique();
+
+                    b.HasIndex("SentRecoveryHash")
                         .IsUnique();
 
                     b.ToTable("Accounts");

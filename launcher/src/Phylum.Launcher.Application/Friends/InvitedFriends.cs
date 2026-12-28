@@ -67,5 +67,7 @@ public sealed class InvitedFriends(Func<Visitor, CancellationToken, Task<bool>> 
 
     public Task<RecoveryCode?> NewRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation) => Task.FromResult<RecoveryCode?>(null);
 
+    public Task ConfirmRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation) => Task.CompletedTask;
+
     private static Admission.Welcome Welcome(KeyFingerprint key) => new(SaveKey.ForFriend(key));
 }

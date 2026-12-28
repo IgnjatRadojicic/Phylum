@@ -21,10 +21,11 @@ const string Help = """
     phylum-server who             who is here
     phylum-server players         everybody who has an account
     phylum-server waiting         who wants to join and is not on the whitelist
-    phylum-server allow NAME      puts somebody on the whitelist
+    phylum-server allow NAME      puts somebody on the whitelist. @3 is number 3 of those who wait
     phylum-server remove NAME     sends somebody home, and takes them off the whitelist
-    phylum-server ban NAME DAYS REASON    "forever" works in place of the days
+    phylum-server ban NAME, DAYS REASON    "forever" works in place of the days
     phylum-server unban NAME
+    phylum-server newcode NAME    gives somebody a new recovery code at their next visit
     phylum-server setup FOLDER    reads what the server needs out of the game in that folder, once
 
     The data folder is PHYLUM_DATA, or /var/lib/phylum if it is there, or ~/.local/share/PhylumServer. Settings: appsettings.json in it.
@@ -38,11 +39,12 @@ switch (args)
         return await RunAsync();
     case ["setup", var game]:
         return await SetUpAsync(game);
-    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban", ..]:
+    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "newcode", ..]:
         if (await Desk.AskAsync(folders, args, stop.Token) is { } answer)
         {
-            Console.WriteLine(answer);
-            return 0;
+            var isDone = answer is not (Desk.Failed or Desk.TooLong);
+            await (isDone ? Console.Out : Console.Error).WriteLineAsync(answer);
+            return isDone ? 0 : 1;
         }
         Console.Error.WriteLine($"No server is running with the data in {folders.Data}, or it runs as another user.");
         return 1;

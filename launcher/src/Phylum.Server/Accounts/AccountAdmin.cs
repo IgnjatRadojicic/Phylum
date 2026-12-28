@@ -11,6 +11,8 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
     /// <summary>More than anybody reads on a screen.</summary>
     private const int MostShown = 500;
 
+    internal const char NumberSign = '@';
+
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     /// <summary>Those who want to join, the last one first.</summary>
@@ -18,7 +20,7 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
     {
         await using var db = store.Open();
         return await db.Requests.OrderByDescending(one => one.AskedAt).ThenByDescending(one => one.Id).Take(MostShown)
-            .Select(one => new Waiting(one.Id, one.Name, one.AskedAt)).ToListAsync(cancellation);
+            .Select(one => new Waiting(one.Id, one.Name, one.AskedAt, one.Key.Substring(0, 4), db.Accounts.Any(account => account.Key == one.Key))).ToListAsync(cancellation);
     }
 
     public async Task<IReadOnlyList<Player>> PlayersAsync(CancellationToken cancellation)
@@ -30,12 +32,12 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
     }
 
     /// <summary>Puts somebody on the whitelist who has asked, or who is known here.</summary>
-    /// <param name="who">Their name, or their number in the list of those who wait: two of them can have the same name.</param>
+    /// <param name="who">Their name, or their number in the list of those who wait, such as "@3": two of them can have the same name. No name has an @.</param>
     public async Task<Allowed> AllowAsync(string who, CancellationToken cancellation)
     {
         using var change = await store.ChangeAsync(cancellation);
         await using var db = store.Open();
-        var number = int.TryParse(who, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : -1;
+        var number = who.StartsWith(NumberSign) && int.TryParse(who.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : -1;
         var upper = who.ToUpperInvariant();
         var asked = await db.Requests.Where(one => one.Id == number || one.NameKey == upper).Take(3).ToListAsync(cancellation);
         if (asked.Find(one => one.Id == number) is { } exactly)
@@ -92,6 +94,18 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
         }
     }, cancellation);
 
+    /// <summary>For a player who has their key but lost the recovery code: they get a new one at their next visit.</summary>
+    /// <inheritdoc cref="TakeOffAsync"/>
+    public Task<KeyFingerprint?> RenewRecoveryCodeAsync(string name, CancellationToken cancellation) =>
+        ChangeAsync(name, (_, account) => (account.RecoveryHash, account.SentRecoveryHash) = (null, null), cancellation);
+
+    public async Task<bool> IsKnownAsync(string name, CancellationToken cancellation)
+    {
+        await using var db = store.Open();
+        var upper = name.ToUpperInvariant();
+        return await db.Accounts.AnyAsync(one => one.NameKey == upper, cancellation);
+    }
+
     private async Task<KeyFingerprint?> ChangeAsync(string name, Action<DateTime, Account> what, CancellationToken cancellation)
     {
         using var change = await store.ChangeAsync(cancellation);
@@ -120,7 +134,9 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
     }
 }
 
-internal sealed record Waiting(int Number, string Name, DateTime AskedAt);
+/// <param name="KeyStart">Tells two of the same name apart.</param>
+/// <param name="IsKnown">Whether they have an account here, and are only not on the list.</param>
+internal sealed record Waiting(int Number, string Name, DateTime AskedAt, string KeyStart, bool IsKnown);
 
 internal sealed record Player(string Name, bool IsAllowed, DateTime LastSeenAt, bool IsBanned);
 

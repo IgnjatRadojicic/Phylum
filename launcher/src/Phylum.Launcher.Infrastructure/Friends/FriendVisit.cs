@@ -53,7 +53,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             }
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
-            var ours = await ReadOursAsync(profile.Save, cancellation);
+            var ours = request.Address is null ? await ReadOursAsync(profile.Save, cancellation) : null;
             var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, host, cancellation);
             var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, host, ours, cancellation);
             await wire.SendAsync(new Hello(Wire.Version, (request.Name ?? profile.Name).Value, profile.Picture?.Number, request.Invitation?.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
@@ -74,6 +74,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                     AnswerKind.Banned => JoinError.Banned,
                     AnswerKind.NameTaken => JoinError.NameTaken,
                     AnswerKind.TooManyNew => JoinError.TooManyNew,
+                    AnswerKind.TooManyNewHere => JoinError.TooManyNewThere,
                     AnswerKind.WrongRecoveryCode => JoinError.WrongRecoveryCode,
                     AnswerKind.HasAccount => JoinError.HasAccount,
                     AnswerKind.OldCode => JoinError.OldCode,
@@ -87,6 +88,13 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 || connections.Concat(levels).Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is < FirstPort or > ushort.MaxValue))
             {
                 return JoinError.OtherVersion;
+            }
+            // A server whose address we were given has accounts, and no business with our own progress. Only the host says which it is, so a
+            // malicious one could say "friend", take ours and write over it
+            if (answer.StaysHere ? answer.NeedsSave : request.Address is not null)
+            {
+                LogWrongKind(answer.StaysHere);
+                return JoinError.HostSaidNo;
             }
             progress.Report(JoinStage.SendingHeroes);
             if (answer.NeedsSave)
@@ -261,6 +269,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
 
     [LoggerMessage(LogLevel.Warning, "The name {Host} leads nowhere: {Reason}")]
     private partial void LogNoSuchName(string host, string reason);
+
+    [LoggerMessage(LogLevel.Error, "The host wanted our own progress although it may not (it has accounts: {HasAccounts})")]
+    private partial void LogWrongKind(bool hasAccounts);
 
     [LoggerMessage(LogLevel.Warning, "The connection to the host broke off")]
     private partial void LogBroken(Exception fault);

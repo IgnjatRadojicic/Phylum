@@ -19,8 +19,14 @@ internal sealed class Account
 
     public required string Save { get; init; }
 
-    /// <summary>Null until they have asked for their first code.</summary>
+    /// <summary>Null until they have a code and have said so.</summary>
     public string? RecoveryHash { get; set; }
+
+    /// <summary>One that was sent and perhaps never seen. It works too, but does not keep them from getting another.</summary>
+    public string? SentRecoveryHash { get; set; }
+
+    /// <summary>The one that brought them to their key of now. If the answer was lost on its way, they come with it again.</summary>
+    public string? UsedRecoveryHash { get; set; }
 
     /// <summary>Whether they are on the whitelist.</summary>
     public bool IsAllowed { get; set; }
@@ -103,7 +109,10 @@ internal sealed class AccountTable : IEntityTypeConfiguration<Account>
         table.HasIndex(one => one.NameKey).IsUnique();
         table.HasIndex(one => one.Key).IsUnique();
         table.HasIndex(one => one.Save).IsUnique();
+        table.Property(one => one.SentRecoveryHash).HasMaxLength(HashLength);
+        table.Property(one => one.UsedRecoveryHash).HasMaxLength(HashLength);
         table.HasIndex(one => one.RecoveryHash).IsUnique();
+        table.HasIndex(one => one.SentRecoveryHash).IsUnique();
     }
 }
 
