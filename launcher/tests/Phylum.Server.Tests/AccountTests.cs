@@ -48,7 +48,7 @@ public sealed class AccountTests : IDisposable
     private static KeyFingerprint NewKey() => KeyFingerprint.Of(ProfileKey.New().PublicKey.Span);
 
     private Task<Admission> ComeAsync(string name, KeyFingerprint key, Invitation? code = null, RecoveryCode? recovery = null, string from = "203.0.113.7") =>
-        _entry.AskAsync(new Caller(new Visitor(key, Name(name), null), code?.Secret.ToArray() ?? [], recovery, IPAddress.Parse(from)), default);
+        _entry.AskAsync(new Caller(new Visitor(key, Name(name), null), code?.Secret.ToArray() ?? [], recovery?.Hash, IPAddress.Parse(from)), default);
 
     private async Task<Invitation> InviteAsync()
     {

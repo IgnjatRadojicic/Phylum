@@ -19,7 +19,8 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         }
         return order switch
         {
-            ["address"] => await AddressAsync(door, cancellation),
+            ["address"] => Address(door, key: null),
+            ["address", "full"] => Address(door, KeyFingerprint.Of((await identity.GetAsync(cancellation)).Key.PublicKey.Span)),
             ["invite"] => (await door.InviteAsync(cancellation)).ToCode(),
             ["who"] => List(door.Visitors.Select(visitor => visitor.Name.Value).Order(StringComparer.OrdinalIgnoreCase), "Nobody is here."),
             ["waiting"] => List((await accounts.WaitingAsync(cancellation)).Select(one =>
@@ -34,13 +35,10 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         };
     }
 
-    private async Task<string> AddressAsync(IOpenDoor door, CancellationToken cancellation)
-    {
-        var me = KeyFingerprint.Of((await identity.GetAsync(cancellation)).Key.PublicKey.Span);
-        return ServerAddress.TryCreate(options.Address ?? door.Outside?.Address.ToString(), door.Port, me, out var address)
+    private string Address(IOpenDoor door, KeyFingerprint? key) =>
+        ServerAddress.TryCreate(options.Address ?? door.Outside?.Address.ToString(), door.Port, key, out var address)
             ? address.ToString()
             : "The server does not know its own address. Write it into the settings as \"Address\".";
-    }
 
     private async Task<string> AllowAsync(string who, CancellationToken cancellation)
     {

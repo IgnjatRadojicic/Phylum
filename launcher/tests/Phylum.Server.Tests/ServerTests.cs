@@ -53,7 +53,8 @@ public sealed class ServerTests : IDisposable
 
         Assert.True(Invitation.TryRead(await Desk.AskAsync(_folders, ["invite"], default), out _));
         Assert.Equal("Silver Gecko", await Desk.AskAsync(_folders, ["who"], default));
-        Assert.StartsWith("phylum://203.0.113.7/", await Desk.AskAsync(_folders, ["address"], default), StringComparison.Ordinal);
+        Assert.Equal("203.0.113.7", await Desk.AskAsync(_folders, ["address"], default));
+        Assert.StartsWith("phylum://203.0.113.7/", await Desk.AskAsync(_folders, ["address", "full"], default), StringComparison.Ordinal);
         Assert.Equal("Nobody is called No One here.", await Desk.AskAsync(_folders, ["remove", "No", "One"], default));
         Assert.Equal("silver gecko is being sent home, and can come back. To keep somebody away, use \"ban\".", await Desk.AskAsync(_folders, ["remove", "silver", "gecko"], default));
         Assert.Equal("Nobody is here.", await Desk.AskAsync(_folders, ["who"], default));

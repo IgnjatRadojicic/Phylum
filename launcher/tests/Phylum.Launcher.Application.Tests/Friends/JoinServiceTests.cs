@@ -68,6 +68,8 @@ public sealed class JoinServiceTests
         Assert.True(_visits.HasConfirmed);
         Assert.Equal(1, _client.Runs);
         Assert.Equal(JoinError.WrongCode, await JoinAsync(address.ToString()[..^3], null));
+        Assert.Null(await JoinAsync("play.example.com", null));
+        Assert.Equal("play.example.com", _visits.Last.Address!.ToString());
     }
 
     private Task<JoinError?> JoinAsync(CancellationToken cancellation = default) =>

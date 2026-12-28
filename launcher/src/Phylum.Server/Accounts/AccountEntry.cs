@@ -30,9 +30,8 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
         var key = AccountKey.Of(caller.Who.Key);
         var isRedeeming = false;
         var account = await db.Accounts.SingleOrDefaultAsync(one => one.Key == key, cancellation);
-        if (caller.Recovery is { } recovery)
+        if (caller.RecoveryHash is { } hash)
         {
-            var hash = recovery.Hash;
             if (account is null)
             {
                 account = await db.Accounts.SingleOrDefaultAsync(one => one.RecoveryHash == hash || one.SentRecoveryHash == hash, cancellation);
@@ -55,7 +54,7 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
         if (isRedeeming)
         {
             // The code has done its work. They need a new one: this one may have been seen
-            (account!.Key, account.UsedRecoveryHash, account.RecoveryHash, account.SentRecoveryHash) = (key, caller.Recovery!.Hash, null, null);
+            (account!.Key, account.UsedRecoveryHash, account.RecoveryHash, account.SentRecoveryHash) = (key, caller.RecoveryHash, null, null);
         }
 
         var invite = await FindInviteAsync(db, caller, cancellation);

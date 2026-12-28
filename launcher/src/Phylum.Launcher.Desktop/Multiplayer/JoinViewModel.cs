@@ -135,6 +135,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.OldCode => "This code has ended or is used. Ask your friend for a new one.",
         JoinError.NotReached => "Your friend's server does not answer. Is it still open? Their launcher shows if the router is in the way.",
         JoinError.HostSaidNo => "Your friend did not let you in.",
+        JoinError.ServerChanged => "This server is not the one that you visited before. Ask its admin whether it was set up anew. If not, somebody poses as it.",
         JoinError.NotOnList => "This server lets in only players on its list. Its admin can see now that you want to join. Try again later.",
         JoinError.Banned => "You are banned on this server.",
         JoinError.NameTaken => "Another player has your name on this server. Choose another one.",

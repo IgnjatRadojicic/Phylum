@@ -9,14 +9,14 @@ namespace Phylum.Launcher.Application.Friends;
 /// <summary>Plays on a friend's server, from the pasted code until our progress is back here.</summary>
 public sealed class JoinService(GameService games, IFriendVisit visits, IGameClient client, TimeProvider clock)
 {
-    /// <param name="code">A friend's code, or the address of a server.</param>
+    /// <param name="code">A friend's code, or the address of a server, such as <c>play.example.com</c>.</param>
     /// <param name="cancellation">
     /// Also during the game: gets the progress and leaves the host. The game stays open and says that it lost the connection.
     /// </param>
     /// <returns>What went wrong, or null.</returns>
     public async Task<JoinError?> JoinAsync(Profile me, string code, IProgress<JoinStage> progress, JoinWishes? wishes = null, CancellationToken cancellation = default)
     {
-        var request = new JoinRequest { Name = wishes?.Name, Recovery = wishes?.Recovery, HostSays = wishes?.HostSays };
+        var request = new JoinRequest { Name = wishes?.Name, Recovery = wishes?.Recovery, TrustsNewKey = wishes?.TrustsNewKey ?? false, HostSays = wishes?.HostSays };
         if (ServerAddress.TryRead(code, out var address))
         {
             request = request with { Address = address };
@@ -78,6 +78,9 @@ public sealed record JoinWishes
 
     /// <inheritdoc cref="JoinRequest.Recovery"/>
     public RecoveryCode? Recovery { get; init; }
+
+    /// <inheritdoc cref="JoinRequest.TrustsNewKey"/>
+    public bool TrustsNewKey { get; init; }
 
     /// <inheritdoc cref="JoinRequest.HostSays"/>
     public Action<HostWord>? HostSays { get; init; }

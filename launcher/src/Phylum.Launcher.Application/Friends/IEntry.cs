@@ -34,8 +34,8 @@ public interface IEntry
 
 /// <summary>Somebody at the door.</summary>
 /// <param name="Secret">Of the code that they bring. Empty if they have none.</param>
-/// <param name="Recovery">If they have lost their key and want their account back.</param>
-public sealed record Caller(Visitor Who, ReadOnlyMemory<byte> Secret, RecoveryCode? Recovery, IPAddress From);
+/// <param name="RecoveryHash">Of the recovery code that they have proven to have, if they want their account back (<see cref="RecoveryCode.Hash"/>).</param>
+public sealed record Caller(Visitor Who, ReadOnlyMemory<byte> Secret, string? RecoveryHash, IPAddress From);
 
 public abstract record Admission
 {

@@ -1,7 +1,7 @@
 # Hosting a server that is always on
 
 `phylum-server` is the launcher's **Open server** without a window, for a Linux computer that is always on, such as a rented one. Players
-join it with its address. Each gets an account at the first visit, and what they win stays on that server.
+join it by its name, such as `play.example.com`. Each gets an account at the first visit, and what they win stays on that server.
 
 **Not for strangers yet.** The server still believes too much of what a changed game tells it. Until that is mended, a whitelist is the usual setting: keep it.
 
@@ -76,7 +76,8 @@ Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
 
 | Order | Does |
 |---|---|
-| `address` | Shows what players put in to join. It is no secret and does not end |
+| `address` | Shows what players put in to join, such as `play.example.com`. It is no secret and does not end |
+| `address full` | The same with the server's key in it, for whoever wants to be sure at the very first visit |
 | `invite` | Makes a code for one player, good for 24 hours. It puts them on the whitelist |
 | `waiting` | Who wants to join and is not on the whitelist |
 | `allow NAME` | Puts them on it. If two have the same name, use the number that `waiting` shows, such as `allow @3` |
@@ -87,6 +88,8 @@ Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
 | `unban NAME` | Takes all bans back |
 | `newcode NAME` | Gives somebody a new recovery code at their next visit, if they lost the old one but not their key |
 
+- **The name of your server:** point a DNS record (type A) of your domain at the server and write the name into `Address`. No port is needed if it is 42200. Players' launchers
+  remember the server's key at the first visit and warn if another one answers there later. So keep `profiles.json`, which holds that key, when you move the server.
 - **Names prove nothing, keys do.** The first with a name on your server owns it. Somebody else who calls themselves the same is refused, or gets another name if you allow them.
 - **Lost keys** (needs a launcher that has the pages for it): each player gets a recovery code at the first visit. With it they get their account back on another computer. You cannot see these codes. Without code and key,
   an account cannot be given back yet.

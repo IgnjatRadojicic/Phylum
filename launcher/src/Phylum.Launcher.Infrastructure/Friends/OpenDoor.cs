@@ -6,7 +6,6 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
-using Phylum.Launcher.Domain.Servers;
 using Phylum.Launcher.Quic;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
@@ -384,7 +383,12 @@ internal sealed partial class OpenDoor : IOpenDoor
                 return new Admission.Refused(Refusal.Full);  // Before anybody is asked: a code stays good for when there is room
             }
         }
-        var caller = new Caller(visitor, hello.Secret ?? [], RecoveryCode.TryRead(hello.Recovery, out var code) ? code : null, link.Remote.Address);
+        var recovery = hello.Recovery?.Check(_me, visitor.Key);
+        if (hello.Recovery is not null && recovery is null)
+        {
+            return new Admission.Refused(Refusal.WrongRecoveryCode);
+        }
+        var caller = new Caller(visitor, hello.Secret ?? [], recovery, link.Remote.Address);
         using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         time.CancelAfter(AskTime);
         var asking = _entry.AskAsync(caller, time.Token);

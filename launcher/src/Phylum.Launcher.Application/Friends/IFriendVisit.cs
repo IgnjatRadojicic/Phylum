@@ -27,6 +27,11 @@ public sealed record JoinRequest
     /// <summary>To get an account back whose key is lost. The key of our profile takes its place.</summary>
     public RecoveryCode? Recovery { get; init; }
 
+    /// <summary>
+    /// Go in although the server has another key than at our first visit. Only if the player has asked the admin: it may be somebody else's.
+    /// </summary>
+    public bool TrustsNewKey { get; init; }
+
     /// <summary>Hears the host's words if we are not let in, such as why somebody is banned.</summary>
     public Action<HostWord>? HostSays { get; init; }
 }
@@ -102,6 +107,12 @@ public enum JoinError
 
     /// <summary>As many friends are there as fit in a party.</summary>
     Full,
+
+    /// <summary>
+    /// The server has another key than at our first visit. Its admin has set it up anew, or somebody poses as it
+    /// (<see cref="JoinRequest.TrustsNewKey"/>).
+    /// </summary>
+    ServerChanged,
 
     /// <summary>The two launchers do not have the same version.</summary>
     OtherVersion,

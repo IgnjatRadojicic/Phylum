@@ -7,6 +7,7 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
 using Phylum.Launcher.Infrastructure.Playing;
 using Phylum.Launcher.Quic;
 
@@ -30,7 +31,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
         {
             return JoinError.AlreadyPlaying;
         }
-        var host = request.Address?.Key ?? request.Invitation?.Host ?? throw new ArgumentException("Where to?", nameof(request));
+        var expected = request.Address is { } to ? to.Key : (request.Invitation ?? throw new ArgumentException("Where to?", nameof(request))).Host;
         QuicLink? link = null;
         Visit? visit = null;
         try
@@ -40,7 +41,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             await leftovers.CloseAsync(cancellation);
             try
             {
-                link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), host, await PlacesAsync(request, cancellation), cancellation);
+                link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), expected, await PlacesAsync(request, cancellation), cancellation);
             }
             catch (Exception fault) when (fault is not OperationCanceledException)  // The library is missing, or not for this computer
             {
@@ -51,13 +52,19 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             {
                 return JoinError.NotReached;
             }
+            var host = KeyFingerprint.Of(link.PeerKey);
+            if (request.Address is { Key: null } address && !request.TrustsNewKey && await new KnownServers(folders).FindAsync(address, cancellation) is { } before && before != host)
+            {
+                LogOtherKey(address, before, host);
+                return JoinError.ServerChanged;
+            }
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
             var ours = request.Address is null ? await ReadOursAsync(profile.Save, cancellation) : null;
             var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, host, cancellation);
             var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, host, ours, cancellation);
             await wire.SendAsync(new Hello(Wire.Version, (request.Name ?? profile.Name).Value, profile.Picture?.Number, request.Invitation?.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
-                Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery?.ToCode()), cancellation);
+                Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery is { } code ? RecoveryProof.Of(code, host, KeyFingerprint.Of(profile.Key.PublicKey.Span)) : null), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             time.CancelAfter(AnswerTime);
@@ -95,6 +102,10 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             {
                 LogWrongKind(answer.StaysHere);
                 return JoinError.HostSaidNo;
+            }
+            if (request.Address is { } here)
+            {
+                await new KnownServers(folders).RememberAsync(here, host, cancellation);
             }
             progress.Report(JoinStage.SendingHeroes);
             if (answer.NeedsSave)
@@ -185,11 +196,11 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     /// Tries the places of the code one after the other, but does not wait for one to fail. The first that answers is it.
     /// Throws only if none could even be tried: then it is not the places but the library.
     /// </summary>
-    private async Task<QuicLink?> ConnectAsync(PeerIdentity identity, KeyFingerprint key, IReadOnlyList<IPEndPoint> places, CancellationToken cancellation)
+    private async Task<QuicLink?> ConnectAsync(PeerIdentity identity, KeyFingerprint? key, IReadOnlyList<IPEndPoint> places, CancellationToken cancellation)
     {
         using var enough = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         enough.CancelAfter(ConnectTime);
-        var host = key.Value.ToArray();
+        var host = key?.Value.ToArray();
         var tries = new List<Task<QuicLink?>>();
         var faults = new List<Exception>();
         var isFound = false;
@@ -272,6 +283,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
 
     [LoggerMessage(LogLevel.Error, "The host wanted our own progress although it may not (it has accounts: {HasAccounts})")]
     private partial void LogWrongKind(bool hasAccounts);
+
+    [LoggerMessage(LogLevel.Error, "The server at {Address} had the key {Before} at the first visit, and has {Now} now")]
+    private partial void LogOtherKey(ServerAddress address, KeyFingerprint before, KeyFingerprint now);
 
     [LoggerMessage(LogLevel.Warning, "The connection to the host broke off")]
     private partial void LogBroken(Exception fault);

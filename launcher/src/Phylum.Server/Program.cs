@@ -17,6 +17,7 @@ using Phylum.Server.Accounts;
 const string Help = """
     phylum-server run             hosts until it is stopped (systemd does this)
     phylum-server address         what players put in to join. It is no secret and does not end
+    phylum-server address full    the same with the server's key in it, for whoever wants to be sure at the first visit
     phylum-server invite          a code for one player, good for 24 hours. It puts them on the whitelist
     phylum-server who             who is here
     phylum-server players         everybody who has an account

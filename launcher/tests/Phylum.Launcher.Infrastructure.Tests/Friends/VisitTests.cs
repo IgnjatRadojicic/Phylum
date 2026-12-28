@@ -594,24 +594,29 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     /// <summary>Says what the test wants, whatever is right.</summary>
     private sealed class MaliciousHost : IAsyncDisposable
     {
-        private readonly ProfileKey _key = ProfileKey.New();
+        public ProfileKey Key { get; } = ProfileKey.New();
+
         private Quic.QuicLinkListener _listener = null!;
         private Quic.QuicLink? _link;
         private Quic.QuicByteStream? _stream;
 
         public Hello? Hello { get; private set; }
 
-        public ServerAddress Address => ServerAddress.TryCreate("127.0.0.1", _listener.Port, KeyFingerprint.Of(_key.PublicKey.Span), out var address) ? address : throw new InvalidOperationException();
+        public ServerAddress Address => ServerAddress.TryCreate("127.0.0.1", _listener.Port, KeyFingerprint.Of(Key.PublicKey.Span), out var address) ? address : throw new InvalidOperationException();
 
-        public static Task<MaliciousHost> OpenAsync()
+        public static Task<MaliciousHost> OpenAsync(int port = 0)
         {
             var host = new MaliciousHost();
-            host._listener = Quic.QuicLinkListener.Open(new Quic.PeerIdentity(host._key.ToArray()), new IPEndPoint(IPAddress.Loopback, 0));
+            host._listener = Quic.QuicLinkListener.Open(new Quic.PeerIdentity(host.Key.ToArray()), new IPEndPoint(IPAddress.Loopback, port));
             return Task.FromResult(host);
         }
 
-        public async Task<Wire> WelcomeAsync(Answer answer, CancellationToken cancellation)
+        public async Task<Wire> WelcomeAsync(Answer answer, CancellationToken cancellation, int skip = 0)
         {
+            for (; skip > 0; --skip)
+            {
+                await (await _listener.AcceptAsync(cancellation)).DisposeAsync();  // They hung up
+            }
             _link = await _listener.AcceptAsync(cancellation);
             _stream = await _link.AcceptStreamAsync(cancellation);
             var wire = new Wire(_stream);
@@ -658,6 +663,75 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task A_name_is_enough_and_from_then_on_the_server_has_to_be_the_same()
+    {
+        var server = new AccountsOfATest();
+        await using var door = await OpenAsync(server);
+        Assert.True(ServerAddress.TryRead($"127.0.0.1:{door.Port}", out var name));
+        await using (var visit = (await VisitAsync(name)).Value!)
+        {
+            Assert.True(await visit.LeaveAsync());
+        }
+        await using (var again = (await VisitAsync(name)).Value!)
+        {
+            Assert.True(await again.LeaveAsync());
+        }
+
+        // Somebody else answers in its place
+        await door.DisposeAsync();
+        await using var other = await MaliciousHost.OpenAsync(name.Port);
+        Assert.Equal(JoinError.ServerChanged, (await VisitAsync(name)).Error);
+        Assert.Null(other.Hello);
+
+        // The admin says that it was set up anew
+        var visiting = VisitAsync(name, trustsNewKey: true);
+        using var wire = await other.WelcomeAsync(new Answer(AnswerKind.Welcome, _friend.Save.Value, 40001, 40002, 40003, [40002], [40004], StaysHere: true), _stop.Token, skip: 1);
+        await using (var there = (await visiting).Value!)
+        {
+        }
+        Assert.Equal(KeyFingerprint.Of(other.Key.PublicKey.Span), await new KnownServers(_home.Folders).FindAsync(name, _stop.Token));
+    }
+
+    [Fact]
+    public async Task A_server_that_poses_as_ours_learns_no_recovery_code()
+    {
+        var code = RecoveryCode.New();
+        await using var host = await MaliciousHost.OpenAsync();
+        Assert.True(ServerAddress.TryCreate("127.0.0.1", host.Address.Port, null, out var name));
+        var visiting = VisitAsync(name, recovery: code);
+        using var wire = await host.WelcomeAsync(new Answer(AnswerKind.WrongRecoveryCode), _stop.Token);
+        Assert.Equal(JoinError.WrongRecoveryCode, (await visiting).Error);
+
+        // What it got is worth nothing at the real server, whoever brings it
+        var (real, player) = (KeyFingerprint.Of(_hostProfile.Key.PublicKey.Span), KeyFingerprint.Of(_friend.Key.PublicKey.Span));
+        Assert.Equal(code.Hash, host.Hello!.Recovery!.Check(host.Address.Key!, player));
+        Assert.Null(host.Hello.Recovery.Check(real, player));
+        Assert.Null(host.Hello.Recovery.Check(real, host.Address.Key!));
+    }
+
+    [Fact]
+    public async Task The_door_hears_of_a_recovery_code_only_if_the_proof_is_right()
+    {
+        var server = new AccountsOfATest();
+        await using var door = await OpenAsync(server);
+        var code = RecoveryCode.New();
+        await using (var visit = (await VisitAsync(Address(door), recovery: code)).Value!)
+        {
+            Assert.Equal(code.Hash, server.Recovered);
+        }
+        var (link, stream) = await KnockAsync(ProfileKey.New(), door.Port);
+        await using var end = link;
+        await using var endOfStream = stream;
+        using var wire = new Wire(stream);
+
+        // Taken from her and brought by somebody else
+        var stolen = RecoveryProof.Of(code, Address(door).Key!, KeyFingerprint.Of(_friend.Key.PublicKey.Span));
+        await wire.SendAsync(new Hello(Wire.Version, "Thief", null, null, null, null, null, stolen), _stop.Token);
+
+        Assert.Equal(AnswerKind.WrongRecoveryCode, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+    }
+
+    [Fact]
     public async Task An_address_whose_name_leads_nowhere_is_not_reached()
     {
         Assert.True(ServerAddress.TryCreate("nowhere.invalid", 42200, KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), out var address));
@@ -671,9 +745,9 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     private async Task<IOpenDoor> OpenAsync(IEntry entry) => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System,
         new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _server, entry, _stop.Token)).Value!;
 
-    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(ServerAddress address, Action<HostWord>? text = null) =>
+    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(ServerAddress address, Action<HostWord>? text = null, RecoveryCode? recovery = null, bool trustsNewKey = false) =>
         new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
-            .StartAsync(_friend, new JoinRequest { Address = address, HostSays = text }, new Progress<JoinStage>(), _stop.Token);
+            .StartAsync(_friend, new JoinRequest { Address = address, HostSays = text, Recovery = recovery, TrustsNewKey = trustsNewKey }, new Progress<JoinStage>(), _stop.Token);
 
     /// <summary>Everybody has the same account.</summary>
     private sealed class AccountsOfATest : IEntry
@@ -688,8 +762,13 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
 
         public Task<bool> IsWelcomeAsync(KeyFingerprint key, CancellationToken cancellation) => Task.FromResult(!IsBannedMeanwhile);
 
-        public Task<Admission> AskAsync(Caller caller, CancellationToken cancellation) =>
-            Task.FromResult(Answer ?? new Admission.Welcome(Account, Name("Ana There"), StaysHere: true, NeedsRecoveryCode: true));
+        public string? Recovered { get; private set; }
+
+        public Task<Admission> AskAsync(Caller caller, CancellationToken cancellation)
+        {
+            Recovered = caller.RecoveryHash ?? Recovered;
+            return Task.FromResult(Answer ?? new Admission.Welcome(Account, Name("Ana There"), StaysHere: true, NeedsRecoveryCode: true));
+        }
 
         public Task ExpectAsync(Invitation invitation, CancellationToken cancellation) => Task.CompletedTask;
 

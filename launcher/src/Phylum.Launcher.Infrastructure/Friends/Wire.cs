@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
 
@@ -62,8 +63,8 @@ internal enum AnswerKind
 /// <param name="Save">The hash of the progress as the friend has it (<see cref="KnownSaves.HashOf"/>). None: whatever the host has, the friend's counts.</param>
 /// <param name="Last">The hash of what this host sent last, if nothing has changed since. The host may have a newer one.</param>
 /// <param name="Looks">The looks that the friend has for this progress, as <see cref="Wire.Pack"/> writes them.</param>
-/// <param name="Recovery">The recovery code of an account that they want back.</param>
-internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null, string? Recovery = null);
+/// <param name="Recovery">That they have the recovery code of an account that they want back.</param>
+internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null, RecoveryProof? Recovery = null);
 
 /// <param name="Text">What the host has to say about a no.</param>
 /// <param name="StaysHere">Whether the progress belongs to the host's server. Then none is sent, in either direction.</param>

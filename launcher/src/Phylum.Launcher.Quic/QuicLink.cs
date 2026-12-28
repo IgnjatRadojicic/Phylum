@@ -65,10 +65,11 @@ public sealed class QuicLink : IAsyncDisposable
         return link;
     }
 
-    /// <param name="expectedKeyHash">SHA-256 of the public key that the other side must have, or its first 16 bytes at least.</param>
+    /// <param name="expectedKeyHash">SHA-256 of the public key that the other side must have, or its first 16 bytes at least. Null: any. It has
+    /// proven its key all the same, and <see cref="PeerKey"/> says which one it is.</param>
     /// <param name="failed">Hears why, if there is no connection, and the library's status.</param>
     /// <returns>Null if nobody answered there, or somebody else did.</returns>
-    public static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, IPEndPoint host, byte[] expectedKeyHash, CancellationToken cancellation, Action<LinkFailure, int>? failed = null)
+    public static async Task<QuicLink?> ConnectAsync(PeerIdentity identity, IPEndPoint host, byte[]? expectedKeyHash, CancellationToken cancellation, Action<LinkFailure, int>? failed = null)
     {
         var link = Start(identity, host, expectedKeyHash);
         using var stop = cancellation.Register(link.ShutDown);
@@ -82,9 +83,9 @@ public sealed class QuicLink : IAsyncDisposable
         return null;
     }
 
-    private static unsafe QuicLink Start(PeerIdentity identity, IPEndPoint host, byte[] expectedKeyHash)
+    private static unsafe QuicLink Start(PeerIdentity identity, IPEndPoint host, byte[]? expectedKeyHash)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(expectedKeyHash.Length, 16);
+        ArgumentOutOfRangeException.ThrowIfLessThan(expectedKeyHash?.Length ?? 16, 16);
         var configuration = QuicLibrary.OpenConfiguration(identity, isClient: true);
         var link = new QuicLink(null, host, expectedKeyHash) { _configuration = configuration };
         QUIC_HANDLE* handle;
