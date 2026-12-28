@@ -21,6 +21,9 @@ public enum PlayError
 
     GameDidNotStart,
 
+    /// <summary>Darkspore is still open from before, and there can be only one. A friend's server that closes leaves it open.</summary>
+    GameIsOpen,
+
     /// <summary>The game's program is not the one that the launcher knows, so it was left alone.</summary>
     OtherGameVersion,
 }

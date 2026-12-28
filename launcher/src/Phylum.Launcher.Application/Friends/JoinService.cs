@@ -66,6 +66,7 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         PlayError.ProgramsMissing => JoinError.ProgramsMissing,
         PlayError.ProtonMissing => JoinError.ProtonMissing,
         PlayError.OtherGameVersion => JoinError.OtherGameVersion,
+        PlayError.GameIsOpen => JoinError.AlreadyPlaying,
         _ => JoinError.GameDidNotStart,
     };
 }

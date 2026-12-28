@@ -104,6 +104,7 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
         PlayError.ServerBroke => "The game server stopped unexpectedly. The last minutes of progress may be missing.",
         PlayError.ProtonMissing => "Darkspore needs Proton on Linux. Install \"Proton Experimental\" in Steam, under Tools.",
         PlayError.GameDidNotStart => "Darkspore did not start. Try again, or let Steam check the game's files.",
+        PlayError.GameIsOpen => "Darkspore is still open from before. Close it, then try again.",
         PlayError.OtherGameVersion => "Phylum does not know this version of Darkspore. It works with the one from Steam.",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };

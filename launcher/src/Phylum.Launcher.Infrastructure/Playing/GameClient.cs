@@ -18,6 +18,9 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
     // A copy that stays where it is, for the same reason as the server's
     private readonly string _helper = Path.Combine(folders.Data, "game");
 
+    /// <summary>Longer than whoever started it may wait: after a visit that was broken off, the game stays open.</summary>
+    private volatile bool _isOpen;
+
     public PlayError? FindProblem(GameInstallation game)
     {
         if (!File.Exists(Path.Combine(_source, Starter)))
@@ -25,7 +28,7 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
             LogMissing(_source);
             return PlayError.ProgramsMissing;
         }
-        return StartOf(game) is null ? PlayError.ProtonMissing : null;
+        return _isOpen ? PlayError.GameIsOpen : StartOf(game) is null ? PlayError.ProtonMissing : null;
     }
 
     public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
@@ -44,15 +47,17 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         {
             return PlayError.GameDidNotStart;
         }
+        _isOpen = true;
         var isReady = false;
-        var isOther = false;
+        PlayError? refused = null;
         // Proton puts both outputs into the second one
         var reading = Task.WhenAll(ListenAsync(process.StandardOutput), ListenAsync(process.StandardError));
         await process.WaitForExitAsync();
+        _isOpen = false;
         // What was said last is still under way. But a program of Wine's that stays on may hold the output open
         await reading.WaitAsync(TimeSpan.FromSeconds(2))
             .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
-        return isOther ? PlayError.OtherGameVersion : isReady ? null : PlayError.GameDidNotStart;
+        return refused ?? (isReady ? null : PlayError.GameDidNotStart);
 
         async Task ListenAsync(StreamReader output)
         {
@@ -65,7 +70,10 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
                         started();
                         break;
                     case "phylum other-game":
-                        isOther = true;
+                        refused = PlayError.OtherGameVersion;
+                        break;
+                    case "phylum already-open":
+                        refused = PlayError.GameIsOpen;
                         break;
                     case "phylum ticket?":
                         await AnswerAsync(process, $"{account.Value} {(await newTicket()).Value}\n");
