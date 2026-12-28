@@ -1,12 +1,11 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Phylum.Launcher.Desktop.Shell;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
-/// <summary>Playing with others: on a friend's server or on one's own. The list of servers comes later.</summary>
-internal sealed partial class MultiplayerViewModel(HostViewModel host, JoinViewModel join) : ObservableObject, IPage
+/// <summary>Playing with others: on a server with accounts, on a friend's or on one's own.</summary>
+internal sealed partial class MultiplayerViewModel(HostViewModel host, JoinViewModel join, ServersViewModel servers) : ObservableObject, IPage
 {
     public string Title => "Multiplayer";
 
@@ -14,8 +13,7 @@ internal sealed partial class MultiplayerViewModel(HostViewModel host, JoinViewM
 
     public JoinViewModel Join { get; } = join;
 
-    /// <summary>Empty until launchers can ask servers for their card.</summary>
-    public ObservableCollection<ServerRowViewModel> Servers { get; } = [];
+    public ServersViewModel Servers { get; } = servers;
 
     /// <summary>Whether the player's own server is shown instead of the list.</summary>
     [ObservableProperty]

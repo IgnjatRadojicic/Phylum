@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             xmlns:servers="using:Phylum.Launcher.Domain.Servers" xmlns:people="using:Phylum.Launcher.Domain.Profiles"
+             x:Class="Phylum.Launcher.Desktop.Multiplayer.StepView" x:DataType="multiplayer:JoinStep">
+  <UserControl.Styles>
+    <Style Selector="StackPanel.step">
+      <Setter Property="Spacing" Value="24" />
+      <Setter Property="Margin" Value="0,0,20,0" />
+    </Style>
+    <Style Selector="TextBox.code">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" />
+      <Setter Property="FontSize" Value="18" />
+    </Style>
+    <Style Selector="Border.tag">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="multiplayer:AddServerStep">
+      <StackPanel Classes="step">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="strong" FontSize="17" Text="Address" />
+          <TextBox Text="{Binding Address}" PlaceholderText="play.example.com" AutomationProperties.Name="Address" controls:Focus.When="True">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}" /><KeyBinding Gesture="Escape" Command="{Binding BackCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <TextBlock Classes="quiet" FontSize="14" Text="The admin of the server gives it to you. You have your own heroes and progress there, apart from those on this computer." />
+        </StackPanel>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="strong" FontSize="17" Text="Name" />
+          <TextBox Text="{Binding Name}" PlaceholderText="What you want to call it" AutomationProperties.Name="Name" MaxLength="{x:Static servers:ServerName.MaxLength}">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding AddCommand}" /><KeyBinding Gesture="Escape" Command="{Binding BackCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <TextBlock Classes="quiet" FontSize="14" Text="Only you see it. If you leave it empty, the address is used." />
+        </StackPanel>
+        <TextBlock Classes="quiet problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="plain primary" Content="Add" Command="{Binding AddCommand}" />
+          <Button Classes="plain" Content="Cancel" Command="{Binding BackCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="multiplayer:FleetStep">
+      <StackPanel Classes="step">
+        <TextBlock Classes="quiet" Text="{Binding Text}" />
+        <TextBlock Classes="quiet problem" Text="The fleet that you chose is full by now, or it is gone. Choose another one." IsVisible="{Binding IsAgain}" />
+        <ItemsControl ItemsSource="{Binding Fleets}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="multiplayer:FleetViewModel">
+              <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,16">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="20">
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                      <TextBlock Classes="strong" Text="{Binding Name}" />
+                      <Border Classes="tag" IsVisible="{Binding IsLast}"><TextBlock Classes="quiet" FontSize="13" Text="You were here last" /></Border>
+                    </StackPanel>
+                    <TextBlock Classes="quiet" Text="{Binding Players}" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Text="{Binding Count}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <Panel Grid.Column="2">
+                    <Button Classes="plain" Content="Join" IsVisible="{Binding HasRoom}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}"
+                            Command="{Binding $parent[ItemsControl].((multiplayer:FleetStep)DataContext).ChooseCommand}" />
+                    <Button Classes="plain" Content="Full" IsVisible="{Binding !HasRoom}" IsEnabled="False" />
+                  </Panel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="quiet" Text="All fleets are full right now. You can wait here, because this list keeps itself up to date." IsVisible="{Binding IsFull}" />
+        <Button Classes="plain" Content="Cancel" Command="{Binding BackCommand}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="multiplayer:RecoveryCodeStep">
+      <StackPanel Classes="step">
+        <TextBlock Classes="quiet" Text="{Binding Text}" />
+        <TextBlock Classes="quiet" Text="This code gets your account back if you lose this computer. Phylum shows it only once, so write it down or save it somewhere safe. Whoever has it can take your account, so keep it to yourself." />
+        <Border Background="#070D12" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="24,20" HorizontalAlignment="Left">
+          <SelectableTextBlock Text="{Binding Code}" FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" FontSize="22" TextWrapping="Wrap" />
+        </Border>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="plain primary" Content="I have written it down" Command="{Binding DoneCommand}" />
+          <Button Classes="plain" Content="Copy" Command="{Binding CopyCommand}" />
+          <Button Classes="plain" Content="Cancel" Command="{Binding BackCommand}" />
+        </StackPanel>
+        <TextBlock Classes="quiet" Text="The code is copied. Paste it somewhere before you copy anything else." IsVisible="{Binding IsCopied}" />
+        <TextBlock Classes="quiet" FontSize="14" Text="After that, the game starts. If you cancel, you get a new code at your next visit." />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="multiplayer:NameStep">
+      <StackPanel Classes="step">
+        <TextBlock Classes="quiet" Text="{Binding Text}" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="strong" FontSize="17" Text="Name on this server" />
+          <TextBox Text="{Binding Name}" AutomationProperties.Name="Name on this server" MaxLength="{x:Static people:ProfileName.MaxLength}" controls:Focus.When="True">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding JoinCommand}" /><KeyBinding Gesture="Escape" Command="{Binding BackCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+        </StackPanel>
+        <TextBlock Classes="quiet problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="plain primary" Content="Join" Command="{Binding JoinCommand}" />
+          <Button Classes="plain" Content="Cancel" Command="{Binding BackCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="multiplayer:NewKeyStep">
+      <StackPanel Classes="step">
+        <TextBlock Classes="quiet" Text="{Binding Text}" />
+        <TextBlock Classes="quiet" Text="Ask the admin before you go on. If another computer is posing as the server, it can see what you do there." />
+        <CheckBox Content="I have asked the admin, and the server was set up anew" IsChecked="{Binding HasAsked}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="plain primary" Content="Stay away" Command="{Binding BackCommand}" />
+          <Button Classes="plain" Content="Trust the new key and join" Command="{Binding TrustCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="multiplayer:LostAccountStep">
+      <StackPanel Classes="step">
+        <TextBlock Classes="quiet" Text="{Binding Text}" />
+        <StackPanel Spacing="8">
+          <TextBlock Classes="strong" FontSize="17" Text="Recovery code" />
+          <TextBox Classes="code" Text="{Binding Code}" AutomationProperties.Name="Recovery code" controls:Focus.When="True">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding JoinCommand}" /><KeyBinding Gesture="Escape" Command="{Binding BackCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+        </StackPanel>
+        <TextBlock Classes="quiet problem" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="plain primary" Content="Get it back and join" Command="{Binding JoinCommand}" />
+          <Button Classes="plain" Content="Cancel" Command="{Binding BackCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <DockPanel>
+    <TextBlock Classes="title" DockPanel.Dock="Top" Text="{Binding Title}" Margin="0,0,0,24" />
+    <ScrollViewer><ContentControl Content="{Binding}" HorizontalContentAlignment="Stretch" /></ScrollViewer>
+  </DockPanel>
+</UserControl>

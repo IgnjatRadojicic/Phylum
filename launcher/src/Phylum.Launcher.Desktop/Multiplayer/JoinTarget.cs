@@ -1,0 +1,26 @@
+using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
+
+namespace Phylum.Launcher.Desktop.Multiplayer;
+
+/// <summary>Where the player wants to go.</summary>
+/// <param name="Code">A friend's code or a server's address.</param>
+/// <param name="Name">What we call it, such as "The server does not answer".</param>
+/// <param name="IsServer">One with accounts: heroes and progress are its own, and stay there.</param>
+internal sealed record JoinTarget(string Code, string Name, bool IsServer)
+{
+    /// <summary>What the player wants to be called there. Null: as the profile.</summary>
+    public ProfileName? As { get; init; }
+
+    /// <summary>To get a lost account back.</summary>
+    public RecoveryCode? Recovery { get; init; }
+
+    /// <summary>The player has asked why the server has another key.</summary>
+    public bool TrustsNewKey { get; init; }
+
+    public static JoinTarget Of(SavedServer server) => new(server.Address.ToString(), server.Name.Value, IsServer: true);
+
+    /// <summary>What was typed into the field for a friend's code. An address does as well.</summary>
+    public static JoinTarget Of(string code) =>
+        ServerAddress.TryRead(code, out var address) ? new(code, address.Host, IsServer: true) : new(code, "Your friend's server", IsServer: false);
+}
