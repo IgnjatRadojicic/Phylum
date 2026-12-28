@@ -43,6 +43,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Task> _calls = [];
     private readonly List<IPAddress> _strangers = [];
+    private readonly LatelyIn _latelyIn;
     private readonly Dictionary<KeyFingerprint, int> _callsOf = [];
     private readonly Task _running;
     private bool _isClosing;
@@ -53,6 +54,8 @@ internal sealed partial class OpenDoor : IOpenDoor
         (_listener, _router, _places, _server, _entry, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, entry, saves, known, folders, clock, logger);
         _mostVisitors = size.Guests;
         (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
+        _latelyIn = new LatelyIn(clock);
+        listener.IsKnown = _latelyIn.Contains;
         _running = TakeCallsAsync();
     }
 
@@ -330,6 +333,7 @@ internal sealed partial class OpenDoor : IOpenDoor
                 return;
             }
             LogIn(stay.Visitor.Name.Value, link.Remote);
+            _latelyIn.Add(link.Remote.Address);
             await stay.RunAsync(hello, () => Changed?.Invoke(), _stop.Token);
         }
         finally

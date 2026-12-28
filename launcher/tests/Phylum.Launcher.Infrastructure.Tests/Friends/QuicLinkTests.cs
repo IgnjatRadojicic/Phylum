@@ -52,6 +52,22 @@ public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task The_door_is_asked_whether_the_callers_address_is_known()
+    {
+        var asked = new List<IPAddress>();
+        _listener.IsKnown = from =>
+        {
+            asked.Add(from);
+            return true;
+        };
+        var (guest, host) = await PairAsync();
+        await using var closing = guest;
+        await using var closingToo = host;
+
+        Assert.Equal([IPAddress.Loopback], asked);
+    }
+
+    [Fact]
     public async Task Who_calls_has_to_show_first_that_the_address_is_theirs()
     {
         var (guest, host) = await PairAsync();

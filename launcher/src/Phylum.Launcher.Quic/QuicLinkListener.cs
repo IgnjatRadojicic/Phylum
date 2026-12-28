@@ -9,14 +9,11 @@ namespace Phylum.Launcher.Quic;
 /// <summary>Takes in other launchers on one UDP port. Each has proven its key by the time it comes out of <see cref="AcceptAsync"/>.</summary>
 public sealed class QuicLinkListener : IAsyncDisposable
 {
-    /// <summary>Strangers can knock as fast as they like. Those above it are turned away before any work is done for them.</summary>
-    private const int MostWaiting = 64, MostFromOnePlace = 4;
-
-    private readonly Channel<QuicLink> _arrived = Channel.CreateBounded<QuicLink>(new BoundedChannelOptions(MostWaiting) { FullMode = BoundedChannelFullMode.Wait });
+    private readonly Channel<QuicLink> _arrived = Channel.CreateBounded<QuicLink>(new BoundedChannelOptions(KnockLimit.Most) { FullMode = BoundedChannelFullMode.Wait });
     private readonly GCHandle _self;
     private readonly unsafe QUIC_HANDLE* _configuration;
     private readonly unsafe QUIC_HANDLE* _listener;
-    private readonly Dictionary<IPAddress, int> _shaking = [];
+    private readonly KnockLimit _knocks = new();
     private int _isClosed;
 
     private unsafe QuicLinkListener(PeerIdentity identity, IPEndPoint place)
@@ -48,6 +45,12 @@ public sealed class QuicLinkListener : IAsyncDisposable
     }
 
     public int Port { get; }
+
+    /// <summary>
+    /// Whether a player was let in from this address lately. Those find a place at the door even if strangers crowd it. Asked on the library's
+    /// own threads for every call, so it has to be quick.
+    /// </summary>
+    public Func<IPAddress, bool> IsKnown { get; set; } = _ => false;
 
     /// <exception cref="MsQuicException">The port is taken, or the library cannot be used.</exception>
     public static QuicLinkListener Open(PeerIdentity identity, IPEndPoint place) => new(identity, place);
@@ -87,7 +90,7 @@ public sealed class QuicLinkListener : IAsyncDisposable
         {
             var self = (QuicLinkListener)GCHandle.FromIntPtr((nint)context).Target!;
             var from = QuicAddress.Read(what->NEW_CONNECTION.Info->RemoteAddress);
-            if (!self.TryBegin(from.Address))
+            if (!self._knocks.TryBegin(from.Address, self.IsKnown(from.Address)))
             {
                 return MsQuic.QUIC_STATUS_CONNECTION_REFUSED;
             }
@@ -106,30 +109,10 @@ public sealed class QuicLinkListener : IAsyncDisposable
         }
     }
 
-    private bool TryBegin(IPAddress from)
-    {
-        lock (_shaking)
-        {
-            var before = _shaking.GetValueOrDefault(from);
-            if (before >= MostFromOnePlace || _shaking.Values.Sum() >= MostWaiting)
-            {
-                return false;
-            }
-            _shaking[from] = before + 1;
-            return true;
-        }
-    }
-
     private async Task WaitForAsync(QuicLink link, IPAddress from)
     {
         var isKept = await link.Ready.ConfigureAwait(false) && _arrived.Writer.TryWrite(link);
-        lock (_shaking)
-        {
-            if (--_shaking[from] == 0)
-            {
-                _shaking.Remove(from);
-            }
-        }
+        _knocks.End(from);
         if (!isKept)
         {
             await link.DisposeAsync().ConfigureAwait(false);
