@@ -255,11 +255,12 @@ namespace Game {
 		if (!leader) {
 			return 0;
 		}
+		mSpawned.push_back(leader->GetId());
+		// A captain comes with its horde. A planet's boss waits unseen until a hero is close: its entrance begins then.
 		if (mLeader.isCaptain) {
 			mGame.GetModifiers().RequestByGuid(utils::hash_id("CaptainCreateModifier"), leader->GetId(), {});
+			SendAfterSquad(leader->GetId());
 		}
-		mSpawned.push_back(leader->GetId());
-		SendAfterSquad(leader->GetId());
 		return leader->GetId();
 	}
 
