@@ -30,7 +30,13 @@ namespace Game {
 			// How many planets the ship flies to before it has to go home. The account's fuel tanks.
 			static uint8_t MostPlanets(uint32_t fuelTanks);
 
+			// Whether a ship that flies to that many goes on from here.
+			bool CanFlyOn(uint32_t mostPlanets) const;
+
 		private:
+			// The last upgrade: "chain unlimited Darkspore Threat levels". The client lets a run go on at 5 (0x529726).
+			static constexpr uint8_t unlimited = 5;
+
 			uint8_t mPlanets = 0;
 			Medals mMedals {};
 			Players mDeeds {};

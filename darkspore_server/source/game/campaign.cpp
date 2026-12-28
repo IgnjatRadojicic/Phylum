@@ -6,10 +6,21 @@
 
 #include <pugixml.hpp>
 
+#include <algorithm>
 #include <iostream>
 
 // Game
 namespace Game {
+	namespace {
+		constexpr uint32_t levelsPerWorld = 4;
+		constexpr uint32_t levelsPerRound = 24;
+
+		// "zelems_4" is on zelems.
+		std::string_view PlanetOf(std::string_view map) {
+			return map.substr(0, map.find('_'));
+		}
+	}
+
 	Campaign::Campaign(std::vector<CampaignLevel> levels) : mLevels(std::move(levels)) {
 		mLevels.insert(mLevels.begin(), CampaignLevel { .name = "Darkspore_Tutorial_cryos_1" });
 	}
@@ -47,6 +58,32 @@ namespace Game {
 
 	uint32_t Campaign::GetLast() const {
 		return static_cast<uint32_t>(mLevels.size()) - 1;
+	}
+
+	std::string Campaign::DrawMap(uint32_t finished, std::string_view last, const std::function<size_t(size_t count)>& roll) const {
+		std::vector<std::string> maps;
+		for (uint32_t index = tutorial + 1; index <= std::min(finished, GetLast()); ++index) {
+			if (std::ranges::find(maps, mLevels[index].name) == maps.end()) {
+				maps.push_back(mLevels[index].name);
+			}
+		}
+		if (maps.size() > 1) {
+			std::erase(maps, last);
+		}
+		return maps.empty() ? std::string() : maps[roll(maps.size())];
+	}
+
+	bool Campaign::HasPlanetBoss(uint32_t index, std::string_view map) const {
+		if (index == tutorial || index % levelsPerWorld != 0) {
+			return false;
+		}
+		const uint32_t roundStart = (index - 1) / levelsPerRound * levelsPerRound;
+		for (uint32_t story = roundStart + levelsPerWorld; story <= std::min(index, GetLast()); story += levelsPerWorld) {
+			if (PlanetOf(mLevels[story].name) == PlanetOf(map)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	uint32_t Campaign::FilmAfter(uint32_t index) const {

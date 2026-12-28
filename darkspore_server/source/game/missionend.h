@@ -55,7 +55,7 @@ namespace Game {
 			void EndTutorial();
 			uint32_t MostPlanets() const;
 			// True when a player had not finished this level before.
-			bool KeepProgress(uint32_t completed) const;
+			bool KeepProgress(uint32_t completed, uint32_t stars) const;
 
 		private:
 			Instance& mGame;

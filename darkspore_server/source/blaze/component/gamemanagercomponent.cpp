@@ -1496,8 +1496,6 @@ namespace Blaze {
 		if (const auto* level = Game::Campaign::Instance().Get(levelId); level && user->get_account().chainProgression < levelId) {
 			chainData.SetIntroduction(level->film, level->voice);
 		}
-		chainData.SetStarLevel(0);
-		chainData.SetCompleted(false);
 
 		if (!game->LoadLevel()) {
 			// some error, could not load level.

@@ -24,6 +24,9 @@ TEST_CASE("difficulty tuning is read from the game's nested entries") {
 				<entry><entry>10.53000</entry></entry>
 				<entry><entry>11.11000</entry></entry>
 			</RatingConversion>
+			<StarModeHealthMult>1.20000</StarModeHealthMult>
+			<StarModeDamageMult>1.05000</StarModeDamageMult>
+			<StarModeEliteChanceAdd>0.05000</StarModeEliteChanceAdd>
 		</difficultytuning>)"));
 
 	const auto tuning = DifficultyTuning::FromXml(document.child("difficultytuning"));
@@ -33,6 +36,10 @@ TEST_CASE("difficulty tuning is read from the game's nested entries") {
 	CHECK(tuning.GetHealthMultiplier(1) == doctest::Approx(0.6f));
 	CHECK(tuning.GetHealthMultiplier(2) == doctest::Approx(0.72f));
 	CHECK(tuning.GetDamageMultiplier(2) == doctest::Approx(1.05f));
+	CHECK(tuning.GetHealthMultiplier(2, 2) == doctest::Approx(0.72f * 1.44f));
+	CHECK(tuning.GetDamageMultiplier(1, 5) == doctest::Approx(1.27628f));
+	CHECK(tuning.GetExtraEliteChance(0) == 0.f);
+	CHECK(tuning.GetExtraEliteChance(3) == doctest::Approx(0.15f));
 }
 
 TEST_CASE("rating conversion outside the table gives the nearest end") {
@@ -46,4 +53,5 @@ TEST_CASE("without tables enemies are left as they are") {
 	CHECK(tuning.GetRatingConversion(1) == 0.f);
 	CHECK(tuning.GetHealthMultiplier(1) == 1.f);
 	CHECK(tuning.GetDamageMultiplier(1) == 1.f);
+	CHECK(tuning.GetHealthMultiplier(1, 9) == 1.f);
 }

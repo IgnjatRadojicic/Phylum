@@ -1,4 +1,5 @@
 // Include
+#include "difficultytuning.h"
 #include "enemyspawner.h"
 #include "campaign.h"
 #include "directortuning.h"
@@ -51,12 +52,10 @@ namespace {
 
 	// The levels are played in fours, and the last of each has the planet's boss. That is Darkspin's
 	// reading; the pools of captains (the level's) and bosses (the planet's) are the game's.
-	EnemySpawner::Leader LeaderOf(const Level& level, uint32_t difficulty) {
+	EnemySpawner::Leader LeaderOf(const Level& level, uint32_t difficulty, bool isCaptain) {
 		if (difficulty == Campaign::tutorial) {
 			return {}; // Its arena ends with a horde (footage)
 		}
-		constexpr uint32_t levelsPerWorld = 4;
-		const bool isCaptain = difficulty % levelsPerWorld != 0;
 		const auto kinds = KindsAt(isCaptain ? level.GetConfig().GetCaptains() : level.GetPlanetConfig().GetBosses(), difficulty);
 		return { kinds.empty() ? 0 : kinds.front().noun, isCaptain };
 	}
@@ -110,15 +109,16 @@ namespace {
 namespace Game {
 	EnemySpawner::EnemySpawner(Instance& game) : mGame(game) {}
 
-	void EnemySpawner::Load(const Level& level, uint32_t difficulty, bool isFirstTime, uint32_t seed) {
-		mRandom.seed(seed);
-		mLeader = LeaderOf(level, difficulty);
+	void EnemySpawner::Load(const Level& level, const RakNet::ChainVoteData& planet) {
+		mRandom.seed(planet.GetLayoutSeed());
+		mLeader = LeaderOf(level, planet.GetLevelIndex(), !Campaign::Instance().HasPlanetBoss(planet.GetLevelIndex(), planet.GetName()));
 		// The game's lists begin with the first level, the tutorial's own too.
-		difficulty = std::max(difficulty, Campaign::tutorial + 1);
+		const auto difficulty = std::max(planet.GetLevelIndex(), Campaign::tutorial + 1);
 		mDifficulty = difficulty;
+		mStars = planet.GetStarLevel();
 
 		const auto firstTime = PoolAt(level.GetFirstTimeConfig(), difficulty);
-		if (isFirstTime && !firstTime.minions.empty()) {
+		if (!planet.IsReplay() && !firstTime.minions.empty()) {
 			mRoster = EnemyRoster::Split(firstTime.minions, firstTime.specials, mRandom);
 		} else {
 			mRoster = EnemyRoster::Draw({
@@ -274,7 +274,7 @@ namespace Game {
 	std::vector<uint32_t> EnemySpawner::Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point) {
 		std::vector<uint32_t> enemies;
 		std::vector<glm::vec4> taken; // Each one's place and radius
-		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom);
+		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom, DifficultyTuning::Game().GetExtraEliteChance(mStars));
 		for (auto noun : nouns) {
 			const auto npcClass = ClassOf(noun);
 			bool isSpecial = npcClass && npcClass->GetType() == NpcType::Special;

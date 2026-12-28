@@ -31,7 +31,7 @@ namespace Game {
 			explicit EnemySpawner(Instance& game);
 
 			// Chooses the kinds this run uses, from the level's and its planet's.
-			void Load(const Level& level, uint32_t difficulty, bool isFirstTime, uint32_t seed);
+			void Load(const Level& level, const RakNet::ChainVoteData& planet);
 			void Update();
 
 			// The enemies that stand in the level from the start. Only the tutorial has any.
@@ -84,6 +84,7 @@ namespace Game {
 			std::vector<uint32_t> mEliteAffixes; // Their modifiers
 			std::mt19937 mRandom;
 			uint32_t mDifficulty = 0;
+			uint32_t mStars = 0;
 			uint64_t mNextUpdate = 0;
 	};
 }

@@ -5,6 +5,7 @@
 #include <pugixml.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 
 // Game
@@ -30,11 +31,17 @@ namespace Game {
 
 	DifficultyTuning::DifficultyTuning(Tables tables) : mTables(std::move(tables)) {}
 
+	DifficultyTuning::DifficultyTuning(Tables tables, Stars stars) : mTables(std::move(tables)), mStars(stars) {}
+
 	DifficultyTuning DifficultyTuning::FromXml(const pugi::xml_node& root) {
 		return DifficultyTuning({
 			.ratingConversion = ReadTable(root.child("RatingConversion")),
 			.health = ReadTable(root.child("HealthPercentIncrease")),
 			.damage = ReadTable(root.child("DamagePercentIncrease"))
+		}, {
+			.healthFactor = root.child("StarModeHealthMult").text().as_float(1.f),
+			.damageFactor = root.child("StarModeDamageMult").text().as_float(1.f),
+			.eliteChance = root.child("StarModeEliteChanceAdd").text().as_float()
 		});
 	}
 
@@ -56,11 +63,15 @@ namespace Game {
 		return ValueAt(mTables.ratingConversion, difficulty, 0.f);
 	}
 
-	float DifficultyTuning::GetHealthMultiplier(uint32_t difficulty) const {
-		return ValueAt(mTables.health, difficulty, 1.f);
+	float DifficultyTuning::GetHealthMultiplier(uint32_t difficulty, uint32_t stars) const {
+		return ValueAt(mTables.health, difficulty, 1.f) * std::pow(mStars.healthFactor, static_cast<float>(stars));
 	}
 
-	float DifficultyTuning::GetDamageMultiplier(uint32_t difficulty) const {
-		return ValueAt(mTables.damage, difficulty, 1.f);
+	float DifficultyTuning::GetDamageMultiplier(uint32_t difficulty, uint32_t stars) const {
+		return ValueAt(mTables.damage, difficulty, 1.f) * std::pow(mStars.damageFactor, static_cast<float>(stars));
+	}
+
+	float DifficultyTuning::GetExtraEliteChance(uint32_t stars) const {
+		return mStars.eliteChance * static_cast<float>(stars);
 	}
 }

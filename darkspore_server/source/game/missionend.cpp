@@ -204,6 +204,7 @@ namespace Game {
 		auto& chain = mGame.GetChainData();
 		auto& run = mGame.GetRun();
 		const auto completed = chain.GetLevelIndex();
+		const auto stars = chain.GetStarLevel();
 		const auto medals = mGame.GetObjectives().CountMedals();
 		auto earnings = mGame.GetMissionStats().GetEarnings();
 		mGame.GetExperience().Keep(earnings);
@@ -216,18 +217,20 @@ namespace Game {
 		result.seconds = static_cast<uint32_t>(mGame.GetLevelTime() / 1000);
 		result.players = mGame.GetMissionStats().GetPlayers();
 		result.run = run.GetDeeds();
-		if (KeepProgress(completed)) {
+		if (KeepProgress(completed, stars)) {
 			result.film = campaign.FilmAfter(completed);
 		}
 
-		// The planet that comes next, as the players will find it.
-		if (mGame.ChooseLevel(completed + 1)) {
-			chain.SetIntroduction(0, campaign.Get(completed + 1)->voice);
+		// The planet that comes next, as the players will find it. The last level comes again, with one star more each time.
+		const bool isLast = completed == campaign.GetLast();
+		const auto following = isLast ? completed : completed + 1;
+		if (mGame.ChooseLevel(following, isLast ? stars + 1 : 0)) {
+			chain.SetIntroduction(0, chain.IsReplay() ? 0 : campaign.Get(following)->voice);
 			result.mostPlanets = MostPlanets();
 			Level next;
-			if (next.Load(chain.GetDifficultyName(), std::string(chain.GetName()), chain.GetLayoutSeed())) {
+			if (next.Load(chain.GetDifficultyName(), chain.GetName(), chain.GetLayoutSeed())) {
 				EnemySpawner spawner(mGame);
-				spawner.Load(next, chain.GetLevelIndex(), true, chain.GetLayoutSeed());
+				spawner.Load(next, chain);
 				spawner.Describe(chain);
 			}
 		}
@@ -248,7 +251,7 @@ namespace Game {
 			}
 		}
 
-		mGame.GetLua().Trace(std::format("MISSION complete level={} planets={} seconds={} kills={} gold={} silver={} bronze={}", completed,
+		mGame.GetLua().Trace(std::format("MISSION complete level={} stars={} planets={} seconds={} kills={} gold={} silver={} bronze={}", completed, stars,
 			run.GetPlanets(), result.seconds, result.players[0].kills, medals[0].gold, medals[0].silver, medals[0].bronze));
 		mGame.SendMissionResults();
 	}
@@ -261,15 +264,17 @@ namespace Game {
 				most = std::min<uint32_t>(most, ChainRun::MostPlanets(player->GetUser()->get_account().unlockFuelTanks));
 			}
 		}
-		return mGame.GetRun().GetPlanets() < most ? most : 0;
+		return mGame.GetRun().CanFlyOn(most) ? most : 0;
 	}
 
-	bool MissionEnd::KeepProgress(uint32_t completed) const {
+	bool MissionEnd::KeepProgress(uint32_t completed, uint32_t stars) const {
 		bool isNew = false;
 		for (const auto& [_, player] : mGame.GetPlayers()) {
 			const auto& user = player->GetUser();
 			const auto lock = user->Lock();
-			if (auto& account = user->get_account(); account.chainProgression < completed) {
+			auto& account = user->get_account();
+			account.starLevel = std::max(account.starLevel, stars);
+			if (account.chainProgression < completed) {
 				isNew = true;
 				account.chainProgression = completed;
 				player->SetChainProgression(completed);

@@ -27,6 +27,8 @@ namespace Game {
 		float physicalDefense = 0; // PhysicalDefense
 		float energyDefense = 0; // EnergyDefense
 		float defenseBoostBasicDamage = 0; // DefenseBoostBasicDamage
+		float defenseChance = 0; // Percent to dodge and to resist, added up
+		float defenseBoostPhysicalDamage = 0; // DefenseBoostPhysicalDamage, for each of these percent
 		float directAttackDamage = 0; // DirectAttackDamage
 	};
 
@@ -35,7 +37,8 @@ namespace Game {
 	//   PrimaryScale is 1 + 0x9e4e60: (primary stat - MagicNumbers.PrimaryAttributeIgnoreAmount)
 	//   times the ability's damage coefficient.
 	//   Multiplier is 0x9e4f40: 1, or for a basic attack 1 + (physical + energy defense) times
-	//   DefenseBoostBasicDamage, plus each bonus that matches the hit.
+	//   DefenseBoostBasicDamage, plus each bonus that matches the hit. DefenseBoostPhysicalDamage is missing there:
+	//   only EA's server knew it. Here it follows the text of Magnos' Resonance, the one who has it.
 	//   DirectAttack is 0x9e4ef0: DirectAttackDamage, except for damage or healing over time.
 	class AttackerDamage {
 		public:

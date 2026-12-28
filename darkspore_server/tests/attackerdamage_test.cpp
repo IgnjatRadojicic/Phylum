@@ -73,3 +73,15 @@ TEST_CASE("a basic attack gains from defense and skips the ability-only bonuses"
 	const auto ability = Flags({ Descriptors::IsPhysicalDamage });
 	CHECK(AttackerDamage::Multiplier(bonuses, ability, DamageType::Generic, DamageSource::Physical) == doctest::Approx(1.35f));
 }
+
+TEST_CASE("Resonance adds the chances to dodge and to resist to every physical attack") {
+	AttackerBonuses bonuses;
+	bonuses.defenseChance = 35.f;
+	bonuses.defenseBoostPhysicalDamage = 0.01f;
+	const auto of = [&bonuses](std::initializer_list<Descriptors> flags) {
+		return AttackerDamage::Multiplier(bonuses, Flags(flags), DamageType::Generic, DamageSource::Physical);
+	};
+	CHECK(of({ Descriptors::IsPhysicalDamage }) == doctest::Approx(1.35f));
+	CHECK(of({ Descriptors::IsPhysicalDamage, Descriptors::IsBasic }) == doctest::Approx(1.35f));
+	CHECK(of({ Descriptors::IsEnergyDamage }) == doctest::Approx(1.f));
+}

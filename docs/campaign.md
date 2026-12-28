@@ -22,7 +22,29 @@ A run is all planets since the ship (`ChainRun`). Medals and deeds add up, and s
 Going back to the ship ends it.
 
 The account's `unlock_fuel_tanks` says how many planets fit into a run. Without an upgrade it is two (Darkspin's
-number), and the client counts up to five.
+number), then three and four. Five is the last upgrade and means without limit: the game's text for it is "chain
+unlimited Darkspore Threat levels", and the client does not end a run at five (0x529726).
+
+## Levels that are finished
+
+A level that everybody in the match has finished comes on another map (`Instance::ChooseLevel`, `Campaign::DrawMap`): the
+game's own tip says "Previously cleared Darkspore Threat levels will be on random planet sectors". Its number stays, and
+with it the strength of the enemies. The client gets map and number apart, and picks neither: no code in it reads
+`ChainLevels`. How the original drew is not known. Ours, by our choice, draws from the maps the players have been to,
+each alike, and not the one they come from. The films, the voice and the kinds of enemy for the first time stay away.
+
+Every fourth level ends with the planet's boss or with the map's captain (`Campaign::HasPlanetBoss`). The boss comes from
+the level on where the story brings him in the same round. Films of the original show it: Merak on 5-4 and Polaris on
+6-4, but a captain on 1-4 on Verdanth, though the player there had long met Orcus. That each round begins anew rests on
+one player's report, a captain on 13-4 on Zelem's Nexus. The game's own function for a boss (0x9fe270) knows no such rule.
+
+## Stars
+
+After 18-4 comes 18-4 again with one star, then with two, and so on. The game calls it star mode. The record of the next
+planet has the number 72 and the stars at 0x08, and the client writes the threat with them. Each star multiplies the
+health of all but heroes by 1.2 (0x9e2430) and their damage by 1.05 (0x9e5a20), and adds 5% to the chance of an elite
+(0x9fe7d0). The numbers are in `DifficultyTuning`. The account's `star_level` is the highest a player has finished. A run
+from the ship begins without stars.
 
 ## Choosing a level
 

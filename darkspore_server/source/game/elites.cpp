@@ -60,15 +60,15 @@ namespace Game {
 	}
 
 	// EliteDraw
-	EliteDraw::EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random)
+	EliteDraw::EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random, float extraChance)
 		: mMinion(tuning.ForMinion(difficulty)), mSpecial(tuning.ForSpecial(difficulty)),
-		mIsSpecialReplaceable(difficulty >= DirectorTuning::EliteSpecialFirstDifficulty), mRandom(random) {}
+		mIsSpecialReplaceable(difficulty >= DirectorTuning::EliteSpecialFirstDifficulty), mExtraChance(extraChance), mRandom(random) {}
 
 	EliteDraw::Outcome EliteDraw::Draw(bool isSpecial) {
 		if (isSpecial && mIsSpecialReplaceable && Roll() < DirectorTuning::EliteReplaceSpecialChance) {
 			return Outcome::EliteMinionInstead;
 		}
-		return Roll() < (isSpecial ? mSpecial : mMinion).toSpawn ? Outcome::Elite : Outcome::Common;
+		return Roll() < (isSpecial ? mSpecial : mMinion).toSpawn + mExtraChance ? Outcome::Elite : Outcome::Common;
 	}
 
 	std::vector<uint32_t> EliteDraw::DrawAffixes(bool isSpecial, std::span<const uint32_t> affixes) {

@@ -1037,9 +1037,8 @@ namespace RakNet {
 		return std::to_string(GetMajorDifficulty()) + "-" + std::to_string(GetMinorDifficulty());
 	}
 
-	std::string_view ChainVoteData::GetName() const {
-		const auto* level = Game::Campaign::Instance().Get(mLevelIndex);
-		return level ? std::string_view(level->name) : std::string_view();
+	const std::string& ChainVoteData::GetName() const {
+		return mName;
 	}
 
 	uint32_t ChainVoteData::GetLevel() const {
@@ -1064,12 +1063,14 @@ namespace RakNet {
 		return mLevelIndex;
 	}
 
-	bool ChainVoteData::SetLevelByIndex(uint32_t index) {
-		if (!Game::Campaign::Instance().Get(index)) {
+	bool ChainVoteData::SetLevelByIndex(uint32_t index, const std::string& map) {
+		const auto* level = Game::Campaign::Instance().Get(index);
+		if (!level) {
 			return false;
 		}
 		mLevelIndex = index;
-		mLevel = utils::hash_id(GetName().data() + std::string(".Level"));
+		mName = map.empty() ? level->name : map;
+		mLevel = utils::hash_id(mName + ".Level");
 		return true;
 	}
 
@@ -1101,12 +1102,12 @@ namespace RakNet {
 		mStarLevel = starLevel;
 	}
 
-	bool ChainVoteData::IsCompleted() const {
-		return mCompletedLevel;
+	bool ChainVoteData::IsReplay() const {
+		return mIsReplay;
 	}
 
-	void ChainVoteData::SetCompleted(bool completed) {
-		mCompletedLevel = completed;
+	void ChainVoteData::SetReplay(bool isReplay) {
+		mIsReplay = isReplay;
 	}
 
 	uint32_t ChainVoteData::GetEnemyNoun(uint32_t index) const {

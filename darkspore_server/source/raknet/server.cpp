@@ -198,9 +198,8 @@ namespace RakNet {
 
 		mThread = std::thread([this] {
 			CrashReport::GuardThread();
-			// Here and not in the generator, so the script checks roll the same every time.
+			// For the scripts: Lua's math.random uses rand(), which begins the same on every start.
 			utils::random::seed(std::random_device{}());
-
 			std::unique_lock<std::mutex> taskUniqueLock(mTaskMutex, std::defer_lock);
 			while (is_running()) {
 				// Run without the lock: a task may add another, or wait for an account the web server is using.

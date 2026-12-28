@@ -747,7 +747,8 @@ namespace RakNet {
 			void SetTimeRemaining(float seconds);
 
 			std::string GetDifficultyName() const;
-			std::string_view GetName() const;
+			// The map, which need not be the campaign's own for this level.
+			const std::string& GetName() const;
 
 			uint32_t GetLevel() const;
 			void SetLevel(uint32_t level);
@@ -756,8 +757,8 @@ namespace RakNet {
 			void SetProgression(uint8_t progression);
 
 			uint32_t GetLevelIndex() const;
-			// False when there is no such level.
-			bool SetLevelByIndex(uint32_t index);
+			// False when there is no such level. Without a map it is the campaign's own.
+			bool SetLevelByIndex(uint32_t index, const std::string& map = {});
 			void SetLevelInstance(uint32_t index);
 
 			// What both sides choose the level's marker sets with (Game::LevelLayout).
@@ -770,8 +771,9 @@ namespace RakNet {
 			uint32_t GetStarLevel() const;
 			void SetStarLevel(uint32_t starLevel);
 
-			bool IsCompleted() const;
-			void SetCompleted(bool completed);
+			// Everybody has finished this level before.
+			bool IsReplay() const;
+			void SetReplay(bool isReplay);
 
 			uint32_t GetEnemyNoun(uint32_t index) const;
 			void SetEnemyNoun(uint32_t noun, uint32_t index);
@@ -799,6 +801,7 @@ namespace RakNet {
 			uint32_t mFilm = 0;
 			uint32_t mVoice = 0;
 
+			std::string mName;
 			uint32_t mLevel = 0;
 			uint32_t mLevelIndex = 0;
 			uint32_t mStarLevel = 0;
@@ -808,7 +811,7 @@ namespace RakNet {
 
 			uint8_t mProgression = 0;
 
-			bool mCompletedLevel = false;
+			bool mIsReplay = false;
 	};
 
 	// GameStateData

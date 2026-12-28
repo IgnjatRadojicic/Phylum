@@ -103,7 +103,8 @@ namespace utils {
 	}
 
 	// random
-	thread_local std::mt19937 random::sGenerator;
+	// Each thread has its own and begins anywhere: the level is chosen on another thread than the one that plays it.
+	thread_local std::mt19937 random::sGenerator { std::random_device{}() };
 
 	void random::seed(uint32_t value) {
 		sGenerator.seed(value);

@@ -1045,7 +1045,7 @@ namespace Game {
 			if (attributes) {
 				auto health = attributes->GetBaseAttribute(ClassAttribute::Health);
 				if (health > 0) {
-					health *= DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
+					health *= GetGame().GetHealthMultiplier();
 					health *= PartyStrength::Health(GetGame().GetPlayers().size(), data->GetPlayerCountHealthScale());
 
 					// Zero leaves mobs as they are. Otherwise they survive being tested on in the real game.
@@ -2206,6 +2206,13 @@ namespace Game {
 		bonuses.physicalDefense = value(AttributeType::PhysicalDefense);
 		bonuses.energyDefense = value(AttributeType::EnergyDefense);
 		bonuses.defenseBoostBasicDamage = value(AttributeType::DefenseBoostBasicDamage);
+		bonuses.defenseBoostPhysicalDamage = value(AttributeType::DefenseBoostPhysicalDamage);
+		if (attacker && bonuses.defenseBoostPhysicalDamage != 0.f) {
+			const auto& numbers = MagicNumbers::Game();
+			const float perPercent = attacker->GetRatingPerPercent();
+			bonuses.defenseChance = 100.f * (HitRoll::AvoidChance(bonuses.physicalDefense, perPercent, numbers.dodgePercentCap) +
+				HitRoll::AvoidChance(bonuses.energyDefense, perPercent, numbers.resistPercentCap));
+		}
 		bonuses.directAttackDamage = value(AttributeType::DirectAttackDamage);
 
 		float scale = 1.f;
@@ -2263,7 +2270,7 @@ namespace Game {
 	namespace {
 		// For the damage and healing of everything but heroes.
 		float GetLevelStrength(const Instance& game) {
-			return DifficultyTuning::Game().GetDamageMultiplier(game.GetChainData().GetLevelIndex());
+			return DifficultyTuning::Game().GetDamageMultiplier(game.GetChainData().GetLevelIndex(), game.GetChainData().GetStarLevel());
 		}
 
 		float GetPartyStrength(const Instance& game) {

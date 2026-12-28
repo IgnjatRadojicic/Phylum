@@ -39,7 +39,7 @@ namespace Game {
 		multiplier += Has(descriptors, Descriptors::IsDoT) ? bonuses.damageOverTimeIncrease : bonuses.directAttackPercent;
 
 		if (Has(descriptors, Descriptors::IsPhysicalDamage)) {
-			multiplier += bonuses.physicalDamageDone;
+			multiplier += bonuses.physicalDamageDone + bonuses.defenseChance * bonuses.defenseBoostPhysicalDamage;
 			if (!basic) {
 				multiplier += bonuses.physicalDamageByAbility;
 			}

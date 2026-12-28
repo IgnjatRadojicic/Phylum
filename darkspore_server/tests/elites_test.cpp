@@ -76,3 +76,14 @@ TEST_CASE("An elite's affixes are different ones, as many as its difficulty says
 	CHECK(counts == std::set<size_t> { 2, 3 });
 	CHECK(draw.DrawAffixes(false, {}).empty());
 }
+
+TEST_CASE("stars add to the chance of an elite") {
+	std::mt19937 random(5);
+	const EliteTuning::Chance never { 0.f, 1, 1 };
+	const EliteTuning tuning(std::vector<EliteTuning::Level>(both + 1, { never, never }));
+	EliteDraw plain(tuning, both, random), starred(tuning, both, random, 1.f);
+	for (int i = 0; i < 20; ++i) {
+		CHECK(plain.Draw(false) == EliteDraw::Outcome::Common);
+		CHECK(starred.Draw(false) == EliteDraw::Outcome::Elite);
+	}
+}

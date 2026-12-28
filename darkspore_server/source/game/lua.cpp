@@ -589,6 +589,11 @@ namespace Game {
 		}
 		std::cout << "Game ability scripts: " << mAbilities.size() << " registered, " << failed << " failed." << std::endl;
 
+		if (const sol::protected_function_result corrected = mState["ScriptCorrections"]["OnLoaded"].get<sol::protected_function>()(); !corrected.valid()) {
+			const sol::error error = corrected;
+			std::cout << "Script corrections: " << error.what() << std::endl;
+		}
+
 		// These only exist once a script has finished running, not when it registers.
 		for (const auto& [_, ability] : mAbilities) {
 			ability->FindNumberedTick();

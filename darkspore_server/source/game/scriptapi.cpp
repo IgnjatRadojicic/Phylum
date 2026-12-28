@@ -10,6 +10,7 @@
 #include "object.h"
 #include "objectmanager.h"
 #include "simstep.h"
+#include "scriptcorrections.h"
 #include "scriptgaps.h"
 #include "scriptsource.h"
 
@@ -39,6 +40,7 @@ namespace {
 		nModifier = nModifier or {}
 		nModifier.registered = {}
 		function nModifier.RegisterModifier(name, modifier)
+			ScriptCorrections.OnRegister(name, modifier)
 			nModifier.registered[nUtil.SPID(name)] = modifier
 		end
 		function nModifier.PreloadAsset(name)
@@ -221,6 +223,7 @@ namespace {
 		nAbility.scripts = {}
 		local registerAbility = nAbility.RegisterAbility
 		function nAbility.RegisterAbility(name, ability)
+			ScriptCorrections.OnRegister(name, ability)
 			nAbility.scripts[name] = ability
 			-- The client's RegisterAbility and RegisterModifier are one function (0xa67d70) with one
 			-- registry, and 8 modifiers register as abilities (modifier_arborealmight).
@@ -2446,9 +2449,7 @@ namespace Game {
 		simulator["GetMinorDifficulty"] = [this] { return (std::max(GetGame().GetChainData().GetLevelIndex(), 1u) - 1) % planetsPerWorld + 1; };
 		// True when an item was picked up before, and on every level but 1-1: the voice speaks once (0xa05de0).
 		simulator["SetFirstLootPickedUp"] = [this] { return GetGame().GetRewardDrops().SetFirstItemTaken(); };
-		simulator["GetHealthMultiplier"] = [this] {
-			return DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
-		};
+		simulator["GetHealthMultiplier"] = [this] { return GetGame().GetHealthMultiplier(); };
 		simulator["GetGameTime"] = [this]() {
 			return GetGame().GetTime() / 1000.0;
 		};
@@ -2635,5 +2636,6 @@ namespace Game {
 		LoadBuffer(objectiveApi);
 		LoadBuffer(vectorApi);
 		LoadBuffer(watchApi);
+		LoadBuffer(scriptCorrections);
 	}
 }

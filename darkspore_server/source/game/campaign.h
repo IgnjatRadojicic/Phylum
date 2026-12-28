@@ -5,7 +5,9 @@
 // Include
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Game
@@ -35,6 +37,13 @@ namespace Game {
 			// Nothing for a level that is not there.
 			const CampaignLevel* Get(uint32_t index) const;
 			uint32_t GetLast() const;
+
+			// The map for a level the players have finished: any of those they have been to, but not the one they come from.
+			std::string DrawMap(uint32_t finished, std::string_view last, const std::function<size_t(size_t count)>& roll) const;
+
+			// Whether that level on that map ends with the planet's boss, and not with a captain: on every fourth level,
+			// from the one on where the story has the boss in the same round.
+			bool HasPlanetBoss(uint32_t index, std::string_view map) const;
 
 			// The film between two planets, for a player who sees the next one for the first time.
 			uint32_t FilmAfter(uint32_t index) const;
