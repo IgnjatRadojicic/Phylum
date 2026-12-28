@@ -57,12 +57,17 @@ internal static class GuideText
         {
             if (line.StartsWith("    ", StringComparison.Ordinal))
             {
-                typed.Add(line.Trim());
+                typed.Add(line[4..].TrimEnd());  // Code has steps of its own in it
+                continue;
+            }
+            if (typed.Count > 0 && line.Length == 0)
+            {
+                typed.Add("");  // Code may go on after it
                 continue;
             }
             if (typed.Count > 0)
             {
-                yield return new Typed(string.Join('\n', typed));
+                yield return new Typed(string.Join('\n', typed).TrimEnd());
                 typed.Clear();
             }
             if (line.Length > 0)

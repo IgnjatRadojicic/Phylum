@@ -30,6 +30,13 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
         new Section("Phylum", [Text("Phylum", "phylum")]),
         new Section("Network and security", [Text("Network and security", "network")]),
         new Section("Problems", [new Topic("Problems", new QuestionPage("problems"))]),
+        new Section("Developers",
+        [
+            Text("Start here", "dev-start"), Text("Building Phylum", "dev-build"), Text("Docker", "dev-docker"), Text("Networking", "dev-network"),
+            Text("The game and its server", "dev-server"), Text("Encryption and OpenSSL", "dev-encryption"), Text("Playing with friends", "dev-friends"),
+            Text("Lua 5.1", "dev-lua"), Text("Bytecode", "dev-bytecode"), Text("The game's files", "dev-files"), Text("Reading the program", "dev-program"),
+            Text("The launcher", "dev-launcher"), Text("Tests and releases", "dev-testing"),
+        ]),
     ];
 
     [ObservableProperty]
