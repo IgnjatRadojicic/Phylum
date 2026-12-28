@@ -44,6 +44,7 @@ public static class InfrastructureServices
         .AddSingleton<IGameBookReader, GameBookReader>()
         .AddSingleton<ISettingsStore, JsonSettingsStore>()
         .AddSingleton<IServerCardStore, JsonServerCardStore>()
+        .AddSingleton<ISavedServerStore, JsonSavedServerStore>()
         .AddSingleton<ILogPack, ZipLogPack>()
         .AddSingleton<IUpdater, VelopackUpdater>()
         .AddSingleton<ILoggerProvider, FileLoggerProvider>()
