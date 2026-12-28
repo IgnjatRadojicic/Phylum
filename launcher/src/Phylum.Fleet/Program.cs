@@ -8,6 +8,7 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Infrastructure;
 using Phylum.Launcher.Infrastructure.Logs;
+using Phylum.Launcher.Infrastructure.Playing;
 using Phylum.Launcher.Infrastructure.Profiles;
 using Phylum.Launcher.Linux;
 
@@ -26,6 +27,10 @@ using var stop = new CancellationTokenSource();
 using var asked = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
 using var typed = PosixSignalRegistration.Create(PosixSignal.SIGINT, Stop);
 
+if (Environment.GetEnvironmentVariable("PHYLUM_GAME_DATA") is { Length: > 0 } gameData)
+{
+    LinkData(Path.GetFullPath(gameData));
+}
 if (!Directory.Exists(folders.ServerData))
 {
     Console.Error.WriteLine($"The game's data is missing in {folders.ServerData}.");
@@ -45,7 +50,7 @@ using var cutting = new Timer(_ =>
 }, null, LogCutter.Every, LogCutter.Every);
 try
 {
-    return await new FleetShip(place, StartAsync, logger).RunAsync(stop.Token) ? 0 : 1;
+    return await new FleetShip(place, StartAsync, logger) { Crashed = ShowLastWords }.RunAsync(stop.Token) ? 0 : 1;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested)
 {
@@ -64,6 +69,39 @@ finally
     }
 }
 
+// The programs and the game's data are read-only, and only the folder that the game server works in is not. So that one gets links
+void LinkData(string from)
+{
+    LinkedFolder.Make(Path.Combine(folders.Server, "data"), Path.Combine(programs, "server", "data"), from);
+}
+
+// With the container goes all that lies in its memory, the game server's log as well
+void ShowLastWords()
+{
+    const int most = 60;
+    try
+    {
+        foreach (var name in new[] { Path.Combine(folders.Logs, "server.log"), Path.Combine(folders.Server, "crash.txt") }.Where(File.Exists))
+        {
+            using var file = new StreamReader(new FileStream(name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            var lines = new Queue<string>();
+            while (file.ReadLine() is { } line)
+            {
+                lines.Enqueue(line.Length > 300 ? line[..300] : line);
+                if (lines.Count > most)
+                {
+                    lines.Dequeue();
+                }
+            }
+            Console.WriteLine($"--- the end of {Path.GetFileName(name)}\n{string.Join('\n', lines)}\n---");
+        }
+    }
+    catch (IOException fault)
+    {
+        Console.Error.WriteLine($"The game server's last words cannot be read: {fault.Message}");
+    }
+}
+
 void Stop(PosixSignalContext signal)
 {
     signal.Cancel = true;  // Everybody's progress is saved first
@@ -77,6 +115,7 @@ async Task<FleetGame?> StartAsync(ServerSize size, ServerRules rules, Cancellati
         .AddSingleton(folders)
         .AddSingleton(size)
         .AddSingleton(rules)
+        .AddSingleton(Environment.GetEnvironmentVariable("PHYLUM_GAME_DATA") is { Length: > 0 } ? ProgramPlace.AsItCame : ProgramPlace.Copied)
         .AddInfrastructure()
         .AddLinux()
         .AddSingleton(TimeProvider.System)

@@ -53,18 +53,16 @@ internal sealed class ServerOptions
 
     public int BackupsKept { get; set; } = 14;
 
-    /// <param name="hasFleets">Whether the game servers run apart from the door.</param>
     /// <returns>What is wrong, in words for the one who wrote the file.</returns>
-    public IEnumerable<string> Problems(bool hasFleets = false)
+    public IEnumerable<string> Problems()
     {
         if (!ProfileName.TryCreate(Name, out _))
         {
             yield return $"Name: 1 to {ProfileName.MaxLength} letters, digits, spaces, '-' or '_'.";
         }
-        var most = hasFleets ? MostInAFleet : ServerSize.Most;
-        if (Guests < 1 || Guests > most)
+        if (Guests is < 1 or > MostInAFleet)
         {
-            yield return $"Guests: 1 to {most}{(hasFleets ? " in each fleet. For more players, start more fleets" : "")}.";
+            yield return $"Guests: 1 to {MostInAFleet} in each fleet. For more players, start more fleets.";
         }
         if (FleetNames.Any(name => !ProfileName.TryCreate(name, out _)) || FleetNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != FleetNames.Count)
         {

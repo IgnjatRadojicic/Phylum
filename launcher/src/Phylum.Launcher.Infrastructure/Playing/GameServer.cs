@@ -12,12 +12,12 @@ namespace Phylum.Launcher.Infrastructure.Playing;
 /// Runs the server that came with the launcher, as a copy in the launcher's server folder. The launcher's own folder is
 /// not there to stay: an update replaces it, and on Linux it goes when the launcher ends. The server may go on longer.
 /// </summary>
-internal sealed partial class GameServer(ServerSize size, ServerRules rules, LauncherFolders folders, SavesLock saves, LeftoverServers leftovers, IPlatformPrograms platform, ILogger<GameServer> logger) : IGameServer
+internal sealed partial class GameServer(ServerSize size, ServerRules rules, ProgramPlace place, LauncherFolders folders, SavesLock saves, LeftoverServers leftovers, IPlatformPrograms platform, ILogger<GameServer> logger) : IGameServer
 {
     private static readonly TimeSpan StartTime = TimeSpan.FromSeconds(30), SaveTime = TimeSpan.FromSeconds(60);
 
     private readonly string _source = Path.Combine(folders.Programs, "server");
-    private readonly string _program = Path.Combine(folders.Server, platform.ServerName);
+    private readonly string _program = Path.Combine(place.IsCopied ? folders.Server : Path.Combine(folders.Programs, "server"), platform.ServerName);
 
     public async Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation)
     {
@@ -33,7 +33,10 @@ internal sealed partial class GameServer(ServerSize size, ServerRules rules, Lau
         try
         {
             await leftovers.CloseAsync(cancellation);
-            FolderCopy.Update(_source, folders.Server);
+            if (place.IsCopied)
+            {
+                FolderCopy.Update(_source, folders.Server);
+            }
             var ports = ServerConfig.Write(Path.Combine(folders.Server, "config.xml"), size, rules);
             if (Launch() is { } process)
             {

@@ -1,58 +1,71 @@
 # Hosting a server that is always on
 
-`phylum-server` is the launcher's **Open server** without a window, for a Linux computer that is always on, such as a rented one. Players
-join it by its name, such as `play.example.com`. Each gets an account at the first visit, and what they win stays on that server.
+A server for a Linux computer that is always on, such as a rented one. Players join it by its name, such as `play.example.com`. Each gets an
+account at the first visit, and what they win stays on that server.
 
-**Not for strangers yet.** The server still believes too much of what a changed game tells it. Until that is mended, a whitelist is the usual setting: keep it.
+**Not for strangers yet.** The whitelist is the usual setting: keep it until the tests for public servers are done.
+
+## How it is built
+
+The server runs in [Docker](https://docs.docker.com/engine/install/) containers. That is the only way, because it keeps the risky part away from the valuable one:
+
+- **The door** is the only container that the internet reaches. It has the accounts, the server's key, the bans, all progress and the backups.
+- **A fleet** runs one game server for up to 16 players. It has no network at all, cannot change its own programs, and holds only copies of the saves of those who play
+  there, in memory. It reaches nothing but a socket file to the door. If one crashes, only its players go home, and it starts again by itself.
+
+With more than one fleet, players choose in the launcher where they want to go.
 
 ## What it needs
 
-- 64-bit Linux with systemd, OpenSSL 3 and libnuma (`sudo apt install libssl3 libnuma1` on Debian and Ubuntu)
+- 64-bit Linux with Docker Engine 25 or newer and its compose plugin
 - One open UDP port, 42200. No other port is for the outside
-- About 1 GB of disk. Measured: two levels at once took 3 to 8 % of one core and 50 MB, 200 players in the connection alone 160 MB
+- About 1 GB of disk, and what players bring. Measured: the door takes 80 MB of memory and a fleet 30 to 90 MB
 
 ## Setting it up
 
-The order matters: the data folder has to be there before `setup`, or the data lands in your home folder. `setup` says where it writes.
-
-1. Build the game server, then the pack, on your own computer:
+1. Get the containers. They are not published yet, so build them once. That takes 5 to 15 minutes and 4 GB of memory, so better on your own Linux computer than on a small server:
 
    ```
-   launcher/pack-server.sh darkspore_server/build/recap_server .
+   git clone --branch servers https://github.com/IgnjatRadojicic/Phylum.git
+   cd Phylum/docker
+   docker compose build
    ```
 
-2. Read what the server needs out of the game, also on your own computer, because Darkspore itself is not needed on the server:
+   If the server is another computer, it needs only the finished containers and `compose.yaml`:
 
    ```
-   tar -xzf phylum-server.tar.gz
-   PHYLUM_DATA="$PWD/server-data" phylum/phylum-server setup "$HOME/.steam/steam/steamapps/common/Darkspore"
-   tar -C server-data -czf game-data.tar.gz server/data
+   docker save phylum-door phylum-fleet | gzip | ssh YOUR_SERVER "docker load && mkdir -p phylum"
+   scp compose.yaml YOUR_SERVER:phylum/
    ```
 
-   Do not give `game-data.tar.gz` to others. It comes from the game.
-
-3. Copy both files to the server and unpack them there:
+2. Read what the server needs out of the game, once. Do this where Darkspore is installed. The game itself is not needed on the server:
 
    ```
-   sudo useradd --system --home-dir /var/lib/phylum --shell /usr/sbin/nologin phylum
-   sudo install -d -o phylum -g phylum -m 700 /var/lib/phylum
-   sudo tar -C /opt -xzf phylum-server.tar.gz
-   sudo -u phylum tar -C /var/lib/phylum -xzf - < game-data.tar.gz
+   docker compose run --rm -v "$HOME/.steam/steam/steamapps/common/Darkspore:/game:ro" setup
    ```
 
-4. Write the settings, if the usual ones do not fit:
+   It fills the folder `game-data`. If the server is another computer, copy that folder there, beside its `compose.yaml`:
 
    ```
-   sudo -u phylum tee /var/lib/phylum/appsettings.json <<< '{ "Name": "My Server", "Guests": 16, "Address": "play.example.com" }'
+   sudo tar -C . -cz game-data | ssh YOUR_SERVER "sudo tar -C phylum -xz"
+   ```
+
+   Do not give `game-data` to others. It comes from the game.
+
+3. On the server, in the folder with `compose.yaml`, write the settings into `data/appsettings.json`. The address is the only one that you need:
+
+   ```
+   mkdir -p data
+   echo '{ "Name": "My Server", "Address": "play.example.com" }' | sudo tee data/appsettings.json
    ```
 
    | Setting | Means | Usually |
    |---|---|---|
    | `Name` | What players see | `Phylum Server` |
    | `Entry` | `Whitelist`: only players you allow, or who bring a code. `Public`: everybody with the address | `Whitelist` |
-   | `Guests` | So many at once, 200 at most | 16 |
-   | `Port` | The UDP port | 42200 |
-   | `Address` | The server's address or domain, for the codes | asked of a public server at each start |
+   | `Guests` | So many in each fleet, 16 at most | 16 |
+   | `FleetNames` | What players see in the list, such as `["Alpha", "Omega"]`. The others are called "Fleet 3" and so on | |
+   | `Address` | The server's address or domain, for the codes | |
    | `Database` | `Sqlite`: one file, nothing to set up. Or `PostgreSql` | `Sqlite` |
    | `Connection` | Only for PostgreSQL: `Host=localhost;Database=phylum;Username=phylum;Password=…` | |
    | `HeroEditsPerHour` | How often a player may edit heroes. Each time stores two pictures. 0 is no limit | 30 |
@@ -83,19 +96,30 @@ The order matters: the data folder has to be there before `setup`, or the data l
 
    The notes behind the lines do not belong into the file. Parties and matches can always talk among themselves, with the same limits. A change counts from the next start.
 
-5. Open the port and start:
+   What concerns the containers goes into a file `.env` beside `compose.yaml`, one per line:
+
+   | Setting | Means | Usually |
+   |---|---|---|
+   | `FLEETS` | How many fleets run | 1 |
+   | `FLEET_MEMORY`, `FLEET_CPUS` | The most that one fleet may take | `1536m`, 2 |
+   | `DOOR_MEMORY`, `DOOR_CPUS` | The same for the door | `1g`, 2 |
+
+4. Start, in the same folder:
 
    ```
-   sudo ufw allow 42200/udp
-   sudo cp /opt/phylum/phylum-server.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now phylum-server
-   journalctl -u phylum-server -n 20
+   docker compose up -d
+   docker compose logs -f
    ```
+
+   It starts again by itself after a restart of the computer. After a change of the settings, `docker compose up -d --force-recreate door` is enough: everybody is sent home
+   first, with their progress.
+
+**About your firewall:** Docker opens the port itself, past `ufw`. So `ufw` neither has to allow 42200 nor can it close it. To close it, stop the server. A firewall of your provider,
+outside the computer, works as always: open UDP 42200 there.
 
 ## Every day
 
-Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
+Put `docker compose exec door phylum-server` before each of these, in the folder with `compose.yaml`:
 
 | Order | Does |
 |---|---|
@@ -105,24 +129,30 @@ Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
 | `waiting` | Who wants to join and is not on the whitelist |
 | `allow NAME` | Puts them on it. If two have the same name, use the number that `waiting` shows, such as `allow @3` |
 | `who` | Who is here right now |
+| `fleets` | Who is in which fleet |
 | `players` | Everybody who has an account |
 | `remove NAME` | Sends somebody home and takes them off the whitelist. On a public server they can come back |
 | `ban NAME, DAYS REASON` | Such as `ban Silver Gecko, 7 insults others`. The player gets to read the reason. `forever` works in place of the days. The comma shows where the name ends: some have numbers in them |
 | `unban NAME` | Takes all bans back |
 | `mute NAME, MINUTES` | They write nothing in the chat for so long, also after coming back. `unmute NAME` ends it |
+| `earlier NAME` | What somebody had before their last visits, with numbers |
+| `restore NAME, NUMBER` | Gives them back one of those. What they have now is kept, so you can undo it |
 | `newcode NAME` | Gives somebody a new recovery code at their next visit, if they lost the old one but not their key |
 
 - **The name of your server:** point a DNS record (type A) of your domain at the server and write the name into `Address`. No port is needed if it is 42200. Players' launchers
-  remember the server's key at the first visit and warn if another one answers there later. So keep `profiles.json`, which holds that key, when you move the server.
+  remember the server's key at the first visit and warn if another one answers there later. So keep `data/profiles.json`, which holds that key, when you move the server.
 - **Names prove nothing, keys do.** The first with a name on your server owns it. Somebody else who calls themselves the same is refused, or gets another name if you allow them.
 - **Lost keys** (needs a launcher that has the pages for it): each player gets a recovery code at the first visit. With it they get their account back on another computer. You cannot see these codes. Without code and key,
   an account cannot be given back yet.
 - **Public servers:** a banned player can make a new key and come back as somebody new. Only three new accounts a day from one internet address make that harder, but not impossible. When more than 120
   new players come within an hour, the next ones have to wait.
-- **It crashes or hangs:** it starts again by itself within two minutes, and players just join again. What was won since
-  the last save is lost. The end of the log stays as `logs/crash-….log` in the data folder.
-- **Backups** hold the accounts, all progress and the server's key, so keep them private. With PostgreSQL the accounts are not in them: use `pg_dump` as well. They are on the same disk: copy them elsewhere now and then.
+- **A fleet crashes or hangs:** it starts again by itself within seconds, and its players just join again. At most the last 20 seconds are lost. The end of its log is in
+  `docker compose logs fleet`.
+- **A save that cannot be true,** such as a million DNA at once, is refused, and the old one stays. The log says so, and what was refused is in `data/refused-saves`. A fleet that was
+  broken into could do that.
+- **The disk is full:** the door tries again each second and tells it in the log. Make room before you stop it, or the last progress is lost.
+- **Backups** are in `data/backups` and hold the accounts, all progress and the server's key, so keep them private. With PostgreSQL the accounts are not in them: use `pg_dump` as well. They are on the same disk: copy them elsewhere now and then.
   To go back to one, stop the server and unpack it over the data folder. The pictures of heroes stand beside the packs in `backups/pictures`, each only once: copy them into
   `server/storage/creature_png`.
-- **A new version:** stop the service, unpack the new pack over `/opt/phylum`, start it. Players need the same version of Phylum.
+- **A new version:** build or load the new containers as in step 1, then `docker compose up -d`. Everybody is sent home first, with their progress. Players need the same version of Phylum.
 - **Another computer:** take the newest backup along, and `backups/pictures`. With the server's key in it, players' launchers know the server again.

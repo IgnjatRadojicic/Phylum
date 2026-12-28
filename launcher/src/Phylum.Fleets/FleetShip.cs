@@ -17,6 +17,9 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
 {
     private static readonly TimeSpan NextTry = TimeSpan.FromSeconds(2);
 
+    /// <summary>Told when the game server has crashed, before the fleet ends and its files are gone.</summary>
+    public Action? Crashed { get; init; }
+
     private readonly ConcurrentDictionary<IPAddress, IGuestLine> _lines = [];
 
     /// <summary>How often the door gets what is new. Tests do not wait so long.</summary>
@@ -47,6 +50,7 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
             if (await Task.WhenAny(obeying, game.Ended) == game.Ended)
             {
                 LogCrashed();
+                Crashed?.Invoke();
             }
             await over.CancelAsync();
             if (await obeying is { } last)

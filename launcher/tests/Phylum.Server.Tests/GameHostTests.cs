@@ -14,9 +14,8 @@ public sealed class GameHostTests : IDisposable
     private readonly Life _life = new();
     private readonly GameHost _host;
     private readonly Quick _quick = new();
-    private readonly LauncherFolders _folders = new(Path.Combine(Path.GetTempPath(), "phylum-none"), Path.Combine(Path.GetTempPath(), "phylum-none"), Path.GetTempPath());
 
-    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), new InvitedFriends((_, _) => Task.FromResult(true), TimeProvider.System), _opened, new Restarts(TimeProvider.System), new Pulse(_quick), new CrashLogs(_folders, TimeProvider.System), TimeProvider.System, _life, NullLogger<GameHost>.Instance);
+    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), new InvitedFriends((_, _) => Task.FromResult(true), TimeProvider.System), _opened, new Pulse(_quick), _life, NullLogger<GameHost>.Instance);
 
     public void Dispose()
     {
@@ -54,6 +53,7 @@ public sealed class GameHostTests : IDisposable
         await Until(() => _opened.Now is not null);
 
         _games.Started[0].Crash();
+        _games.Coming = 2;  // Its container has started it again
         await Until(() => _games.Started.Count == 2 && _doors.Opened[0].Running.Count == 1);
 
         var door = Assert.Single(_doors.Opened);
@@ -72,22 +72,12 @@ public sealed class GameHostTests : IDisposable
 
         _games.Next = FakeGames.Usual with { Levels = [3700] };
         _games.Started[0].Crash();
+        _games.Coming = 2;  // Its container has started it again
         await Until(() => _games.Started.Count == 2 && _doors.Opened[0].Running.Count == 1);
 
         Assert.Equal([3700], Assert.Single(_doors.Opened).Server.Ports.Levels);
         await _host.StopAsync(default);
         Assert.All(_games.Started.Skip(1), game => Assert.True(game.IsStopped));
-    }
-
-    [Fact]
-    public async Task A_game_server_that_does_not_start_is_tried_again()
-    {
-        _games.Failures = 1;
-
-        await _host.StartAsync(default);
-
-        await Until(() => _opened.Now is not null);
-        await _host.StopAsync(default);
     }
 
     [Fact]
@@ -109,6 +99,8 @@ public sealed class GameHostTests : IDisposable
         await Until(() => _opened.Now is not null);
 
         _games.Started[0].Hangs = true;
+        await Until(() => _games.Started[0].IsKilled);
+        _games.Coming = 2;
         await Until(() => _games.Started.Count == 2);
 
         Assert.True(_games.Started[0].IsKilled);
@@ -120,7 +112,7 @@ public sealed class GameHostTests : IDisposable
     [Fact]
     public async Task When_one_fleet_crashes_the_others_go_on()
     {
-        (_games.MostAtOnce, _games.Coming) = (5, 3);
+        _games.Coming = 3;
         await _host.StartAsync(default);
         await Until(() => _opened.Now is not null && _doors.Opened[0].Running.Count == 3);
         var door = _doors.Opened[0];

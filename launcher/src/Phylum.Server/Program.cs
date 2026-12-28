@@ -17,7 +17,7 @@ using Phylum.Server.Accounts;
 [assembly: SupportedOSPlatform("linux")]
 
 const string Help = """
-    phylum-server run             hosts until it is stopped (systemd does this)
+    phylum-server run             hosts until it is stopped (the container does this)
     phylum-server address         what players put in to join. It is no secret and does not end
     phylum-server address full    the same with the server's key in it, for whoever wants to be sure at the first visit
     phylum-server invite          a code for one player, good for 24 hours. It puts them on the whitelist
@@ -63,8 +63,17 @@ switch (args)
 
 async Task<int> RunAsync()
 {
-    // Where fleets come in, if the game servers run apart from the door. Without it, one runs right here
-    var harbour = Environment.GetEnvironmentVariable("PHYLUM_FLEETS") is { Length: > 0 } fleets ? Path.Combine(Path.GetFullPath(fleets), "door.sock") : null;
+    // Where the fleets come in. The game servers never run here, beside the accounts and the keys
+    if (Environment.GetEnvironmentVariable("PHYLUM_FLEETS") is not { Length: > 0 } fleets)
+    {
+        Console.Error.WriteLine("The server runs in containers, the game servers apart from the accounts. docs/hosting.md tells how.");
+        return 1;
+    }
+    if (!int.TryParse(Environment.GetEnvironmentVariable("PHYLUM_FLEET_COUNT"), out var count) || count < 1)
+    {
+        count = 1;
+    }
+    var harbour = Path.Combine(Path.GetFullPath(fleets), "door.sock");
     var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
     ServerOptions options;
     List<string> problems;
@@ -74,7 +83,7 @@ async Task<int> RunAsync()
         builder.Configuration.AddJsonFile(file, optional: true);  // How much is logged
         // From the file alone: the builder also has every environment variable, and one called NAME or PORT would count
         options = new ConfigurationBuilder().AddJsonFile(file, optional: true).Build().Get<ServerOptions>() ?? new ServerOptions();
-        problems = [.. options.Problems(hasFleets: harbour is not null)];
+        problems = [.. options.Problems()];
     }
     catch (Exception fault) when (fault is InvalidDataException or InvalidOperationException)
     {
@@ -85,15 +94,10 @@ async Task<int> RunAsync()
         Console.Error.WriteLine($"The settings in {folders.Data}/appsettings.json are not right:\n  {string.Join("\n  ", problems)}");
         return 1;
     }
-    if (harbour is null && !Directory.Exists(folders.ServerData))
-    {
-        Console.Error.WriteLine($"The game's data is missing in {folders.ServerData}. Run: phylum-server setup FOLDER_OF_THE_GAME");
-        return 1;
-    }
     // Before anything is touched. The fleets' folder as well: it may be the same for servers with different data
     using var alone = OnlyOne.TryBegin(folders.Data);
-    using var aloneWithFleets = harbour is null ? null : OnlyOne.TryBegin(Path.GetDirectoryName(harbour)!);
-    if (alone is null || harbour is not null && aloneWithFleets is null)
+    using var aloneWithFleets = OnlyOne.TryBegin(Path.GetDirectoryName(harbour)!);
+    if (alone is null || aloneWithFleets is null)
     {
         Console.Error.WriteLine($"A server is running already with {(alone is null ? $"the data in {folders.Data}" : $"the fleets at {harbour}")}. This one ends, and nothing has changed.");
         return 1;
@@ -111,26 +115,18 @@ async Task<int> RunAsync()
         .AddSingleton<IEntry, AccountEntry>()
         .AddSingleton<Orders>()
         .AddSingleton<OpenedDoor>()
-        .AddSingleton<Restarts>()
         .AddSingleton<Pulse>()
-        .AddSingleton<CrashLogs>()
         .AddSingleton<LeftoverPictures>()
         .AddSingleton(new PictureRoom(options.PicturesMegabytes * 1024L * 1024L))
         .AddSingleton<SaveVault>()
-        .AddSystemd()
         .Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(110))  // Everybody gets their progress, then the game server saves
         .AddHostedService<GameHost>()
         .AddHostedService<Desk>()
         .AddHostedService<BackupKeeper>()
-        .AddHostedService<LogLimit>()
-        .AddHostedService<PictureKeeper>();
-    if (harbour is not null)
-    {
-        builder.Services
-            .AddSingleton(new FleetNames([.. options.FleetNames]))
-            .AddSingleton(services => ActivatorUtilities.CreateInstance<FleetHarbour>(services, harbour))
-            .AddSingleton<IGameServer>(services => services.GetRequiredService<FleetHarbour>());
-    }
+        .AddHostedService<PictureKeeper>()
+        .AddSingleton(new FleetNames([.. options.FleetNames], count))
+        .AddSingleton(services => ActivatorUtilities.CreateInstance<FleetHarbour>(services, harbour))
+        .AddSingleton<IGameServer>(services => services.GetRequiredService<FleetHarbour>());
     using var host = builder.Build();
     try
     {
@@ -141,10 +137,7 @@ async Task<int> RunAsync()
         Console.Error.WriteLine($"The database with the accounts does not work: {fault.Message}");
         return 1;
     }
-    if (harbour is not null)
-    {
-        host.Services.GetRequiredService<FleetHarbour>().Open();
-    }
+    host.Services.GetRequiredService<FleetHarbour>().Open();
     await host.RunAsync();
     return Environment.ExitCode;
 }

@@ -279,25 +279,6 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
-    public void The_log_of_a_crash_is_kept_and_only_the_last_ones_stay()
-    {
-        Directory.CreateDirectory(_folders.Logs);
-        var clock = new Clock();
-        var crashes = new CrashLogs(_folders, clock);
-        crashes.Keep();
-        for (var i = 0; i < 12; ++i)
-        {
-            File.WriteAllText(Path.Combine(_folders.Logs, "server.log"), $"crash {i}");
-            crashes.Keep();
-            clock.Now = clock.Now.AddMinutes(1);
-        }
-
-        var kept = Directory.GetFiles(_folders.Logs, "crash-*.log").Order(StringComparer.Ordinal).Select(File.ReadAllText).ToList();
-        Assert.Equal(10, kept.Count);
-        Assert.Equal(("crash 2", "crash 11"), (kept[0], kept[^1]));
-    }
-
-    [Fact]
     public async Task A_log_that_grew_too_large_is_cut_while_the_game_server_writes_on()
     {
         Directory.CreateDirectory(_folders.Logs);
@@ -334,38 +315,6 @@ public sealed class ServerTests : IDisposable
 
         Assert.Equal("Two", after.Name.Value);
         Assert.Equal(KeyFingerprint.Of(before.Key.PublicKey.Span), KeyFingerprint.Of(after.Key.PublicKey.Span));
-    }
-
-    [Fact]
-    public void The_wait_grows_with_each_crash_and_is_short_again_after_a_long_run()
-    {
-        var clock = new Clock();
-        var restarts = new Restarts(clock);
-        Assert.True(restarts.NextWait() < restarts.NextWait());
-        Assert.True(restarts.NextWait() < restarts.NextWait());
-
-        restarts.Started();
-        clock.Now = clock.Now.AddHours(1);
-
-        Assert.Equal(TimeSpan.FromSeconds(1), restarts.NextWait());
-    }
-
-    [Fact]
-    public void After_a_long_run_the_waits_grow_too_if_it_does_not_start_again()
-    {
-        var clock = new Clock();
-        var restarts = new Restarts(clock);
-        restarts.Started();
-        clock.Now = clock.Now.AddHours(3);
-
-        var waits = new List<TimeSpan>();
-        for (var i = 0; i < 4; ++i)
-        {
-            waits.Add(restarts.NextWait());
-            clock.Now += waits[^1];
-        }
-
-        Assert.Equal([1, 5, 30, 120], waits.Select(wait => wait.TotalSeconds));
     }
 
     [Theory]
@@ -422,15 +371,15 @@ public sealed class ServerTests : IDisposable
     public void PostgreSQL_needs_to_know_where() => Assert.Single(new ServerOptions { Database = DatabaseKind.PostgreSql }.Problems());
 
     [Fact]
-    public void The_settings_are_fine_as_they_come() => Assert.Empty(new ServerOptions().Problems().Concat(new ServerOptions().Problems(hasFleets: true)));
+    public void The_settings_are_fine_as_they_come() => Assert.Empty(new ServerOptions().Problems());
 
     [Fact]
     public void A_fleet_has_16_players_at_most_and_a_name_of_its_own()
     {
-        Assert.Empty(new ServerOptions { Guests = 30, FleetNames = ["Alpha", "Omega 2"] }.Problems());
-        Assert.Single(new ServerOptions { Guests = 30 }.Problems(hasFleets: true));
-        Assert.Single(new ServerOptions { FleetNames = ["Alpha", "ALPHA"] }.Problems(hasFleets: true));
-        Assert.Single(new ServerOptions { FleetNames = ["<b>"] }.Problems(hasFleets: true));
+        Assert.Empty(new ServerOptions { Guests = 16, FleetNames = ["Alpha", "Omega 2"] }.Problems());
+        Assert.Single(new ServerOptions { Guests = 30 }.Problems());
+        Assert.Single(new ServerOptions { FleetNames = ["Alpha", "ALPHA"] }.Problems());
+        Assert.Single(new ServerOptions { FleetNames = ["<b>"] }.Problems());
     }
 
     private sealed class Clock : TimeProvider

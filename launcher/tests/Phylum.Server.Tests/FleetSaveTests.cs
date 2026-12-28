@@ -28,7 +28,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(Place, new FleetNames([]), new ServerSize(5), new ServerRules(), _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(Place, new FleetNames([], 3), new ServerSize(5), new ServerRules(), _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -309,7 +309,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         var look = Shelter.Look(4, 1);
         using var small = new Shelter(Path.Combine(_folder, "small"), pictures: look.Large.Length + look.Thumb.Length);
         await _harbour.DisposeAsync();
-        _harbour = new FleetHarbour(Place, new FleetNames([]), new ServerSize(5), new ServerRules(), small.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(Place, new FleetNames([], 3), new ServerSize(5), new ServerRules(), small.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         small.Write(_ana, dna: 100);
         var (session, fleet, game, _) = await FleetAsync("One");

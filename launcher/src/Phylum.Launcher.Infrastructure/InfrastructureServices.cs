@@ -30,9 +30,10 @@ public static class InfrastructureServices
     /// <summary>Expects <see cref="LauncherFolders"/>, <see cref="ISteamFolders"/>, <see cref="IPlatformPrograms"/>, <see cref="GameService"/> and logging to be registered as well.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
-        services.TryAddSingleton(ServerSize.Home);  // These two unless somebody has registered others
+        services.TryAddSingleton(ServerSize.Home);  // These unless somebody has registered others
         services.TryAddSingleton(ServerRules.Home);
         services.TryAddSingleton(DoorPort.Home);
+        services.TryAddSingleton(ProgramPlace.Copied);
         return services
         .AddSingleton<IProfileStore, JsonProfileStore>()
         .AddSingleton<ISaveStore, ServerSaveStore>()

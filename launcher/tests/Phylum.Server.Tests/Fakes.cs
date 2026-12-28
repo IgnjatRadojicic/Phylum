@@ -59,22 +59,14 @@ internal sealed class FakeGames : IGameServer
 
     public List<FakeGame> Started { get; } = [];
 
-    public int Failures { get; set; }
-
-    public int MostAtOnce { get; set; } = 1;
-
     /// <summary>So many fleets come in all.</summary>
-    public int Coming { get; set; }
+    public int Coming { get; set; } = 1;
 
     public ServerPorts Next { get; set; } = Usual;
 
     public Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation)
     {
-        if (Failures-- > 0)
-        {
-            return Task.FromResult<Result<IServerSession, PlayError>>(PlayError.ServerDidNotStart);
-        }
-        if (MostAtOnce > 1 && Started.Count >= Coming)
+        if (Started.Count >= Coming)
         {
             return NeverAsync();  // As a fleet that does not come
         }

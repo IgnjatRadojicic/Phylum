@@ -30,7 +30,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(Place, new FleetNames(["One"]), new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(Place, new FleetNames(["One"], 3), new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -245,6 +245,46 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         running.Add(two.Name, two);
         running.Add(again.Name, again);
         Assert.Equal(["One", "Fleet 2"], running.Now.Select(fleet => fleet.Name));  // Where players are used to find it
+    }
+
+    [Fact]
+    public void A_folder_can_be_made_of_two_that_cannot_be_changed()
+    {
+        string programs = Path.Combine(_folder, "programs"), game = Path.Combine(_folder, "game"), made = Path.Combine(_folder, "made");
+        foreach (var file in new[] { Path.Combine(programs, "heroes.json"), Path.Combine(programs, "www", "static", "web", "a"), Path.Combine(game, "www", "static", "pictures", "b"), Path.Combine(game, "serverdata", "c") })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, file);
+        }
+
+        LinkedFolder.Make(made, programs, game);
+        LinkedFolder.Make(made, programs, game);  // At the next start it is there already
+
+        foreach (var file in new[] { "heroes.json", "www/static/web/a", "www/static/pictures/b", "serverdata/c" })
+        {
+            Assert.EndsWith(file, File.ReadAllText(Path.Combine(made, file)), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task No_more_fleets_come_in_than_there_are()
+    {
+        _ = StartFleet();
+        await using var one = await NextAsync();
+        _ = StartFleet();
+        await using var two = await NextAsync();
+        _ = StartFleet();
+        await using var three = await NextAsync();
+
+        using var posing = await KnockAsync();  // By one that was broken into, to get the others' players
+        await posing.SendAsync(Message(1, Encoding.UTF8.GetBytes($$"""{"version":{{FleetWire.Version}}}""")), _stop.Token);
+        Assert.Equal(0, await posing.ReceiveAsync(new byte[1], _stop.Token));
+
+        three.Kill();
+        await three.DisposeAsync();
+        _ = StartFleet();
+        await using var back = await NextAsync();  // The real one comes back after a crash
+        Assert.Equal("Fleet 3", back.Name);
     }
 
     [Fact]

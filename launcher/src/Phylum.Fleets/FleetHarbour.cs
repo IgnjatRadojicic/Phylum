@@ -1,9 +1,12 @@
 using System.Collections.Concurrent;
 using System.Net.Sockets;
+using System.Runtime.Versioning;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Playing;
+
+[assembly: SupportedOSPlatform("linux")]
 
 namespace Phylum.Fleets;
 
@@ -19,15 +22,14 @@ internal sealed partial class FleetHarbour(string place, FleetNames names, Serve
     private Socket? _socket;
     private int _isDisposed;
 
-    /// <summary>More than one computer can take.</summary>
-    public int MostAtOnce => 32;
-
     /// <summary>From here on fleets can come.</summary>
     public void Open()
     {
         File.Delete(place);  // Left by one that was killed
         _socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         _socket.Bind(new UnixDomainSocketEndPoint(place));
+        // Fleets run as another user, who has nothing in common with this one but the group
+        File.SetUnixFileMode(place, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite);
         _socket.Listen();
         _running = AcceptAsync(_socket);
     }
@@ -116,7 +118,12 @@ internal sealed partial class FleetHarbour(string place, FleetNames names, Serve
                 LogOtherVersion(hello.Version, FleetWire.Version);
                 return;
             }
-            (name, var place) = names.Take();
+            if (names.Take() is not var (free, place))
+            {
+                LogTooMany();
+                return;
+            }
+            name = free;
             wire.Send(FleetMessage.Start, new FleetStart(name, size.Guests, rules), FleetJson.Default.FleetStart);
             time.CancelAfter(StartTime);
             var ready = await wire.ReceiveAsync(FleetMessage.Ready, FleetJson.Default.FleetReady, time.Token);
@@ -177,6 +184,9 @@ internal sealed partial class FleetHarbour(string place, FleetNames names, Serve
 
     [LoggerMessage(LogLevel.Warning, "A fleet did not get ready: {Reason}")]
     private partial void LogNotReady(string reason);
+
+    [LoggerMessage(LogLevel.Error, "One more fleet came than there should be, and was refused. If you have not just changed their number, one may be broken into: restart all with \"docker compose up -d --force-recreate\"")]
+    private partial void LogTooMany();
 
     [LoggerMessage(LogLevel.Error, "A fleet has version {Theirs} and the door {Ours}. Update both")]
     private partial void LogOtherVersion(int theirs, int ours);

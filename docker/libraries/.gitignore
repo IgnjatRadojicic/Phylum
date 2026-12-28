@@ -1,0 +1,3 @@
+# Downloaded libraries go here if a build cannot get them itself (a copy of CPM_SOURCE_CACHE). Usually empty
+*
+!.gitignore

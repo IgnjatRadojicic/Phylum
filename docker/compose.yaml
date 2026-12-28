@@ -1,0 +1,86 @@
+# A server that is always on. docs/hosting.md tells how to set it up. Settings that are not here go into data/appsettings.json, and the
+# numbers with a $ into a file ".env" beside this one, such as FLEETS=3.
+name: phylum
+
+x-every-container: &every
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  # The only one that the internet reaches. It has the accounts, the keys, the bans and all progress
+  door:
+    <<: *every
+    image: phylum-door:${VERSION:-latest}
+    build: { context: .., dockerfile: docker/Dockerfile, target: door }
+    restart: unless-stopped
+    # Stops first and starts last, so everybody's progress comes back before a fleet ends
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      fleet: { condition: service_started }
+    ports:
+      # Docker opens this port past a firewall such as ufw. Only IPv4: over IPv6 Docker hides where players come from, and the limits need it
+      - "${BIND:-0.0.0.0}:42200:42200/udp"
+    environment:
+      PHYLUM_FLEET_COUNT: ${FLEETS:-1}
+    volumes:
+      - ./data:/var/lib/phylum
+      - socket:/run/phylum
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    mem_limit: ${DOOR_MEMORY:-1g}
+    memswap_limit: ${DOOR_MEMORY:-1g}
+    cpus: ${DOOR_CPUS:-2}
+    pids_limit: 512
+    ulimits: { core: 0 }
+    stop_grace_period: 2m
+
+  # One game server with up to 16 players. No network, nothing that stays, and no way out but the door's socket
+  fleet:
+    <<: *every
+    image: phylum-fleet:${VERSION:-latest}
+    build: { context: .., dockerfile: docker/Dockerfile, target: fleet, additional_contexts: { libraries: "${LIBRARIES:-./libraries}" } }
+    restart: unless-stopped
+    scale: ${FLEETS:-1}
+    network_mode: none
+    volumes:
+      - socket:/run/phylum:ro
+      - ./game-data:/game-data:ro
+    tmpfs:
+      # The copies of saves lie only in memory, and nothing in there can be started as a program
+      - "/var/lib/phylum:size=${FLEET_FILES:-512m},uid=10002,gid=10000,mode=0700,noexec,nosuid,nodev"
+      - "/tmp:size=16m,noexec,nosuid,nodev"
+    mem_limit: ${FLEET_MEMORY:-1536m}
+    memswap_limit: ${FLEET_MEMORY:-1536m}
+    cpus: ${FLEET_CPUS:-2}
+    pids_limit: 512
+    ulimits: { core: 0 }
+    stop_grace_period: 2m
+
+  # Gives the folders to the right user, then ends
+  prepare: &prepare
+    <<: *every
+    image: phylum-door:${VERSION:-latest}
+    user: root
+    entrypoint: ["/opt/phylum/prepare.sh"]
+    command: []
+    cap_add: [CHOWN, DAC_READ_SEARCH, FOWNER, SETGID, SETUID]
+    network_mode: none
+    volumes:
+      - ./data:/data
+      - ./game-data:/game-data
+
+  # Only by hand, once: docker compose run --rm -v "FOLDER_OF_THE_GAME:/game:ro" setup
+  setup:
+    <<: *prepare
+    profiles: [setup]
+    tmpfs: ["/setup:size=16m,uid=10001,gid=10000,mode=0700"]
+    volumes:
+      - ./data:/data
+      - ./game-data:/game-data
+      - ./game-data:/setup/server/data
+
+volumes:
+  socket:

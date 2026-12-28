@@ -9,9 +9,6 @@ public interface IGameServer
 {
     /// <summary>Returns once the game can connect. Closes a server that an earlier launcher left running.</summary>
     Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation);
-
-    /// <summary>How many can run at the same time.</summary>
-    int MostAtOnce => 1;
 }
 
 /// <summary>A server that is running. Disposing of it ends it as well, but does not tell how that went.</summary>

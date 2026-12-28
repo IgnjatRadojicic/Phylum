@@ -1,0 +1,53 @@
+# syntax=docker/dockerfile:1.7-labs
+# The containers of a server that is always on (docs/hosting.md): "door" talks to the internet and keeps the accounts, "fleet" runs one
+# game server and has no network at all. Built from the repository's root: docker compose -f docker/compose.yaml build
+
+FROM ubuntu:24.04 AS game-server
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates cmake g++-13 git make patch perl xz-utils
+# Newer compilers refuse the server's Lua library, sol2
+ENV CC=gcc-13 CXX=g++-13 LDFLAGS=-Wl,--copy-dt-needed-entries CPM_SOURCE_CACHE=/cpm
+COPY darkspore_server /src
+WORKDIR /src
+# "libraries" is a folder of the host's. What lies in it is not downloaded: RakNet comes from web.archive.org, which is down at times
+RUN --mount=type=cache,target=/cpm --mount=type=cache,target=/build --mount=type=bind,from=libraries,target=/given \
+    cp -rn /given/. /cpm/ \
+    && cmake . -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations -Wno-narrowing" \
+    && cmake --build /build --target recap_server --parallel "$(nproc)" \
+    && install -D /build/recap_server /out/recap_server
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS programs
+RUN apt-get update && apt-get install -y --no-install-recommends unzip
+COPY launcher /src
+WORKDIR /src
+RUN ./quic.sh
+RUN --mount=type=cache,target=/root/.nuget/packages \
+    dotnet publish src/Phylum.Server -c Release -r linux-x64 --self-contained -p:DebugType=none -o /out/door \
+    && dotnet publish src/Phylum.Fleet -c Release -r linux-x64 --self-contained -p:DebugType=none -o /out/fleet
+
+FROM ubuntu:24.04 AS base
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libnuma1 libssl3t64 libstdc++6 \
+    && rm -rf /var/lib/apt/lists/*
+# Two users: should somebody get out of a fleet, the files of the door are still not theirs. They share the folder with the door's socket
+RUN groupadd -g 10000 phylum \
+    && useradd -u 10001 -g phylum -M -d /nonexistent -s /usr/sbin/nologin door \
+    && useradd -u 10002 -g phylum -M -d /nonexistent -s /usr/sbin/nologin fleet \
+    && install -d -o door -g phylum -m 750 /run/phylum
+ENV DOTNET_EnableDiagnostics=0
+
+FROM base AS door
+COPY --from=programs /out/door /opt/phylum
+COPY docker/prepare.sh /opt/phylum/prepare.sh
+RUN ln -s /opt/phylum/phylum-server /usr/local/bin/phylum-server
+ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_FLEETS=/run/phylum
+USER door:phylum
+ENTRYPOINT ["phylum-server"]
+CMD ["run"]
+
+FROM base AS fleet
+COPY --from=programs /out/fleet /opt/phylum
+COPY --from=game-server /out/recap_server /opt/phylum/server/recap_server
+# Without the pages that show art of the game: nobody needs them here
+COPY --exclude=www/static/assets --exclude=www/static/bootstrap --exclude=www/static/web/sporelabsgame/register --exclude=serverdata darkspore_server/res/data /opt/phylum/server/data
+ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_DOOR=/run/phylum/door.sock PHYLUM_GAME_DATA=/game-data
+USER fleet:phylum
+ENTRYPOINT ["/opt/phylum/phylum-fleet"]

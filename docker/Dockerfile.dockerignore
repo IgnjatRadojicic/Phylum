@@ -1,0 +1,14 @@
+*
+!darkspore_server/CMakeLists.txt
+!darkspore_server/cmake
+!darkspore_server/source
+!darkspore_server/tests
+!darkspore_server/res
+!launcher/Directory.*
+!launcher/global.json
+!launcher/quic.sh
+!launcher/src
+!launcher/vendor
+!docker/prepare.sh
+**/bin
+**/obj
