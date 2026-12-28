@@ -8,9 +8,9 @@
     <Compile Include="../../vendor/msquic/*.cs" LinkBase="MsQuic" />
     <InternalsVisibleTo Include="Phylum.Launcher.Infrastructure.Tests" />
   </ItemGroup>
-  <!-- From ../../quic.sh. Without them everything but playing with friends works -->
+  <!-- From ../../quic.sh, which gets only the first one on Windows -->
   <ItemGroup>
     <None Include="../../vendor/msquic/bin/phylum-quic.dll" Condition="'$(RuntimeIdentifier)' != 'linux-x64'" CopyToOutputDirectory="PreserveNewest" Link="phylum-quic.dll" Visible="false" />
-    <None Include="../../vendor/msquic/bin/libphylum-quic.so" Condition="'$(RuntimeIdentifier)' != 'win-x64'" CopyToOutputDirectory="PreserveNewest" Link="libphylum-quic.so" Visible="false" />
+    <None Include="../../vendor/msquic/bin/libphylum-quic.so" Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And !$([MSBuild]::IsOSPlatform('Windows')))" CopyToOutputDirectory="PreserveNewest" Link="libphylum-quic.so" Visible="false" />
   </ItemGroup>
 </Project>
