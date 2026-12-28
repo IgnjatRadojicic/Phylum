@@ -163,32 +163,39 @@ namespace Game {
 				horde.enemies = mSpawner.SpawnHordeWave(horde.points, horde.waves.GetChallenge());
 				mGame.GetLua().Trace("HORDE wave of " + std::to_string(horde.enemies.size()));
 				Tell(ClientEventID::HordeIncoming);
-				if (horde.captainAt && horde.waves.IsLast()) {
+				if (horde.captainAt && horde.waves.IsCaptains()) {
 					BringBoss(*horde.captainAt, horde.deathEvent);
 				}
 				break;
 
-			case HordeWaves::Step::Complete: {
-				// A captain's horde is over with the captain, who announces it.
-				const auto deathEvent = horde.captainAt || horde.isFinale ? std::string() : horde.deathEvent;
-				const auto finale = horde.isFinale ? std::optional(BossFight { 0, false, horde.deathEvent }) : std::nullopt;
-				mHordes.erase(mHordes.begin() + (&horde - mHordes.data()));
-				mGame.GetLua().Trace("HORDE complete");
-				Tell(ClientEventID::HordeDefeated);
-				mEvents.Announce(deathEvent);
-				if (finale) {
-					WinLevel(*finale);
+			case HordeWaves::Step::Complete:
+				// A captain belongs to the horde: he does not hold up its last wave, but it is over only without him.
+				if (!horde.captainAt || !IsBossUp()) {
+					EndHorde(horde);
 				}
 				break;
-			}
 
 			case HordeWaves::Step::Wait:
 				break;
 		}
 	}
 
+	void LevelEncounters::EndHorde(const Horde& horde) {
+		const auto ended = horde;
+		mHordes.erase(mHordes.begin() + (&horde - mHordes.data()));
+		mGame.GetLua().Trace("HORDE complete");
+		Tell(ClientEventID::HordeDefeated);
+		if (ended.isFinale) {
+			const auto fight = mBossFight.value_or(BossFight { 0, false, ended.deathEvent });
+			mBossFight.reset();
+			WinLevel(fight);
+		} else {
+			mEvents.Announce(ended.deathEvent);
+		}
+	}
+
 	// The client's side of it is empty (0x9facf0), so this follows the level and films of the original: horde
-	// points around the boss listen to the same event, and a captain comes with the last wave from them.
+	// points around the boss listen to the same event, and a captain comes with the last wave but one from them.
 	void LevelEncounters::StartBossFight(const glm::vec3& position, const SpawnTriggerData& data) {
 		const auto& leader = mSpawner.GetLeader();
 		if (leader.noun != 0 && !leader.isCaptain) {
@@ -200,7 +207,7 @@ namespace Game {
 		const auto captainAt = leader.noun != 0 ? std::optional(position) : std::nullopt;
 		mHordes.push_back({
 			.waves = HordeWaves(waves, DirectorTuning::HordeBossChallenge, DirectorTuning::HordeBossChallengeRamp), .captainAt = captainAt,
-			.isFinale = !captainAt, .deathEvent = data.deathEvent
+			.isFinale = true, .deathEvent = data.deathEvent
 		});
 		mGame.GetLua().Trace(std::format("HORDE started waves={} captain={}", waves, captainAt.has_value()));
 		mEvents.Announce(data.trigger.onEnterEvent);
@@ -244,12 +251,16 @@ namespace Game {
 	}
 
 	void LevelEncounters::UpdateBossFight() {
-		if (!mBossFight || mBossFight->boss == 0 || IsAlive(mBossFight->boss)) {
-			return;
+		if (!mBossFight || mBossFight->isCaptain || IsBossUp()) {
+			return; // A captain's fight ends with his horde
 		}
 		const auto fight = *mBossFight;
 		mBossFight.reset();
 		WinLevel(fight);
+	}
+
+	bool LevelEncounters::IsBossUp() const {
+		return mBossFight && (mBossFight->boss == 0 || IsAlive(mBossFight->boss));
 	}
 
 	void LevelEncounters::WinLevel(const BossFight& fight) {
