@@ -4,6 +4,7 @@
 // The game gets this program's standard input and output, so that the hook can talk to the launcher.
 #include <windows.h>
 #include <shellapi.h>
+#include <tlhelp32.h>
 #include <cstdio>
 #include <cwchar>
 #include <string>
@@ -18,6 +19,20 @@ int Fail(const char* what) {
 std::wstring FolderOf(const std::wstring& path) {
 	const auto end = path.find_last_of(L"\\/");
 	return end == std::wstring::npos ? L"." : path.substr(0, end);
+}
+
+// A second game notices the first and ends at once, which would look like one that was played and closed.
+bool IsOpen(const std::wstring& exe) {
+	const auto name = exe.substr(FolderOf(exe).size() + 1);
+	const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+	if (all == INVALID_HANDLE_VALUE) return false;
+	PROCESSENTRY32W program{};
+	program.dwSize = sizeof program;
+	bool isOpen = false;
+	for (BOOL more = Process32FirstW(all, &program); more && !isOpen; more = Process32NextW(all, &program))
+		isOpen = _wcsicmp(program.szExeFile, name.c_str()) == 0;
+	CloseHandle(all);
+	return isOpen;
 }
 
 // The game is still at rest. A thread in it loads the hook; this program is 32-bit too, so the address is the same.
@@ -48,6 +63,10 @@ int main() {
 		return 121;
 	}
 	const std::wstring exe = arguments[1];
+	if (IsOpen(exe)) {
+		puts("phylum already-open");
+		return 122;
+	}
 	wchar_t own[MAX_PATH * 4];
 	const DWORD length = GetModuleFileNameW(nullptr, own, ARRAYSIZE(own));
 	if (length == 0 || length == ARRAYSIZE(own)) return Fail("where am I");

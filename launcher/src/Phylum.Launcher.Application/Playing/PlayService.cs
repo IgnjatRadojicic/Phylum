@@ -13,6 +13,10 @@ public sealed class PlayService(GameService games, ServerRunner server, IGameCli
         {
             return PlayError.GameNotFound;
         }
+        if (client.FindProblem(game) is { } problem)
+        {
+            return problem;
+        }
         progress.Report(PlayStage.StartingServer);
         var start = await server.UseAsync(cancellation);
         if (!start.IsSuccess)

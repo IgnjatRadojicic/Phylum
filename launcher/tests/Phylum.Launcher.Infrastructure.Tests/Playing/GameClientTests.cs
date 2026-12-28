@@ -61,6 +61,19 @@ public sealed class GameClientTests : IDisposable
         Assert.Null(await game.WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
+    [ShellFact]
+    public async Task Starts_no_second_game_beside_one_that_is_open()
+    {
+        var closed = Path.Combine(_temporary.Folders.Programs, "closed");
+        var first = RunAsync($"echo phylum ready; until [ -e {closed} ]; do sleep .05; done");
+        Assert.Equal(PlayError.GameIsOpen, await RunAsync("echo phylum ready"));
+        await File.WriteAllTextAsync(closed, "");
+        Assert.Null(await first);
+        Assert.Null(await RunAsync("echo phylum ready"));
+        // One that the launcher does not know of, such as from before it was started
+        Assert.Equal(PlayError.GameIsOpen, await RunAsync("echo phylum already-open; exit 122"));
+    }
+
     private Task<PlayError?> RunAsync(string? script)
     {
         _temporary.Programs.Game = script;
