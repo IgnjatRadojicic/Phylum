@@ -25,7 +25,7 @@ namespace Game {
 		}
 
 		if (physical) {
-			if (random < AvoidChance(defense.physicalDefense, ratingPerPercent, dodgeCap)) {
+			if (random < AvoidChance(defense.physicalDefense, ratingPerPercent, defense.isIncorporeal ? 1.f : dodgeCap)) {
 				return HitOutcome::Dodged;
 			}
 		} else if (random < AvoidChance(defense.energyDefense, ratingPerPercent, resistCap)) {

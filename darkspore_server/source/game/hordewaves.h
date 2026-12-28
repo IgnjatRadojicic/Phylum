@@ -19,8 +19,9 @@ namespace Game {
 			// What to do now. Spawn counts as done, and Complete comes again each time.
 			Step Next(bool isAnyoneAlive, uint64_t now);
 
-			// Whether the wave that is out, or was, is the last.
-			bool IsLast() const { return mLeft == 0; }
+			// Whether the wave that is out, or was, is the one a captain comes with: the last but one, in films of all
+			// 18 levels with a captain.
+			bool IsCaptains() const { return mLeft == 1; }
 
 			// Of the wave that is out, or was.
 			float GetChallenge() const { return mChallenge; }

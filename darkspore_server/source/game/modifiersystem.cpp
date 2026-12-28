@@ -40,6 +40,9 @@ namespace Game {
 			utils::hash_id("OverdriveModifier"),
 			// A stealthy boss sees hidden heroes until it has found an enemy.
 			utils::hash_id("BossStealthDetect"),
+			// The Hypno Mantis' protection returns once its ally is more than 11 away, and the aura (8) gives a new
+			// one only to who has none. Held on, an ally that strayed once stayed dead beside her.
+			utils::hash_id("ResurrectModifier"),
 		};
 
 		// Blitz's Plasma Wreath returns once the last orb has struck, and its Deactivate takes the bubble
@@ -195,6 +198,10 @@ namespace Game {
 	void ModifierSystem::ResetDuration(uint32_t id) {
 		mManager.ResetDuration(id, mGame.GetTime());
 		SendUpdated(id, true);
+	}
+
+	void ModifierSystem::Bind(uint32_t id) {
+		mManager.Bind(id);
 	}
 
 	void ModifierSystem::LetGo(uint32_t id) {

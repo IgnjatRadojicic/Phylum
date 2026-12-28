@@ -22,6 +22,7 @@ namespace Game {
 		float physicalDefense = 0; // Rating that dodges physical hits
 		float energyDefense = 0; // Rating that resists energy hits
 		bool immune = false; // The Immune attribute
+		bool isIncorporeal = false; // Its dodging has no cap
 	};
 
 	// HitRoll
@@ -30,6 +31,8 @@ namespace Game {
 	//   as defense rating / DefenseRatingPerPercent, capped by DodgePercentCap and ResistPercentCap
 	//   from MagicNumbers. Physical defense dodges, energy defense resists, and the client has
 	//   Dodge and Resist combat flags for both, so either one stops the whole hit.
+	//   Ghostform, the only thing that makes incorporeal, promises 100% where the cap is 80: "dodging all physical
+	//   attacks". A film of Wraith shows no hit land in it, so the cap does not hold for the incorporeal.
 	//   A critical hit does CriticalDamageBonus (2 in MagicNumbers) times the damage.
 	// Approximate: damage over time is never dodged or resisted, and CriticalDamageIncrease is
 	// added to the bonus.

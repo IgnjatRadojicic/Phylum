@@ -16,6 +16,10 @@ namespace Game {
 		return span && span->end > now ? static_cast<uint32_t>(span->end - now) : 0;
 	}
 
+	bool CooldownTable::HasEndedSince(uint64_t then, uint64_t now) const {
+		return std::ranges::any_of(mSpans, [then, now](const auto& entry) { return entry.second.end > then && entry.second.end <= now; });
+	}
+
 	std::optional<CooldownSpan> CooldownTable::Get(uint32_t abilityId) const {
 		const auto it = mSpans.find(abilityId);
 		return it != mSpans.end() ? std::optional(it->second) : std::nullopt;
