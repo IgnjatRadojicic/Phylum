@@ -8,6 +8,12 @@ public sealed record ServerRules
     /// <summary>Whether the server works out itself what a hero edit costs. Else the game says it, and a changed one can say anything.</summary>
     public bool AreHeroCostsChecked { get; init; }
 
+    /// <summary>Whether players may only start levels up to the one after their last. Else the game says which.</summary>
+    public bool AreLevelsChecked { get; init; }
+
+    /// <summary>Whether everything that happens in a level is written down, for looking into faults. Several megabytes an hour for each level.</summary>
+    public bool HasLiveLog { get; init; } = true;
+
     /// <summary>Each edit leaves two pictures on the disk. 0: no limit.</summary>
     public int HeroEditsPerHour { get; init; }
 

@@ -19,10 +19,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <summary>So many calls at once may come from one guest: a new one while the old is still ending, and one to spare.</summary>
     private const int MostCallsOfAGuest = 3;
 
-    private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3), ChooseTime = TimeSpan.FromMinutes(5);
-
-    /// <summary>Players who look at the list of fleets. They take no place there, but each has a line open.</summary>
-    private const int MostChoosing = 64;
+    private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
     private readonly int _places;
     private readonly QuicLinkListener _listener;
@@ -47,10 +44,10 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly List<Task> _calls = [];
     private readonly List<IPAddress> _strangers = [];
     private readonly LatelyIn _latelyIn;
+    private readonly Choosers _choosers;
     private readonly Dictionary<KeyFingerprint, int> _callsOf = [];
     private readonly Task _running;
     private bool _isClosing;
-    private int _choosing;
 
     public OpenDoor(ServerSize size, QuicLinkListener listener, RouterDoor router, Func<IReadOnlyList<IPEndPoint>> places, Profile host, RunningFleets fleets,
         IEntry entry, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
@@ -58,7 +55,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         (_listener, _router, _addresses, _fleets, _entry, _saves, _known, _folders, _clock, _logger) = (listener, router, places, fleets, entry, saves, known, folders, clock, logger);
         _places = size.Guests;
         (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
-        _latelyIn = new LatelyIn(clock);
+        (_latelyIn, _choosers) = (new LatelyIn(clock), new Choosers(clock));
         listener.IsKnown = _latelyIn.Contains;
         _running = TakeCallsAsync();
     }
@@ -319,29 +316,23 @@ internal sealed partial class OpenDoor : IOpenDoor
         await Task.WhenAll(earlier.Select(stay => stay.EndAsync()));
         var visitor = new Visitor(key, name, picture);
         var (stay, isClosed) = (default(Stay), false);
-        if (!TryChoose())
+        using (var chooser = _choosers.TryBegin(welcome.Account, link.Remote.Address, _stop.Token))
         {
-            await RefuseAsync(link, wire, AnswerKind.Full);
-            return;
-        }
-        try
-        {
-            using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-            time.CancelAfter(ChooseTime);
+            if (chooser is null)
+            {
+                await RefuseAsync(link, wire, AnswerKind.Full);
+                return;
+            }
             var choice = new FleetChoice(wire, () => Fleets, LastOf(key));
             for (var isAgain = false; stay is null && !isClosed; isAgain = true)
             {
-                if (await choice.AskAsync(isAgain, time.Token) is not { } fleet)
+                if (await choice.AskAsync(isAgain, chooser.Token) is not { } fleet)
                 {
                     await RefuseAsync(link, wire, Fleets.Count == 0 ? AnswerKind.NotReady : AnswerKind.Full);
                     return;
                 }
                 (stay, isClosed) = Enter(link, wire, visitor, welcome, fleet);
             }
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _choosing);
         }
         if (stay is null)
         {
@@ -368,16 +359,6 @@ internal sealed partial class OpenDoor : IOpenDoor
             LogOut(stay.Visitor.Name.Value);
             Changed?.Invoke();
         }
-    }
-
-    private bool TryChoose()
-    {
-        if (Interlocked.Increment(ref _choosing) <= MostChoosing)
-        {
-            return true;
-        }
-        Interlocked.Decrement(ref _choosing);
-        return false;
     }
 
     private int? LastOf(KeyFingerprint key)

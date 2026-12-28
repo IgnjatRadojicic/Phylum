@@ -19,16 +19,20 @@ public sealed class ServerConfigTests : IDisposable
         var path = Path.Combine(_temporary.Folders.Server, "config.xml");
         ServerConfig.Write(path, ServerSize.Home, ServerRules.Home);
         Assert.Equal(("false", "0"), (Value("CHECK_HERO_COST"), Value("HERO_EDITS_PER_HOUR")));
+        Assert.Equal(("false", "true"), (Value("CHECK_LEVELS"), Value("LIVE_LOG")));
         Assert.Null(Value("CHAT_AT_ONCE"));
 
         ServerConfig.Write(path, ServerSize.Home, new ServerRules
         {
             AreHeroCostsChecked = true,
+            AreLevelsChecked = true,
+            HasLiveLog = false,
             HeroEditsPerHour = 30,
             Chat = new ChatRules { MessagesAtOnce = 4, SecondsBetween = 1.5, MuteMinutes = 2, Lobby = false, BlockedWords = ["darn", "a \"<bad>\" one"] },
         });
 
         Assert.Equal(("true", "30"), (Value("CHECK_HERO_COST"), Value("HERO_EDITS_PER_HOUR")));
+        Assert.Equal(("true", "false"), (Value("CHECK_LEVELS"), Value("LIVE_LOG")));
         Assert.Equal(("4", "1500", "120000", "false"), (Value("CHAT_AT_ONCE"), Value("CHAT_MS_PER_MESSAGE"), Value("CHAT_MUTE_MS"), Value("CHAT_LOBBY")));
         Assert.Equal("darn,a \"<bad>\" one", Value("CHAT_BLOCKED_WORDS"));
 

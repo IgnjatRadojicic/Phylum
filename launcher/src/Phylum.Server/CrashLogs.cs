@@ -1,5 +1,6 @@
 using System.Globalization;
 using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Infrastructure.Logs;
 
 namespace Phylum.Server;
 
@@ -16,7 +17,7 @@ internal sealed class CrashLogs(LauncherFolders folders, TimeProvider clock)
         {
             return;
         }
-        LogLimit.CopyEnd(log, Path.Combine(folders.Logs, Start + clock.GetUtcNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".log"));
+        LogCutter.CopyEnd(log, Path.Combine(folders.Logs, Start + clock.GetUtcNow().ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".log"));
         foreach (var old in Directory.GetFiles(folders.Logs, Start + "*.log").Order(StringComparer.Ordinal).SkipLast(Most))
         {
             File.Delete(old);

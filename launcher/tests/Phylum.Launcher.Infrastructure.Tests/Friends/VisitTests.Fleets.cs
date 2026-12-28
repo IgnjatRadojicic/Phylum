@@ -199,6 +199,64 @@ public sealed partial class VisitTests
     }
 
     [Fact]
+    public async Task Who_calls_again_and_again_has_one_place_at_the_list()
+    {
+        using var other = new SilentServer();
+        _fleets.Add("Beta", other);
+        var key = ProfileKey.New();
+        var secret = (await _door.InviteAsync()).Secret.ToArray();
+        var asked = 0;
+        for (var call = 0; call < 12; ++call)
+        {
+            var (_, stream) = await KnockAsync(key);
+            var wire = new Wire(stream);
+            await wire.SendAsync(new Hello(Wire.Version, "Many Calls", null, secret, new byte[32], null), _stop.Token);
+            if ((await wire.ReceiveAsync(_stop.Token)).Kind == MessageKind.Fleets)
+            {
+                ++asked;
+            }
+        }
+        Assert.Equal(12, asked);  // The one before is put out each time, and never this one
+
+        using var ana = await InviteAsync("Ana");
+        await using var visit = (await VisitAsync(ana)).Value!;
+        Assert.Single(_door.Visitors);
+    }
+
+    [Fact]
+    public void A_few_homes_cannot_take_all_places_at_the_list()
+    {
+        var clock = new HandClock();
+        var choosers = new Choosers(clock);
+        var inside = Enumerable.Range(0, Choosers.MostFromOneHome).Select(_ => choosers.TryBegin(SaveKey.NewAccount(), Home(1), default)!).ToList();
+        Assert.All(inside, Assert.NotNull);
+        Assert.Null(choosers.TryBegin(SaveKey.NewAccount(), Home(1), default));  // From there no more
+        for (var home = 2; inside.Count < Choosers.Most; ++home)
+        {
+            inside.AddRange(Enumerable.Range(0, Choosers.MostFromOneHome).Select(_ => choosers.TryBegin(SaveKey.NewAccount(), Home(home), default)!));
+        }
+
+        Assert.Null(choosers.TryBegin(SaveKey.NewAccount(), Home(99), default));  // They may think for a minute
+        clock.Now += Choosers.WhenCrowded;
+        using var honest = choosers.TryBegin(SaveKey.NewAccount(), Home(99), default);
+        Assert.NotNull(honest);
+        Assert.True(SpinWait.SpinUntil(() => inside[0].Token.IsCancellationRequested, 5000));  // Who thinks the longest goes
+        Assert.False(inside[1].Token.IsCancellationRequested);
+
+        inside.ForEach(one => one.Dispose());
+        Assert.NotNull(choosers.TryBegin(SaveKey.NewAccount(), Home(1), default));
+
+        static IPAddress Home(int number) => IPAddress.Parse($"2001:db8:0:{number}::{Random.Shared.Next(1, 9999)}");
+    }
+
+    private sealed class HandClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 28, 12, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
     public async Task Without_a_fleet_the_player_hears_it_and_nobody_chooses_for_ever()
     {
         using var nothing = new Wire(new MemoryStream());

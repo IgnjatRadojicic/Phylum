@@ -38,10 +38,16 @@ internal sealed class ServerOptions
     /// <summary>Each edit of a hero stores two pictures. 0: no limit.</summary>
     public int HeroEditsPerHour { get; set; } = 30;
 
+    /// <summary>For the pictures of all heroes that players have changed.</summary>
+    public int PicturesMegabytes { get; set; } = 5000;
+
+    /// <inheritdoc cref="ServerRules.HasLiveLog"/>
+    public bool LiveLog { get; set; }
+
     public ChatRules Chat { get; set; } = new();
 
     /// <summary>Players here do not know each other, so the game server does not take the game's word for everything.</summary>
-    public ServerRules Rules => new() { AreHeroCostsChecked = true, HeroEditsPerHour = HeroEditsPerHour, Chat = Chat };
+    public ServerRules Rules => new() { AreHeroCostsChecked = true, AreLevelsChecked = true, HasLiveLog = LiveLog, HeroEditsPerHour = HeroEditsPerHour, Chat = Chat };
 
     public TimeSpan BackupEvery { get; set; } = TimeSpan.FromDays(1);
 
@@ -83,6 +89,10 @@ internal sealed class ServerOptions
         if (HeroEditsPerHour is < 0 or > 1000)
         {
             yield return "HeroEditsPerHour: 0 to 1000. 0 is no limit.";
+        }
+        if (PicturesMegabytes is < 100 or > 1_000_000)
+        {
+            yield return "PicturesMegabytes: 100 to 1000000.";
         }
         foreach (var problem in Chat.Problems())
         {

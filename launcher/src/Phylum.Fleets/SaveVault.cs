@@ -13,11 +13,14 @@ using Phylum.Launcher.Infrastructure.Profiles;
 
 namespace Phylum.Fleets;
 
+/// <summary>How much the pictures of all heroes may take on the door's disk.</summary>
+internal sealed record PictureRoom(long Bytes);
+
 /// <summary>
 /// The door's side of all progress. Every save belongs here, and a fleet has a copy of a player's for as long as they play there. What it brings
 /// back is looked at before it takes the old one's place: a fleet runs the game server, and that may have been broken into.
 /// </summary>
-internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore saves, TimeProvider clock, ILogger<SaveVault> logger) : IDisposable
+internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore saves, PictureRoom room, TimeProvider clock, ILogger<SaveVault> logger) : IDisposable
 {
     /// <summary>In the door's data folder: as they were before a visit, and what was refused last.</summary>
     internal const string Earlier = "before-playing", Refused = "refused-saves";
@@ -27,10 +30,15 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
 
     private readonly ConcurrentDictionary<SaveKey, Loan> _loans = [];
     private readonly SaveCheck _check = new(clock);
+    private readonly LookLedger _looks = new(folders, saves, room.Bytes);
     private readonly SemaphoreSlim _numbering = new(1);
     private HashSet<string>? _numbers;
 
-    public void Dispose() => _numbering.Dispose();
+    public void Dispose()
+    {
+        _numbering.Dispose();
+        _looks.Dispose();
+    }
 
     /// <summary>Gives the fleet the player's save, unless it has it already. One that has it from an earlier stay brings it back first.</summary>
     /// <exception cref="IOException">It cannot be. Then they must not play there: they would begin anew, or in two places at once.</exception>
@@ -82,6 +90,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
 
     /// <summary>What a fleet brings back takes the old one's place, if it can be true.</summary>
     /// <param name="looks">Of heroes that were changed there.</param>
+    /// <exception cref="IOException">It could not be stored, such as on a full disk. Then it has to be tried again: nobody else has it.</exception>
     public async Task TakeBackAsync(SaveKey save, FleetSession from, byte[] content, IReadOnlyList<HeroLook> looks)
     {
         if (!_loans.TryGetValue(save, out var loan) || loan.Fleet != from)
@@ -96,7 +105,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
             return;
         }
         var before = await ReadAsync(save);
-        var (absurd, odd) = _check.Look(save, user, before);
+        var (absurd, odd, take) = _check.Look(save, user, before);
         if (absurd is not null)
         {
             if (!loan.IsRefused)
@@ -115,9 +124,29 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
         }
         user.SetElementValue("name", name);
         user.Element("account")!.SetElementValue("id", before is not null && NumberIn(before) is { Length: > 0 } number ? number : await NewNumberAsync(NumberIn(user)));
-        await TakeLooksAsync(user, looks);
-        await saves.WriteAsync(save, ServerSave.WithoutPassword(user), CancellationToken.None);
+        await StoreAsync(save, user, before, looks, name);
+        take();
     }
+
+    private async Task StoreAsync(SaveKey save, XElement user, XElement? before, IReadOnlyList<HeroLook> looks, string name)
+    {
+        await _looks.LoadAsync();
+        var (wanted, isStored) = (LooksOf(user), false);
+        _looks.Use(wanted);
+        try
+        {
+            await TakeLooksAsync(user, looks, name);
+            await saves.WriteAsync(save, ServerSave.WithoutPassword(user), CancellationToken.None);
+            isStored = true;
+        }
+        finally
+        {
+            _looks.Leave(null, isStored ? wanted.Except(LooksOf(user)) : wanted);
+        }
+        _looks.Leave(save, before is null ? [] : LooksOf(before));
+    }
+
+    private static List<HeroLookId> LooksOf(XElement user) => [.. ServerSave.ChangedHeroes(user).Select(hero => new HeroLookId(hero.Id, hero.Version)).Distinct()];
 
     public bool IsLent(SaveKey save, FleetSession to) => _loans.TryGetValue(save, out var loan) && loan.Fleet == to;
 
@@ -158,11 +187,12 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
         {
             return false;
         }
-        if (await ReadAsync(save) is { } now)
+        var now = await ReadAsync(save);
+        if (now is not null)
         {
             await Backups.KeepAsync(folders, Earlier, save, ServerSave.WithoutPassword(now), cancellation);
         }
-        await saves.WriteAsync(save, ServerSave.WithoutPassword(user), cancellation);
+        await StoreAsync(save, user, now, [], save.Value);  // The pictures of then may be gone, and those heroes get their original look
         return true;
     }
 
@@ -187,7 +217,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     /// Only those that a hero in the save has and that are not here yet. So a fleet can neither fill the disk with others nor put its own in the
     /// place of another player's. A hero whose pictures are nowhere gets its original look: the game would not get past the login.
     /// </summary>
-    private async Task TakeLooksAsync(XElement user, IReadOnlyList<HeroLook> looks)
+    private async Task TakeLooksAsync(XElement user, IReadOnlyList<HeroLook> looks, string name)
     {
         foreach (var (hero, id, version) in ServerSave.ChangedHeroes(user).ToList())
         {
@@ -196,7 +226,13 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
             {
                 continue;
             }
-            if (looks.FirstOrDefault(one => one.Id == look) is { } brought)
+            var brought = looks.FirstOrDefault(one => one.Id == look);
+            if (brought is not null && !_looks.TryAdd(brought))
+            {
+                LogNoRoom(name, folders.HeroPictures);
+                brought = null;
+            }
+            if (brought is not null)
             {
                 await saves.KeepLookAsync(brought, CancellationToken.None);
             }
@@ -276,6 +312,9 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
 
     [LoggerMessage(LogLevel.Warning, "In the fleet \"{Fleet}\", {Name} won a lot at once: {What}. It is taken")]
     private partial void LogOdd(string fleet, string name, string what);
+
+    [LoggerMessage(LogLevel.Error, "There is no room for more pictures of heroes, so one of {Name} gets its original look. \"PicturesMegabytes\" in the settings allows more in {Folder}")]
+    private partial void LogNoRoom(string name, string folder);
 
     [LoggerMessage(LogLevel.Warning, "No copy of the save {Save} could be kept from before this visit")]
     private partial void LogNotKept(Exception fault, string save);

@@ -90,6 +90,14 @@ async Task<int> RunAsync()
         Console.Error.WriteLine($"The game's data is missing in {folders.ServerData}. Run: phylum-server setup FOLDER_OF_THE_GAME");
         return 1;
     }
+    // Before anything is touched. The fleets' folder as well: it may be the same for servers with different data
+    using var alone = OnlyOne.TryBegin(folders.Data);
+    using var aloneWithFleets = harbour is null ? null : OnlyOne.TryBegin(Path.GetDirectoryName(harbour)!);
+    if (alone is null || harbour is not null && aloneWithFleets is null)
+    {
+        Console.Error.WriteLine($"A server is running already with {(alone is null ? $"the data in {folders.Data}" : $"the fleets at {harbour}")}. This one ends, and nothing has changed.");
+        return 1;
+    }
     AddServices(builder.Services)
         .AddSingleton(options)
         .AddSingleton(new ServerSize(options.Guests))
@@ -107,6 +115,7 @@ async Task<int> RunAsync()
         .AddSingleton<Pulse>()
         .AddSingleton<CrashLogs>()
         .AddSingleton<LeftoverPictures>()
+        .AddSingleton(new PictureRoom(options.PicturesMegabytes * 1024L * 1024L))
         .AddSingleton<SaveVault>()
         .AddSystemd()
         .Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(110))  // Everybody gets their progress, then the game server saves
@@ -134,7 +143,6 @@ async Task<int> RunAsync()
     }
     if (harbour is not null)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(harbour)!);
         host.Services.GetRequiredService<FleetHarbour>().Open();
     }
     await host.RunAsync();

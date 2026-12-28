@@ -62,6 +62,8 @@ internal static class ServerConfig
     private static IEnumerable<(string Name, string Value)> Of(ServerRules rules)
     {
         yield return ("CHECK_HERO_COST", rules.AreHeroCostsChecked ? "true" : "false");
+        yield return ("CHECK_LEVELS", rules.AreLevelsChecked ? "true" : "false");
+        yield return ("LIVE_LOG", rules.HasLiveLog ? "true" : "false");
         yield return ("HERO_EDITS_PER_HOUR", Number(rules.HeroEditsPerHour));
         if (rules.Chat is not { } chat)
         {

@@ -3,24 +3,23 @@ using Microsoft.Extensions.Logging;
 
 namespace Phylum.Launcher.Infrastructure.Logs;
 
-/// <summary>Writes the launcher's own log to <c>launcher.log</c>.</summary>
+/// <summary>
+/// Writes the launcher's own log to <c>launcher.log</c>. When it has grown large it starts anew: on a server it may be months until the next
+/// start, and anybody can make it longer by knocking at the door again and again.
+/// </summary>
 internal sealed class FileLoggerProvider : ILoggerProvider
 {
     private readonly Lock _oneLine = new();
-    private readonly StreamWriter? _file;
+    private readonly LauncherFolders _folders;
+    private StreamWriter? _file;
 
     public FileLoggerProvider(LauncherFolders folders)
     {
-        try
-        {
-            var path = LogFile.StartNew(folders.Logs, "launcher");
-            _file = new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
-        }
-        catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
-        {
-            // Another launcher has it, or the disk is full. No reason not to play
-        }
+        _folders = folders;
+        Begin();
     }
+
+    internal long Most { get; init; } = 50 * 1024 * 1024;
 
     public ILogger CreateLogger(string categoryName) => new FileLogger(this, categoryName[(categoryName.LastIndexOf('.') + 1)..]);
 
@@ -32,6 +31,19 @@ internal sealed class FileLoggerProvider : ILoggerProvider
         }
     }
 
+    private void Begin()
+    {
+        try
+        {
+            var path = LogFile.StartNew(_folders.Logs, "launcher");
+            _file = new StreamWriter(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+        }
+        catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
+        {
+            _file = null;  // Another launcher has it, or the disk is full. No reason not to play
+        }
+    }
+
     private void Write(string line)
     {
         lock (_oneLine)
@@ -39,6 +51,11 @@ internal sealed class FileLoggerProvider : ILoggerProvider
             try
             {
                 _file?.WriteLine(line);
+                if (_file?.BaseStream.Position > Most)
+                {
+                    _file.Dispose();
+                    Begin();
+                }
             }
             catch (Exception fault) when (fault is IOException or ObjectDisposedException)
             {

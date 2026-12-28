@@ -15,17 +15,18 @@ internal sealed class SaveCheck(TimeProvider clock)
     /// <param name="Most">No save can have more, however long somebody plays.</param>
     /// <param name="AtOnce">So much more is never questioned. 0: only <paramref name="Most"/> counts.</param>
     /// <param name="PerMinute">So much of <paramref name="AtOnce"/> comes back each minute.</param>
-    private sealed record Limit(string What, Func<XElement, long> Of, long Most, long AtOnce = 0, long PerMinute = 0);
+    /// <param name="IsOnlyTold">More than <paramref name="AtOnce"/> can be right, but the host should know.</param>
+    private sealed record Limit(string What, Func<XElement, long> Of, long Most, long AtOnce = 0, long PerMinute = 0, bool IsOnlyTold = false);
 
     /// <summary>
     /// Early levels give about 200 DNA and 40 experience a minute, the last ones perhaps 5,000 DNA. Selling a whole bag at the end of the game
-    /// brings about 115,000 at once.
+    /// brings about 115,000 at once. And somebody new who finishes a late level in a friend's party has finished all before it as well.
     /// </summary>
     private static readonly Limit[] Limits =
     [
         new("DNA", user => Account(user, "dna"), 1_000_000_000, 250_000, 20_000),
         new("experience", user => Account(user, "xp"), 2_410_500, 100_000, 5_000),
-        new("finished levels", user => Account(user, "chain_progression"), CampaignProgress.LevelCount, 5, 1),
+        new("finished levels", user => Account(user, "chain_progression"), CampaignProgress.LevelCount, 5, 1, IsOnlyTold: true),
         new("items", user => Items(user).Count(), 5_000, 500, 50),
         new("level", user => Account(user, "level"), 100),
         new("item level", user => Items(user).Select(item => Number(item.Element("level"))).DefaultIfEmpty().Max(), 400),
@@ -41,8 +42,9 @@ internal sealed class SaveCheck(TimeProvider clock)
     private readonly ConcurrentDictionary<SaveKey, (long[] Left, DateTimeOffset At)> _left = [];
 
     /// <param name="before">What the door has. Null for a player's first save.</param>
-    /// <returns>What cannot be, in words for the host, or null. And what is only odd: more than half of what is allowed at once.</returns>
-    public (string? Absurd, string? Odd) Look(SaveKey save, XElement now, XElement? before)
+    /// <returns>What cannot be, in words for the host, or null. And what is only odd: more than half of what is allowed at once.
+    /// <see cref="Verdict.Take"/> once the save is stored: one that has to be stored again must not count twice.</returns>
+    public Verdict Look(SaveKey save, XElement now, XElement? before)
     {
         var time = clock.GetUtcNow();
         var (had, since) = _left.TryGetValue(save, out var last) ? last : ([.. Limits.Select(limit => limit.AtOnce)], time);
@@ -55,7 +57,7 @@ internal sealed class SaveCheck(TimeProvider clock)
             var (old, value) = (before is null ? 0 : limit.Of(before), limit.Of(now));
             if (value > limit.Most && value > old)  // What was already there is not this fleet's doing
             {
-                return (Tell(limit, old, value), null);
+                return new Verdict(Tell(limit, old, value), null, Nothing);
             }
             if (limit.AtOnce == 0)
             {
@@ -63,18 +65,25 @@ internal sealed class SaveCheck(TimeProvider clock)
             }
             // What is spent counts back: somebody may sell a bag, buy it back, and sell it again
             left[i] = Math.Min(limit.AtOnce, had[i] + (long)Math.Min(limit.AtOnce, minutes * limit.PerMinute) - (value - old));
-            if (left[i] < 0)
+            if (left[i] < 0 && !limit.IsOnlyTold)
             {
-                return (Tell(limit, old, value), null);
+                return new Verdict(Tell(limit, old, value), null, Nothing);
             }
             if (value > old && left[i] < limit.AtOnce / 2)
             {
                 odd ??= Tell(limit, old, value);
             }
+            left[i] = Math.Max(0, left[i]);
         }
-        _left[save] = (left, time);
-        return (null, odd);
+        return new Verdict(null, odd, () => _left[save] = (left, time));
+
+        static void Nothing()
+        {
+        }
     }
+
+    /// <param name="Take">Counts what was won.</param>
+    internal sealed record Verdict(string? Absurd, string? Odd, Action Take);
 
     private static string Tell(Limit limit, long old, long value) => string.Create(CultureInfo.InvariantCulture, $"{limit.What} from {old} to {value}");
 

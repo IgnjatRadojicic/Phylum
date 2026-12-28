@@ -21,7 +21,12 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
     /// <summary>Not before the server has made its key, and never in the way of the start.</summary>
     private static readonly TimeSpan AfterStart = TimeSpan.FromMinutes(1);
 
+    /// <summary>In each pack: which pictures belong to it.</summary>
+    private const string PictureList = "pictures.txt";
+
     private string Folder => Path.Combine(folders.Data, "backups");
+
+    private string Pictures => Path.Combine(Folder, "pictures");
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -67,6 +72,13 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
             {
                 await using (var pack = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
                 {
+                    await using (var list = new StreamWriter(await pack.CreateEntry(PictureList).OpenAsync(cancellation)))
+                    {
+                        foreach (var picture in KeepPictures())
+                        {
+                            await list.WriteLineAsync(picture);
+                        }
+                    }
                     foreach (var path in Files())
                     {
                         if (await ReadAsync(path, cancellation) is not { } content)
@@ -94,7 +106,79 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
         {
             File.Delete(old);
         }
+        await ClearPicturesAsync(cancellation);
         return name;
+    }
+
+    /// <summary>
+    /// The pictures of heroes stand beside the packs, each only once: they never change, and in every pack they would take many times the room.
+    /// </summary>
+    /// <returns>The names of those that belong to the pack of now.</returns>
+    private List<string> KeepPictures()
+    {
+        var names = new List<string>();
+        if (!Directory.Exists(folders.HeroPictures))
+        {
+            return names;
+        }
+        Directory.CreateDirectory(Pictures);
+        foreach (var path in Directory.EnumerateFiles(folders.HeroPictures, "*.png"))
+        {
+            var (name, copy) = (Path.GetFileName(path), Path.Combine(Pictures, Path.GetFileName(path)));
+            if (!File.Exists(copy))
+            {
+                try
+                {
+                    File.Copy(path, copy + ".tmp", overwrite: true);
+                    File.Move(copy + ".tmp", copy);
+                }
+                catch (FileNotFoundException)
+                {
+                    continue;  // Cleared away at this moment. No hero has it any more
+                }
+            }
+            names.Add(name);
+        }
+        return names;
+    }
+
+    private static async Task<ZipArchive?> TryOpenAsync(string path, CancellationToken cancellation)
+    {
+        try
+        {
+            return await ZipFile.OpenReadAsync(path, cancellation);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Those that no pack needs any more. If one of the packs cannot be read, all stay.</summary>
+    private async Task ClearPicturesAsync(CancellationToken cancellation)
+    {
+        if (!Directory.Exists(Pictures))
+        {
+            return;
+        }
+        var needed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var path in Kept())
+        {
+            await using var pack = await TryOpenAsync(path, cancellation);
+            if (pack is null)
+            {
+                return;
+            }
+            if (pack.GetEntry(PictureList) is { } entry)  // The packs from before have the pictures in them
+            {
+                using var list = new StreamReader(await entry.OpenAsync(cancellation));
+                needed.UnionWith((await list.ReadToEndAsync(cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+        }
+        foreach (var path in Directory.EnumerateFiles(Pictures).Where(path => !needed.Contains(Path.GetFileName(path))))
+        {
+            File.Delete(path);
+        }
     }
 
     /// <summary>After the progress: a player whose account is in the pack but not their progress begins anew. The other way round, nobody could reach it.</summary>
@@ -116,8 +200,8 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
     private IEnumerable<string> Files()
     {
         var profiles = Path.Combine(folders.Data, "profiles.json");
-        return new[] { folders.Saves, folders.HeroPictures }.Where(Directory.Exists).SelectMany(Directory.EnumerateFiles)
-            .Where(path => Path.GetExtension(path) is ".xml" or ".png").Append(profiles).Where(File.Exists);
+        return new[] { folders.Saves }.Where(Directory.Exists).SelectMany(Directory.EnumerateFiles)
+            .Where(path => Path.GetExtension(path) == ".xml").Append(profiles).Where(File.Exists);
     }
 
     /// <summary>The game server writes meanwhile. A save that is only half there is read again.</summary>

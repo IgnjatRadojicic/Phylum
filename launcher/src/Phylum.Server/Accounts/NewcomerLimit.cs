@@ -1,5 +1,5 @@
 using System.Net;
-using System.Net.Sockets;
+using Phylum.Launcher.Infrastructure.Friends;
 
 namespace Phylum.Server.Accounts;
 
@@ -39,7 +39,7 @@ internal sealed class NewcomerLimit(TimeProvider clock)
 
     private Newcomer Take(List<(DateTimeOffset At, string From)> last, IPAddress from, int mostInAll)
     {
-        var home = HomeOf(from);
+        var home = Homes.Of(from);
         lock (_gate)
         {
             var now = clock.GetUtcNow();
@@ -55,12 +55,5 @@ internal sealed class NewcomerLimit(TimeProvider clock)
             last.Add((now, home));
             return Newcomer.Fine;
         }
-    }
-
-    /// <summary>With IPv6 a home has not one address but the whole second half of them.</summary>
-    private static string HomeOf(IPAddress address)
-    {
-        var plain = address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
-        return plain.AddressFamily == AddressFamily.InterNetworkV6 ? Convert.ToHexString(plain.GetAddressBytes().AsSpan(..8)) : plain.ToString();
     }
 }

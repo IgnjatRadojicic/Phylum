@@ -187,6 +187,147 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task If_the_doors_disk_refuses_nobody_deletes_the_only_copy_and_it_is_stored_once_that_works()
+    {
+        _door.Write(_ana, dna: 100);
+        var (session, fleet, game, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+
+        _door.SavesAreClosed(true);
+        game.Saving = save => fleet.Write(save ?? _ana, dna: 200_100);
+        Assert.False(await session.ReleaseAsync(_ana, _stop.Token));  // Not "done": it is not on the disk
+        Assert.Equal(("100", "200100"), (_door.Read(_ana), fleet.Read(_ana)));
+
+        await Task.Delay(2500);  // Tried again meanwhile, which must not count as winning it again
+        _door.SavesAreClosed(false);
+        await UntilAsync(() => _door.Read(_ana) == "200100");
+        Assert.True(await session.ReleaseAsync(_ana, _stop.Token));
+        Assert.Null(fleet.Read(_ana));
+    }
+
+    [Fact]
+    public async Task What_could_not_be_stored_while_they_play_is_stored_later_though_nothing_changes()
+    {
+        _door.Write(_ana, dna: 100);
+        var (session, fleet, _, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+
+        _door.SavesAreClosed(true);
+        fleet.Write(_ana, dna: 1000, look: Shelter.Look(4, 6));
+        await Task.Delay(500);
+        _door.SavesAreClosed(false);
+
+        await UntilAsync(() => _door.Read(_ana) == "1000");
+        Assert.True(File.Exists(_door.PictureOf(Shelter.Look(4, 6), "large")));
+    }
+
+    [Fact]
+    public async Task A_door_that_stops_waits_for_its_disk()
+    {
+        _door.Write(_ana, dna: 100);
+        var (session, fleet, game, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+        game.Saving = _ => fleet.Write(_ana, dna: 160);
+
+        _door.SavesAreClosed(true);
+        var stopping = session.StopAsync();
+        await Task.Delay(1500);
+        Assert.False(stopping.IsCompleted);
+        _door.SavesAreClosed(false);
+
+        Assert.True(await stopping);
+        Assert.Equal("160", _door.Read(_ana));
+    }
+
+    [Fact]
+    public async Task Whoever_finishes_a_friends_late_level_keeps_it()
+    {
+        _door.Write(_ana, dna: 100);
+        var (session, fleet, game, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+
+        game.Saving = save => fleet.Write(save ?? _ana, dna: 700, levels: 40);
+        Assert.True(await session.ReleaseAsync(_ana, _stop.Token));
+
+        Assert.Equal(("700", "40"), (_door.Read(_ana), _door.Read(_ana, "chain_progression")));
+        Assert.Contains("finished levels from 0 to 40", Assert.Single(_door.Log.All), StringComparison.Ordinal);  // The host can look into it
+    }
+
+    [Fact]
+    public async Task Many_edits_of_a_hero_do_not_fill_the_doors_disk()
+    {
+        var bens = SaveKey.NewAccount();
+        _door.Write(_ana, dna: 100, look: Shelter.Look(4, 0));
+        _door.Write(bens, "Ben", id: 78, look: Shelter.Look(4, 1));  // He has the one that she has first
+        var (session, fleet, _, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+
+        for (byte edit = 1; edit <= 40; ++edit)
+        {
+            fleet.Write(_ana, dna: 100 + edit, look: Shelter.Look(4, edit));
+            await UntilAsync(() => _door.Read(_ana) == $"{100 + edit}");
+        }
+        await session.ReleaseAsync(_ana, _stop.Token);
+
+        // Hers of now, the last twenty before it, and Ben's
+        Assert.Equal(2 * 22, Directory.GetFiles(_door.Folders.HeroPictures).Length);
+        Assert.All(new byte[] { 1, 20, 39, 40 }, still => Assert.True(File.Exists(_door.PictureOf(Shelter.Look(4, still), "large"))));
+
+        // An earlier save whose pictures are gone: the game would not get past the login
+        var first = (await _door.Vault.EarlierAsync(_ana, default))[^1];
+        Assert.True(await _door.Vault.RestoreAsync(_ana, first.Taken, default));
+        Assert.Equal("1", Assert.Single(XElement.Load(_door.PathOf(_ana)).Descendants("version")).Value);
+    }
+
+    [Fact]
+    public void A_look_that_a_hero_goes_back_to_keeps_its_pictures()
+    {
+        using var ledger = new LookLedger(_door.Folders, _door.Saves, 100_000_000);
+        var liked = Shelter.Look(4, 200);
+        _door.Write(_ana, look: liked);
+        ledger.Use([liked.Id]);
+        ledger.Leave(_ana, [liked.Id]);  // Another one for a while
+        ledger.Use([liked.Id]);  // And back
+
+        foreach (var other in Enumerable.Range(1, 2 * LookLedger.MostLeft).Select(edit => Shelter.Look(5, (byte)edit).Id))
+        {
+            ledger.Use([other]);
+            ledger.Leave(_ana, [other]);
+        }
+
+        Assert.True(File.Exists(_door.PictureOf(liked, "large")));
+    }
+
+    [Fact]
+    public async Task All_pictures_together_have_a_limit_and_progress_does_not_suffer_from_it()
+    {
+        var look = Shelter.Look(4, 1);
+        using var small = new Shelter(Path.Combine(_folder, "small"), pictures: look.Large.Length + look.Thumb.Length);
+        await _harbour.DisposeAsync();
+        _harbour = new FleetHarbour(Place, new FleetNames([]), new ServerSize(5), new ServerRules(), small.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour.Open();
+        small.Write(_ana, dna: 100);
+        var (session, fleet, game, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+
+        fleet.Write(_ana, dna: 110, look: look);
+        await UntilAsync(() => small.Read(_ana) == "110");
+        game.Saving = save => fleet.Write(save ?? _ana, dna: 120, look: Shelter.Look(4, 2));
+        Assert.True(await session.ReleaseAsync(_ana, _stop.Token));
+
+        Assert.Equal("120", small.Read(_ana));
+        Assert.Equal("1", Assert.Single(XElement.Load(small.PathOf(_ana)).Descendants("version")).Value);
+        Assert.Equal(2, Directory.GetFiles(small.Folders.HeroPictures).Length);
+        Assert.Contains("no room", Assert.Single(small.Log.All), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task When_the_door_stops_it_has_everything_first()
     {
         _door.Write(_ana, dna: 100);
@@ -341,25 +482,26 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         // A whole bag sold, bought back and sold again, many times within a minute
         for (var i = 0; i < 20; ++i)
         {
-            Assert.Null(check.Look(_ana, Save(dna: 5_115_000), had).Absurd);
-            Assert.Null(check.Look(_ana, had, Save(dna: 5_115_000)).Absurd);
+            Assert.Null(Look(check, _ana, Save(dna: 5_115_000), had).Absurd);
+            Assert.Null(Look(check, _ana, had, Save(dna: 5_115_000)).Absurd);
         }
         // Hours of play at the end of the game, each mission at once
         for (var (i, dna) = (0, 5_000_000L); i < 100; ++i, dna += 50_000)
         {
             clock.Now += TimeSpan.FromMinutes(5);
-            Assert.Equal((null, null), check.Look(_ana, Save(dna + 50_000), Save(dna)));
+            Assert.Equal((null, null), Look(check, _ana, Save(dna + 50_000), Save(dna)));
         }
-        Assert.Null(check.Look(_ana, Save(dna: 0), Save(dna: 20_000_000)).Absurd);  // The dearest thing in the shop
+        Assert.Null(Look(check, _ana, Save(dna: 0), Save(dna: 20_000_000)).Absurd);  // The dearest thing in the shop
 
         // What was there before is not this fleet's doing, such as an account that a test has made
-        Assert.Null(check.Look(_ana, Save(dna: 100, room: 2500, levels: -1), Save(dna: 90, room: 2500, levels: -1)).Absurd);
+        Assert.Null(Look(check, _ana, Save(dna: 100, room: 2500, levels: -1), Save(dna: 90, room: 2500, levels: -1)).Absurd);
 
-        Assert.NotNull(check.Look(_ana, Save(dna: 1_000_100), Save(dna: 100)).Absurd);
-        Assert.NotNull(check.Look(_ana, Save(dna: 100, room: 2500), Save(dna: 100)).Absurd);
-        Assert.NotNull(check.Look(_ana, Save(dna: 100, levels: -1), Save(dna: 100)).Absurd);
-        Assert.NotNull(check.Look(_ana, Save(dna: 100, levels: 40), Save(dna: 100)).Absurd);
-        Assert.NotNull(check.Look(SaveKey.NewAccount(), Save(dna: 10_000_000), null).Absurd);  // A first save is one as well
+        Assert.NotNull(Look(check, _ana, Save(dna: 1_000_100), Save(dna: 100)).Absurd);
+        Assert.NotNull(Look(check, _ana, Save(dna: 100, room: 2500), Save(dna: 100)).Absurd);
+        Assert.NotNull(Look(check, _ana, Save(dna: 100, levels: -1), Save(dna: 100)).Absurd);
+        var friends = Look(check, _ana, Save(dna: 100, levels: 40), Save(dna: 100));  // Finished in a friend's party, so all before it count as well
+        Assert.Equal((null, "finished levels from 0 to 40"), friends);
+        Assert.NotNull(Look(check, SaveKey.NewAccount(), Save(dna: 10_000_000), null).Absurd);  // A first save is one as well
     }
 
     [Fact]
@@ -368,14 +510,22 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         var clock = new Clock();
         var check = new SaveCheck(clock);
 
-        Assert.Equal((null, null), check.Look(_ana, Save(dna: 100_000), Save(dna: 0)));
-        Assert.Equal((null, "DNA from 100000 to 200000"), check.Look(_ana, Save(dna: 200_000), Save(dna: 100_000)));
+        Assert.Equal((null, null), Look(check, _ana, Save(dna: 100_000), Save(dna: 0)));
+        Assert.Equal((null, "DNA from 100000 to 200000"), Look(check, _ana, Save(dna: 200_000), Save(dna: 100_000)));
         clock.Now += TimeSpan.FromMinutes(1);
-        Assert.Equal("DNA from 200000 to 300000", check.Look(_ana, Save(dna: 300_000), Save(dna: 200_000)).Absurd);
+        Assert.Equal("DNA from 200000 to 300000", Look(check, _ana, Save(dna: 300_000), Save(dna: 200_000)).Absurd);
         clock.Now += TimeSpan.FromMinutes(5);
-        Assert.Null(check.Look(_ana, Save(dna: 300_000), Save(dna: 200_000)).Absurd);
+        Assert.Null(Look(check, _ana, Save(dna: 300_000), Save(dna: 200_000)).Absurd);
         clock.Now -= TimeSpan.FromDays(1);  // Set back
-        Assert.Null(check.Look(_ana, Save(dna: 300_001), Save(dna: 300_000)).Absurd);
+        Assert.Null(Look(check, _ana, Save(dna: 300_001), Save(dna: 300_000)).Absurd);
+    }
+
+    /// <summary>As the vault does it: what is taken counts, what is refused does not.</summary>
+    private static (string? Absurd, string? Odd) Look(SaveCheck check, SaveKey save, XElement now, XElement? before)
+    {
+        var verdict = check.Look(save, now, before);
+        verdict.Take();
+        return (verdict.Absurd, verdict.Odd);
     }
 
     private static XElement Save(long dna, int room = 180, int levels = 0) =>

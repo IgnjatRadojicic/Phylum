@@ -16,10 +16,13 @@ internal sealed partial class FleetSession : IServerSession
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15), PingTime = TimeSpan.FromSeconds(12), BringTime = TimeSpan.FromSeconds(5), StopTime = TimeSpan.FromSeconds(75);
 
     private readonly FleetWire _wire;
-    private readonly ConcurrentDictionary<int, (TaskCompletionSource<bool> Done, FleetAct Act)> _orders = [];
+    private readonly ConcurrentDictionary<int, (TaskCompletionSource<bool> Done, FleetAct Act, SaveKey? Whose)> _orders = [];
     private readonly ConcurrentDictionary<IPAddress, FleetLine> _lines = [];
     private readonly ConcurrentDictionary<string, TaskCompletionSource<Socket>> _connecting;
     private readonly CancellationTokenSource _stop = new();
+    /// <summary>A disk that refuses may work again a moment later, such as when somebody makes room. At the end we wait so long for that.</summary>
+    private static readonly TimeSpan NextTry = TimeSpan.FromSeconds(1), LastTries = TimeSpan.FromSeconds(30);
+
     private readonly SaveVault _vault;
     private readonly ILogger _logger;
 
@@ -158,7 +161,7 @@ internal sealed partial class FleetSession : IServerSession
     {
         var id = Interlocked.Increment(ref _lastId);
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _orders[id] = (done, order.Act);
+        _orders[id] = (done, order.Act, SaveKey.TryCreate(order.Save, out var whose) ? whose : null);
         try
         {
             if (Ended.IsCompleted)
@@ -222,8 +225,16 @@ internal sealed partial class FleetSession : IServerSession
     private async Task StoreAsync()
     {
         var looks = new Dictionary<SaveKey, List<HeroLook>>();
-        await foreach (var (kind, content) in _coming.Reader.ReadAllAsync())
+        var failing = new HashSet<SaveKey>();  // Told once, not each second
+        var unsaved = new Dictionary<SaveKey, (byte[] Content, IReadOnlyList<HeroLook> Looks)>();
+        while (await IsMoreAsync())
         {
+            if (!_coming.Reader.TryRead(out var next))
+            {
+                await StoreAllAsync();
+                continue;
+            }
+            var (kind, content) = next;
             try
             {
                 switch (kind)
@@ -239,28 +250,98 @@ internal sealed partial class FleetSession : IServerSession
                     case FleetMessage.Save:
                         var (save, bytes) = FleetWire.ReadSave(content);
                         looks.Remove(save, out var theirs);
-                        await _vault.TakeBackAsync(save, this, bytes, theirs ?? []);
+                        // The looks of one that could not be stored are not sent again
+                        unsaved[save] = (bytes, [.. theirs ?? [], .. unsaved.TryGetValue(save, out var earlier) ? earlier.Looks.Take(FleetWire.MostNewLooks) : []]);
+                        await StoreOneAsync(save);
                         break;
                     default:
                         var done = FleetWire.Read(content, FleetJson.Default.FleetDone);
                         if (_orders.TryGetValue(done.Id, out var order))
                         {
-                            order.Done.TrySetResult(done.IsDone);
+                            if (order.Act == FleetAct.Stop)
+                            {
+                                await StoreAllBeforeTheEndAsync();
+                            }
+                            // "Done" means here that it is on our disk. Else the fleet would delete the only copy
+                            var isStored = order.Act == FleetAct.Stop ? unsaved.Count == 0 : order.Whose is null || !unsaved.ContainsKey(order.Whose);
+                            order.Done.TrySetResult(done.IsDone && isStored);
                         }
                         break;
                 }
             }
-#pragma warning disable CA1031  // Such as a full disk. The others' progress still has to be stored
+            catch (IOException fault)
+            {
+                LogNonsense(fault, Name);
+            }
+        }
+        await StoreAllBeforeTheEndAsync();
+        foreach (var save in unsaved.Keys)
+        {
+            LogLost(Name, save.Value);
+        }
+
+        // False once the fleet is gone. True without something to read if it is time to try again
+        async Task<bool> IsMoreAsync()
+        {
+            var more = _coming.Reader.WaitToReadAsync().AsTask();
+            return unsaved.Count > 0 && await Task.WhenAny(more, Task.Delay(NextTry)) != more || await more;
+        }
+
+        async Task StoreAllAsync()
+        {
+            foreach (var save in unsaved.Keys.ToList())
+            {
+                await StoreOneAsync(save);
+            }
+        }
+
+        async Task StoreAllBeforeTheEndAsync()
+        {
+            for (var waited = TimeSpan.Zero; unsaved.Count > 0 && waited < LastTries; waited += NextTry)
+            {
+                await StoreAllAsync();
+                if (unsaved.Count > 0)
+                {
+                    await Task.Delay(NextTry);
+                }
+            }
+        }
+
+        async Task StoreOneAsync(SaveKey save)
+        {
+            var (bytes, theirs) = unsaved[save];
+            try
+            {
+                await _vault.TakeBackAsync(save, this, bytes, theirs);
+                unsaved.Remove(save);
+                if (failing.Remove(save))
+                {
+                    LogStoredAfterAll(Name, save.Value);
+                }
+            }
+#pragma warning disable CA1031  // Whatever is wrong with this one, the others' progress still has to be stored
             catch (Exception fault)
             {
-                LogNotStored(fault, Name);
+                if (failing.Add(save))
+                {
+                    LogNotStored(fault, Name, save.Value);
+                }
             }
 #pragma warning restore CA1031
         }
     }
 
-    [LoggerMessage(LogLevel.Error, "Progress that the fleet \"{Fleet}\" brought back could not be stored")]
-    private partial void LogNotStored(Exception fault, string fleet);
+    [LoggerMessage(LogLevel.Error, "The fleet \"{Fleet}\" makes no sense")]
+    private partial void LogNonsense(Exception fault, string fleet);
+
+    [LoggerMessage(LogLevel.Critical, "The progress {Save} from the fleet \"{Fleet}\" cannot be stored. It is tried again each second. Is the disk full?")]
+    private partial void LogNotStored(Exception fault, string fleet, string save);
+
+    [LoggerMessage(LogLevel.Warning, "The progress {Save} from the fleet \"{Fleet}\" is stored after all")]
+    private partial void LogStoredAfterAll(string fleet, string save);
+
+    [LoggerMessage(LogLevel.Critical, "The last progress {Save} from the fleet \"{Fleet}\" is lost: it could not be stored until the end")]
+    private partial void LogLost(string fleet, string save);
 }
 
 /// <summary>A guest's line to a game server in a fleet.</summary>

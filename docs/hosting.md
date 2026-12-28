@@ -56,6 +56,8 @@ The order matters: the data folder has to be there before `setup`, or the data l
    | `Database` | `Sqlite`: one file, nothing to set up. Or `PostgreSql` | `Sqlite` |
    | `Connection` | Only for PostgreSQL: `Host=localhost;Database=phylum;Username=phylum;Password=…` | |
    | `HeroEditsPerHour` | How often a player may edit heroes. Each time stores two pictures. 0 is no limit | 30 |
+   | `PicturesMegabytes` | Room for the pictures of all heroes that players have changed. When it is used up, newly changed heroes get their original look | 5000 |
+   | `LiveLog` | `true` writes down everything that happens in a level, for looking into a fault. Several megabytes an hour for each level | `false` |
    | `Chat` | The chat's limits, see below | |
    | `BackupEvery` | How often everything is packed into `backups` | `1.00:00:00`, a day |
    | `BackupsKept` | So many of them stay | 14 |
@@ -120,5 +122,7 @@ Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
 - **It crashes or hangs:** it starts again by itself within two minutes, and players just join again. What was won since
   the last save is lost. The end of the log stays as `logs/crash-….log` in the data folder.
 - **Backups** hold the accounts, all progress and the server's key, so keep them private. With PostgreSQL the accounts are not in them: use `pg_dump` as well. They are on the same disk: copy them elsewhere now and then.
+  To go back to one, stop the server and unpack it over the data folder. The pictures of heroes stand beside the packs in `backups/pictures`, each only once: copy them into
+  `server/storage/creature_png`.
 - **A new version:** stop the service, unpack the new pack over `/opt/phylum`, start it. Players need the same version of Phylum.
-- **Another computer:** take the newest backup along. With the server's key in it, players' launchers know the server again.
+- **Another computer:** take the newest backup along, and `backups/pictures`. With the server's key in it, players' launchers know the server again.

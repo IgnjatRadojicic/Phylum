@@ -11,6 +11,7 @@ using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Infrastructure;
 using Phylum.Launcher.Infrastructure.Friends;
+using Phylum.Launcher.Infrastructure.Logs;
 using Phylum.Launcher.Infrastructure.Profiles;
 using Phylum.Server.Accounts;
 
@@ -219,15 +220,50 @@ public sealed class ServerTests : IDisposable
         var first = await keeper.KeepAsync(default);
         await using (var pack = await ZipFile.OpenReadAsync(Path.Combine(_folders.Data, "backups", first)))
         {
-            Assert.Equal(["accounts.db", "profiles.json", "server/storage/creature_png/4_3_large.png", "server/storage/user/one.xml"], pack.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
+            Assert.Equal(["accounts.db", "pictures.txt", "profiles.json", "server/storage/user/one.xml"], pack.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
         }
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(_folders.Data, "backups", first)));
+        // Each picture once, and only as long as a backup needs it
+        var kept = Path.Combine(_folders.Data, "backups", "pictures");
+        File.Move(Path.Combine(_folders.HeroPictures, "4_3_large.png"), Path.Combine(_folders.HeroPictures, "4_5_large.png"));
         clock.Now = clock.Now.AddDays(1);
         var second = await keeper.KeepAsync(default);
+        Assert.Equal(["4_3_large.png", "4_5_large.png"], Directory.GetFiles(kept).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         clock.Now = clock.Now.AddDays(1);
         var third = await keeper.KeepAsync(default);
+        Assert.Equal(["4_5_large.png"], Directory.GetFiles(kept).Select(Path.GetFileName));
 
         Assert.Equal([second, third], Directory.GetFiles(Path.Combine(_folders.Data, "backups")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_backup_that_cannot_be_read_keeps_all_pictures()
+    {
+        Directory.CreateDirectory(_folders.HeroPictures);
+        await _accounts.PrepareAsync(default);
+        await File.WriteAllTextAsync(Path.Combine(_folders.HeroPictures, "4_3_large.png"), "picture");
+        var clock = new Clock();
+        using var keeper = new BackupKeeper(_folders, new ServerOptions(), _accounts, clock, NullLogger<BackupKeeper>.Instance);
+        var first = await keeper.KeepAsync(default);
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "backups", first), "no pack");
+        File.Delete(Path.Combine(_folders.HeroPictures, "4_3_large.png"));
+        clock.Now = clock.Now.AddDays(1);
+
+        await keeper.KeepAsync(default);
+
+        Assert.Single(Directory.GetFiles(Path.Combine(_folders.Data, "backups", "pictures")));
+    }
+
+    [Fact]
+    public void Only_one_server_runs_on_a_folder()
+    {
+        var first = OnlyOne.TryBegin(_folders.Data);
+
+        Assert.NotNull(first);
+        Assert.Null(OnlyOne.TryBegin(_folders.Data));
+        first.Dispose();
+        using var next = OnlyOne.TryBegin(_folders.Data);
+        Assert.NotNull(next);
     }
 
     [Fact]
@@ -276,12 +312,11 @@ public sealed class ServerTests : IDisposable
         {
             await Task.Delay(20);
         }
-        using var limit = new LogLimit(_folders, TimeProvider.System, NullLogger<LogLimit>.Instance);
 
-        limit.Cut();
+        LogCutter.Cut(_folders);
         await talker.StandardInput.WriteLineAsync("cut");
         await talker.WaitForExitAsync();
-        limit.Cut();  // Small now, so nothing happens
+        LogCutter.Cut(_folders);  // Small now, so nothing happens
 
         Assert.Equal("after cut\n", File.ReadAllText(log));
         var earlier = File.ReadAllText(Path.Combine(_folders.Logs, "server-earlier.log"));

@@ -158,7 +158,9 @@ internal sealed partial class ServerSaveStore(LauncherFolders folders, SavesLock
         return Task.CompletedTask;
     }
 
-    private string PictureOf(HeroLookId look, string size) => Path.Combine(folders.HeroPictures, FormattableString.Invariant($"{look.Hero}_{look.Number}_{size}.png"));
+    private string PictureOf(HeroLookId look, string size) => PictureOf(folders, look, size);
+
+    public static string PictureOf(LauncherFolders folders, HeroLookId look, string size) => Path.Combine(folders.HeroPictures, FormattableString.Invariant($"{look.Hero}_{look.Number}_{size}.png"));
 
     private string PathOf(SaveKey save) => Path.Combine(folders.Saves, save.Value + Ending);
 

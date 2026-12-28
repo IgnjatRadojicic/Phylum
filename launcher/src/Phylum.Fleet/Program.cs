@@ -7,6 +7,7 @@ using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Infrastructure.Logs;
 using Phylum.Launcher.Infrastructure.Profiles;
 using Phylum.Launcher.Linux;
 
@@ -31,6 +32,17 @@ if (!Directory.Exists(folders.ServerData))
     return 1;
 }
 ServiceProvider? services = null;
+using var cutting = new Timer(_ =>
+{
+    try
+    {
+        LogCutter.Cut(folders);
+    }
+    catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"The game server's log has grown large and could not be cut: {fault.Message}");
+    }
+}, null, LogCutter.Every, LogCutter.Every);
 try
 {
     return await new FleetShip(place, StartAsync, logger).RunAsync(stop.Token) ? 0 : 1;

@@ -14,7 +14,7 @@ internal sealed partial class FleetShelf(ISaveStore saves, LeftoverPictures pict
     public static readonly TimeSpan Usual = TimeSpan.FromSeconds(20);
 
     /// <summary>A hero may be edited at this very moment: its pictures are there before its save is.</summary>
-    private static readonly TimeSpan PicturesStay = TimeSpan.FromHours(1);
+    private static readonly TimeSpan PicturesStay = TimeSpan.FromMinutes(15);
 
     private readonly ConcurrentDictionary<SaveKey, Copy> _copies = [];
     private readonly SemaphoreSlim _oneAtATime = new(1);
@@ -96,11 +96,28 @@ internal sealed partial class FleetShelf(ISaveStore saves, LeftoverPictures pict
         {
             _copies.TryRemove(save, out _);
             await saves.DeleteAsync(save, CancellationToken.None);
+        }
+        catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
+        {
+            LogNotRead(fault, save.Value);
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+        await ClearAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        await _oneAtATime.WaitAsync();  // Not while a save arrives whose pictures are here already
+        try
+        {
             await pictures.ClearAsync(PicturesStay, CancellationToken.None);
         }
         catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            LogNotRead(fault, save.Value);
+            LogNotCleared(fault);
         }
         finally
         {
@@ -113,9 +130,14 @@ internal sealed partial class FleetShelf(ISaveStore saves, LeftoverPictures pict
         using var timer = new PeriodicTimer(every);
         try
         {
-            while (await timer.WaitForNextTickAsync(stop))
+            for (var cleared = Environment.TickCount64; await timer.WaitForNextTickAsync(stop);)
             {
                 await BringAllBackAsync();
+                if (Environment.TickCount64 - cleared > PicturesStay.TotalMilliseconds)  // Players may stay all day, and leave pictures with each edit
+                {
+                    cleared = Environment.TickCount64;
+                    await ClearAsync();
+                }
             }
         }
         catch (OperationCanceledException)
@@ -154,6 +176,9 @@ internal sealed partial class FleetShelf(ISaveStore saves, LeftoverPictures pict
 
     [LoggerMessage(LogLevel.Error, "What the door sent could not be stored here")]
     private partial void LogNotStored(Exception fault);
+
+    [LoggerMessage(LogLevel.Warning, "Pictures that nobody needs could not be cleared away")]
+    private partial void LogNotCleared(Exception fault);
 
     [LoggerMessage(LogLevel.Error, "The copy of the save {Save} could not be read or cleared away")]
     private partial void LogNotRead(Exception fault, string save);

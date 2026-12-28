@@ -16,15 +16,15 @@ internal sealed class Shelter : IDisposable
 {
     private readonly ServiceProvider _services;
 
-    public Shelter(string folder, TimeProvider? clock = null) : this(new LauncherFolders(folder, Path.Combine(folder, "server"), folder), clock)
+    public Shelter(string folder, TimeProvider? clock = null, long pictures = 100_000_000) : this(new LauncherFolders(folder, Path.Combine(folder, "server"), folder), clock, pictures)
     {
     }
 
-    public Shelter(LauncherFolders folders, TimeProvider? clock = null)
+    public Shelter(LauncherFolders folders, TimeProvider? clock = null, long pictures = 100_000_000)
     {
         Folders = folders;
         _services = new ServiceCollection().AddLogging(log => log.AddProvider(Log)).AddSingleton(folders).AddSingleton(clock ?? TimeProvider.System).AddInfrastructure().AddLinux()
-            .AddSingleton<LeftoverPictures>().AddSingleton<SaveVault>().BuildServiceProvider();
+            .AddSingleton<LeftoverPictures>().AddSingleton(new PictureRoom(pictures)).AddSingleton<SaveVault>().BuildServiceProvider();
     }
 
     public LauncherFolders Folders { get; }
@@ -40,11 +40,11 @@ internal sealed class Shelter : IDisposable
     public string PathOf(SaveKey save) => Path.Combine(Folders.Saves, save.Value + ".xml");
 
     /// <summary>As the game server writes them.</summary>
-    public void Write(SaveKey save, string name = "Ana", long dna = 100, int id = 77, long level = 3, HeroLook? look = null, uint? version = null, int items = 0)
+    public void Write(SaveKey save, string name = "Ana", long dna = 100, int id = 77, long level = 3, HeroLook? look = null, uint? version = null, int items = 0, int levels = 0)
     {
         Directory.CreateDirectory(Folders.Saves);
         new XElement("user", new XElement("name", name), new XElement("password", ""),
-            new XElement("account", new XElement("dna", dna), new XElement("level", level), new XElement("xp", 335), new XElement("id", id), new XElement("chain_progression", 0)),
+            new XElement("account", new XElement("dna", dna), new XElement("level", level), new XElement("xp", 335), new XElement("id", id), new XElement("chain_progression", levels)),
             new XElement("creatures", look is null && version is null ? null : new XElement("creature", new XElement("id", look?.Hero ?? 4), new XElement("version", version ?? look!.Number))),
             new XElement("parts", Enumerable.Range(0, items).Select(_ => new XElement("part", new XElement("level", 5))))).Save(PathOf(save));
         if (look is not null)
@@ -56,6 +56,9 @@ internal sealed class Shelter : IDisposable
     }
 
     public string PictureOf(HeroLook look, string size) => Path.Combine(Folders.HeroPictures, $"{look.Hero}_{look.Number}_{size}.png");
+
+    /// <summary>As when the disk is full, or was put away.</summary>
+    public void SavesAreClosed(bool isClosed) => File.SetUnixFileMode(Folders.Saves, UnixFileMode.UserRead | UnixFileMode.UserExecute | (isClosed ? 0 : UnixFileMode.UserWrite));
 
     /// <summary>A field of the account, or null if there is no save.</summary>
     public string? Read(SaveKey save, string field = "dna") => File.Exists(PathOf(save)) ? XElement.Load(PathOf(save)).Element("account")!.Element(field)?.Value : null;

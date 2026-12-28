@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Logs;
 using Phylum.Launcher.Application.Settings;
@@ -11,6 +12,24 @@ public sealed class LogTests : IDisposable
     private readonly TemporaryFolders _home = new();
 
     public void Dispose() => _home.Dispose();
+
+    [Fact]
+    public void The_launchers_log_does_not_grow_without_an_end()
+    {
+        using var logs = new FileLoggerProvider(_home.Folders) { Most = 10_000 };
+        var log = logs.CreateLogger("Door");
+
+        for (var i = 0; i < 2000; ++i)
+        {
+            log.Log(LogLevel.Information, default, i, null, (number, _) => $"A call from 203.0.113.{number % 250} ended, number {number}");
+        }
+
+        var files = Directory.GetFiles(_home.Folders.Logs, "launcher*.log").Select(path => new FileInfo(path)).ToList();
+        Assert.Equal(2, files.Count);
+        Assert.All(files, file => Assert.InRange(file.Length, 1, 10_200));
+        logs.Dispose();
+        Assert.Contains(files, file => File.ReadAllText(file.FullName).Contains("number 1999", StringComparison.Ordinal));
+    }
 
     [Fact]
     public void Nothing_in_a_log_tells_who_the_player_is()
