@@ -21,9 +21,19 @@
       <GradientStop Offset="1" Color="#009AE62E" />
     </RadialGradientBrush>
   </UserControl.Resources>
-  <Viewbox Stretch="UniformToFill">
-    <Canvas Width="1000" Height="700">
-      <Canvas Width="1000" Height="700" Background="{StaticResource Sky}" CacheMode="BitmapCache">
+  <UserControl.Styles>
+    <Style Selector="Canvas.drawing">
+      <Setter Property="Width" Value="1000" />
+      <Setter Property="Height" Value="700" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="RenderTransformOrigin" Value="0,0" />
+    </Style>
+  </UserControl.Styles>
+  <!-- Drawn on 1000 x 700. Where it goes is worked out in Fit() -->
+  <Panel Background="{StaticResource Sky}">
+    <Canvas Name="World" Classes="drawing">
+      <Canvas Width="1000" Height="700" CacheMode="BitmapCache">
         <Ellipse Canvas.Left="290" Canvas.Top="-90" Width="800" Height="800" Fill="{StaticResource Halo}" Opacity="0.6" />
         <Path Data="M947 310C946 358 936 413 911 452C886 491 841 526 798 546C755 566 699 577 652 571C606 565 551 541 517 510C483 478 458 427 446 382C435 336 436 284 447 239C459 193 480 138 514 107C549 77 606 60 653 55C700 50 753 58 797 76C841 94 893 124 918 163C943 202 948 262 947 310Z" Fill="#0A1D29" Stroke="#A6EC2A" StrokeThickness="3" />
         <Path Data="M933 310C932 356 923 407 899 444C876 482 833 515 792 534C751 552 699 563 654 557C610 552 559 529 526 499C494 469 470 421 459 378C448 335 449 286 460 243C471 199 491 147 524 118C556 89 611 74 655 69C700 64 749 72 791 89C833 106 882 134 906 171C930 208 935 264 933 310Z" Fill="{StaticResource Body}" />
@@ -78,10 +88,10 @@
           <Path Data="M336 326C336 327 336 327 335 328C335 328 334 328 333 328C333 328 333 327 333 326C333 326 333 325 334 325C334 325 335 324 335 325C336 325 336 326 336 326Z" Fill="#CCE6FFB0" />
         </Canvas>
       </Canvas>
-      <Canvas Width="1000" Height="700" CacheMode="BitmapCache">
-        <Path Data="M0 660C150 560 250 610 380 560C520 500 540 560 690 590C820 615 900 540 1000 470L1000 700L0 700Z" Fill="#0B1A24" />
-        <Path Data="M0 690C120 640 240 670 360 620C500 575 600 640 740 640C860 640 930 600 1000 550L1000 700L0 700Z" Fill="#060D13" />
-      </Canvas>
     </Canvas>
-  </Viewbox>
+    <Canvas Name="Hills" Classes="drawing" CacheMode="BitmapCache">
+      <Path Data="M0 660C150 560 250 610 380 560C520 500 540 560 690 590C820 615 900 540 1000 470L1000 700L0 700Z" Fill="#0B1A24" />
+      <Path Data="M0 690C120 640 240 670 360 620C500 575 600 640 740 640C860 640 930 600 1000 550L1000 700L0 700Z" Fill="#060D13" />
+    </Canvas>
+  </Panel>
 </UserControl>

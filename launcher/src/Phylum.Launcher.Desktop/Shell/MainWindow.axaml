@@ -23,6 +23,7 @@
     <DataTemplate DataType="guide:GuideViewModel"><guide:GuideView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
   </Window.DataTemplates>
+  <LayoutTransformControl Name="Zoom">
   <Grid ColumnDefinitions="200,*">
     <DockPanel Background="{StaticResource Side}">
       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="24">
@@ -85,4 +86,5 @@
       <ContentControl Content="{Binding CurrentPage}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </DockPanel>
   </Grid>
+  </LayoutTransformControl>
 </Window>

@@ -7,7 +7,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
-  <Panel Margin="48,44">
+  <Panel Classes="page" Margin="48,44">
     <DockPanel IsVisible="{Binding IsHosting}">
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,24">
         <Button Classes="plain" DockPanel.Dock="Right" Content="Back" Command="{Binding CloseHostCommand}" />

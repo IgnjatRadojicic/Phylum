@@ -21,6 +21,9 @@
     <Style Selector="Panel.actions">
       <Setter Property="Grid.Column" Value="1" />
     </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="FontSize" Value="52" />
+    </Style>
     <!-- In a narrow window the buttons go below the name, which has no room beside them -->
     <ContainerQuery Name="page" Query="max-width:860">
       <Style Selector="Panel.actions">
@@ -29,17 +32,27 @@
         <Setter Property="Grid.ColumnSpan" Value="2" />
         <Setter Property="Margin" Value="0,16,0,0" />
       </Style>
+      <Style Selector="TextBlock.name">
+        <Setter Property="FontSize" Value="36" />
+      </Style>
       <Style Selector="StackPanel.player">
         <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+    </ContainerQuery>
+    <ContainerQuery Name="page" Query="max-width:700">
+      <Style Selector="TextBlock.name">
+        <Setter Property="FontSize" Value="28" />
       </Style>
     </ContainerQuery>
   </UserControl.Styles>
   <Grid RowDefinitions="*,Auto" Container.Name="page" Container.Sizing="Width">
     <controls:LivingScene IsLive="{Binding Settings.IsAnimated}" />
-    <TextBlock Text="PHYLUM" FontFamily="{StaticResource Lettering}" FontSize="58" LetterSpacing="2" Margin="48,44"
-               FontWeight="Bold" VerticalAlignment="Top" HorizontalAlignment="Left" />
+    <Panel MaxWidth="1400" Margin="48,44">
+      <TextBlock Classes="name" Text="PHYLUM" FontFamily="{StaticResource Lettering}" LetterSpacing="2"
+                 FontWeight="Bold" VerticalAlignment="Top" HorizontalAlignment="Left" />
+    </Panel>
     <Border Grid.Row="1" Background="{StaticResource Ground}" Padding="48,20">
-      <Grid ColumnDefinitions="*,480" ColumnSpacing="24" RowDefinitions="Auto,Auto">
+      <Grid ColumnDefinitions="*,480" ColumnSpacing="24" RowDefinitions="Auto,Auto" MaxWidth="1400">
         <StackPanel Classes="player" Orientation="Horizontal" Spacing="14" DataContext="{Binding Profiles.Current}"
                     IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
           <profiles:ProfileImage Width="56" Height="56" />
