@@ -77,6 +77,7 @@ jobs:
   # Beside the servers, so that a fault in the launcher shows at once. On both systems, because files behave differently
   launcher:
     strategy:
+      fail-fast: false  # What fails on one system says nothing about the other
       matrix:
         system: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.system }}
@@ -96,7 +97,9 @@ jobs:
       - name: Test
         working-directory: launcher
         run: |
-          for part in Domain Application Infrastructure; do dotnet test --no-build "tests/Phylum.Launcher.$part.Tests"; done
+          failed=0  # All parts, so that one run shows every fault
+          for part in Domain Application Infrastructure; do dotnet test --no-build "tests/Phylum.Launcher.$part.Tests" || failed=1; done
+          exit $failed
 
   package:
     needs: [server-linux, server-windows, launcher]

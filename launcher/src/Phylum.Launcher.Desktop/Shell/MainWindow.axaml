@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:Phylum.Launcher.Desktop.Shell" xmlns:play="using:Phylum.Launcher.Desktop.Play"
+        xmlns:guide="using:Phylum.Launcher.Desktop.Guide"
         xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
         xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
         xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles" xmlns:settings="using:Phylum.Launcher.Desktop.Settings"
@@ -19,6 +20,7 @@
     <DataTemplate DataType="play:PlayViewModel"><play:PlayView /></DataTemplate>
     <DataTemplate DataType="multiplayer:MultiplayerViewModel"><multiplayer:MultiplayerView /></DataTemplate>
     <DataTemplate DataType="profiles:ProfilesViewModel"><profiles:ProfilesView /></DataTemplate>
+    <DataTemplate DataType="guide:GuideViewModel"><guide:GuideView /></DataTemplate>
     <DataTemplate DataType="settings:SettingsViewModel"><settings:SettingsView /></DataTemplate>
   </Window.DataTemplates>
   <Grid ColumnDefinitions="200,*">

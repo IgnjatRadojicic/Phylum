@@ -1,0 +1,389 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:guide="using:Phylum.Launcher.Desktop.Guide"
+             x:Class="Phylum.Launcher.Desktop.Guide.GuideView" x:DataType="guide:GuideViewModel">
+  <UserControl.Resources>
+    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Raised" />
+    <SolidColorBrush x:Key="Card" Color="#0F1C25" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#0F1C25" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#1A2A35" />
+    <SolidColorBrush x:Key="ExpanderContentBackground" Color="#0C161E" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#1D2E39" />
+    <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#1D2E39" />
+    <SolidColorBrush x:Key="Stage" Color="#16242E" />
+    <SolidColorBrush x:Key="Marked" Color="#8AA0AC" />
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="ListBox.sections">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem">
+      <Setter Property="Padding" Value="0,8,0,10" />
+      <Setter Property="Margin" Value="0,0,30,0" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#A9BBC5" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="BorderBrush" Value="White" />
+    </Style>
+    <Style Selector="ListBox.kinds">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.kinds ListBoxItem">
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ListBox.kinds ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Card}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="ListBox.kinds ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Marked}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.body">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="LineHeight" Value="25" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.part">
+      <Setter Property="FontFamily" Value="{StaticResource Lettering}" />
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{StaticResource Card}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
+    <Style Selector="Button.hero">
+      <Setter Property="Width" Value="140" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="Background" Value="{StaticResource Card}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.hero:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Marked}" />
+    </Style>
+    <Style Selector="ListBox.variants">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.variants ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,10,0" />
+      <Setter Property="CornerRadius" Value="3" />
+    </Style>
+    <Style Selector="ListBox.variants ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Card}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+    <Style Selector="ListBox.variants ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Marked}" />
+    </Style>
+    <Style Selector="Expander">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Padding" Value="20,16,20,8" />
+      <Setter Property="MinHeight" Value="56" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+    <Style Selector="TextBox, ComboBox"><Setter Property="MinHeight" Value="44" /></Style>
+    <Style Selector="TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="PlaceholderForeground" Value="{StaticResource Quiet}" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.DataTemplates>
+    <!-- Our own texts -->
+    <DataTemplate DataType="guide:SmallHeading"><TextBlock Classes="strong" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,12,0,8" /></DataTemplate>
+    <DataTemplate DataType="guide:Paragraph"><SelectableTextBlock Classes="body" Text="{Binding Text}" Margin="0,0,0,12" /></DataTemplate>
+    <DataTemplate DataType="guide:Point">
+      <Grid ColumnDefinitions="30,*" Margin="0,0,0,10">
+        <TextBlock Text="{Binding Number}" FontSize="16" LineHeight="25" FontWeight="Bold" Foreground="{StaticResource Quiet}" />
+        <Rectangle Width="5" Height="5" Margin="2,11,0,0" Fill="{StaticResource Marked}" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding !HasNumber}" />
+        <SelectableTextBlock Grid.Column="1" Classes="body" Text="{Binding Text}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Typed">
+      <Border Background="#070D12" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="30,0,0,14" HorizontalAlignment="Left">
+        <SelectableTextBlock Text="{Binding Text}" FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" FontSize="15" LineHeight="24" Foreground="#D5DEE3" />
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Link">
+      <Button Classes="link" Content="{Binding Text}" Margin="30,0,0,14" CommandParameter="{Binding Address}"
+              Command="{Binding $parent[UserControl].((guide:GuideViewModel)DataContext).FollowCommand}" />
+    </DataTemplate>
+    <DataTemplate DataType="guide:GuidePage">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Parts}" MaxWidth="860" HorizontalAlignment="Left" Margin="0,4,20,16">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="guide:GuidePart">
+              <Border Classes="card" ClipToBounds="True" Margin="0,0,0,16">
+                <StackPanel>
+                  <Border Background="{StaticResource Stage}" Padding="24,20,24,14"><TextBlock Classes="part" Text="{Binding Title}" /></Border>
+                  <ItemsControl ItemsSource="{Binding Blocks}" Margin="24,6,24,12" />
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DataTemplate>
+    <DataTemplate DataType="guide:QuestionPage">
+      <ScrollViewer>
+        <Grid Margin="0,4,20,16">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="860" /></Grid.ColumnDefinitions>
+          <ItemsControl ItemsSource="{Binding Parts}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="guide:GuidePart">
+              <Expander>
+                <Expander.Header><TextBlock Classes="strong" FontSize="17" Text="{Binding Title}" TextWrapping="Wrap" /></Expander.Header>
+                <ItemsControl ItemsSource="{Binding Blocks}" />
+              </Expander>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </Grid>
+      </ScrollViewer>
+    </DataTemplate>
+    <DataTemplate DataType="guide:NoGameYet">
+      <Border Classes="card" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <TextBlock Classes="quiet" Text="Phylum takes this from your own Darkspore. It appears here once the game is found and unpacked, which you can follow on the Singleplayer page." />
+      </Border>
+    </DataTemplate>
+
+    <!-- What comes out of the game -->
+    <DataTemplate DataType="guide:Emblem">
+      <StackPanel Orientation="Horizontal" Spacing="7">
+        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="24" Height="24" IsVisible="{Binding Image, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Name}" FontSize="15" MinHeight="24" Padding="0,2,0,0" VerticalAlignment="Center" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="guide:AbilityEntry">
+      <Border Classes="card" Margin="0,0,0,8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18" Margin="16,14">
+          <Border Width="56" Height="56" CornerRadius="3" Background="#070D12" BorderBrush="#2A3C48" BorderThickness="1" VerticalAlignment="Top">
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="42" Height="42" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Classes="strong" FontSize="17" Text="{Binding Title}" TextWrapping="Wrap" />
+              <ContentControl Grid.Column="1" Content="{Binding Genesis}" />
+            </Grid>
+            <TextBlock Classes="quiet" FontSize="14" Text="{Binding Side}" />
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemTemplate><DataTemplate><SelectableTextBlock Classes="body" FontSize="15" LineHeight="22" Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Entry">
+      <Border Classes="card" Margin="0,0,0,10" ClipToBounds="True">
+        <Grid ColumnDefinitions="Auto,*">
+          <Border Width="120" MinHeight="120" Background="{StaticResource Stage}" IsVisible="{Binding HasImage}">
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="112" Height="112" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="5" Margin="20,14" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Classes="strong" FontSize="18" Text="{Binding Title}" TextWrapping="Wrap" />
+              <ContentControl Grid.Column="1" Content="{Binding Genesis}" />
+            </Grid>
+            <TextBlock Classes="quiet" FontSize="14" Text="{Binding Side}" IsVisible="{Binding Side, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemTemplate><DataTemplate><SelectableTextBlock Classes="body" FontSize="15" LineHeight="22" Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="guide:MapCard">
+      <Border Classes="card" Margin="0,0,0,14" ClipToBounds="True">
+        <StackPanel>
+          <Border Background="{StaticResource Stage}" Padding="20,16,20,10"><TextBlock Classes="part" Text="{Binding Title}" /></Border>
+          <ItemsControl ItemsSource="{Binding Stops}" Margin="20,8,20,8">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="guide:Stop">
+                <Border CornerRadius="3" Background="{StaticResource Stage}" Padding="10">
+                  <StackPanel Spacing="6">
+                    <DockPanel LastChildFill="False">
+                      <TextBlock DockPanel.Dock="Left" Text="{Binding Level}" FontWeight="Bold" />
+                      <TextBlock Classes="quiet" FontSize="13" Text="Boss" Foreground="{StaticResource Ink}" FontWeight="Bold" DockPanel.Dock="Right" IsVisible="{Binding IsBoss}" />
+                      <TextBlock Classes="quiet" FontSize="13" Text="Captain" DockPanel.Dock="Right" IsVisible="{Binding !IsBoss}" />
+                    </DockPanel>
+                    <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding End.Image}" Height="96" />
+                    <TextBlock Text="{Binding End.Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" TextAlignment="Center" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ItemsControl ItemsSource="{Binding Enemies}" Margin="20,4,20,16">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="guide:Entry">
+                <Border CornerRadius="4" Background="{StaticResource Stage}" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
+                  <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="52" Height="52" Margin="2" />
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="guide:EntryList">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,20,12">
+          <TextBox Text="{Binding Search}" PlaceholderText="Search" AutomationProperties.Name="Search" />
+          <TextBlock Grid.Column="1" Classes="quiet" Text="{Binding Count}" VerticalAlignment="Center" />
+        </Grid>
+        <ListBox DockPanel.Dock="Top" Classes="kinds" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" Margin="0,0,0,8" IsVisible="{Binding !!Kinds.Count}" AutomationProperties.Name="Type">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+        </ListBox>
+        <TextBlock DockPanel.Dock="Top" Classes="quiet" Text="{Binding Note}" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,20,16"
+                   IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Found}" Margin="0,0,20,12">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Bar">
+      <Grid ColumnDefinitions="86,*,48" Margin="0,0,0,9">
+        <TextBlock Classes="quiet" Text="{Binding Name}" VerticalAlignment="Center" />
+        <ProgressBar Grid.Column="1" Value="{Binding Value, Mode=OneWay}" Maximum="{Binding Most}" Height="6" MinWidth="60" CornerRadius="1" Background="{StaticResource Raised}"
+                     Foreground="{StaticResource Marked}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2" Text="{Binding Value}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="guide:HeroCard">
+      <Button Classes="hero" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}"
+              Command="{Binding $parent[ItemsControl].((guide:HeroList)DataContext).OpenCommand}">
+        <StackPanel>
+          <Panel Background="{StaticResource Stage}">
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Height="124" Margin="6,12,6,0" />
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Genesis.Image}" Width="26" Height="26" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip.Tip="{Binding Genesis.Name}" />
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Class.Image}" Width="20" Height="20" Margin="8" Opacity="0.7" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip.Tip="{Binding Class.Name}" />
+          </Panel>
+          <TextBlock Text="{Binding Name}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,9" />
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+    <DataTemplate DataType="guide:HeroList">
+      <Panel>
+        <DockPanel IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,20,12">
+            <TextBox Text="{Binding Search}" PlaceholderText="Search for a hero or an ability" AutomationProperties.Name="Search" />
+            <TextBlock Grid.Column="1" Classes="quiet" Text="{Binding Count}" VerticalAlignment="Center" />
+          </Grid>
+          <ListBox DockPanel.Dock="Top" Classes="kinds" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" Margin="0,0,0,8" AutomationProperties.Name="Type">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          </ListBox>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Found}" Margin="0,0,0,12">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+        <!-- Made anew for each hero, so that every page begins at its top -->
+        <ContentControl Content="{Binding Selected}" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="guide:HeroCard">
+              <DockPanel>
+                <Button DockPanel.Dock="Top" Classes="link" Content="All heroes" Margin="0,0,0,10" Command="{Binding $parent[ContentControl].((guide:HeroList)DataContext).BackCommand}" />
+                <ScrollViewer>
+                  <StackPanel MaxWidth="980" Margin="0,0,20,16" Spacing="18">
+                    <Border Classes="card" Background="{StaticResource Stage}" ClipToBounds="True">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+                        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Variant.Image}" Width="176" Height="176" Margin="16,8,0,0" VerticalAlignment="Bottom" />
+                        <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center" Margin="0,20,20,20">
+                          <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Lettering}" FontSize="23" TextWrapping="Wrap" />
+                          <StackPanel Orientation="Horizontal" Spacing="24">
+                            <ContentControl Content="{Binding Genesis}" />
+                            <ContentControl Content="{Binding Class}" />
+                          </StackPanel>
+                          <TextBlock Classes="quiet" Text="{Binding Variant.Unlock}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                    <StackPanel Spacing="10">
+                      <TextBlock Classes="part" Text="Abilities" />
+                      <ItemsControl ItemsSource="{Binding Abilities}" />
+                    </StackPanel>
+                    <StackPanel Spacing="10">
+                      <TextBlock Classes="part" Text="Variants" />
+                      <TextBlock Classes="quiet" Text="Each hero comes in four variants, which look different and have one ability of their own. Click on one to see it. The values are those without items." />
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24" RowDefinitions="Auto,Auto" RowSpacing="14">
+                        <ListBox Classes="variants" AutoScrollToSelectedItem="False" ItemsSource="{Binding Variants}" SelectedItem="{Binding Variant}">
+                          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" RowSpacing="10" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                          <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="guide:HeroVariant">
+                              <Border CornerRadius="2" Background="{StaticResource Stage}"><Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="92" Height="92" Margin="4" /></Border>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Variant.Values}" VerticalAlignment="Center" MaxWidth="520" HorizontalAlignment="Stretch" />
+                        <ContentControl Grid.Row="1" Grid.ColumnSpan="2" Content="{Binding Variant.Ability}" HorizontalContentAlignment="Stretch" />
+                      </Grid>
+                    </StackPanel>
+                    <StackPanel Spacing="10">
+                      <TextBlock Classes="part" Text="Story" />
+                      <Border Classes="card" Padding="24,18"><SelectableTextBlock Classes="body" Text="{Binding Story}" /></Border>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </DockPanel>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </Panel>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Section">
+      <DockPanel>
+        <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Topics}" SelectedItem="{Binding Current}" IsVisible="{Binding HasChoice}"
+                  Width="300" HorizontalAlignment="Left" MaxDropDownHeight="520" Margin="0,0,0,14" FontWeight="SemiBold" AutomationProperties.Name="Topic">
+          <ComboBox.ItemTemplate><DataTemplate x:DataType="guide:Topic"><TextBlock Text="{Binding Title}" /></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
+        <ContentControl Content="{Binding Current.Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      </DockPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <Panel>
+    <DockPanel Margin="48,40,28,0">
+      <TextBlock Classes="title" DockPanel.Dock="Top" Text="Guide" Margin="0,0,0,10" />
+      <ListBox DockPanel.Dock="Top" Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding CurrentSection}" Margin="0,0,0,18">
+        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+        <ListBox.ItemTemplate><DataTemplate x:DataType="guide:Section"><TextBlock Text="{Binding Title}" /></DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+      <ContentControl Content="{Binding CurrentSection}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </DockPanel>
+  </Panel>
+</UserControl>
