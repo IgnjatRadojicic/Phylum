@@ -46,9 +46,21 @@
     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="#ADC873" />
+    <Setter Property="Background" Value="#BDF55A" />
     <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
-    <Setter Property="BorderBrush" Value="#ADC873" />
+    <Setter Property="BorderBrush" Value="#BDF55A" />
+  </Style>
+
+  <Style Selector="Button.link">
+    <Setter Property="Padding" Value="0,1" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{StaticResource AccentText}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Button.link:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="#B4CC80" />
   </Style>
 
   <Style Selector="ListBox.menu">

@@ -12,17 +12,6 @@
     <Style Selector="TextBox.password">
       <Setter Property="MaxLength" Value="200" />
     </Style>
-    <Style Selector="Button.link">
-      <Setter Property="Padding" Value="0,2" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{StaticResource Accent}" />
-      <Setter Property="FontSize" Value="14" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-    </Style>
-    <Style Selector="Button.link:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#ADC873" />
-    </Style>
     <Style Selector="Button.picture">
       <Setter Property="Padding" Value="2" />
       <Setter Property="Background" Value="Black" />
