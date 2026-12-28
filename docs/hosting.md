@@ -117,6 +117,9 @@ With more than one fleet, players choose in the launcher where they want to go.
 **About your firewall:** Docker opens the port itself, past `ufw`. So `ufw` neither has to allow 42200 nor can it close it. To close it, stop the server. A firewall of your provider,
 outside the computer, works as always: open UDP 42200 there.
 
+**At a cloud provider,** programs on the computer can ask the provider about it at `169.254.169.254`. The fleets cannot, and the door does not need to either. This keeps it away until the next restart
+of the computer: `sudo iptables -I DOCKER-USER -d 169.254.0.0/16 -j DROP`.
+
 ## Every day
 
 Put `docker compose exec door phylum-server` before each of these, in the folder with `compose.yaml`:
