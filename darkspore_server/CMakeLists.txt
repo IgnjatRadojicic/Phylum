@@ -93,6 +93,12 @@ if(MSVC)
     set(ENV{CC} cl)
 endif()
 # The game speaks SSLv3 with RC4 and nothing newer. 3.5 is the last with both, and gets fixes until April 2030: 4.0 has no SSLv3 any more.
+# The source first, with the checksum that openssl.org has published. openssl-cmake below would take whatever comes, and finds this one by its name.
+CPMAddPackage(
+    NAME openssl-source
+    URL https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+    URL_HASH SHA256=809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+    DOWNLOAD_ONLY YES)
 CPMAddPackage(
     GIT_REPOSITORY https://github.com/jimmy-park/openssl-cmake.git
     GIT_TAG 9f0eb150763420789a38787554a839447ec5f88c
@@ -149,6 +155,7 @@ add_executable(recap_tests
     tests/hordewaves_test.cpp
     tests/objectives_test.cpp
     tests/campaign_test.cpp
+    tests/jumpwatch_test.cpp
     tests/cashout_test.cpp
     tests/drops_test.cpp
     tests/playerlevels_test.cpp
@@ -370,6 +377,7 @@ add_executable(recap_tests
     source/game/hordewaves.cpp
     source/game/objectives.cpp
     source/game/campaign.cpp
+    source/game/jumpwatch.cpp
     source/game/cashoutrules.cpp
     source/game/chainrun.cpp
     source/game/gravityfield.cpp

@@ -41,13 +41,16 @@ internal sealed class ServerOptions
     /// <summary>For the pictures of all heroes that players have changed.</summary>
     public int PicturesMegabytes { get; set; } = 5000;
 
+    /// <inheritdoc cref="ServerRules.AreJumpsWatched"/>
+    public bool WatchJumps { get; set; } = true;
+
     /// <inheritdoc cref="ServerRules.HasLiveLog"/>
     public bool LiveLog { get; set; }
 
     public ChatRules Chat { get; set; } = new();
 
     /// <summary>Players here do not know each other, so the game server does not take the game's word for everything.</summary>
-    public ServerRules Rules => new() { AreHeroCostsChecked = true, AreLevelsChecked = true, HasLiveLog = LiveLog, HeroEditsPerHour = HeroEditsPerHour, Chat = Chat };
+    public ServerRules Rules => new() { AreHeroCostsChecked = true, AreLevelsChecked = true, AreJumpsWatched = WatchJumps, HasLiveLog = LiveLog, HeroEditsPerHour = HeroEditsPerHour, Chat = Chat };
 
     public TimeSpan BackupEvery { get; set; } = TimeSpan.FromDays(1);
 

@@ -264,16 +264,34 @@ namespace RakNet {
 	}
 
 	void Server::run_one() {
+		for (Packet* packet = mSelf->Receive(); packet; mSelf->DeallocatePacket(packet), packet = mSelf->Receive()) {
+			Take(packet);
+		}
+
+		mInStream.Reset();
+	}
+
+	void Server::ReceiveOffline(std::span<uint8_t> bytes) {
+		Packet packet {};
+		packet.data = bytes.data();
+		packet.length = static_cast<unsigned int>(bytes.size());
+		packet.bitSize = static_cast<BitSize_t>(bytes.size() * 8);
+		Take(&packet);
+		mInStream.Reset();
+	}
+
+	void Server::Take(Packet* packet) {
 		const auto GetPacketIdentifier = [this]() -> MessageID {
-			uint8_t message;
+			uint8_t message = 0xFF;
 			if (mInStream.GetData()) {
 				mInStream.Read<uint8_t>(message);
 				if (message == ID_TIMESTAMP) {
 					constexpr auto timestampSize = sizeof(MessageID) + sizeof(RakNetTime);
-					RakAssert((mInStream.GetNumberOfUnreadBits() >> 3) > timestampSize);
-
-					mInStream.IgnoreBytes(timestampSize - 1);
-					mInStream.Read<uint8_t>(message);
+					message = 0xFF;
+					if ((mInStream.GetNumberOfUnreadBits() >> 3) >= timestampSize) {
+						mInStream.IgnoreBytes(timestampSize - 1);
+						mInStream.Read<uint8_t>(message);
+					}
 				}
 			} else {
 				message = 0xFF;
@@ -281,18 +299,14 @@ namespace RakNet {
 			return message;
 		};
 
-		for (Packet* packet = mSelf->Receive(); packet; mSelf->DeallocatePacket(packet), packet = mSelf->Receive()) {
-			mInStream = BitStream(packet->data, packet->bitSize >> 3, false);
+		mInStream = BitStream(packet->data, packet->bitSize >> 3, false);
 
-			uint8_t packetType = GetPacketIdentifier();
-			if (packetType < ID_USER_PACKET_ENUM) {
-				ParseRakNetPackets(packet, packetType);
-			} else {
-				ParseSporeNetPackets(packet, packetType);
-			}
+		uint8_t packetType = GetPacketIdentifier();
+		if (packetType < ID_USER_PACKET_ENUM) {
+			ParseRakNetPackets(packet, packetType);
+		} else {
+			ParseSporeNetPackets(packet, packetType);
 		}
-
-		mInStream.Reset();
 	}
 
 	void Server::add_task(std::function<void(void)> task) {
@@ -585,6 +599,9 @@ namespace RakNet {
 		client->mId = 0;
 		client->mUser = user;
 		client->mPlayer = mGame.AddPlayer(user, client->mId);
+		if (!mSelf) {
+			mSelf = MakePeer(); // Never started, but whoever is turned away has to be sent away by somebody
+		}
 		mClients.emplace(SystemAddress(), client);
 		mPacketObserver = std::move(observer);
 	}
@@ -841,6 +858,12 @@ namespace RakNet {
 		mGame.SendLabsPlayerUpdate(player);
 	}
 
+	// Whether that can be in a level at all. These come from the game as they are, and may be no numbers.
+	static bool IsPlace(const glm::vec3& place) {
+		constexpr float farthest = 100000.f; // The largest levels have some hundred
+		return std::isfinite(place.x) && std::isfinite(place.y) && std::isfinite(place.z) && std::max({ std::abs(place.x), std::abs(place.y), std::abs(place.z) }) < farthest;
+	}
+
 	void Server::OnActionCommandMsgs(const ClientPtr& client) {
 		const auto& player = client->GetPlayer();
 		if (!player) {
@@ -865,6 +888,11 @@ namespace RakNet {
 			return; // Back on the ship already
 		}
 
+		if (!IsPlace(command.data.position)) {
+			mGame.GetLua().Trace(std::format("REFUSED order={} for object={}: no place", static_cast<int>(command.data.type), object->GetId()));
+			return;
+		}
+
 		// The client moves its hero itself and stamps every command with where the hero is.
 		// Between commands the server only times the walk in a straight line, so this corrects it,
 		// and shots start from there. Taken for the player's own hero only, and simulated only, so
@@ -880,6 +908,12 @@ namespace RakNet {
 			if (const auto& locomotion = object->GetLocomotionData(); locomotion && locomotion->EndPlayerWalk()) {
 				mGame.GetLua().Trace(std::format("WALK object={} off={:.1f}", object->GetId(),
 					glm::distance(object->GetPosition(), command.data.position)));
+			}
+			if (Game::Config::GetBool(Game::CONFIG_WATCH_JUMPS)) {
+				if (const auto jumps = client->GetJumpWatch().Hear(glm::distance(object->GetPosition(), command.data.position), mGame.GetTime())) {
+					// The launcher's fleet hands lines that begin like this to the host (LogNotices)
+					std::cout << std::format("NOTICE {} jumped {} time{}, {:.0f} steps at most", client->GetUser()->get_name(), jumps->jumps, jumps->jumps == 1 ? "" : "s", jumps->farthest) << std::endl;
+				}
 			}
 			object->SetPositionSimulated(command.data.position);
 			mGame.SendHeroPlace(object);
@@ -907,6 +941,9 @@ namespace RakNet {
 				}
 
 				Read<ActionCommandMovementData>(mInStream, command.movement);
+				if (!IsPlace(command.movement.goalPosition)) {
+					return;
+				}
 				if (teleportMovement) {
 					command.movement.goalFlags = 0x020;
 				}
@@ -983,6 +1020,9 @@ namespace RakNet {
 			// Ability
 			case ActionCommand::UseCharacterAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);
+				if (!IsPlace(command.ability.cursorPosition) || !IsPlace(command.ability.targetPosition)) {
+					return;
+				}
 				client->GetLastCast().Ordered(command.data.unk[0], command.ability.index == 0);
 				UseCharacterAbility(client, object, command);
 				break;
@@ -991,6 +1031,9 @@ namespace RakNet {
 			// Squad ability
 			case ActionCommand::UseSquadAbility: {
 				Read<ActionCommandAbilityData>(mInStream, command.ability);
+				if (!IsPlace(command.ability.cursorPosition) || !IsPlace(command.ability.targetPosition)) {
+					return;
+				}
 				client->GetLastCast().Ordered(command.data.unk[0], false);
 				UseSquadAbility(client, object, command);
 				break;

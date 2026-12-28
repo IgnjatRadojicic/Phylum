@@ -7,6 +7,7 @@
 #include "pingqueue.h"
 #include "predefined.h"
 #include "pursuitreminder.h"
+#include "game/jumpwatch.h"
 #include "types.h"
 
 #include <RakPeerInterface.h>
@@ -78,6 +79,7 @@ namespace RakNet {
 
 			LastCast& GetLastCast();
 			PursuitReminder& GetPursuitReminder();
+			Game::JumpWatch& GetJumpWatch() { return mJumpWatch; }
 
 			// The number of the order to use something that the hero is still walking to: the client waits for its answer.
 			void SetInteractionSequence(std::optional<uint8_t> sequence);
@@ -112,6 +114,7 @@ namespace RakNet {
 			std::optional<PendingCast> mPendingCast;
 			LastCast mLastCast;
 			PursuitReminder mPursuitReminder;
+			Game::JumpWatch mJumpWatch;
 			std::optional<uint8_t> mInteractionSequence;
 			PingQueue mPings;
 			std::optional<std::chrono::steady_clock::time_point> mPageAnsweredAt;

@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Playing;
@@ -32,7 +34,8 @@ internal sealed partial class FleetSession : IServerSession
     /// </summary>
     private readonly Channel<(FleetMessage Kind, byte[] Content)> _coming = Channel.CreateBounded<(FleetMessage, byte[])>(8);
     private readonly Task _reading;
-    private int _lastId;
+    private int _lastId, _notices;
+    private long _noticesSince;
     private bool? _endedWell;
     private int _isDisposed;
 
@@ -205,6 +208,9 @@ internal sealed partial class FleetSession : IServerSession
                         }
                         order.Done?.TrySetResult(done.IsDone);
                         break;
+                    case FleetMessage.Notice:
+                        TakeNotice(Encoding.UTF8.GetString(content));
+                        break;
                     case FleetMessage.Save or FleetMessage.Look:
                         await _coming.Writer.WriteAsync((kind, content), _stop.Token);
                         break;
@@ -220,6 +226,20 @@ internal sealed partial class FleetSession : IServerSession
         _coming.Writer.Complete();
         await storing;
         _vault.EndAll(this);
+    }
+
+    /// <summary>For the host's eyes. A fleet that was broken into could say anything, and as much as it likes.</summary>
+    private void TakeNotice(string text)
+    {
+        const int longest = 200, mostInAMinute = 20;
+        if (Environment.TickCount64 - _noticesSince > TimeSpan.FromMinutes(1).TotalMilliseconds)
+        {
+            (_noticesSince, _notices) = (Environment.TickCount64, 0);
+        }
+        if (++_notices <= mostInAMinute)
+        {
+            LogNotice(Name, string.Concat(text.Where(letter => !char.IsControl(letter) && char.GetUnicodeCategory(letter) != UnicodeCategory.Format).Take(longest)));
+        }
     }
 
     private async Task StoreAsync()
@@ -330,6 +350,9 @@ internal sealed partial class FleetSession : IServerSession
 #pragma warning restore CA1031
         }
     }
+
+    [LoggerMessage(LogLevel.Warning, "In the fleet \"{Fleet}\": {Notice}")]
+    private partial void LogNotice(string fleet, string notice);
 
     [LoggerMessage(LogLevel.Error, "The fleet \"{Fleet}\" makes no sense")]
     private partial void LogNonsense(Exception fault, string fleet);

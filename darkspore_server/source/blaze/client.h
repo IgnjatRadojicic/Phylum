@@ -58,6 +58,9 @@ namespace Blaze {
 			void HangUp();
 
 			void handle_handshake(const boost::system::error_code& error);
+			// Carries out what has come. Throws if it makes no sense, and then the connection is to be closed.
+			void Receive(std::span<const uint8_t> bytes);
+
 			void handle_read(const boost::system::error_code& error, size_t bytes_transferred);
 
 		private:

@@ -28,6 +28,9 @@ internal enum FleetMessage : byte
 
     /// <summary>Either: how one changed hero looks. Before the save that names it.</summary>
     Look = 8,
+
+    /// <summary>The fleet: the game server says something that the host should know, such as that somebody's hero jumps about.</summary>
+    Notice = 9,
 }
 
 /// <param name="Version">Of these messages. Door and fleet come from one release, but an update may have reached only one of them.</param>

@@ -102,6 +102,8 @@ namespace Game {
 				mConfig[CONFIG_CHECK_HERO_COST] = value;
 			} else if (name == "CHECK_LEVELS") {
 				mConfig[CONFIG_CHECK_LEVELS] = value;
+			} else if (name == "WATCH_JUMPS") {
+				mConfig[CONFIG_WATCH_JUMPS] = value;
 			} else if (name == "LIVE_LOG") {
 				mConfig[CONFIG_LIVE_LOG] = value;
 			} else if (name == "HERO_EDITS_PER_HOUR") {
@@ -167,6 +169,7 @@ namespace Game {
 		mConfig[CONFIG_CHECK_HERO_COST] = "false";
 		mConfig[CONFIG_HERO_EDITS_PER_HOUR] = "0";
 		mConfig[CONFIG_CHECK_LEVELS] = "false";
+		mConfig[CONFIG_WATCH_JUMPS] = "false";
 		mConfig[CONFIG_LIVE_LOG] = "true";
 		mConfig[CONFIG_CHAT_AT_ONCE] = "0";
 		mConfig[CONFIG_CHAT_MS_PER_MESSAGE] = "2000";
@@ -269,6 +272,7 @@ namespace Game {
 				case CONFIG_CHECK_HERO_COST: return "CHECK_HERO_COST";
 				case CONFIG_HERO_EDITS_PER_HOUR: return "HERO_EDITS_PER_HOUR";
 				case CONFIG_CHECK_LEVELS: return "CHECK_LEVELS";
+				case CONFIG_WATCH_JUMPS: return "WATCH_JUMPS";
 				case CONFIG_LIVE_LOG: return "LIVE_LOG";
 				case CONFIG_CHAT_AT_ONCE: return "CHAT_AT_ONCE";
 				case CONFIG_CHAT_MS_PER_MESSAGE: return "CHAT_MS_PER_MESSAGE";
