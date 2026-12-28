@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Phylum.Launcher.Windows;
 
@@ -12,9 +14,25 @@ internal sealed partial class MainWindow : Window
 
     private static readonly TimeSpan ShutdownTime = TimeSpan.FromSeconds(60);
 
+    /// <summary>The size for which the pages are made, and the most that they grow with a larger one.</summary>
+    private const double PlainWidth = 1200, PlainHeight = 720, LargestZoom = 1.75;
+
     private bool _isComputerEnding;
 
-    public MainWindow() => InitializeComponent();
+    private double _zoom = 1;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Fit(ClientSize);  // It had a size before it had any content
+        PropertyChanged += (_, change) =>
+        {
+            if (change.Property == ClientSizeProperty)
+            {
+                Fit(change.GetNewValue<Size>());
+            }
+        };
+    }
 
     /// <summary>
     /// The computer shuts down, or the player logs off. It waits until this returns, so the saving goes on inside: the
@@ -52,6 +70,18 @@ internal sealed partial class MainWindow : Window
             WindowState = WindowState.Normal;
         }
         Activate();
+    }
+
+    /// <summary>In a window twice as large, everything is half as large again: easier to read, and there is still more room.</summary>
+    private void Fit(Size window)
+    {
+        var larger = Math.Min(window.Width / PlainWidth, window.Height / PlainHeight);
+        var zoom = Math.Round(Math.Clamp(1 + ((larger - 1) / 2), 1, LargestZoom) * 20) / 20;  // In steps, so that not every pixel lays out all again
+        if (zoom != _zoom)
+        {
+            _zoom = zoom;
+            Zoom.LayoutTransform = new ScaleTransform(zoom, zoom);
+        }
     }
 
     protected override void OnLoaded(RoutedEventArgs e)

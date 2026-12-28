@@ -257,6 +257,12 @@ The game keeps each object as one ball in a tree of balls (`SP_Simulator/GameWor
   the victim's ball.
 - A cone then keeps those within half its angle, by their position alone.
 
+- **Along a line** (`GetObjectsAlongLine`, 0xa10eb0, 0x9f8080) the same balls count: whoever's ball the line crosses or
+  starts in. The width a script gives is read and never used. A beam therefore hits a hero up to 3.9 beside it. That is
+  what makes Arakna's twin laser hit whoever stands at his feet: its beams end 3 to each side of the target, and a film
+  of 5-4 shows the damage before they swing in. The Corruptor's laser, laser walls and Cryos' lightning ask the same way.
+- Shots are tested against bodies in the physics world instead (0xa2f990), see `projectiles.md`.
+
 Not done: some objects take the size of their 3D model instead (0x9d7f50).
 
 ## Players, walking and recent damage

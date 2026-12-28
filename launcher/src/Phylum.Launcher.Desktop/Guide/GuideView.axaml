@@ -141,7 +141,7 @@
     </DataTemplate>
     <DataTemplate DataType="guide:GuidePage">
       <ScrollViewer>
-        <ItemsControl ItemsSource="{Binding Parts}" MaxWidth="860" HorizontalAlignment="Left" Margin="0,4,20,16">
+        <ItemsControl ItemsSource="{Binding Parts}" Margin="0,4,20,16">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="guide:GuidePart">
               <Border Classes="card" ClipToBounds="True" Margin="0,0,0,16">
@@ -157,9 +157,7 @@
     </DataTemplate>
     <DataTemplate DataType="guide:QuestionPage">
       <ScrollViewer>
-        <Grid Margin="0,4,20,16">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="860" /></Grid.ColumnDefinitions>
-          <ItemsControl ItemsSource="{Binding Parts}">
+        <ItemsControl ItemsSource="{Binding Parts}" Margin="0,4,20,16">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="guide:GuidePart">
               <Expander>
@@ -169,11 +167,10 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        </Grid>
       </ScrollViewer>
     </DataTemplate>
     <DataTemplate DataType="guide:NoGameYet">
-      <Border Classes="card" Padding="24" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Border Classes="card" Padding="24" Margin="0,0,20,0" VerticalAlignment="Top">
         <TextBlock Classes="quiet" Text="Phylum takes this from your own Darkspore. It appears here once the game is found and unpacked, which you can follow on the Singleplayer page." />
       </Border>
     </DataTemplate>
@@ -267,7 +264,7 @@
         <ListBox DockPanel.Dock="Top" Classes="kinds" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" Margin="0,0,0,8" IsVisible="{Binding !!Kinds.Count}" AutomationProperties.Name="Type">
           <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
         </ListBox>
-        <TextBlock DockPanel.Dock="Top" Classes="quiet" Text="{Binding Note}" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,20,16"
+        <TextBlock DockPanel.Dock="Top" Classes="quiet" Text="{Binding Note}" Margin="0,0,20,16"
                    IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <ScrollViewer>
           <ItemsControl ItemsSource="{Binding Found}" Margin="0,0,20,12">
@@ -320,7 +317,7 @@
               <DockPanel>
                 <Button DockPanel.Dock="Top" Classes="link" Content="All heroes" Margin="0,0,0,10" Command="{Binding $parent[ContentControl].((guide:HeroList)DataContext).BackCommand}" />
                 <ScrollViewer>
-                  <StackPanel MaxWidth="980" Margin="0,0,20,16" Spacing="18">
+                  <StackPanel Margin="0,0,20,16" Spacing="18">
                     <Border Classes="card" Background="{StaticResource Stage}" ClipToBounds="True">
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
                         <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Variant.Image}" Width="176" Height="176" Margin="16,8,0,0" VerticalAlignment="Bottom" />
@@ -377,7 +374,7 @@
     </DataTemplate>
   </UserControl.DataTemplates>
   <Panel>
-    <DockPanel Margin="48,40,28,0">
+    <DockPanel Classes="page" Margin="48,40,28,0" MaxWidth="1000">  <!-- The scroll bar has the 20 more -->
       <TextBlock Classes="title" DockPanel.Dock="Top" Text="Guide" Margin="0,0,0,10" />
       <ListBox DockPanel.Dock="Top" Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding CurrentSection}" Margin="0,0,0,18">
         <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>

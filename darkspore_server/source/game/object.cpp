@@ -430,9 +430,17 @@ namespace Game {
 
 	// As the client does (0xa21160): once the last cast that outlives it is over, a dead creature runs
 	// the game's own behavior, which shows its death, and takes the corpse away after a while.
+	// One with a death ability has a death of its own, and that takes the corpse away. A film of 3-4 shows Orcus wither for
+	// 15 s and leave his mask; with both at once he lay there whole and was gone after 10.
 	void AI::LieDead() {
 		const auto& noun = mObject.GetNoun();
-		if (noun && noun->IsCreature() && !mObject.IsMarkedForDeletion() && !mObject.GetGame().GetLua().HasCastOutlivingAgent(mObject.GetId())) {
+		if (!noun || !noun->IsCreature() || mObject.IsMarkedForDeletion()) {
+			return;
+		}
+		const auto* definition = Definition();
+		const auto& lua = mObject.GetGame().GetLua();
+		const bool diesItsOwnWay = definition && definition->GetDeathAbility() != 0 && lua.HasCastOf(mObject.GetId(), definition->GetDeathAbility());
+		if (!diesItsOwnWay && !lua.HasCastOutlivingAgent(mObject.GetId())) {
 			mBehavior.Run("nBehavior_Death");
 		}
 	}

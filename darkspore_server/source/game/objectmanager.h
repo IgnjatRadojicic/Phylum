@@ -40,6 +40,9 @@ namespace Game {
 			std::vector<ObjectPtr> GetObjectsInRegion(const BoundingBox& region, const std::vector<NounType>& types) const;
 			std::vector<ObjectPtr> GetObjectsInRadius(const BoundingSphere& region, const std::vector<NounType>& types) const;
 
+			// Whose ball (BodySphere) a line crosses, nearest first: beams, laser walls and lightning.
+			std::vector<ObjectPtr> GetObjectsAlongLine(const glm::vec3& from, const glm::vec3& to, const std::vector<NounType>& types) const;
+
 			// Every living object whose owner is this one (summons, a boss's adds), as the client's
 			// nObjectManager.GetObjectsOfOwner walks all objects (0xa00b50).
 			std::vector<ObjectPtr> GetObjectsOfOwner(uint32_t ownerId) const;

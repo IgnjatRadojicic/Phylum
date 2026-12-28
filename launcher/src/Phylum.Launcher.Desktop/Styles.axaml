@@ -51,6 +51,11 @@
     <Setter Property="BorderBrush" Value="#BDF55A" />
   </Style>
 
+  <!-- In a large window a page stays in the middle, no wider than one can read -->
+  <Style Selector=":is(Panel).page">
+    <Setter Property="MaxWidth" Value="980" />
+  </Style>
+
   <Style Selector="Button.link">
     <Setter Property="Padding" Value="0,1" />
     <Setter Property="Background" Value="Transparent" />

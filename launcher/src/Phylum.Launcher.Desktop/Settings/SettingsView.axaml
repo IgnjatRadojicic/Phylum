@@ -8,12 +8,12 @@
       <Setter Property="Padding" Value="0,20" />
     </Style>
   </UserControl.Styles>
-  <DockPanel Margin="48,44">
+  <DockPanel Classes="page" Margin="48,44">
     <TextBlock Classes="title" DockPanel.Dock="Top" Text="Settings" Margin="0,0,0,24" />
     <TextBlock Classes="quiet" DockPanel.Dock="Bottom" FontSize="14"
                Text="Phylum is a fan project and is not affiliated with EA or Maxis." />
     <ScrollViewer>
-      <StackPanel>
+      <StackPanel Margin="0,0,20,0">
         <Border Classes="row">
           <DockPanel>
             <CheckBox DockPanel.Dock="Right" Content="Animate" IsChecked="{Binding IsAnimated}" Command="{Binding RememberCommand}" />

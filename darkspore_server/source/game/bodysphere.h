@@ -5,6 +5,8 @@
 // Include
 #include <glm/glm.hpp>
 
+#include <optional>
+
 // Game
 namespace Game {
 	// How large an object counts when something looks for objects around a point (an area attack, a
@@ -17,6 +19,10 @@ namespace Game {
 
 		// Of a noun with a box of its own, from the box's two corners.
 		float RadiusOfBox(const glm::vec3& min, const glm::vec3& max);
+
+		// How far along a line it comes into a ball, 0 when it starts in it. Nothing when it passes by or
+		// ends before (client 0x9f8080).
+		std::optional<float> Entry(const glm::vec3& center, float radius, const glm::vec3& from, const glm::vec3& to);
 	}
 }
 

@@ -1161,9 +1161,13 @@ LAB_009ef634:
 			[this](const ObjectPtr& object) { return !mHitIds.contains(object->GetId()) && CanHit(object); });
 	}
 
-	void Locomotion::BeginFlight(const glm::vec3& position) {
-		mFlightStart = position;
+	void Locomotion::BeginFlight() {
+		mFlownDistance = 0;
 		mHasSpentRange = false;
+	}
+
+	float Locomotion::GetRangeLeft() const {
+		return mProjectileParameters.mRange - mFlownDistance;
 	}
 
 	bool Locomotion::HasSpentRange() const {
@@ -1306,7 +1310,7 @@ LAB_009ef634:
 		// A shot goes no further than its range, and a contact right at the end of it is a miss.
 		const auto position = mObject->GetPosition();
 		const float step = glm::length(movementSpeed);
-		const float rangeLeft = mProjectileParameters.mRange - glm::length(position - mFlightStart);
+		const float rangeLeft = GetRangeLeft();
 		const bool reachesRange = mProjectileParameters.mRange > 0 && step >= rangeLeft;
 		if (reachesRange && step > 0) {
 			movementSpeed *= std::max(rangeLeft, 0.f) / step;
@@ -1328,6 +1332,7 @@ LAB_009ef634:
 			mPendingHits.push_back(hit);
 			mHasCollidedWithCreature = true;
 			if (!mProjectileParameters.mPiercing) {
+				mFlownDistance += hit.distance;
 				mObject->SetPositionSimulated(hit.position);
 				mObject->SetLinearVelocity(glm::zero<glm::vec3>());
 				return;
@@ -1335,6 +1340,7 @@ LAB_009ef634:
 		}
 
 		if (const auto end = FindFlightEnd(position, movementSpeed, followsTarget)) {
+			mFlownDistance += glm::distance(position, *end);
 			mObject->SetPositionSimulated(*end);
 			mHasCollided = true;
 			return;
@@ -1342,6 +1348,7 @@ LAB_009ef634:
 
 		// The client flies its own copy, so this position is only for finding hits.
 		mObject->SetPositionSimulated(mObject->GetPosition() + movementSpeed);
+		mFlownDistance += glm::length(movementSpeed);
 		mHasSpentRange = reachesRange;
 
 		const auto& angularVelocity = mObject->GetAngularVelocity();

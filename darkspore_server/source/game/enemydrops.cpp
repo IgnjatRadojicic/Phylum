@@ -2,6 +2,7 @@
 // Include
 #include "enemydrops.h"
 #include "aicontrol.h"
+#include "bossmask.h"
 #include "instance.h"
 #include "object.h"
 #include "objectmanager.h"
@@ -48,6 +49,12 @@ namespace Game {
 		});
 		for (const auto& drop : due) {
 			mGame.DropLoot(drop.enemy, mGame.GetObjectManager().Get(drop.killer), drop.types);
+			if (const auto mask = BossMask::EffectOf(drop.enemy->GetNounId())) {
+				ServerEvent event;
+				event.mSimpleSwarmEffectId = mask;
+				event.mPosition = drop.enemy->GetPosition();
+				mGame.SendServerEvent(event);
+			}
 		}
 	}
 }
