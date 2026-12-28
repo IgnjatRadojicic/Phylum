@@ -27,7 +27,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["players"] => List((await accounts.PlayersAsync(cancellation)).Select(Describe), "Nobody has played here yet."),
             ["allow", _, ..] => await AllowAsync(NameIn(order), cancellation),
             ["remove", _, ..] => await RemoveAsync(door, NameIn(order), cancellation),
-            ["ban", _, _, ..] => await BanAsync(door, order, cancellation),
+            ["ban", _, ..] => await BanAsync(door, order, cancellation),
             ["unban", _, ..] => await accounts.UnbanAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} is no longer banned.",
             ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
             _ => "There is no such order.",

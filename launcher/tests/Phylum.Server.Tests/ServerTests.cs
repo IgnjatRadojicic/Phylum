@@ -103,6 +103,7 @@ public sealed class ServerTests : IDisposable
         door.Here.Add(gecko);
 
         Assert.StartsWith("For how long?", await Do("ban", "Silver", "Gecko"), StringComparison.Ordinal);
+        Assert.StartsWith("For how long?", await Do("ban", "Silver"), StringComparison.Ordinal);
         Assert.StartsWith("Silver Gecko 7 is banned until ", await Do("ban", "Silver Gecko 7", "3", "insults", "others"), StringComparison.Ordinal);
         Assert.Empty(door.Here);
         Assert.Equal("Silver Gecko 7  (banned, last here just now)", await Do("players"));
