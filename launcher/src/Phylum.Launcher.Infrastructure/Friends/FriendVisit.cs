@@ -326,8 +326,8 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     [LoggerMessage(LogLevel.Error, "The part for encrypted connections cannot be used")]
     private partial void LogNoLibrary(Exception fault);
 
-    [LoggerMessage(LogLevel.Warning, "Another program on this computer has UDP port {Port}, and the server's levels need it")]
-    private partial void LogPortTaken(int port);
+    [LoggerMessage(LogLevel.Information, "Another program on this computer has UDP port {Port} of the server's levels, so the game uses {Other}")]
+    private partial void LogPortTaken(int port, int other);
 
     [LoggerMessage(LogLevel.Warning, "The name {Host} leads nowhere: {Reason}")]
     private partial void LogNoSuchName(string host, string reason);

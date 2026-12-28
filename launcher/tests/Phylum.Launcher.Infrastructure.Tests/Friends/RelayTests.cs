@@ -33,13 +33,13 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
         _here = (await connecting)!;
         var ports = new ServerPorts(PortOf(_web.LocalEndpoint), PortOf(_redirector.LocalEndpoint)) { Levels = [PortOf(_level.Client.LocalEndPoint!), PortOf(_otherLevel.Client.LocalEndPoint!)] };
         _hostRelay = new HostRelay(_there, ports, new LocalLine(ports, Friend));
-        // Both ends are on one computer here, so the friend's ports for levels have to be others than the server's
-        using (UdpClient first = new(new IPEndPoint(IPAddress.Loopback, 0)), second = new(new IPEndPoint(IPAddress.Loopback, 0)))
-        {
-            (LevelHere, OtherLevelHere) = (PortOf(first.Client.LocalEndPoint!), PortOf(second.Client.LocalEndPoint!));
-        }
-        _guestRelay = (await GuestRelay.OpenAsync(_here, ports with { Levels = [LevelHere, OtherLevelHere] }))!;
+        // Both ends are on one computer here, and the server's levels have their ports already. So the friend's give way
+        _guestRelay = (await GuestRelay.OpenAsync(_here, ports, (from, to) => _told.Add((from, to))))!;
+        (LevelHere, OtherLevelHere) = (_guestRelay.Ports.MovedLevels[ports.Levels[0]], _guestRelay.Ports.MovedLevels[ports.Levels[1]]);
+        Assert.Equal([(ports.Levels[0], LevelHere), (ports.Levels[1], OtherLevelHere)], _told);
     }
+
+    private readonly List<(int From, int To)> _told = [];
 
     private int LevelHere { get; set; }
 

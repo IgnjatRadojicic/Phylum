@@ -28,10 +28,10 @@ public sealed class GameClientTests : IDisposable
         Assert.Null(await RunAsync($"""
             echo phylum ready; echo something else
             echo 'phylum ticket?'; read -r answer; echo "$answer" >> {heard}
-            echo 'phylum ticket?' >&2; read -r answer; echo "$answer $PHYLUM_PORTS" >> {heard}
+            echo 'phylum ticket?' >&2; read -r answer; echo "$answer $PHYLUM_PORTS $PHYLUM_PACKET_PORTS" >> {heard}
             """));
         Assert.Equal(1, _starts);
-        Assert.Equal([$"{_account.Value} {_tickets[0]}", $"{_account.Value} {_tickets[1]} 80=8081,42127=5"], await File.ReadAllLinesAsync(heard));
+        Assert.Equal([$"{_account.Value} {_tickets[0]}", $"{_account.Value} {_tickets[1]} 80=8081,42127=5 3659=40001"], await File.ReadAllLinesAsync(heard));
     }
 
     [ShellFact]
@@ -77,7 +77,7 @@ public sealed class GameClientTests : IDisposable
     private Task<PlayError?> RunAsync(string? script)
     {
         _temporary.Programs.Game = script;
-        return _temporary.Get<IGameClient>().RunAsync(new GameInstallation("game", "5.3.0.103"), new ServerPorts(8081, 5), _account, NewTicket, () => _starts++);
+        return _temporary.Get<IGameClient>().RunAsync(new GameInstallation("game", "5.3.0.103"), new ServerPorts(8081, 5) { MovedLevels = new Dictionary<int, int> { [3659] = 40001 } }, _account, NewTicket, () => _starts++);
     }
 
     private Task<SignInTicket> NewTicket()
