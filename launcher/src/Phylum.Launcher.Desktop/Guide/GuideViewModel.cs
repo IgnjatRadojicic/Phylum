@@ -29,7 +29,7 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
         ]),
         new Section("Phylum", [Text("Phylum", "phylum")]),
         new Section("Network and security", [Text("Network and security", "network")]),
-        new Section("Problems", [Text("Problems", "problems")]),
+        new Section("Problems", [new Topic("Problems", new QuestionPage("problems"))]),
     ];
 
     [ObservableProperty]
@@ -46,18 +46,32 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
         }
         var places = book.Planets.SelectMany(planet => planet.Visits, (planet, visit) => (visit.End, visit.World, Place: $"{visit.Level} {planet.Name}")).OrderBy(end => end.World).ToLookup(end => end.End, end => end.Place);
         var homes = book.Planets.SelectMany(planet => planet.Enemies, (planet, enemy) => (enemy, planet.Name)).ToLookup(home => home.enemy, home => home.Name);
-        _heroes.Content = new HeroList([.. book.Heroes.GroupBy(hero => hero.Name).Select(group => new HeroGroup([.. group]))]);
+        var enemies = book.Enemies.ToDictionary(enemy => enemy.Name, enemy => new Entry(enemy.Name, enemy.Genesis,
+            [.. (enemy.Kind == EnemyKind.Common ? homes : places)[enemy.Name].Distinct()], enemy.Details.Count > 0 ? enemy.Details : [enemy.Text], enemy.Picture));
+        // Reading a hundred pictures takes a moment
+        _heroes.Content = await Task.Run(() => HeroesOf(book));
         _abilities.Content = AbilitiesOf(book);
-        _enemies.Content = EnemiesOf(book, EnemyKind.Common, homes);
-        _bosses.Content = EnemiesOf(book, EnemyKind.Boss, places);
-        _captains.Content = EnemiesOf(book, EnemyKind.Captain, places);
-        _maps.Content = MapsOf(book);
+        _enemies.Content = Those(EnemyKind.Common, null);
+        _bosses.Content = Those(EnemyKind.Boss, FirstTime);
+        _captains.Content = Those(EnemyKind.Captain, FirstTime);
+        _maps.Content = MapsOf(book, enemies);
+
+        EntryList Those(EnemyKind kind, string? note) => new([.. book.Enemies.Where(enemy => enemy.Kind == kind).Select(enemy => enemies[enemy.Name])], note);
     }
+
+    private const string FirstTime = "The levels are those of your first time through the campaign. One that you have finished comes on a random planet when you play it again, and its captain comes with the planet.";
 
     [RelayCommand]
     private async Task Follow(Uri link) => await links.OpenAsync(link);
 
     private static Topic Text(string title, string file) => new(title, new GuidePage(file));
+
+    private static HeroList HeroesOf(GameBook book)
+    {
+        var values = book.Heroes.Select(hero => hero.Values).ToList();
+        var most = new HeroValues(values.Max(v => v.Health), values.Max(v => v.Power), values.Max(v => v.Strength), values.Max(v => v.Dexterity), values.Max(v => v.Mind));
+        return new HeroList([.. book.Heroes.GroupBy(hero => hero.Name).Select(group => new HeroCard([.. group], most))]);
+    }
 
     private static EntryList AbilitiesOf(GameBook book) => new(
     [
@@ -65,25 +79,14 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
            group pair by pair.ability.Name into same
            orderby same.Key
            let ability = same.First().ability
-           select new Entry(same.Key, SideOf([.. same.Select(pair => pair.hero)], ability.Kind), ability.Text),
+           let owners = ability.Kind == AbilityKind.Variant ? ["One variant of each hero"] : same.Select(pair => pair.hero.Name).Distinct().Append(HeroCard.Describe(ability.Kind))
+           select new Entry(same.Key, same.First().hero.Genesis, [.. owners], [ability.Text]),
     ]);
 
-    private static EntryList MapsOf(GameBook book) => new([.. book.Planets.Select(planet => new Entry(planet.Name, string.Join(", ", planet.Visits.Select(visit => visit.Level)),
-        string.Join('\n', planet.Visits.Select(visit => $"{visit.Level} ends with {visit.End}{(visit.IsBoss ? ", the boss of this planet" : "")}."))))], FirstTime);
-
-    /// <param name="places">Where each of them can be met.</param>
-    private static EntryList EnemiesOf(GameBook book, EnemyKind kind, ILookup<string, string> places) => new(
+    private static EntryList MapsOf(GameBook book, Dictionary<string, Entry> enemies) => new(
     [
-        .. from enemy in book.Enemies
-           where enemy.Kind == kind
-           let side = places[enemy.Name].Distinct().Prepend(enemy.Genesis?.ToString() ?? "").Where(text => text.Length > 0)
-           select new Entry(enemy.Name, string.Join(", ", side), string.Join('\n', enemy.Details.Count > 0 ? enemy.Details : [enemy.Text])),
-    ], kind == EnemyKind.Common ? null : FirstTime);
-
-    private const string FirstTime = "The levels are those of your first time through the campaign. One that you have finished comes on a random planet when you play it again, and its captain comes with the planet.";
-
-    /// <summary>Whose ability it is: one hero's, or one that a whole type shares.</summary>
-    private static string SideOf(IReadOnlyList<Hero> heroes, AbilityKind kind) => kind == AbilityKind.Variant
-        ? $"{heroes[0].Genesis}, one variant of each hero"
-        : $"{string.Join(", ", heroes.Select(hero => hero.Name).Distinct())}, {HeroGroup.Describe(kind).ToLowerInvariant()}";
+        .. book.Planets.Select(planet => new MapCard(planet.Name,
+            [.. planet.Visits.Select(visit => new Stop(visit.Level, enemies.GetValueOrDefault(visit.End) ?? new Entry(visit.End, null, [], []), visit.IsBoss))],
+            [.. planet.Enemies.Select(name => enemies.GetValueOrDefault(name)).OfType<Entry>()])),
+    ], FirstTime);
 }

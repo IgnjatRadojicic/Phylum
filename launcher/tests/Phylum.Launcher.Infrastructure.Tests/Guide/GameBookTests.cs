@@ -34,7 +34,8 @@ public sealed class GameBookTests : IDisposable
         var blitz = book.Heroes.Single(hero => hero.Id == "PC_EL_Rogue");
         Assert.Equal(("Blitz, the Storm Striker", Genesis.Plasma, HeroClass.Ravager, 1), (blitz.Title, blitz.Genesis, blitz.Class, blitz.UnlockLevel));
         Assert.Equal("Ride the Lightning", blitz.Abilities[1].Name);
-        Assert.Equal(6, book.Enemies.Count(enemy => enemy.Kind == EnemyKind.Boss));
+        Assert.Equal((6, 70), (book.Enemies.Count(enemy => enemy.Kind == EnemyKind.Boss), book.Enemies.Count(enemy => enemy.Kind == EnemyKind.Captain)));
+        Assert.All(book.Enemies, enemy => Assert.True(enemy.Picture.Span[1..4].SequenceEqual("PNG"u8), enemy.Name));
         Assert.Equal(24, book.Planets.Count);
         Assert.Equal(72, book.Planets.Sum(planet => planet.Visits.Count(visit => visit.End.Length > 0)));
         Assert.Equal(new Visit(1, "1-1", "Illust the Accelerator", IsBoss: false), book.Planets[0].Visits[0]);

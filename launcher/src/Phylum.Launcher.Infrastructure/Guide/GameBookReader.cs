@@ -4,7 +4,9 @@ using System.Xml.Linq;
 using AssetData.Parser;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Guide;
+using Phylum.Launcher.Domain.Games;
 using Phylum.Launcher.Domain.Guide;
+using Phylum.Launcher.Infrastructure.GameData;
 
 namespace Phylum.Launcher.Infrastructure.Guide;
 
@@ -30,7 +32,7 @@ internal sealed partial class GameBookReader(LauncherFolders folders, GameServic
         return await Task.Run(() =>
         {
             var texts = new GameTexts(game);
-            return new GameBook(ReadHeroes(texts, new AbilityTexts(folders, texts), cancellation), ReadEnemies(), ReadPlanets(texts, cancellation));
+            return new GameBook(ReadHeroes(texts, new AbilityTexts(folders, texts), cancellation), ReadEnemies(game), ReadPlanets(texts, cancellation));
         }, cancellation);
     }
 
@@ -71,14 +73,17 @@ internal sealed partial class GameBookReader(LauncherFolders folders, GameServic
         ("passiveAbility", AbilityKind.Squad), ("sharedAbilityOffset", AbilityKind.Passive),
     ];
 
-    private List<Enemy> ReadEnemies()
+    private List<Enemy> ReadEnemies(GameInstallation game)
     {
+        using var pictures = new CreaturePictures(game);
         var enemies = new Dictionary<string, Enemy>();
         foreach (var path in Directory.EnumerateFiles(Path.Combine(folders.ServerData, "nonplayerclass")).Order(StringComparer.Ordinal))
         {
-            if (EnemyIn(XElement.Load(path)) is { } enemy)
+            // The noun of a creature is called like its class. What the game has no picture of is a helper of some script
+            if (EnemyIn(XElement.Load(path)) is { } enemy && !enemies.ContainsKey(enemy.Name)
+                && Asset("noun", Path.GetFileName(path), "Noun") is { } noun && pictures.Read(HexIn(noun, "assetId")) is { } picture)
             {
-                enemies.TryAdd(enemy.Name, enemy);
+                enemies.Add(enemy.Name, enemy with { Picture = picture });
             }
         }
         // The last boss comes back stronger in the later rounds, with a number behind the name
@@ -99,7 +104,7 @@ internal sealed partial class GameBookReader(LauncherFolders folders, GameServic
         var genesis = Whole(npc, "creatureType");
         return kind is null || name.Length == 0 || name.Contains("(Not Used)", StringComparison.Ordinal) ? null
             : new Enemy(name, kind.Value, genesis <= (int)Genesis.Necro ? (Genesis)genesis : null, Text(npc.Element("description"), "text"),
-                [.. (npc.Element("longDescription")?.Elements("entry") ?? []).Select(entry => Text(entry.Element("description"), "text")).Where(text => text.Length > 0)]);
+                [.. (npc.Element("longDescription")?.Elements("entry") ?? []).Select(entry => Text(entry.Element("description"), "text")).Where(text => text.Length > 0)], default);
     }
 
     private List<Planet> ReadPlanets(GameTexts texts, CancellationToken cancellation)
@@ -155,8 +160,12 @@ internal sealed partial class GameBookReader(LauncherFolders folders, GameServic
     private static int Whole(XElement parent, string name) =>
         double.TryParse(Text(parent, name), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? (int)value : 0;
 
-    private static uint IdIn(XElement parent, string name) => Text(parent, name).Split("!0x") is [_, var id]
-        && uint.TryParse(id, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) ? value : 0;
+    private static uint IdIn(XElement parent, string name) => Text(parent, name).Split('!') is [_, var id] ? Hex(id) : 0;
+
+    private static uint HexIn(XElement parent, string name) => Hex(Text(parent, name));
+
+    private static uint Hex(string text) => text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+        && uint.TryParse(text[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) ? value : 0;
 
     /// <summary>The game fills in names and numbers itself. A number depends on the hero's items, so we cannot tell it.</summary>
     private static string Plain(string text, string hero)

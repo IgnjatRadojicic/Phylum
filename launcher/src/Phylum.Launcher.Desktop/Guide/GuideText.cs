@@ -5,14 +5,21 @@ namespace Phylum.Launcher.Desktop.Guide;
 /// <summary>One piece of a text in Assets/Guide.</summary>
 internal abstract record GuideBlock(string Text);
 
+/// <summary>Begins a part of its own.</summary>
 internal sealed record Heading(string Text) : GuideBlock(Text);
+
+/// <summary>A heading with all up to the next one.</summary>
+internal sealed record GuidePart(string Title, IReadOnlyList<GuideBlock> Blocks);
 
 internal sealed record SmallHeading(string Text) : GuideBlock(Text);
 
 internal sealed record Paragraph(string Text) : GuideBlock(Text);
 
-/// <param name="Mark">A number with its dot, or a bullet.</param>
-internal sealed record Point(string Mark, string Text) : GuideBlock(Text);
+/// <param name="Number">Empty for one without an order.</param>
+internal sealed record Point(string Number, string Text) : GuideBlock(Text)
+{
+    public bool HasNumber => Number.Length > 0;
+}
 
 /// <summary>Something to type into a terminal.</summary>
 internal sealed record Typed(string Text) : GuideBlock(Text);
@@ -25,10 +32,22 @@ internal sealed record Link(string Text, Uri Address) : GuideBlock(Text);
 /// </summary>
 internal static class GuideText
 {
-    public static IReadOnlyList<GuideBlock> Load(string name)
+    public static IReadOnlyList<GuidePart> Load(string name)
     {
         using var reader = new StreamReader(AssetLoader.Open(new Uri($"avares://Phylum/Assets/Guide/{name}.md")));
-        return [.. Read(reader.ReadToEnd())];
+        var parts = new List<(string Title, List<GuideBlock> Blocks)>();
+        foreach (var block in Read(reader.ReadToEnd()))
+        {
+            if (block is Heading heading)
+            {
+                parts.Add((heading.Text, []));
+            }
+            else
+            {
+                parts[^1].Blocks.Add(block);  // Each text begins with a heading
+            }
+        }
+        return [.. parts.Select(part => new GuidePart(part.Title, part.Blocks))];
     }
 
     private static IEnumerable<GuideBlock> Read(string text)
@@ -65,11 +84,11 @@ internal static class GuideText
         }
         if (line.StartsWith("- ", StringComparison.Ordinal))
         {
-            return new Point("•", line[2..]);
+            return new Point("", line[2..]);
         }
         if (char.IsAsciiDigit(line[0]) && line.IndexOf(". ", StringComparison.Ordinal) is > 0 and var dot)
         {
-            return new Point(line[..(dot + 1)], line[(dot + 2)..]);
+            return new Point(line[..dot], line[(dot + 2)..]);
         }
         if (line[0] == '[' && line[^1] == ')' && line.IndexOf("](", StringComparison.Ordinal) is > 0 and var middle)
         {

@@ -46,7 +46,8 @@ public enum AbilityKind
 }
 
 /// <param name="Genesis">Null for the few that have none.</param>
-public sealed record Enemy(string Name, EnemyKind Kind, Genesis? Genesis, string Text, IReadOnlyList<string> Details);
+/// <param name="Picture">A PNG.</param>
+public sealed record Enemy(string Name, EnemyKind Kind, Genesis? Genesis, string Text, IReadOnlyList<string> Details, ReadOnlyMemory<byte> Picture);
 
 public enum EnemyKind
 {

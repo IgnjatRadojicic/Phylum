@@ -17,8 +17,6 @@ internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
     private const uint LevelType = 0xB9193960;
     private const uint NavigationType = 0x1999AE0B;
     private const uint PictureType = 0x2F7D0004;
-    private const uint PictureLabelType = 0x030BDEE3;
-    private const uint SmallPictures = 0x40626200;  // The group of those with 128 x 128 pixels
     private const uint PlayerPictureGroup = 0x011C0C59;  // The game finds avatar0.png to avatar16.png in it
 
     private readonly DataMark _mark = new(Path.Combine(folders.ServerData, "phylum_levels.txt"), Form);
@@ -79,18 +77,13 @@ internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
 
     private void WriteHeroPictures(GameInstallation game, Dictionary<ulong, uint> heroes)
     {
-        using var package = GamePackage.Open(game, "PreBaked");
+        using var pictures = new CreaturePictures(game);
         var folder = Directory.CreateDirectory(Path.Combine(folders.Server, "data", "www", "static", "template_png")).FullName;
-        var pictures = package.OfType(PictureType).Where(entry => entry.Key.GroupId == SmallPictures).ToLookup(entry => entry.Key.InstanceId);
-        foreach (var label in package.OfType(PictureLabelType).Where(entry => entry.Key.GroupId == SmallPictures))
+        foreach (var hero in pictures.Creatures)
         {
-            var hero = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(package.Read(label).AsSpan(8));
             if (heroes.TryGetValue(hero, out var noun))
             {
-                foreach (var picture in pictures[label.Key.InstanceId])
-                {
-                    File.WriteAllBytes(Path.Combine(folder, $"{noun}_thumb.png"), package.Read(picture));
-                }
+                File.WriteAllBytes(Path.Combine(folder, $"{noun}_thumb.png"), pictures.Read(hero)!);
             }
         }
     }
