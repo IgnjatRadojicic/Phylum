@@ -44,6 +44,20 @@ TEST_CASE("The launcher asks the server to let go of a player") {
 	CHECK(release->answer == code);
 }
 
+TEST_CASE("The launcher mutes a player") {
+	for (const uint32_t seconds : { 0u, 90u, 4'294'967'295u }) {
+		const auto order = ParseLauncherOrder("mute me-1@server.local " + std::to_string(seconds));
+		REQUIRE(order);
+		const auto* mute = std::get_if<MuteOrder>(&*order);
+		REQUIRE(mute);
+		CHECK(mute->account == "me-1@server.local");
+		CHECK(mute->seconds == seconds);
+	}
+	for (const std::string line : { "mute me-1@server.local", "mute me-1@server.local -1", "mute me-1@server.local 4294967296", "mute me-1@server.local 5 6" }) {
+		CHECK_FALSE(ParseLauncherOrder(line));
+	}
+}
+
 TEST_CASE("The launcher asks the server to stop") {
 	const auto order = ParseLauncherOrder("stop");
 	REQUIRE(order);

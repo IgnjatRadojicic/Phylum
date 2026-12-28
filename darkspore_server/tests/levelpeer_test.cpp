@@ -3,6 +3,7 @@
 
 #include "raknet/levelpeer.h"
 
+#include <MessageIdentifiers.h>
 #include <boost/asio.hpp>
 
 #include <chrono>
@@ -77,4 +78,44 @@ TEST_CASE("Peers can be made and ended by many levels at once") {
 		level.join();
 	}
 	CHECK(RakNet::MakePeer());
+}
+
+TEST_CASE("A message in many pieces arrives, but not one in more pieces than the game ever sends") {
+	constexpr MessageID ours = ID_USER_PACKET_ENUM + 1;
+	const auto number = FreePort();
+	const auto host = Listen(number);
+	const auto guest = Listen(FreePort());
+	REQUIRE(host);
+	REQUIRE(guest);
+	host->SetMaximumIncomingConnections(2);
+	REQUIRE(guest->Connect(home.c_str(), number, nullptr, 0));
+
+	const auto send = [&](size_t size) {
+		std::vector<char> message(size, 'x');
+		message[0] = static_cast<char>(ours);
+		guest->Send(message.data(), static_cast<int>(message.size()), HIGH_PRIORITY, RELIABLE, 0, UNASSIGNED_SYSTEM_ADDRESS, true);
+	};
+	const auto receive = [&](MessageID kind, std::chrono::milliseconds patience) -> size_t {
+		const auto end = std::chrono::steady_clock::now() + patience;
+		while (std::chrono::steady_clock::now() < end) {
+			for (auto* packet = host->Receive(); packet; packet = host->Receive()) {
+				const size_t size = packet->data[0] == kind ? packet->length : 0;
+				host->DeallocatePacket(packet);
+				if (size > 0) {
+					return size;
+				}
+			}
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+		return 0;
+	};
+	REQUIRE(receive(ID_NEW_INCOMING_CONNECTION, std::chrono::seconds(5)) > 0);
+	while (auto* packet = guest->Receive()) {
+		guest->DeallocatePacket(packet);
+	}
+
+	send(50'000);
+	CHECK(receive(ours, std::chrono::seconds(10)) == 50'000);
+	send(400'000);
+	CHECK(receive(ours, std::chrono::seconds(2)) == 0);
 }

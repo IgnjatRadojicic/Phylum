@@ -640,6 +640,24 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Who_is_muted_stays_so_after_coming_back()
+    {
+        var server = new AccountsOfATest { MutedUntil = DateTimeOffset.UtcNow.AddMinutes(30) };
+        await using var door = await OpenAsync(server);
+        await using var visit = (await VisitAsync(Address(door))).Value!;
+        await visit.NewTicketAsync();
+
+        var muted = Assert.Single(_server.Muted);
+        Assert.Equal(server.Account, muted.Save);
+        Assert.InRange(muted.Length!.Value.TotalMinutes, 29, 30);
+
+        await door.MuteAsync(door.Visitors[0].Key, null);
+        Assert.Contains((server.Account, null), _server.Muted);
+        await door.MuteAsync(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), TimeSpan.FromHours(1));  // Not here
+        Assert.Equal(2, _server.Muted.Count);
+    }
+
+    [Fact]
     public async Task What_the_host_says_about_a_ban_arrives_without_tricks()
     {
         var until = new DateTimeOffset(2027, 1, 3, 12, 0, 0, TimeSpan.Zero);
@@ -767,8 +785,10 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         public Task<Admission> AskAsync(Caller caller, CancellationToken cancellation)
         {
             Recovered = caller.RecoveryHash ?? Recovered;
-            return Task.FromResult(Answer ?? new Admission.Welcome(Account, Name("Ana There"), StaysHere: true, NeedsRecoveryCode: true));
+            return Task.FromResult(Answer ?? new Admission.Welcome(Account, Name("Ana There"), StaysHere: true, NeedsRecoveryCode: true, MutedUntil: MutedUntil));
         }
+
+        public DateTimeOffset? MutedUntil { get; init; }
 
         public Task ExpectAsync(Invitation invitation, CancellationToken cancellation) => Task.CompletedTask;
 
@@ -1239,6 +1259,14 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
 
         /// <summary>What the server still had in memory and writes when it lets go.</summary>
         public Action? WhenReleased { get; set; }
+
+        public ConcurrentBag<(SaveKey Save, TimeSpan? Length)> Muted { get; } = [];
+
+        public Task MuteAsync(SaveKey save, TimeSpan? length)
+        {
+            Muted.Add((save, length));
+            return Task.CompletedTask;
+        }
 
         public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
         {

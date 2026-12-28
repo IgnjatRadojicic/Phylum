@@ -39,6 +39,9 @@ public interface IOpenDoor : IAsyncDisposable
     /// <summary>Sends everybody home with their progress. They can come back with the code they have: the server begins anew.</summary>
     Task SendHomeAsync();
 
+    /// <summary>If they are here, they write nothing in the chat for so long, from now on. Null: they may again.</summary>
+    Task MuteAsync(KeyFingerprint visitor, TimeSpan? length);
+
     /// <summary>
     /// Sends somebody away, or no longer lets them back in if they are gone. That holds at once, and only a new code changes it. Done
     /// when they have their progress, which can take a while.

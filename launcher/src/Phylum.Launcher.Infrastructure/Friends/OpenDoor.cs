@@ -102,6 +102,14 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
+    public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length)
+    {
+        lock (_gate)
+        {
+            return _stays.TryGetValue(visitor, out var stay) ? _server.MuteAsync(stay.Account, length) : Task.CompletedTask;
+        }
+    }
+
     public async Task RemoveAsync(KeyFingerprint visitor)
     {
         _entry.Forget(visitor);
@@ -305,7 +313,7 @@ internal sealed partial class OpenDoor : IOpenDoor
                     _guests.Add(key, guest = new Guest(AddressOf(_guests.Count)));
                 }
                 (guest.Name, guest.Picture, guest.MayReturn) = (welcome.Name ?? FreeName(key, name), picture, true);
-                stay = new Stay(link, wire, new Visitor(key, guest.Name, picture), welcome, guest.Address, _entry, _server, _saves, _known, _folders, _logger);
+                stay = new Stay(link, wire, new Visitor(key, guest.Name, picture), welcome, guest.Address, _entry, _server, _saves, _known, _folders, _clock, _logger);
                 _stays.Add(key, stay);
             }
         }

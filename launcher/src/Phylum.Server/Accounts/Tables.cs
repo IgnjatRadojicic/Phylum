@@ -35,6 +35,9 @@ internal sealed class Account
 
     public required DateTime LastSeenAt { get; set; }
 
+    /// <summary>Until when they write nothing in the chat. Null: they may.</summary>
+    public DateTime? MutedUntil { get; set; }
+
     public List<Ban> Bans { get; } = [];
 
     public static string KeyOf(ProfileName name) => name.Value.ToUpperInvariant();

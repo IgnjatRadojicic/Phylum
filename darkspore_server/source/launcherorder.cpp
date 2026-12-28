@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <limits>
 
 namespace {
 	std::string_view TakeField(std::string_view& line) {
@@ -54,6 +55,10 @@ std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
 		constexpr uint32_t lastPicture = 16;
 		const auto picture = ParseNumber(line, lastPicture);
 		return picture ? std::optional<LauncherOrder>(PictureOrder { std::string(account), *picture }) : std::nullopt;
+	}
+	if (kind == "mute") {
+		const auto seconds = ParseNumber(line, std::numeric_limits<uint32_t>::max());
+		return seconds ? std::optional<LauncherOrder>(MuteOrder { std::string(account), *seconds }) : std::nullopt;
 	}
 	if (kind == "release") {
 		return IsCode(line) ? std::optional<LauncherOrder>(ReleaseOrder { std::string(account), std::string(line) }) : std::nullopt;

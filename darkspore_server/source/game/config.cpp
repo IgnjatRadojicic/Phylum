@@ -98,6 +98,30 @@ namespace Game {
 				mConfig[CONFIG_DEV_COMMANDS] = value;
 			} else if (name == "LOG_PACKETS") {
 				mConfig[CONFIG_LOG_PACKETS] = value;
+			} else if (name == "CHECK_HERO_COST") {
+				mConfig[CONFIG_CHECK_HERO_COST] = value;
+			} else if (name == "HERO_EDITS_PER_HOUR") {
+				mConfig[CONFIG_HERO_EDITS_PER_HOUR] = value;
+			} else if (name == "CHAT_AT_ONCE") {
+				mConfig[CONFIG_CHAT_AT_ONCE] = value;
+			} else if (name == "CHAT_MS_PER_MESSAGE") {
+				mConfig[CONFIG_CHAT_MS_PER_MESSAGE] = value;
+			} else if (name == "CHAT_LONGEST") {
+				mConfig[CONFIG_CHAT_LONGEST] = value;
+			} else if (name == "CHAT_SAME_AGAIN_MS") {
+				mConfig[CONFIG_CHAT_SAME_AGAIN_MS] = value;
+			} else if (name == "CHAT_MUTE_AFTER") {
+				mConfig[CONFIG_CHAT_MUTE_AFTER] = value;
+			} else if (name == "CHAT_MUTE_MS") {
+				mConfig[CONFIG_CHAT_MUTE_MS] = value;
+			} else if (name == "CHAT_LOBBY") {
+				mConfig[CONFIG_CHAT_LOBBY] = value;
+			} else if (name == "CHAT_BLOCKED_WORDS") {
+				mConfig[CONFIG_CHAT_BLOCKED_WORDS] = value;
+			} else if (name == "CHAT_INVITES_AT_ONCE") {
+				mConfig[CONFIG_CHAT_INVITES_AT_ONCE] = value;
+			} else if (name == "CHAT_MS_PER_INVITE") {
+				mConfig[CONFIG_CHAT_MS_PER_INVITE] = value;
 			} else if (name == "TEMPLATE_CREATURE_PARTS_PATH") {
 				mConfig[CONFIG_TEMPLATE_CREATURE_PARTS_PATH] = value;
 			} else {
@@ -136,6 +160,18 @@ namespace Game {
 		mConfig[CONFIG_AI_MOBS] = "true";
 		mConfig[CONFIG_DEV_COMMANDS] = "false";
 		mConfig[CONFIG_LOG_PACKETS] = "false";
+		mConfig[CONFIG_CHECK_HERO_COST] = "false";
+		mConfig[CONFIG_HERO_EDITS_PER_HOUR] = "0";
+		mConfig[CONFIG_CHAT_AT_ONCE] = "0";
+		mConfig[CONFIG_CHAT_MS_PER_MESSAGE] = "2000";
+		mConfig[CONFIG_CHAT_LONGEST] = "0";
+		mConfig[CONFIG_CHAT_SAME_AGAIN_MS] = "0";
+		mConfig[CONFIG_CHAT_MUTE_AFTER] = "0";
+		mConfig[CONFIG_CHAT_MUTE_MS] = "300000";
+		mConfig[CONFIG_CHAT_LOBBY] = "true";
+		mConfig[CONFIG_CHAT_BLOCKED_WORDS] = "";
+		mConfig[CONFIG_CHAT_INVITES_AT_ONCE] = "0";
+		mConfig[CONFIG_CHAT_MS_PER_INVITE] = "10000";
 
 		pugi::xml_document document;
 		if (auto parse_result = document.load_file(path.c_str())) {
@@ -224,6 +260,18 @@ namespace Game {
 				case CONFIG_AI_MOBS: return "AI_MOBS";
 				case CONFIG_DEV_COMMANDS: return "DEV_COMMANDS";
 				case CONFIG_LOG_PACKETS: return "LOG_PACKETS";
+				case CONFIG_CHECK_HERO_COST: return "CHECK_HERO_COST";
+				case CONFIG_HERO_EDITS_PER_HOUR: return "HERO_EDITS_PER_HOUR";
+				case CONFIG_CHAT_AT_ONCE: return "CHAT_AT_ONCE";
+				case CONFIG_CHAT_MS_PER_MESSAGE: return "CHAT_MS_PER_MESSAGE";
+				case CONFIG_CHAT_LONGEST: return "CHAT_LONGEST";
+				case CONFIG_CHAT_SAME_AGAIN_MS: return "CHAT_SAME_AGAIN_MS";
+				case CONFIG_CHAT_MUTE_AFTER: return "CHAT_MUTE_AFTER";
+				case CONFIG_CHAT_MUTE_MS: return "CHAT_MUTE_MS";
+				case CONFIG_CHAT_LOBBY: return "CHAT_LOBBY";
+				case CONFIG_CHAT_BLOCKED_WORDS: return "CHAT_BLOCKED_WORDS";
+				case CONFIG_CHAT_INVITES_AT_ONCE: return "CHAT_INVITES_AT_ONCE";
+				case CONFIG_CHAT_MS_PER_INVITE: return "CHAT_MS_PER_INVITE";
 				default: return "UNKNOWN";
 			}
 		};

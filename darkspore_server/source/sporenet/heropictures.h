@@ -17,10 +17,12 @@ namespace SporeNet {
 	class HeroPictures {
 		public:
 			static constexpr uint32_t originalVersion = 1;
+			// Of one picture, in bytes. The game's have some hundred thousand at most, and the launcher takes no larger ones either.
+			static constexpr size_t largest = 300 * 1024;
 
 			explicit HeroPictures(std::filesystem::path folder) : mFolder(std::move(folder)) {}
 
-			// The version they are kept by, or nothing if they are no pictures.
+			// The version they are kept by, or nothing if they are no pictures, or too large.
 			std::optional<uint32_t> Save(uint32_t heroId, std::string_view large, std::string_view thumb) const;
 			bool Has(uint32_t heroId, uint32_t version) const;
 

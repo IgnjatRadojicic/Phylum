@@ -35,6 +35,15 @@ TEST_CASE("What is no picture is not kept as one") {
 	CHECK_FALSE(pictures.Has(4, HeroPictures::VersionOf(picture)));
 }
 
+TEST_CASE("A picture larger than any of the game's is not kept") {
+	const Folder folder;
+	const HeroPictures pictures(folder.path);
+	const std::string most = std::string(picture) + std::string(HeroPictures::largest - picture.size(), 'x');
+	CHECK(pictures.Save(4, most, picture));
+	CHECK_FALSE(pictures.Save(4, most + "x", picture));
+	CHECK_FALSE(pictures.Save(4, picture, most + "x"));
+}
+
 TEST_CASE("The number of a look leads to the hero's picture") {
 	const HeroPictures pictures("folder");
 	const auto look = HeroPictures::LookOf(4, 2, 99);

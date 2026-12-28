@@ -131,6 +131,8 @@ public sealed class PlayServiceTests
             return Task.CompletedTask;
         }
 
+        public Task MuteAsync(SaveKey save, TimeSpan? length) => Task.CompletedTask;
+
         public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);
 
         public Task<bool> StopAsync()

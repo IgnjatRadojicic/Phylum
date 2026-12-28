@@ -51,6 +51,21 @@ namespace Game {
 		// true takes development commands (docs/devcommands.md)
 		CONFIG_DEV_COMMANDS,
 		CONFIG_LOG_PACKETS,
+		// true gives no more DNA back for a hero's decoration than was paid (HeroCost). For servers where players do not know each other.
+		CONFIG_CHECK_HERO_COST,
+		// Each edit stores two pictures. 0: no limit
+		CONFIG_HERO_EDITS_PER_HOUR,
+		// The chat (ChatRules). 0 and empty: no limit, as at home
+		CONFIG_CHAT_AT_ONCE,
+		CONFIG_CHAT_MS_PER_MESSAGE,
+		CONFIG_CHAT_LONGEST,
+		CONFIG_CHAT_SAME_AGAIN_MS,
+		CONFIG_CHAT_MUTE_AFTER,
+		CONFIG_CHAT_MUTE_MS,
+		CONFIG_CHAT_LOBBY,
+		CONFIG_CHAT_BLOCKED_WORDS,
+		CONFIG_CHAT_INVITES_AT_ONCE,
+		CONFIG_CHAT_MS_PER_INVITE,
 		CONFIG_END
 	};
 

@@ -36,6 +36,8 @@ internal sealed class FakeGame(ServerPorts ports) : IServerSession
 
     public Task AdmitAsync(Player player, SignInTicket ticket) => Task.CompletedTask;
 
+    public Task MuteAsync(SaveKey save, TimeSpan? length) => Task.CompletedTask;
+
     public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);
 
     public Task<bool> StopAsync()
@@ -123,6 +125,14 @@ internal sealed class FakeDoor(IServerSession server) : IOpenDoor
     }
 
     public TimeSpan GoodbyeTakes { get; init; }
+
+    public List<(KeyFingerprint Who, TimeSpan? Length)> Muted { get; } = [];
+
+    public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length)
+    {
+        Muted.Add((visitor, length));
+        return Task.CompletedTask;
+    }
 
     public async Task RemoveAsync(KeyFingerprint visitor)
     {

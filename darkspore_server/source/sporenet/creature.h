@@ -239,6 +239,10 @@ namespace SporeNet {
 			HeroLook GetLook() const;
 			void SetImageURLs(std::string large, std::string thumb);
 
+			// What was paid for its decoration so far (HeroCost).
+			uint32_t GetPaidDna() const { return mPaidDna; }
+			void SetPaidDna(uint32_t dna) { mPaidDna = dna; }
+
 			bool IsKnown() const { return mTemplate != nullptr; }
 
 		private:
@@ -259,6 +263,7 @@ namespace SporeNet {
 
 			uint32_t mId = 0;
 			uint32_t mVersion = 0;
+			uint32_t mPaidDna = 0;
 	};
 
 	using CreaturePtr = std::shared_ptr<Creature>;

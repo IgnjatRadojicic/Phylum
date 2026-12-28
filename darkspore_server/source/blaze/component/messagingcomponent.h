@@ -4,6 +4,7 @@
 
 // Include
 #include "blaze/component.h"
+#include "blaze/chatguard.h"
 #include "blaze/functions.h"
 #include "predefined.h"
 
@@ -25,9 +26,13 @@ namespace Blaze {
 		public:
 			// Something the server says to a player in the chat of their match. From any thread.
 			static void Say(int64_t userId, uint32_t gameId, const std::string& text);
+			// What the host allows in the chat, and who is muted. Only for the network's thread.
+			static ChatGuard& GetChatGuard();
 
 		private:
 			static void OnSendMessage(Request& request);
+			// Whether the message goes out. If not, the sender is told why.
+			static bool IsAllowed(const Request& request, const ClientMessage& message);
 			// Each brings the message to those it is for, or says what is wrong with it.
 			static ErrorCode SendToMatch(Request& request, const ClientMessage& message);
 			static ErrorCode SendToParty(Request& request, const ClientMessage& message);

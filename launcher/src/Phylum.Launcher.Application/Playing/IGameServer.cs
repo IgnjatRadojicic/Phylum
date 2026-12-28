@@ -27,6 +27,9 @@ public interface IServerSession : IAsyncDisposable
     /// <summary>Tells the server to let this player in with this ticket, once.</summary>
     Task AdmitAsync(Player player, SignInTicket ticket);
 
+    /// <summary>The player writes nothing in the chat for so long. Null: they may again. The server forgets it when it ends.</summary>
+    Task MuteAsync(SaveKey save, TimeSpan? length);
+
     /// <summary>The player goes to another computer: the server ends their level, saves them and forgets them, so that it reads their save anew.</summary>
     /// <returns>Whether that is done. False if the server did not answer.</returns>
     Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation);

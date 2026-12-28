@@ -123,6 +123,8 @@ public sealed class ServerRunnerTests : IDisposable
 
         public Task AdmitAsync(Player player, SignInTicket ticket) => Task.CompletedTask;
 
+        public Task MuteAsync(SaveKey save, TimeSpan? length) => Task.CompletedTask;
+
         public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);
 
         public Task<bool> StopAsync()
@@ -157,6 +159,8 @@ public sealed class ServerRunnerTests : IDisposable
         public Task<Invitation> InviteAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
         public Task SendHomeAsync() => Task.CompletedTask;
+
+        public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length) => Task.CompletedTask;
 
         public Task RemoveAsync(KeyFingerprint visitor) => Task.CompletedTask;
 

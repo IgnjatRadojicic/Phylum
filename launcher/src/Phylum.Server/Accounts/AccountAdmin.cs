@@ -94,6 +94,10 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
         }
     }, cancellation);
 
+    /// <param name="length">Null: they may write again.</param>
+    /// <inheritdoc cref="TakeOffAsync"/>
+    public Task<KeyFingerprint?> MuteAsync(string name, TimeSpan? length, CancellationToken cancellation) => ChangeAsync(name, (now, account) => account.MutedUntil = now + length, cancellation);
+
     /// <summary>For a player who has their key but lost the recovery code: they get a new one at their next visit.</summary>
     /// <inheritdoc cref="TakeOffAsync"/>
     public Task<KeyFingerprint?> RenewRecoveryCodeAsync(string name, CancellationToken cancellation) =>

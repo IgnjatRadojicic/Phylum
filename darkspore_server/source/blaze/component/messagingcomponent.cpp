@@ -12,6 +12,7 @@
 
 #include "game/botaccounts.h"
 #include "game/devcommandline.h"
+#include "game/config.h"
 #include "game/devcommands.h"
 #include "game/gamemanager.h"
 #include "game/lua.h"
@@ -140,7 +141,9 @@ namespace Blaze {
 		});
 
 		ErrorCode result = ErrorCode::MESSAGING_ERR_TARGET_TYPE_INVALID;
-		switch (std::get<0>(message.target)) {
+		if (!IsAllowed(request, message)) {
+			result = ErrorCode::NONE; // With an error the client says that the other player is not there
+		} else switch (std::get<0>(message.target)) {
 			case GameManagerComponent::Id: result = SendToMatch(request, message); break;
 			case PlaygroupsComponent::Id: result = SendToParty(request, message); break;
 			case UserSessionComponent::Id: result = SendToPlayer(request, message); break;
@@ -159,6 +162,45 @@ namespace Blaze {
 		}
 		packet.pop();
 		request.reply(packet);
+	}
+
+	ChatGuard& MessagingComponent::GetChatGuard() {
+		using namespace Game;
+		static ChatGuard guard(ChatRules {
+			.messages = { .atOnce = Config::GetU32(CONFIG_CHAT_AT_ONCE), .oneEveryMs = Config::GetU32(CONFIG_CHAT_MS_PER_MESSAGE) },
+			.invites = { .atOnce = Config::GetU32(CONFIG_CHAT_INVITES_AT_ONCE), .oneEveryMs = Config::GetU32(CONFIG_CHAT_MS_PER_INVITE) },
+			.longest = Config::GetU32(CONFIG_CHAT_LONGEST),
+			.sameAgainMs = Config::GetU32(CONFIG_CHAT_SAME_AGAIN_MS),
+			.muteAfter = Config::GetU32(CONFIG_CHAT_MUTE_AFTER),
+			.muteMs = Config::GetU32(CONFIG_CHAT_MUTE_MS),
+			.hasLobby = Config::GetBool(CONFIG_CHAT_LOBBY),
+			.blockedWords = ChatRules::ReadWords(Config::Get(CONFIG_CHAT_BLOCKED_WORDS))
+		});
+		return guard;
+	}
+
+	bool MessagingComponent::IsAllowed(const Request& request, const ClientMessage& message) {
+		const auto& user = request.get_user();
+		const auto& account = user->get_username();
+		const auto now = utils::get_milliseconds();
+		auto& guard = GetChatGuard();
+		if (message.type == partyInvite) {
+			return guard.MayInvite(account, now);
+		}
+		if (message.type != chat) {
+			return true; // How an invite went
+		}
+		const auto text = message.attributes.find(textAttribute);
+		const auto verdict = guard.Check(account, text == message.attributes.end() ? std::string_view() : text->second, std::get<0>(message.target) == RoomsComponent::Id, now);
+		if (verdict == ChatGuard::Verdict::Fine) {
+			return true;
+		}
+		if (auto reason = guard.Explain(account, verdict, now); !reason.empty()) {
+			auto answer = message; // For the one who wrote only, where they wrote
+			answer.attributes[textAttribute] = std::move(reason);
+			Deliver(user->get_id(), *user, answer);
+		}
+		return false;
 	}
 
 	ErrorCode MessagingComponent::SendToMatch(Request& request, const ClientMessage& message) {

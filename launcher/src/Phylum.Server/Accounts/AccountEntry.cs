@@ -87,7 +87,7 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
         db.Requests.RemoveRange(await db.Requests.Where(one => one.Key == key).ToListAsync(cancellation));
         await db.SaveChangesAsync(cancellation);
         return SaveKey.TryCreate(account.Save, out var save) && ProfileName.TryCreate(account.Name, out var here)
-            ? new Admission.Welcome(save, here, StaysHere: true, NeedsRecoveryCode: account.RecoveryHash is null)
+            ? new Admission.Welcome(save, here, StaysHere: true, NeedsRecoveryCode: account.RecoveryHash is null, MutedUntil: account.MutedUntil is { } muted ? new DateTimeOffset(muted) : null)
             : throw new InvalidDataException($"Account {account.Id} is damaged.");
     }
 

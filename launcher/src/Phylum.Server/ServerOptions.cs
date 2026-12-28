@@ -28,6 +28,14 @@ internal sealed class ServerOptions
     /// <summary>Only for PostgreSQL, such as <c>Host=localhost;Database=phylum;Username=phylum;Password=…</c>.</summary>
     public string? Connection { get; set; }
 
+    /// <summary>Each edit of a hero stores two pictures. 0: no limit.</summary>
+    public int HeroEditsPerHour { get; set; } = 30;
+
+    public ChatRules Chat { get; set; } = new();
+
+    /// <summary>Players here do not know each other, so the game server does not take the game's word for everything.</summary>
+    public ServerRules Rules => new() { AreHeroCostsChecked = true, HeroEditsPerHour = HeroEditsPerHour, Chat = Chat };
+
     public TimeSpan BackupEvery { get; set; } = TimeSpan.FromDays(1);
 
     public int BackupsKept { get; set; } = 14;
@@ -58,6 +66,14 @@ internal sealed class ServerOptions
         if (Database == DatabaseKind.PostgreSql && string.IsNullOrWhiteSpace(Connection))
         {
             yield return "Connection: PostgreSql needs one, such as \"Host=localhost;Database=phylum;Username=phylum;Password=...\".";
+        }
+        if (HeroEditsPerHour is < 0 or > 1000)
+        {
+            yield return "HeroEditsPerHour: 0 to 1000. 0 is no limit.";
+        }
+        foreach (var problem in Chat.Problems())
+        {
+            yield return problem;
         }
         if (BackupEvery < TimeSpan.FromMinutes(10))
         {

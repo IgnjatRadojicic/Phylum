@@ -1,0 +1,21 @@
+--- a/Source/ReliabilityLayer.cpp
++++ b/Source/ReliabilityLayer.cpp
+@@ -227,6 +227,9 @@
+ 
+ using namespace RakNet;
+ 
++// The sender says into how many pieces it has split a message, and memory is set aside for that many. The game never sends the server more than a few.
++static const SplitPacketIndexType MOST_SPLIT_PACKETS=128;
++
+ int SplitPacketChannelComp( SplitPacketIdType const &key, SplitPacketChannel* const &data )
+ {
+ #if PREALLOCATE_LARGE_MESSAGES==1
+@@ -2341,7 +2344,7 @@
+ 		internalPacket->dataBitLength==0 ||
+ 		internalPacket->reliability>=NUMBER_OF_RELIABILITIES ||
+ 		internalPacket->orderingChannel>=32 || 
+-		(hasSplitPacket && (internalPacket->splitPacketIndex >= internalPacket->splitPacketCount)))
++		(hasSplitPacket && (internalPacket->splitPacketIndex >= internalPacket->splitPacketCount || internalPacket->splitPacketCount > MOST_SPLIT_PACKETS)))
+ 	{
+ 		// If this assert hits, encoding is garbage
+ 		RakAssert(internalPacket->dataBitLength==0);

@@ -12,7 +12,7 @@ using Phylum.Launcher.Quic;
 namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>One friend on our server, from the welcome until their progress is back with them.</summary>
-internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Admission.Welcome welcome, IPAddress address, IEntry entry, IServerSession server, ISaveStore saves, KnownSaves known, LauncherFolders folders, ILogger logger) : IDisposable
+internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Admission.Welcome welcome, IPAddress address, IEntry entry, IServerSession server, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger) : IDisposable
 {
     /// <summary>So often the friend gets their progress while they play, if there is any. If the line breaks, no more than this is missing with them.</summary>
     private static readonly TimeSpan NewsEvery = TimeSpan.FromSeconds(20);
@@ -156,6 +156,10 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
         switch (kind)
         {
             case MessageKind.TicketPlease:
+                if (welcome.MutedUntil - clock.GetUtcNow() is { Ticks: > 0 } left)
+                {
+                    await server.MuteAsync(_account, left);  // It may have started anew since
+                }
                 var ticket = SignInTicket.New();
                 await server.AdmitAsync(new Player(_account, visitor.Name, visitor.Picture), ticket);
                 await wire.SendAsync(MessageKind.Ticket, Encoding.ASCII.GetBytes(ticket.Value), cancellation);

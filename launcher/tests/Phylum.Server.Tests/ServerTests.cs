@@ -1,5 +1,10 @@
 using System.IO.Compression;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Application.Profiles;
+using Phylum.Launcher.Linux;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
@@ -117,6 +122,14 @@ public sealed class ServerTests : IDisposable
         Assert.StartsWith("Do you mean Silver Gecko or Silver Gecko 7?", await Do("ban", "Silver", "Gecko", "7", "30", "cheats"), StringComparison.Ordinal);
         Assert.StartsWith("Silver Gecko 7 is banned until ", await Do("ban", "Silver", "Gecko", "7,", "30", "cheats"), StringComparison.Ordinal);
         Assert.Equal("Nobody is called Silver Gecko here.", await Do("ban", "Silver", "Gecko,", "7", "30", "cheats"));
+        await Do("unban", "Silver Gecko 7");
+        Assert.Equal("Silver Gecko 7 writes nothing in the chat for 60 minutes.", await Do("mute", "Silver", "Gecko", "7,", "60"));
+        Assert.StartsWith("For how many minutes?", await Do("mute", "Silver"), StringComparison.Ordinal);
+        Assert.Equal("Nobody is called Nobody here.", await Do("mute", "Nobody", "5"));
+        var muted = Assert.IsType<Admission.Welcome>(await entry.AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default)).MutedUntil;
+        Assert.InRange((muted!.Value - DateTimeOffset.UtcNow).TotalMinutes, 59, 60);
+        Assert.Equal("Silver Gecko 7 may write again.", await Do("unmute", "Silver", "Gecko", "7"));
+        Assert.Equal([(gecko.Key, TimeSpan.FromHours(1)), (gecko.Key, null)], door.Muted);
         Assert.Contains("new recovery code", await Do("newcode", "Silver Gecko 7"), StringComparison.Ordinal);
 
         Task<string> Do(params string[] order) => orders.DoAsync(order, default);
@@ -308,6 +321,48 @@ public sealed class ServerTests : IDisposable
     [InlineData("Fine", 16, 80)]
     public void Settings_that_make_no_sense_are_told(string name, int guests, int port) =>
         Assert.Single(new ServerOptions { Name = name, Guests = guests, Port = port }.Problems());
+
+    [Fact]
+    public void The_chats_settings_are_read_from_the_file()
+    {
+        var file = Path.Combine(_root, "appsettings.json");
+        File.WriteAllText(file, """{ "HeroEditsPerHour": 5, "Chat": { "MessagesAtOnce": 3, "SecondsBetween": 0.5, "Lobby": false, "BlockedWords": [ "darn", "drat" ] } }""");
+        var options = new ConfigurationBuilder().AddJsonFile(file).Build().Get<ServerOptions>()!;
+
+        Assert.Empty(options.Problems());
+        Assert.Equal((3, 0.5, false, 250), (options.Chat.MessagesAtOnce, options.Chat.SecondsBetween, options.Chat.Lobby, options.Chat.LongestMessage));
+        Assert.Equal(["darn", "drat"], options.Rules.Chat!.BlockedWords);
+        Assert.Equal((true, 5), (options.Rules.AreHeroCostsChecked, options.Rules.HeroEditsPerHour));
+        Assert.Single(new ServerOptions { Chat = new ChatRules { LongestMessage = 0 } }.Problems());
+        Assert.Single(new ServerOptions { Chat = new ChatRules { SecondsBetween = -1 } }.Problems());
+        Assert.Single(new ServerOptions { Chat = new ChatRules { BlockedWords = ["one,two"] } }.Problems());
+    }
+
+    [Fact]
+    public async Task Only_old_pictures_that_no_hero_needs_are_cleared_away()
+    {
+        Directory.CreateDirectory(_folders.Saves);
+        Directory.CreateDirectory(_folders.HeroPictures);
+        await using var services = new ServiceCollection().AddLogging().AddSingleton(_folders).AddSingleton(TimeProvider.System).AddInfrastructure().AddLinux().BuildServiceProvider();
+        using var keeper = new PictureKeeper(_folders, services.GetRequiredService<ISaveStore>(), TimeProvider.System, NullLogger<PictureKeeper>.Instance);
+        var save = Path.Combine(_folders.Saves, $"{SaveKey.NewAccount().Value}.xml");
+        await File.WriteAllTextAsync(save, "<user><name>One</name><account/><creatures><creature><id>4</id><version>100</version></creature></creatures></user>");
+        foreach (var name in new[] { "4_100_large.png", "4_100_thumb.png", "4_99_large.png", "4_99_thumb.png", "notes.png" })
+        {
+            await File.WriteAllTextAsync(Path.Combine(_folders.HeroPictures, name), "x");
+            File.SetLastWriteTimeUtc(Path.Combine(_folders.HeroPictures, name), DateTime.UtcNow - PictureKeeper.StaysAtLeast - TimeSpan.FromHours(1));
+        }
+        await File.WriteAllTextAsync(Path.Combine(_folders.HeroPictures, "4_98_large.png"), "x");  // Edited just now
+
+        Assert.Equal(2, await keeper.ClearAsync(default));
+        Assert.Equal(["4_100_large.png", "4_100_thumb.png", "4_98_large.png", "notes.png"], Directory.GetFiles(_folders.HeroPictures).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+        // With one save damaged, nobody knows what it needs
+        File.SetLastWriteTimeUtc(Path.Combine(_folders.HeroPictures, "4_98_large.png"), DateTime.UtcNow.AddDays(-30));
+        await File.WriteAllTextAsync(Path.Combine(_folders.Saves, $"{SaveKey.NewAccount().Value}.xml"), "<user><na");
+        await Assert.ThrowsAsync<InvalidDataException>(() => keeper.ClearAsync(default));
+        Assert.True(File.Exists(Path.Combine(_folders.HeroPictures, "4_98_large.png")));
+    }
 
     [Fact]
     public void PostgreSQL_needs_to_know_where() => Assert.Single(new ServerOptions { Database = DatabaseKind.PostgreSql }.Problems());

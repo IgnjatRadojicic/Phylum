@@ -27,7 +27,14 @@ struct ReleaseOrder {
 	std::string answer; // The name of the file that tells the launcher when it is done
 };
 
-using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, StopOrder>;
+// MuteOrder
+// The player writes nothing in the chat for so long. 0 seconds: they may again.
+struct MuteOrder {
+	std::string account;
+	uint32_t seconds = 0;
+};
+
+using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, MuteOrder, StopOrder>;
 
 // What a line from the launcher asks for (docs/signin.md). Nothing if it is not exactly in the agreed form.
 std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line);

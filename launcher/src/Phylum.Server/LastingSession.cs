@@ -34,6 +34,8 @@ internal sealed class LastingSession(IServerSession first) : IServerSession
 
     public Task AdmitAsync(Player player, SignInTicket ticket) => _now.AdmitAsync(player, ticket);
 
+    public Task MuteAsync(SaveKey save, TimeSpan? length) => _now.MuteAsync(save, length);
+
     public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => _now.ReleaseAsync(save, cancellation);
 
     public Task<bool> StopAsync() => _now.StopAsync();

@@ -29,7 +29,7 @@ internal static class ServerConfig
     /// <summary>The first is the one that the game asks for. Below the numbers that systems hand out by themselves.</summary>
     private static readonly IEnumerable<int> WantedLevels = Enumerable.Range(3661, 1000).Prepend(3659);
 
-    public static ServerPorts Write(string path, ServerSize size)
+    public static ServerPorts Write(string path, ServerSize size, ServerRules rules)
     {
         var (ports, levels) = ChoosePorts(size.Levels);
         var values = new Dictionary<string, string>
@@ -40,6 +40,10 @@ internal static class ServerConfig
             ["STORAGE_PATH"] = "storage/",
             [Levels] = string.Join(',', levels),
         };
+        foreach (var (name, value) in Of(rules))
+        {
+            values[name] = value;
+        }
         foreach (var (name, port) in ports)
         {
             values[name] = port.ToString(CultureInfo.InvariantCulture);
@@ -52,6 +56,30 @@ internal static class ServerConfig
             Quality = ports[Quality],
             Levels = levels,
         };
+    }
+
+    /// <summary>The server's own values, without any of these, are those of a home.</summary>
+    private static IEnumerable<(string Name, string Value)> Of(ServerRules rules)
+    {
+        yield return ("CHECK_HERO_COST", rules.AreHeroCostsChecked ? "true" : "false");
+        yield return ("HERO_EDITS_PER_HOUR", Number(rules.HeroEditsPerHour));
+        if (rules.Chat is not { } chat)
+        {
+            yield break;
+        }
+        yield return ("CHAT_AT_ONCE", Number(chat.MessagesAtOnce));
+        yield return ("CHAT_MS_PER_MESSAGE", Milliseconds(chat.SecondsBetween));
+        yield return ("CHAT_LONGEST", Number(chat.LongestMessage));
+        yield return ("CHAT_SAME_AGAIN_MS", Milliseconds(chat.SecondsUntilSameAgain));
+        yield return ("CHAT_MUTE_AFTER", Number(chat.MuteAfterRefused));
+        yield return ("CHAT_MUTE_MS", Milliseconds(chat.MuteMinutes * 60));
+        yield return ("CHAT_LOBBY", chat.Lobby ? "true" : "false");
+        yield return ("CHAT_BLOCKED_WORDS", string.Join(',', chat.BlockedWords));
+        yield return ("CHAT_INVITES_AT_ONCE", Number(chat.InvitesAtOnce));
+        yield return ("CHAT_MS_PER_INVITE", Milliseconds(chat.SecondsBetweenInvites));
+
+        static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+        static string Milliseconds(double seconds) => (seconds * 1000).ToString("0", CultureInfo.InvariantCulture);
     }
 
     /// <summary>

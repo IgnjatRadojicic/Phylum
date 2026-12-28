@@ -18,12 +18,14 @@
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
 #include "sporenet/vendor.h"
+#include "sporenet/herocost.h"
 #include "sporenet/herolook.h"
 #include "sporenet/profilepage.h"
 #include "sporenet/shipupgrades.h"
 
 #include "utils/functions.h"
 #include "utils/json.h"
+#include "utils/ratelimit.h"
 
 #include "installer.h"
 
@@ -39,6 +41,7 @@
 #include <iostream>
 #include <ranges>
 #include <iomanip>
+#include <map>
 #include <filesystem>
 #include <chrono>
 
@@ -282,6 +285,20 @@ namespace {
 		};
 	}
 
+	// Each edit leaves two pictures on the disk.
+	bool MayEditHero(const SporeNet::User& user) {
+		constexpr uint64_t hour = 60 * 60 * 1000;
+		static std::map<int64_t, utils::RateLimit> edits; // Only the web server's thread comes here
+		const auto now = utils::get_milliseconds();
+		std::erase_if(edits, [now](const auto& entry) { return entry.second.IsFull(now); });
+		const auto most = Game::Config::GetU32(Game::CONFIG_HERO_EDITS_PER_HOUR);
+		if (edits[user.get_id()].TryTake({ .atOnce = most, .oneEveryMs = most == 0 ? 0 : hour / most }, now)) {
+			return true;
+		}
+		std::cout << user.get_name() << " edits heroes too often." << std::endl;
+		return false;
+	}
+
 	SporeNet::UserPtr FindProfile(const SporeNet::UserPtr& asker, int64_t id, const std::string& name) {
 		if (id == 0 && name.empty()) {
 			return asker;
@@ -300,6 +317,17 @@ namespace Game {
 		// What signs a player in stays out of the log: people send their logs around.
 		bool IsSecret(std::string_view parameter) {
 			return parameter == "token" || parameter == "key" || parameter == "pass" || parameter == "password";
+		}
+
+		// A hero edit has whole pictures in it, and whoever writes a line end could make up lines of the log.
+		std::string ForLog(std::string_view parameter, std::string_view value) {
+			constexpr size_t longest = 200;
+			if (IsSecret(parameter)) {
+				return "(hidden)";
+			}
+			std::string text(value.substr(0, longest));
+			std::ranges::replace_if(text, [](char c) { return static_cast<unsigned char>(c) < 0x20 || c == 0x7F; }, '?');
+			return value.size() > longest ? std::format("{}... ({} characters)", text, value.size()) : text;
 		}
 	}
 
@@ -513,7 +541,7 @@ namespace Game {
 			}
 
 			for (auto& [name, value] : request.uri) {
-				std::cout << name << " = " << (IsSecret(name) ? "(hidden)" : value) << std::endl;
+				std::cout << ForLog("", name) << " = " << ForLog(name, value) << std::endl;
 			}
 			std::cout << std::endl;
 
@@ -591,9 +619,9 @@ namespace Game {
 			} else if (method == "api.leaderboard.getLeaderboard") {
 				game_leaderboard_getLeaderboard(session, response);
 			} else {
-				std::cout << "Undefined /game/api method: " << method << std::endl;
+				std::cout << "Undefined /game/api method: " << ForLog("", method) << std::endl;
 				for (const auto& [name, value] : request.uri) {
-					std::cout << name << " = " << (IsSecret(name) ? "(hidden)" : value) << std::endl;
+					std::cout << ForLog("", name) << " = " << ForLog(name, value) << std::endl;
 				}
 				std::cout << std::endl;
 				empty_xml_response(response);
@@ -1831,13 +1859,15 @@ version = 1
 		}
 
 		// Taking decoration off gives DNA back, so the cost can be below 0.
-		const auto cost = uri.parameter<int32_t>("cost");
-		const bool isSaved = creature && cost <= static_cast<int64_t>(user->get_account().dna) && user->get_parts().Equip(creatureId, parts);
+		const auto cost = creature ? SporeNet::PayForEdit({ .dna = user->get_account().dna, .paid = creature->GetPaidDna() }, uri.parameter<int32_t>("cost"),
+			Config::GetBool(CONFIG_CHECK_HERO_COST)) : std::nullopt;
+		const bool isSaved = cost && MayEditHero(*user) && user->get_parts().Equip(creatureId, parts);
 
 		auto [document, docResponse] = create_xml_response();
 		add_common_keys(docResponse, isSaved);
 		if (isSaved) {
-			user->get_account().dna -= cost;
+			user->get_account().dna = cost->dna;
+			creature->SetPaidDna(cost->paid);
 
 			// The client loads the hero from the picture of the version it is told.
 			const auto version = GetHeroPictures().Save(creatureId, base64_decode(uri.parameter("large"), true), base64_decode(uri.parameter("thumb"), true));

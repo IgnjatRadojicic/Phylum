@@ -26,6 +26,8 @@ const string Help = """
     phylum-server remove NAME     sends somebody home, and takes them off the whitelist
     phylum-server ban NAME, DAYS REASON    "forever" works in place of the days
     phylum-server unban NAME
+    phylum-server mute NAME, MINUTES    they write nothing in the chat for so long
+    phylum-server unmute NAME
     phylum-server newcode NAME    gives somebody a new recovery code at their next visit
     phylum-server setup FOLDER    reads what the server needs out of the game in that folder, once
 
@@ -40,7 +42,7 @@ switch (args)
         return await RunAsync();
     case ["setup", var game]:
         return await SetUpAsync(game);
-    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "newcode", ..]:
+    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "mute" or "unmute" or "newcode", ..]:
         if (await Desk.AskAsync(folders, args, stop.Token) is { } answer)
         {
             var isDone = answer is not (Desk.Failed or Desk.TooLong);
@@ -84,6 +86,7 @@ async Task<int> RunAsync()
     AddServices(builder.Services)
         .AddSingleton(options)
         .AddSingleton(new ServerSize(options.Guests))
+        .AddSingleton(options.Rules)
         .AddSingleton(new DoorPort(options.Port, IsFixed: true))
         .AddOwnAddress(options.Address)
         .AddSingleton<ServerIdentity>()
@@ -101,7 +104,8 @@ async Task<int> RunAsync()
         .AddHostedService<GameHost>()
         .AddHostedService<Desk>()
         .AddHostedService<BackupKeeper>()
-        .AddHostedService<LogLimit>();
+        .AddHostedService<LogLimit>()
+        .AddHostedService<PictureKeeper>();
     using var host = builder.Build();
     try
     {

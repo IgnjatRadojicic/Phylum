@@ -156,6 +156,8 @@ add_executable(recap_tests
     tests/inventory_test.cpp
     tests/healing_test.cpp
     tests/heropictures_test.cpp
+    tests/herocost_test.cpp
+    tests/chatguard_test.cpp
     tests/accountname_test.cpp
     tests/typedname_test.cpp
     tests/room_test.cpp
@@ -273,6 +275,8 @@ add_executable(recap_tests
     source/sporenet/vendor.cpp
     source/sporenet/herolook.cpp
     source/sporenet/heropictures.cpp
+    source/sporenet/herocost.cpp
+    source/blaze/chatguard.cpp
     source/sporenet/accountname.cpp
     source/sporenet/typedname.cpp
     source/sporenet/room.cpp
@@ -439,6 +443,13 @@ if(raknet_ADDED)
     set(RAKNET_PATCH "${CMAKE_CURRENT_LIST_DIR}/cmake/patches/RakNet-3.902.patch")
     execute_process(COMMAND git init WORKING_DIRECTORY ${raknet_SOURCE_DIR})
     execute_process(COMMAND git apply --ignore-whitespace --verbose ${RAKNET_PATCH} WORKING_DIRECTORY ${raknet_SOURCE_DIR})
+    # Apart from the first, which is refused as a whole where it has been applied already. Without this one the server must not be built.
+    set(RAKNET_LIMITS "${CMAKE_CURRENT_LIST_DIR}/cmake/patches/RakNet-3.902-limits.patch")
+    execute_process(COMMAND git apply --ignore-whitespace ${RAKNET_LIMITS} WORKING_DIRECTORY ${raknet_SOURCE_DIR} ERROR_QUIET)
+    file(STRINGS "${raknet_SOURCE_DIR}/Source/ReliabilityLayer.cpp" RAKNET_HAS_LIMITS REGEX "MOST_SPLIT_PACKETS=")
+    if(NOT RAKNET_HAS_LIMITS)
+        message(FATAL_ERROR "RakNet-3.902-limits.patch was not applied to ${raknet_SOURCE_DIR}")
+    endif()
     set(RAKNET_BUILD_SHARED OFF)
     set(RAKNET_BUILD_STATIC ON)
     add_subdirectory(${raknet_SOURCE_DIR} ${raknet_BINARY_DIR})

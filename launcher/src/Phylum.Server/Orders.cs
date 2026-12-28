@@ -30,6 +30,9 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["remove", _, ..] => await RemoveAsync(door, NameIn(order), cancellation),
             ["ban", _, ..] => await BanAsync(door, order, cancellation),
             ["unban", _, ..] => await accounts.UnbanAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} is no longer banned.",
+            ["mute", _, .. , var minutes] when IsMinutes(minutes) => await MuteAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), TimeSpan.FromMinutes(int.Parse(minutes, CultureInfo.InvariantCulture)), cancellation),
+            ["mute", ..] => "For how many minutes? Such as: mute Silver Gecko, 60.",
+            ["unmute", _, ..] => await MuteAsync(door, NameIn(order), null, cancellation),
             ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
             _ => "There is no such order.",
         };
@@ -119,9 +122,21 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
 #pragma warning restore CA1031
     }
 
+    private async Task<string> MuteAsync(IOpenDoor door, string name, TimeSpan? length, CancellationToken cancellation)
+    {
+        if (await accounts.MuteAsync(name, length, cancellation) is not { } key)
+        {
+            return Unknown(name);
+        }
+        await door.MuteAsync(key, length);
+        return length is { } time ? $"{name} writes nothing in the chat for {time.TotalMinutes:0} minutes." : $"{name} may write again.";
+    }
+
     private const string Forever = "forever";
 
     private static bool IsLength(string word) => word == Forever || int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var days) && days is > 0 and <= 36500;
+
+    private static bool IsMinutes(string word) => int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) && minutes is > 0 and <= 60 * 24 * 365;
 
     private static string NameIn(IReadOnlyList<string> order) => string.Join(' ', order.Skip(1));
 

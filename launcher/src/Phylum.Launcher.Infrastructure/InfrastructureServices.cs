@@ -29,6 +29,7 @@ public static class InfrastructureServices
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.TryAddSingleton(ServerSize.Home);  // These two unless somebody has registered others
+        services.TryAddSingleton(ServerRules.Home);
         services.TryAddSingleton(DoorPort.Home);
         return services
         .AddSingleton<IProfileStore, JsonProfileStore>()

@@ -21,6 +21,7 @@
 #include "game/scriptcheck.h"
 
 #include "blaze/component/gamemanagercomponent.h"
+#include "blaze/component/messagingcomponent.h"
 
 #include "utils/net.h"
 
@@ -300,6 +301,9 @@ void Application::ObeyLauncher() {
 				mSporeNet->GetUserManager().SetPicture(picture->account, picture->picture);
 			} else if (const auto* release = std::get_if<ReleaseOrder>(&*order)) {
 				Release(release->account, release->answer);
+			} else if (const auto* mute = std::get_if<MuteOrder>(&*order)) {
+				const auto until = mute->seconds == 0 ? 0 : utils::get_milliseconds() + uint64_t { mute->seconds } * 1000;
+				Blaze::MessagingComponent::GetChatGuard().Mute(mute->account, until);
 			} else {
 				mIoService.stop();
 			}

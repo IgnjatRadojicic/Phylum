@@ -47,7 +47,8 @@ public abstract record Admission
     /// <param name="Account">Under which the game server keeps them. Whoever is in with the same one has to go first.</param>
     /// <param name="StaysHere">Whether their progress belongs to this server. Else it comes with them and goes home again.</param>
     /// <param name="NeedsRecoveryCode">Whether they have none yet.</param>
-    public sealed record Welcome(SaveKey Account, ProfileName? Name = null, bool StaysHere = false, bool NeedsRecoveryCode = false) : Admission;
+    /// <param name="MutedUntil">Until when they write nothing in the chat.</param>
+    public sealed record Welcome(SaveKey Account, ProfileName? Name = null, bool StaysHere = false, bool NeedsRecoveryCode = false, DateTimeOffset? MutedUntil = null) : Admission;
 
     /// <param name="Text">What the host has to say about it.</param>
     public sealed record Refused(Refusal Why, string? Text = null, DateTimeOffset? Until = null) : Admission;

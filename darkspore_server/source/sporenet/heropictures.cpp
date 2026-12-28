@@ -28,6 +28,9 @@ namespace {
 
 namespace SporeNet {
 	std::optional<uint32_t> HeroPictures::Save(uint32_t heroId, std::string_view large, std::string_view thumb) const {
+		if (large.size() > largest || thumb.size() > largest) {
+			return std::nullopt;
+		}
 		std::error_code error;
 		std::filesystem::create_directories(mFolder, error);
 		const auto version = VersionOf(large);

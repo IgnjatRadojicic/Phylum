@@ -55,10 +55,31 @@ The order matters: the data folder has to be there before `setup`, or the data l
    | `Address` | The server's address or domain, for the codes | asked of a public server at each start |
    | `Database` | `Sqlite`: one file, nothing to set up. Or `PostgreSql` | `Sqlite` |
    | `Connection` | Only for PostgreSQL: `Host=localhost;Database=phylum;Username=phylum;Password=…` | |
+   | `HeroEditsPerHour` | How often a player may edit heroes. Each time stores two pictures. 0 is no limit | 30 |
+   | `Chat` | The chat's limits, see below | |
    | `BackupEvery` | How often everything is packed into `backups` | `1.00:00:00`, a day |
    | `BackupsKept` | So many of them stay | 14 |
 
    Only this file counts, never an environment variable.
+
+   All of `Chat`, each with what it usually is:
+
+   ```
+   "Chat": {
+     "MessagesAtOnce": 5,           so many quickly, 0 is no limit
+     "SecondsBetween": 2,           then one each so many seconds
+     "LongestMessage": 250,         in letters, 512 at most
+     "SecondsUntilSameAgain": 20,   the very same words again
+     "MuteAfterRefused": 10,        so many refused in a minute mute a player by itself, 0 is never
+     "MuteMinutes": 5,              for so long
+     "Lobby": true,                 whether everybody on the server can talk to each other
+     "BlockedWords": [],            whole words, in any case
+     "InvitesAtOnce": 5,
+     "SecondsBetweenInvites": 10
+   }
+   ```
+
+   The notes behind the lines do not belong into the file. Parties and matches can always talk among themselves, with the same limits. A change counts from the next start.
 
 5. Open the port and start:
 
@@ -86,6 +107,7 @@ Put `sudo -u phylum /opt/phylum/phylum-server` before each of these:
 | `remove NAME` | Sends somebody home and takes them off the whitelist. On a public server they can come back |
 | `ban NAME, DAYS REASON` | Such as `ban Silver Gecko, 7 insults others`. The player gets to read the reason. `forever` works in place of the days. The comma shows where the name ends: some have numbers in them |
 | `unban NAME` | Takes all bans back |
+| `mute NAME, MINUTES` | They write nothing in the chat for so long, also after coming back. `unmute NAME` ends it |
 | `newcode NAME` | Gives somebody a new recovery code at their next visit, if they lost the old one but not their key |
 
 - **The name of your server:** point a DNS record (type A) of your domain at the server and write the name into `Address`. No port is needed if it is 42200. Players' launchers
