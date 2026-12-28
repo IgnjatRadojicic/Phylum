@@ -4,7 +4,8 @@ Two small programs for 32-bit Windows, as the game is. On Linux they run in the 
 
 - **`PhylumStart.exe`** starts `Darkspore.exe` with the hook in it, and ends when the game ends.
 - **`PhylumHook.dll`** runs inside the game and does five things, in memory only. No file of the game is changed.
-  - It leads the game's connections to our server on this computer, on the ports the launcher chose.
+  - It leads the game's connections to our server on this computer, on the ports the launcher chose. A level's port too, if another program
+    on this computer has it.
   - It lets the game accept our server's certificate, by a check the game itself can skip.
   - It signs the player in: when the game has reached the server, it asks the launcher for a one-time ticket and hands it to
     the game's own login. The form is not used, because it crashes the game when it is filled in before its opening film ends.

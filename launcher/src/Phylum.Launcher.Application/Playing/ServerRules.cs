@@ -11,6 +11,9 @@ public sealed record ServerRules
     /// <summary>Whether players may only start levels up to the one after their last. Else the game says which.</summary>
     public bool AreLevelsChecked { get; init; }
 
+    /// <summary>Whether the host hears of heroes that are suddenly elsewhere. Nothing is done about it: a very bad line can look the same.</summary>
+    public bool AreJumpsWatched { get; init; }
+
     /// <summary>Whether everything that happens in a level is written down, for looking into faults. Several megabytes an hour for each level.</summary>
     public bool HasLiveLog { get; init; } = true;
 

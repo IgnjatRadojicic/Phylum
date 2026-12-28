@@ -13,6 +13,7 @@
 #include "qos/port.h"
 
 #include "game/botsweep.h"
+#include "game/packetcheck.h"
 #include "game/config.h"
 #include "game/gamemanager.h"
 #include "game/instance.h"
@@ -56,6 +57,7 @@ bool Application::sCheckHeroes = false;
 std::string Application::sHeroFilter;
 std::optional<std::pair<size_t, size_t>> Application::sBotShare;
 std::optional<std::pair<size_t, size_t>> Application::sLevelsAtOnce;
+std::optional<std::pair<size_t, size_t>> Application::sBrokenPackets;
 
 std::string Application::darksporeInstallPath = "../..";
 std::string Application::darksporeInstallVersion = "5.3.0.127";
@@ -96,6 +98,12 @@ Application& Application::InitApp(int argc, char* argv[]) {
             } else if (strcmp(argv[i], "--check-levels") == 0) {
                 sLevelsAtOnce.emplace(4, 0);
                 if (i + 1 < argc && std::sscanf(argv[i + 1], "%zu/%zu", &sLevelsAtOnce->first, &sLevelsAtOnce->second) >= 1) {
+                    i++;
+                }
+            } else if (strcmp(argv[i], "--check-packets") == 0) {
+                // How many of each kind, and with which dice.
+                sBrokenPackets.emplace(20000, 1);
+                if (i + 1 < argc && std::sscanf(argv[i + 1], "%zu/%zu", &sBrokenPackets->first, &sBrokenPackets->second) >= 1) {
                     i++;
                 }
             } else if (strcmp(argv[i], "--darkspore-path") == 0) {
@@ -240,6 +248,14 @@ bool Application::OnInit() {
 
 	//
 	mGameAPI->setup();
+
+	if (sBrokenPackets) {
+		(void)Game::NounDatabase::Instance();
+		Game::GlobalLua::Instance().Initialize();
+		Game::PacketCheck::Run(mIoService, http_port, "packet-check.txt", sBrokenPackets->first, sBrokenPackets->second);
+		OnExit();
+		exit(0);
+	}
 
 	if (mLauncher) {
 		ObeyLauncher();

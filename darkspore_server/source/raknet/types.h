@@ -12,6 +12,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <BitStream.h>
+#include <cmath>
 #include <vector>
 #include <array>
 #include <optional>
@@ -196,10 +197,16 @@ namespace RakNet {
 	template<typename T>
 	std::enable_if_t<std::is_integral_v<T> || std::is_floating_point_v<T>, void> Read(BitStream& stream, T& value) {
 		if constexpr (std::is_same_v<T, bool>) {
-			stream.Read<uint8_t>(reinterpret_cast<uint8_t&>(value));
+			uint8_t raw = 0;
+			value = stream.Read<uint8_t>(raw) && raw != 0;
 		} else {
-			stream.Read<T>(value);
-			value = bswap<T>(value);
+			// A packet that is too short names nothing. Without this, what lay in memory before would count
+			value = stream.Read<T>(value) ? bswap<T>(value) : T {};
+			if constexpr (std::is_floating_point_v<T>) {
+				if (!std::isfinite(value)) {
+					value = 0; // One calculation with it, and everything near it is no number either
+				}
+			}
 		}
 	}
 

@@ -41,7 +41,8 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         var start = StartOf(game)!;
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
         start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        start.Environment["PHYLUM_PORTS"] = string.Join(',', ports.Changes.Select(change => FormattableString.Invariant($"{change.Key}={change.Value}")));
+        start.Environment["PHYLUM_PORTS"] = Text(ports.Changes);
+        start.Environment["PHYLUM_PACKET_PORTS"] = Text(ports.MovedLevels);
         using var process = Launch(start);
         if (process is null)
         {
@@ -58,6 +59,8 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         await reading.WaitAsync(TimeSpan.FromSeconds(2))
             .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         return refused ?? (isReady ? null : PlayError.GameDidNotStart);
+
+        static string Text(IReadOnlyDictionary<int, int> changes) => string.Join(',', changes.Select(change => FormattableString.Invariant($"{change.Key}={change.Value}")));
 
         async Task ListenAsync(StreamReader output)
         {

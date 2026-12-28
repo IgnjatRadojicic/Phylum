@@ -70,6 +70,7 @@ With more than one fleet, players choose in the launcher where they want to go.
    | `Connection` | Only for PostgreSQL: `Host=localhost;Database=phylum;Username=phylum;Password=…` | |
    | `HeroEditsPerHour` | How often a player may edit heroes. Each time stores two pictures. 0 is no limit | 30 |
    | `PicturesMegabytes` | Room for the pictures of all heroes that players have changed. When it is used up, newly changed heroes get their original look | 5000 |
+   | `WatchJumps` | The log tells when somebody's hero is suddenly far away. That is a changed game or a very bad line, so nothing is done about it | `true` |
    | `LiveLog` | `true` writes down everything that happens in a level, for looking into a fault. Several megabytes an hour for each level | `false` |
    | `Chat` | The chat's limits, see below | |
    | `BackupEvery` | How often everything is packed into `backups` | `1.00:00:00`, a day |

@@ -67,9 +67,12 @@ public sealed record ServerPorts(int Web, int Redirector)
 
     /// <summary>
     /// The levels' own (UDP), one for each that can run at once. The game learns from the server which one is its level's, and nobody
-    /// can change that on the way: a friend's launcher needs the very same numbers.
+    /// can change that on the way. Only our hook in the game can lead it elsewhere (<see cref="MovedLevels"/>).
     /// </summary>
     public IReadOnlyList<int> Levels { get; init; } = [];
+
+    /// <summary>Where a level's packets have to go in place of a port that another program on this computer has.</summary>
+    public IReadOnlyDictionary<int, int> MovedLevels { get; init; } = new Dictionary<int, int>();
 
     /// <summary>Where the game has to go in place of a port that another program on this computer has.</summary>
     public IReadOnlyDictionary<int, int> Moved { get; init; } = new Dictionary<int, int>();

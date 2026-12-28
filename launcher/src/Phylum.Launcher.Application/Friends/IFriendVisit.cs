@@ -129,7 +129,7 @@ public enum JoinError
     /// <summary>The game runs already on this computer.</summary>
     AlreadyPlaying,
 
-    /// <summary>Another program has a port that the server's levels need. The log names it.</summary>
+    /// <summary>This computer has no free port left. Hardly ever.</summary>
     PortTaken,
 
     NoEncryption,

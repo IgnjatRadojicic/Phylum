@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Phylum.Fleets;
 using Phylum.Launcher.Application.Playing;
@@ -245,6 +246,47 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         running.Add(two.Name, two);
         running.Add(again.Name, again);
         Assert.Equal(["One", "Fleet 2"], running.Now.Select(fleet => fleet.Name));  // Where players are used to find it
+    }
+
+    [Fact]
+    public async Task What_the_game_server_wants_the_host_to_know_reaches_the_doors_log()
+    {
+        var log = Path.Combine(_folder, "server.log");
+        await File.WriteAllTextAsync(log, "Hello\nNOTICE ");
+        var told = new Shelter.Lines();
+        await _harbour.DisposeAsync();
+        _harbour = new FleetHarbour(Place, new FleetNames(["One"], 3), new ServerSize(5), _rules, _door.Vault, new Logger<FleetHarbour>(new OneLog(told)));
+        _harbour.Open();
+        _ = new FleetShip(Place, (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(_game, _fleet.Saves, _fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100), Log = log }.RunAsync(default);
+        await using var session = await NextAsync();
+
+        await File.AppendAllTextAsync(log, "Ana jumped 3 times, 80 steps at most\nnothing\n");
+        while (told.All.Count == 0)
+        {
+            await Task.Delay(20, _stop.Token);
+        }
+        await File.WriteAllTextAsync(log, "NOTICE Ben \u001b[31mjumped\n");  // Cut meanwhile
+        while (told.All.Count == 1)
+        {
+            await Task.Delay(20, _stop.Token);
+        }
+        await File.AppendAllTextAsync(log, new string('x', 500) + "\n" + string.Concat(Enumerable.Repeat("NOTICE again\n", 500)));
+        await Task.Delay(300);
+        Assert.Equal(["Warning: In the fleet \"One\": Ana jumped 3 times, 80 steps at most", "Warning: In the fleet \"One\": Ben [31mjumped"], told.All.Take(2));
+        Assert.InRange(told.All.Count, 3, 20);
+    }
+
+    private sealed class OneLog(Shelter.Lines lines) : ILoggerFactory
+    {
+        public void AddProvider(ILoggerProvider provider)
+        {
+        }
+
+        public ILogger CreateLogger(string categoryName) => lines;
+
+        public void Dispose()
+        {
+        }
     }
 
     [Fact]

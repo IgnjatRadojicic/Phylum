@@ -48,7 +48,6 @@ public sealed partial class VisitTests
             Assert.False(menu.IsAgain);
             return Task.FromResult(beta.Id);
         })).Value!;
-        // He would like to join her, but two players on one computer cannot have the same level's port
         await using var his = (await VisitAsync(ben, (menu, _) => Task.FromResult(menu.Fleets.Single(fleet => !fleet.Players.Contains("Ana")).Id))).Value!;
         await hers.NewTicketAsync();
         await his.NewTicketAsync();

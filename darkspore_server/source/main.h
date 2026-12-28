@@ -27,6 +27,7 @@ class Application {
 		// Which share of the matches of --check-bots this server plays, as in 0/8.
 		static std::optional<std::pair<size_t, size_t>> sBotShare;
 		static std::optional<std::pair<size_t, size_t>> sLevelsAtOnce;
+		static std::optional<std::pair<size_t, size_t>> sBrokenPackets;
 		static std::string darksporeInstallPath;
 		static std::string darksporeInstallVersion;
 		

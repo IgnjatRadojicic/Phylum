@@ -149,6 +149,8 @@ namespace RakNet {
 			bool HasStarted() const { return mThread.joinable(); }
 
 			void run_one();
+			// As if the only player of an offline match had sent it (PacketCheck).
+			void ReceiveOffline(std::span<uint8_t> bytes);
 
 			void add_task(std::function<void(void)> task);
 			void add_client_task(uint8_t id, PacketID packet);
@@ -165,6 +167,7 @@ namespace RakNet {
 			bool IsWaitingForReaders() const;
 
 		private:
+			void Take(Packet* packet);
 			void ParseRakNetPackets(Packet* packet, uint8_t packetType);
 			void ParseSporeNetPackets(Packet* packet, uint8_t packetType);
 

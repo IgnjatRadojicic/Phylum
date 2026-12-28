@@ -208,15 +208,19 @@ namespace Blaze {
 		}
 	}
 
+	void Client::Receive(std::span<const uint8_t> bytes) {
+		mReceived.Add(bytes);
+		mWriteBuffers.clear();
+		while (auto message = mReceived.Next()) {
+			parse_packet(*message);
+		}
+	}
+
 	void Client::handle_read(const boost::system::error_code& error, size_t bytes_transferred) {
 		if (!error) {
 			// Whatever a client sends, only its own connection may end by it.
 			try {
-				mReceived.Add({ mReadBuffer.data(), bytes_transferred });
-				mWriteBuffers.clear();
-				while (auto message = mReceived.Next()) {
-					parse_packet(*message);
-				}
+				Receive({ mReadBuffer.data(), bytes_transferred });
 				flush();
 
 				mSocket.async_read_some(boost::asio::buffer(mReadBuffer.data(), mReadBuffer.capacity()),

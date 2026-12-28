@@ -469,12 +469,16 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task A_port_that_another_program_has_is_told()
+    public async Task A_levels_port_that_another_program_has_gives_way()
     {
         using var other = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        _server.HaveLevel(((IPEndPoint)other.Client.LocalEndPoint!).Port);
+        var taken = ((IPEndPoint)other.Client.LocalEndPoint!).Port;
+        _server.HaveLevel(taken);
 
-        Assert.Equal(JoinError.PortTaken, (await VisitAsync((await _door.InviteAsync()))).Error);
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
+
+        Assert.Equal([taken], visit.Ports.Levels);  // As the game hears it from the server
+        Assert.NotEqual(taken, Assert.Single(visit.Ports.MovedLevels).Value);
     }
 
     private async Task<(Quic.QuicLink Link, Quic.QuicByteStream Stream, Wire Wire)> EnterAsync(AnswerKind expected, ProfileKey? key = null)

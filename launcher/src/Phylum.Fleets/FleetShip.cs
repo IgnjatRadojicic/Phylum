@@ -17,8 +17,13 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
 {
     private static readonly TimeSpan NextTry = TimeSpan.FromSeconds(2);
 
+    /// <summary>The game server's own log. Null: nobody looks into it.</summary>
+    public string? Log { get; init; }
+
     /// <summary>Told when the game server has crashed, before the fleet ends and its files are gone.</summary>
     public Action? Crashed { get; init; }
+
+    private const int MostNotices = 5;
 
     private readonly ConcurrentDictionary<IPAddress, IGuestLine> _lines = [];
 
@@ -39,7 +44,7 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
         var isSaved = false;
         using var shelf = new FleetShelf(saves, pictures, wire, NewsEvery, logger);
         using var watch = new CancellationTokenSource();
-        var watching = shelf.WatchAsync(watch.Token);
+        var watching = Task.WhenAll(shelf.WatchAsync(watch.Token), PassNoticesOnAsync(wire, watch.Token));
         try
         {
             var ports = game.Ports;
@@ -73,6 +78,37 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
             await game.DisposeAsync();
         }
         return isSaved;
+    }
+
+    private async Task PassNoticesOnAsync(FleetWire wire, CancellationToken stop)
+    {
+        if (Log is null)
+        {
+            return;
+        }
+        var reader = new NoticeReader(Log);
+        using var timer = new PeriodicTimer(NewsEvery / 4);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                try
+                {
+                    foreach (var notice in reader.Read().TakeLast(MostNotices))
+                    {
+                        wire.SendNotice(notice);
+                    }
+                }
+                catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
+                {
+                    LogUnread(fault);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The fleet ends
+        }
     }
 
     /// <returns>The order to stop, or null if the door is gone.</returns>
@@ -260,6 +296,9 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
 
     [LoggerMessage(LogLevel.Critical, "The game server did not start")]
     private partial void LogNoGame();
+
+    [LoggerMessage(LogLevel.Warning, "The game server's log cannot be read")]
+    private partial void LogUnread(Exception fault);
 
     [LoggerMessage(LogLevel.Error, "The game server has crashed")]
     private partial void LogCrashed();

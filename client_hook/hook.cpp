@@ -2,7 +2,8 @@
 // and the pages of the game's web engine.
 // Nothing of the game's files is changed: all of this is in the running game's memory only.
 //
-// PHYLUM_PORTS in the environment tells which port to use in place of which, such as "80=8081,42127=42127".
+// PHYLUM_PORTS in the environment tells which port to use in place of which, such as "80=8081,42127=42127". PHYLUM_PACKET_PORTS does the
+// same for the levels, which are not connected to but sent packets: another program on this computer may have a level's port.
 // The launcher is at the other end of the standard input and output. Lines to it:
 //   phylum ready | phylum other-game | phylum ticket?
 // and the answer to the last one is "<account> <ticket>".
@@ -29,11 +30,16 @@ constexpr DWORD LauncherAnswers = 10'000;         // Milliseconds. After that th
 constexpr DWORD QuickRepeat = 20'000;             // A sign-in this soon after the last one means that one was refused
 
 struct PortChange { u_short from, to; };
-PortChange ports[8];
-int portCount;
+struct PortChanges {
+	PortChange all[256];
+	int count;
+};
+PortChanges connections, packets;
 
 decltype(&gethostbyname) realGetHostByName;
 decltype(&connect) realConnect;
+decltype(&sendto) realSendTo;
+decltype(&recvfrom) realRecvFrom;
 decltype(&LoadLibraryW) realLoadLibrary;
 
 using PrintList = int(__cdecl*)(char*, const char*, va_list);
@@ -44,16 +50,16 @@ void Tell(const char* line) {
 	WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), line, static_cast<DWORD>(strlen(line)), &written, nullptr);
 }
 
-void ReadPorts() {
-	char text[256];
-	const DWORD length = GetEnvironmentVariableA("PHYLUM_PORTS", text, sizeof text);
+void ReadPorts(const char* name, PortChanges& changes) {
+	static char text[4096];
+	const DWORD length = GetEnvironmentVariableA(name, text, sizeof text);
 	if (length == 0 || length >= sizeof text) return;
-	for (char* at = text; *at && portCount < 8;) {
+	for (char* at = text; *at && changes.count < static_cast<int>(sizeof changes.all / sizeof *changes.all);) {
 		const auto from = strtoul(at, &at, 10);
 		if (*at++ != '=') return;
 		const auto to = strtoul(at, &at, 10);
 		if (from == 0 || from > 65535 || to == 0 || to > 65535) return;
-		ports[portCount++] = { static_cast<u_short>(from), static_cast<u_short>(to) };
+		changes.all[changes.count++] = { static_cast<u_short>(from), static_cast<u_short>(to) };
 		if (*at == ',') ++at;
 	}
 }
@@ -63,18 +69,46 @@ hostent* WSAAPI OurGetHostByName(const char*) {
 	return realGetHostByName("127.0.0.1");
 }
 
+bool IsHere(const sockaddr* place, int length) {
+	return place && place->sa_family == AF_INET && length >= static_cast<int>(sizeof(sockaddr_in))
+		&& (ntohl(reinterpret_cast<const sockaddr_in*>(place)->sin_addr.s_addr) >> 24) == 127;
+}
+
+// Where it really goes, if it is one of ours.
+bool Change(const PortChanges& changes, const sockaddr* to, int length, sockaddr_in& changed) {
+	if (!IsHere(to, length)) return false;
+	changed = *reinterpret_cast<const sockaddr_in*>(to);
+	for (int k = 0; k < changes.count; ++k) {
+		if (ntohs(changed.sin_port) != changes.all[k].from) continue;
+		changed.sin_port = htons(changes.all[k].to);
+		return true;
+	}
+	return false;
+}
+
 int WSAAPI OurConnect(SOCKET socket, const sockaddr* to, int length) {
-	if (to && to->sa_family == AF_INET && length >= static_cast<int>(sizeof(sockaddr_in))) {
-		sockaddr_in changed = *reinterpret_cast<const sockaddr_in*>(to);
-		if ((ntohl(changed.sin_addr.s_addr) >> 24) == 127) {
-			for (int k = 0; k < portCount; ++k) {
-				if (ntohs(changed.sin_port) != ports[k].from) continue;
-				changed.sin_port = htons(ports[k].to);
-				return realConnect(socket, reinterpret_cast<const sockaddr*>(&changed), sizeof changed);
-			}
+	sockaddr_in changed;
+	return Change(connections, to, length, changed) ? realConnect(socket, reinterpret_cast<const sockaddr*>(&changed), sizeof changed) : realConnect(socket, to, length);
+}
+
+int WSAAPI OurSendTo(SOCKET socket, const char* packet, int size, int flags, const sockaddr* to, int length) {
+	sockaddr_in changed;
+	return Change(packets, to, length, changed)
+		? realSendTo(socket, packet, size, flags, reinterpret_cast<const sockaddr*>(&changed), sizeof changed) : realSendTo(socket, packet, size, flags, to, length);
+}
+
+// The game takes packets only from where it has sent its own, so the port has to look like that again.
+int WSAAPI OurRecvFrom(SOCKET socket, char* packet, int size, int flags, sockaddr* from, int* length) {
+	const int received = realRecvFrom(socket, packet, size, flags, from, length);
+	if (received >= 0 && length && IsHere(from, *length)) {
+		auto& port = reinterpret_cast<sockaddr_in*>(from)->sin_port;
+		for (int k = 0; k < packets.count; ++k) {
+			if (ntohs(port) != packets.all[k].to) continue;
+			port = htons(packets.all[k].from);
+			break;
 		}
 	}
-	return realConnect(socket, to, length);
+	return received;
 }
 
 bool Replace(void* place, const void* value) {
@@ -274,11 +308,14 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
 		Tell("\nphylum other-game\n");
 		return FALSE;
 	}
-	ReadPorts();
+	ReadPorts("PHYLUM_PORTS", connections);
+	ReadPorts("PHYLUM_PACKET_PORTS", packets);
 	const HMODULE game = GetModuleHandleW(nullptr);
-	// The game names these two functions by number only
+	// The game names these functions by number only
 	const bool ready = ReplaceImport(game, "WS2_32.dll", MAKEINTRESOURCEA(52), &OurGetHostByName, realGetHostByName)
 		&& ReplaceImport(game, "WS2_32.dll", MAKEINTRESOURCEA(4), &OurConnect, realConnect)
+		&& ReplaceImport(game, "WS2_32.dll", MAKEINTRESOURCEA(20), &OurSendTo, realSendTo)
+		&& ReplaceImport(game, "WS2_32.dll", MAKEINTRESOURCEA(17), &OurRecvFrom, realRecvFrom)
 		&& AcceptOurCertificate()
 		&& Replace(reinterpret_cast<void*>(OnConnectedEntry), reinterpret_cast<const void*>(&OurOnConnected));
 	MendInviteButton();

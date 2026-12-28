@@ -50,7 +50,7 @@ using var cutting = new Timer(_ =>
 }, null, LogCutter.Every, LogCutter.Every);
 try
 {
-    return await new FleetShip(place, StartAsync, logger) { Crashed = ShowLastWords }.RunAsync(stop.Token) ? 0 : 1;
+    return await new FleetShip(place, StartAsync, logger) { Crashed = ShowLastWords, Log = Path.Combine(folders.Logs, "server.log") }.RunAsync(stop.Token) ? 0 : 1;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested)
 {

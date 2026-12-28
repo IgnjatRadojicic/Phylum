@@ -7,13 +7,13 @@ using Phylum.Launcher.Quic;
 namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>
-/// The friend's end: stands in for the host's server on this computer, on the same ports. The game talks to it as if the
+/// The friend's end: stands in for the host's server on this computer, on the same ports as far as they are free. The game talks to it as if the
 /// server were here.
 /// </summary>
 internal sealed class GuestRelay : IAsyncDisposable
 {
     /// <summary>Our hook in the game can change so many ports (client_hook/hook.cpp).</summary>
-    private const int MostChanges = 8;
+    private const int MostChanges = 256;
 
     /// <summary>So that a fault that stays does not keep the processor busy.</summary>
     private static readonly TimeSpan AfterFault = TimeSpan.FromMilliseconds(20);
@@ -30,32 +30,24 @@ internal sealed class GuestRelay : IAsyncDisposable
     /// <summary>For our own game: the host's ports, and those that had to move because something here has them.</summary>
     public ServerPorts Ports { get; private set; } = null!;
 
-    /// <param name="taken">Hears which port another program has.</param>
-    /// <returns>Null if another program has a port that cannot be moved, such as another server of ours.</returns>
-    public static async Task<GuestRelay?> OpenAsync(QuicLink link, ServerPorts host, Action<int>? taken = null)
+    /// <param name="taken">Hears which port another program has, and which one is used in its place.</param>
+    /// <returns>Null if this computer has no free port at all.</returns>
+    public static async Task<GuestRelay?> OpenAsync(QuicLink link, ServerPorts host, Action<int, int>? taken = null)
     {
         var ports = PacketHead.PortsOf(host);
         var relay = new GuestRelay(link, ports.Count);
-        for (var i = 0; i < ports.Count; ++i)
-        {
-            try
-            {
-                relay.TakePackets((byte)i, ports[i]);
-            }
-            catch (SocketException) when (i == 0)
-            {
-                // Only the game's own measuring. It goes on without
-            }
-            catch (SocketException)
-            {
-                taken?.Invoke(ports[i]);
-                await relay.DisposeAsync();
-                return null;  // Better now than to stand before a level that never loads
-            }
-        }
-        var moved = new Dictionary<int, int>();
+        Dictionary<int, int> moved = [], movedLevels = [];
         try
         {
+            for (var i = 0; i < ports.Count; ++i)
+            {
+                // The first is only for the game's own measuring, and it goes on without
+                if (relay.TakePackets((byte)i, ports[i], canMove: i > 0) is { } here && i > 0 && here != ports[i])
+                {
+                    movedLevels[ports[i]] = here;
+                    taken?.Invoke(ports[i], here);
+                }
+            }
             foreach (var port in host.Connections)
             {
                 var here = relay.TakeConnections(port);
@@ -70,8 +62,8 @@ internal sealed class GuestRelay : IAsyncDisposable
             await relay.DisposeAsync();
             return null;
         }
-        relay.Ports = host with { Moved = moved };
-        if (relay.Ports.Changes.Count > MostChanges)
+        relay.Ports = host with { Moved = moved, MovedLevels = movedLevels };
+        if (relay.Ports.Changes.Count > MostChanges || movedLevels.Count > MostChanges)
         {
             await relay.DisposeAsync();
             return null;
@@ -156,7 +148,8 @@ internal sealed class GuestRelay : IAsyncDisposable
         }
     }
 
-    private void TakePackets(byte index, int port)
+    /// <returns>Where it is on this computer. Null if another program has the port and it may not be another one.</returns>
+    private int? TakePackets(byte index, int port, bool canMove)
     {
         var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         _open.Add(socket);
@@ -164,9 +157,21 @@ internal sealed class GuestRelay : IAsyncDisposable
         {
             socket.ExclusiveAddressUse = true;
         }
-        socket.Bind(new IPEndPoint(IPAddress.Loopback, port));
+        try
+        {
+            socket.Bind(new IPEndPoint(IPAddress.Loopback, port));
+        }
+        catch (SocketException) when (canMove)
+        {
+            socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
         var packets = _packets[index] = new PacketPort(index, socket);
         _running.Add(SendAsync(packets));
+        return ((IPEndPoint)socket.LocalEndPoint!).Port;
     }
 
     private async Task SendAsync(PacketPort port)
