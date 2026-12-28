@@ -1,4 +1,5 @@
 // Include
+#include "difficultytuning.h"
 #include "enemyspawner.h"
 #include "campaign.h"
 #include "directortuning.h"
@@ -114,6 +115,7 @@ namespace Game {
 		// The game's lists begin with the first level, the tutorial's own too.
 		const auto difficulty = std::max(planet.GetLevelIndex(), Campaign::tutorial + 1);
 		mDifficulty = difficulty;
+		mStars = planet.GetStarLevel();
 
 		const auto firstTime = PoolAt(level.GetFirstTimeConfig(), difficulty);
 		if (!planet.IsReplay() && !firstTime.minions.empty()) {
@@ -272,7 +274,7 @@ namespace Game {
 	std::vector<uint32_t> EnemySpawner::Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point) {
 		std::vector<uint32_t> enemies;
 		std::vector<glm::vec4> taken; // Each one's place and radius
-		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom);
+		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom, DifficultyTuning::Game().GetExtraEliteChance(mStars));
 		for (auto noun : nouns) {
 			const auto npcClass = ClassOf(noun);
 			bool isSpecial = npcClass && npcClass->GetType() == NpcType::Special;

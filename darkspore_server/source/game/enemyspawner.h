@@ -84,6 +84,7 @@ namespace Game {
 			std::vector<uint32_t> mEliteAffixes; // Their modifiers
 			std::mt19937 mRandom;
 			uint32_t mDifficulty = 0;
+			uint32_t mStars = 0;
 			uint64_t mNextUpdate = 0;
 	};
 }

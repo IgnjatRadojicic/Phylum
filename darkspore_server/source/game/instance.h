@@ -146,8 +146,10 @@ namespace Game {
 			// Objects and scripts with no network, which is all a check needs.
 			void CreateWorld();
 			// Goes to a level of the campaign, with new enemies and paths. False when there is no such level.
-			// A level that everybody has finished comes on one of the maps they know.
-			bool ChooseLevel(uint32_t index);
+			// A level that everybody has finished comes on one of the maps they know. Stars make the last level harder.
+			bool ChooseLevel(uint32_t index, uint32_t stars = 0);
+			// Of anything but a hero, by the level and its stars.
+			float GetHealthMultiplier() const;
 			// A PvP match between these teams, on one of its own maps.
 			void ChooseArena(ArenaTeams teams);
 			// Nothing in a mission.

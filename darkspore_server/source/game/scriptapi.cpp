@@ -2446,9 +2446,7 @@ namespace Game {
 		simulator["GetMinorDifficulty"] = [this] { return (std::max(GetGame().GetChainData().GetLevelIndex(), 1u) - 1) % planetsPerWorld + 1; };
 		// True when an item was picked up before, and on every level but 1-1: the voice speaks once (0xa05de0).
 		simulator["SetFirstLootPickedUp"] = [this] { return GetGame().GetRewardDrops().SetFirstItemTaken(); };
-		simulator["GetHealthMultiplier"] = [this] {
-			return DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
-		};
+		simulator["GetHealthMultiplier"] = [this] { return GetGame().GetHealthMultiplier(); };
 		simulator["GetGameTime"] = [this]() {
 			return GetGame().GetTime() / 1000.0;
 		};

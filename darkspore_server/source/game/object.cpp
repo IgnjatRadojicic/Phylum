@@ -1045,7 +1045,7 @@ namespace Game {
 			if (attributes) {
 				auto health = attributes->GetBaseAttribute(ClassAttribute::Health);
 				if (health > 0) {
-					health *= DifficultyTuning::Game().GetHealthMultiplier(GetGame().GetChainData().GetLevelIndex());
+					health *= GetGame().GetHealthMultiplier();
 					health *= PartyStrength::Health(GetGame().GetPlayers().size(), data->GetPlayerCountHealthScale());
 
 					// Zero leaves mobs as they are. Otherwise they survive being tested on in the real game.
@@ -2263,7 +2263,7 @@ namespace Game {
 	namespace {
 		// For the damage and healing of everything but heroes.
 		float GetLevelStrength(const Instance& game) {
-			return DifficultyTuning::Game().GetDamageMultiplier(game.GetChainData().GetLevelIndex());
+			return DifficultyTuning::Game().GetDamageMultiplier(game.GetChainData().GetLevelIndex(), game.GetChainData().GetStarLevel());
 		}
 
 		float GetPartyStrength(const Instance& game) {

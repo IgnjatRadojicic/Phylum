@@ -1,5 +1,6 @@
 
 // Include
+#include "difficultytuning.h"
 #include "instance.h"
 
 #include "objectmanager.h"
@@ -199,7 +200,11 @@ namespace Game {
 		mLevelLoaded = false;
 	}
 
-	bool Instance::ChooseLevel(uint32_t index) {
+	float Instance::GetHealthMultiplier() const {
+		return DifficultyTuning::Game().GetHealthMultiplier(mChainData.GetLevelIndex(), mChainData.GetStarLevel());
+	}
+
+	bool Instance::ChooseLevel(uint32_t index, uint32_t stars) {
 		const auto finished = GetSharedProgress();
 		const bool isReplay = index != Campaign::tutorial && index <= finished;
 		const auto roll = [](size_t count) { return utils::random::get<size_t>(0, count - 1); };
@@ -207,9 +212,10 @@ namespace Game {
 			return false;
 		}
 		mChainData.SetReplay(isReplay);
+		mChainData.SetStarLevel(stars);
 		const auto testSeed = Config::GetU32(CONFIG_TEST_LAYOUT_SEED);
 		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? LevelLayout::RollSeed() : testSeed);
-		std::cout << "Level " << index << " " << mChainData.GetName() << ", layout seed: " << mChainData.GetLayoutSeed() << std::endl;
+		std::cout << "Level " << index << (stars == 0 ? "" : " star " + std::to_string(stars)) << " " << mChainData.GetName() << (isReplay ? ", again" : "") << ", layout seed: " << mChainData.GetLayoutSeed() << std::endl;
 		return true;
 	}
 

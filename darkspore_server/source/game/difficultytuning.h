@@ -24,8 +24,16 @@ namespace Game {
 				std::vector<float> damage;
 			};
 
+			// What each star adds after the last level (StarModeHealthMult and its neighbours).
+			struct Stars {
+				float healthFactor = 1.f;
+				float damageFactor = 1.f;
+				float eliteChance = 0.f;
+			};
+
 			DifficultyTuning() = default;
 			explicit DifficultyTuning(Tables tables);
+			DifficultyTuning(Tables tables, Stars stars);
 
 			// Reads the <difficultytuning> root of the game's file.
 			static DifficultyTuning FromXml(const pugi::xml_node& root);
@@ -37,12 +45,16 @@ namespace Game {
 			float GetRatingConversion(uint32_t difficulty) const;
 
 			// What the health and the damage or healing of anything but a hero are multiplied by.
-			// 1 without a table.
-			float GetHealthMultiplier(uint32_t difficulty) const;
-			float GetDamageMultiplier(uint32_t difficulty) const;
+			// 1 without a table. Each star is a factor on top (0x9e2430, 0x9e5a20).
+			float GetHealthMultiplier(uint32_t difficulty, uint32_t stars = 0) const;
+			float GetDamageMultiplier(uint32_t difficulty, uint32_t stars = 0) const;
+
+			// Added to the chance that an enemy is an elite (0x9fe7d0).
+			float GetExtraEliteChance(uint32_t stars) const;
 
 		private:
 			Tables mTables;
+			Stars mStars;
 	};
 }
 

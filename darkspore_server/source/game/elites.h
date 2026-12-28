@@ -53,7 +53,7 @@ namespace Game {
 		public:
 			enum class Outcome { Common, Elite, EliteMinionInstead };
 
-			EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random);
+			EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random, float extraChance = 0.f);
 
 			Outcome Draw(bool isSpecial);
 			// That many of the affixes, each once.
@@ -66,6 +66,7 @@ namespace Game {
 			EliteTuning::Chance mMinion;
 			EliteTuning::Chance mSpecial;
 			bool mIsSpecialReplaceable = false;
+			float mExtraChance = 0.f;
 			std::mt19937& mRandom;
 	};
 }
