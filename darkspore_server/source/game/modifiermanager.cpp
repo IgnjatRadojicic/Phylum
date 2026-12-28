@@ -51,7 +51,7 @@ namespace Game {
 	uint32_t ModifierManager::GetController(uint32_t agent) const {
 		const ModifierInstance* controller = nullptr;
 		for (const auto& [_, instance] : mInstances) {
-			if (instance.agent != agent || !instance.spec.requiresAgent || instance.hasLetGo || instance.markedForDelete) {
+			if (instance.agent != agent || !instance.holdsAgent || instance.markedForDelete) {
 				continue;
 			}
 			const auto priority = instance.spec.priority;
@@ -110,9 +110,15 @@ namespace Game {
 		}
 	}
 
+	void ModifierManager::Bind(uint32_t id) {
+		if (const auto found = mInstances.find(id); found != mInstances.end()) {
+			found->second.holdsAgent = true;
+		}
+	}
+
 	void ModifierManager::LetGo(uint32_t id) {
 		if (const auto found = mInstances.find(id); found != mInstances.end()) {
-			found->second.hasLetGo = true;
+			found->second.holdsAgent = false;
 		}
 	}
 
@@ -226,6 +232,7 @@ namespace Game {
 		instance.id = id;
 		instance.agent = agent;
 		instance.initiator = initiator;
+		instance.holdsAgent = spec.requiresAgent;
 		return id;
 	}
 }

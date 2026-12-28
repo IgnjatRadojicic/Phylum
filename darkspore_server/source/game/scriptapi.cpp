@@ -556,6 +556,9 @@ namespace {
 
 		function nAbility.BindAgent(_)
 			local cast = currentCast()
+			if cast and cast.modifierId then
+				ModifierEngine.Bind(cast.modifierId)
+			end
 			local id = agentOf(cast)
 			if id then
 				boundBy[id] = cast
@@ -2604,6 +2607,9 @@ namespace Game {
 		};
 		modifierEngine["End"] = [this](uint32_t id) {
 			GetGame().GetModifiers().End(id);
+		};
+		modifierEngine["Bind"] = [this](uint32_t id) {
+			GetGame().GetModifiers().Bind(id);
 		};
 		modifierEngine["LetGo"] = [this](uint32_t id) {
 			GetGame().GetModifiers().LetGo(id);

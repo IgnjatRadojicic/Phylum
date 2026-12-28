@@ -237,6 +237,17 @@ TEST_CASE("one that lets its agent go stays on without controlling it") {
 	CHECK(manager.GetController(agent) == 0);
 }
 
+TEST_CASE("one that binds the agent later controls it from then on") {
+	ModifierManager manager;
+	auto resurrection = Controlling(1, 950);
+	resurrection.requiresAgent = false;
+	const auto id = manager.Request(resurrection, agent, casterA, start).id;
+	manager.Bind(id);
+	CHECK(manager.GetController(agent) == id);
+	manager.LetGo(id);
+	CHECK(manager.GetController(agent) == 0);
+}
+
 TEST_CASE("one that does not want the agent never controls it") {
 	ModifierManager manager;
 	auto slow = Controlling(1, 950);

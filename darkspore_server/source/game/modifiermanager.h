@@ -42,7 +42,7 @@ namespace Game {
 		DeactivationType deactivation = DeactivationType::Default;
 		bool bound = false; // Blocks actions in the client, not only movement
 		int32_t priority = 0;
-		bool requiresAgent = false; // Wants to control the agent
+		bool requiresAgent = false; // Holds the agent from the start
 		bool endsOnInterrupt = false; // Makes way for one that takes control
 		std::optional<ControlKind> control; // Wears off when a player's hero repeats it
 	};
@@ -56,7 +56,7 @@ namespace Game {
 		uint32_t initiator = 0;
 		uint32_t stackCount = 1;
 		bool markedForDelete = false;
-		bool hasLetGo = false; // Stays on, but controls its agent no longer
+		bool holdsAgent = false; // May control it: from the start, or since its script bound the agent
 	};
 
 	// ModifierDecision
@@ -113,7 +113,9 @@ namespace Game {
 			std::vector<uint32_t> GetFinished(uint64_t now) const;
 
 			void ResetDuration(uint32_t id, uint64_t now);
-			// It stays on, but the agent acts for itself again (nAbility.ReleaseAgent, 0xa65360).
+			// nAbility.BindAgent and ReleaseAgent (0xa65320, 0xa65360): what brings back the dead takes the agent
+			// only once it is dead, and one that lets go stays on while the agent acts for itself again.
+			void Bind(uint32_t id);
 			void LetGo(uint32_t id);
 			void SetStackCount(uint32_t id, uint32_t count);
 

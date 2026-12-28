@@ -66,6 +66,7 @@ namespace Game {
 			// Returns false when the modifier is not running.
 			bool AdoptThread(uint32_t id, uint64_t ticket);
 			void ResetDuration(uint32_t id);
+			void Bind(uint32_t id);
 			void LetGo(uint32_t id);
 			void SetStackCount(uint32_t id, uint32_t count);
 
