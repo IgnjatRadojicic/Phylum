@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Desktop.Guide;
 using Phylum.Launcher.Desktop.Multiplayer;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
@@ -21,8 +22,9 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly ProfilesViewModel _profiles;
     private readonly SetupViewModel _setup;
     private readonly ServerRunner _server;
+    private readonly GuideViewModel _guide;
 
-    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, UpdatesViewModel updates, ServerRunner server)
+    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, GuideViewModel guide, UpdatesViewModel updates, ServerRunner server)
     {
         _profiles = profiles;
         _setup = setup;
@@ -31,7 +33,8 @@ internal sealed partial class MainViewModel : ObservableObject
         Play = play;
         Updates = updates;
         Multiplayer = multiplayer;
-        Pages = [play, multiplayer, profiles, settings];
+        _guide = guide;
+        Pages = [play, multiplayer, profiles, guide, settings];
         CurrentPage = play;
         setup.PropertyChanged += (_, change) =>
         {
@@ -69,6 +72,14 @@ internal sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     public partial IPage CurrentPage { get; set; }
+
+    partial void OnCurrentPageChanged(IPage value)
+    {
+        if (value == _guide)
+        {
+            _guide.LoadCommand.Execute(null);
+        }
+    }
 
     [ObservableProperty]
     public partial string? Fault { get; set; }

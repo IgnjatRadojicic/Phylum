@@ -9,6 +9,7 @@ using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Application.Setup;
+using Phylum.Launcher.Desktop.Guide;
 using Phylum.Launcher.Desktop.Multiplayer;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
@@ -76,6 +77,7 @@ internal sealed partial class App(OnlyOne only) : Avalonia.Application
         .AddSingleton<DoorViewModel>()
         .AddSingleton<JoinViewModel>()
         .AddSingleton<ProfilesViewModel>()
+        .AddSingleton<GuideViewModel>()
         .AddSingleton<SettingsViewModel>()
         .AddSingleton<SetupViewModel>()
         .AddSingleton<UpdatesViewModel>()

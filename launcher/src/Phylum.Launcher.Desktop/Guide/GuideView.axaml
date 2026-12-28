@@ -1,0 +1,190 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:guide="using:Phylum.Launcher.Desktop.Guide"
+             x:Class="Phylum.Launcher.Desktop.Guide.GuideView" x:DataType="guide:GuideViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.sections">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem">
+      <Setter Property="Padding" Value="0,8" />
+      <Setter Property="Margin" Value="0,0,28,0" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#A9BBC5" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="ListBox.sections ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Accent}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.body">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="LineHeight" Value="25" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Padding" Value="0,2" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Accent}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#BDF55A" />
+    </Style>
+    <Style Selector="Button.hero">
+      <Setter Property="Width" Value="132" />
+      <Setter Property="Padding" Value="0,0,0,10" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Background" Value="{StaticResource Side}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.hero:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+    </Style>
+    <Style Selector="TextBox, ComboBox"><Setter Property="MinHeight" Value="44" /></Style>
+    <Style Selector="TextBox">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="PlaceholderForeground" Value="{StaticResource Quiet}" />
+    </Style>
+  </UserControl.Styles>
+  <UserControl.Resources>
+    <StaticResource x:Key="ComboBoxDropDownBackground" ResourceKey="Raised" />
+  </UserControl.Resources>
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="guide:Heading"><TextBlock Classes="strong" FontSize="22" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,22,0,10" /></DataTemplate>
+    <DataTemplate DataType="guide:SmallHeading"><TextBlock Classes="strong" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,14,0,8" /></DataTemplate>
+    <DataTemplate DataType="guide:Paragraph"><SelectableTextBlock Classes="body" Text="{Binding Text}" Margin="0,0,0,12" /></DataTemplate>
+    <DataTemplate DataType="guide:Point">
+      <Grid ColumnDefinitions="28,*" Margin="0,0,0,8">
+        <TextBlock Text="{Binding Mark}" FontSize="16" LineHeight="25" Foreground="{StaticResource Accent}" />
+        <SelectableTextBlock Grid.Column="1" Classes="body" Text="{Binding Text}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Typed">
+      <Border Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="28,0,0,14" HorizontalAlignment="Left">
+        <SelectableTextBlock Text="{Binding Text}" FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" FontSize="15" LineHeight="24" />
+      </Border>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Link">
+      <Button Classes="link" Content="{Binding Text}" Margin="28,0,0,14" CommandParameter="{Binding Address}"
+              Command="{Binding $parent[UserControl].((guide:GuideViewModel)DataContext).FollowCommand}" />
+    </DataTemplate>
+    <DataTemplate DataType="guide:Entry">
+      <StackPanel Spacing="4" Margin="0,0,20,18">
+        <TextBlock Classes="strong" FontSize="17" Text="{Binding Title}" TextWrapping="Wrap" />
+        <TextBlock Classes="quiet" FontSize="14" Text="{Binding Side}" IsVisible="{Binding Side, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <SelectableTextBlock Classes="body" Text="{Binding Text}" IsVisible="{Binding HasText}" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="guide:Section">
+      <DockPanel>
+        <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Topics}" SelectedItem="{Binding Current}" IsVisible="{Binding HasChoice}"
+                  Width="300" HorizontalAlignment="Left" MaxDropDownHeight="520" Margin="0,0,0,16" AutomationProperties.Name="Topic">
+          <ComboBox.ItemTemplate><DataTemplate x:DataType="guide:Topic"><TextBlock Text="{Binding Title}" /></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
+        <ContentControl Content="{Binding Current.Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="guide:GuidePage">
+      <ScrollViewer>
+        <ItemsControl ItemsSource="{Binding Blocks}" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,20,24" />
+      </ScrollViewer>
+    </DataTemplate>
+    <DataTemplate DataType="guide:NoGameYet">
+      <TextBlock Classes="quiet" Margin="0,22,0,0"
+                 Text="Phylum takes this from your own Darkspore. It appears here once the game is found and unpacked, which you can follow on the Singleplayer page." />
+    </DataTemplate>
+    <DataTemplate DataType="guide:EntryList">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,0,20,20">
+          <TextBox Text="{Binding Search}" PlaceholderText="Search" AutomationProperties.Name="Search" />
+          <TextBlock Grid.Column="1" Classes="quiet" Text="{Binding Count}" VerticalAlignment="Center" />
+        </Grid>
+        <ScrollViewer>
+          <ItemsControl ItemsSource="{Binding Found}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate DataType="guide:HeroList">
+      <Panel x:Name="heroes">
+        <DockPanel IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNull}}">
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,160" ColumnSpacing="16" Margin="0,0,20,20">
+            <TextBox Text="{Binding Search}" PlaceholderText="Search" AutomationProperties.Name="Search for a hero" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" HorizontalAlignment="Stretch" AutomationProperties.Name="Type" />
+          </Grid>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Found}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="12" LineSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="guide:HeroGroup">
+                  <Button Classes="hero" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}"
+                          Command="{Binding $parent[ItemsControl].((guide:HeroList)DataContext).OpenCommand}">
+                    <StackPanel Spacing="2">
+                      <Image Source="{Binding Image}" Height="118" Margin="6" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                      <TextBlock Classes="quiet" Text="{Binding Description}" FontSize="13" HorizontalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+        <DockPanel DataContext="{Binding Selected}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" x:DataType="guide:HeroGroup">
+          <Button DockPanel.Dock="Top" Classes="link" Content="All heroes" Margin="0,0,0,12"
+                  Command="{Binding #heroes.((guide:HeroList)DataContext).BackCommand}" />
+          <ScrollViewer>
+            <StackPanel MaxWidth="860" HorizontalAlignment="Left" Margin="0,0,20,24" Spacing="10">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="20">
+                <Image Source="{Binding Image}" Width="128" Height="128" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Classes="strong" FontSize="24" Text="{Binding Title}" TextWrapping="Wrap" />
+                  <TextBlock Classes="quiet" Text="{Binding Description}" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="strong" FontSize="20" Text="Abilities" Margin="0,8,0,6" />
+              <ItemsControl ItemsSource="{Binding Abilities}" />
+              <TextBlock Classes="strong" FontSize="20" Text="Variants" />
+              <TextBlock Classes="quiet" Text="Each hero comes in four variants, which look different and have one ability of their own. The values are those without items." />
+              <ItemsControl ItemsSource="{Binding Variants}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="guide:HeroVariant">
+                    <Grid ColumnDefinitions="96,*" ColumnSpacing="18" Margin="0,8">
+                      <Image Source="{Binding Image}" Width="96" Height="96" VerticalAlignment="Top" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                      <StackPanel Grid.Column="1" Spacing="3">
+                        <TextBlock Classes="strong" FontSize="17" Text="{Binding Ability}" />
+                        <SelectableTextBlock Classes="body" Text="{Binding Text}" />
+                        <TextBlock Classes="quiet" FontSize="14" Text="{Binding Values}" />
+                        <TextBlock Classes="quiet" FontSize="14" Text="{Binding Unlock}" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="strong" FontSize="20" Text="Story" Margin="0,8,0,0" />
+              <SelectableTextBlock Classes="body" Text="{Binding Story}" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Panel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <DockPanel Margin="48,44,28,20">
+    <TextBlock Classes="title" DockPanel.Dock="Top" Text="Guide" Margin="0,0,0,12" />
+    <ListBox DockPanel.Dock="Top" Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding CurrentSection}" Margin="0,0,0,12">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemTemplate><DataTemplate x:DataType="guide:Section"><TextBlock Text="{Binding Title}" /></DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+    <ContentControl Content="{Binding CurrentSection}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+  </DockPanel>
+</UserControl>
