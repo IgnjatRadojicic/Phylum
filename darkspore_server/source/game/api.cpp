@@ -1866,6 +1866,12 @@ version = 1
 		auto [document, docResponse] = create_xml_response();
 		add_common_keys(docResponse, isSaved);
 		if (isSaved) {
+			// Never seen with the game as it is. If it is, our sum is wrong and not the player.
+			if (const auto asked = uri.parameter<int32_t>("cost"); asked < 0 && cost->paid == 0 && creature->GetPaidDna() < -static_cast<int64_t>(asked)
+				&& Config::GetBool(CONFIG_CHECK_HERO_COST)) {
+				std::cout << "HERO COST: " << user->get_name() << " asked for " << -static_cast<int64_t>(asked) << " DNA back for hero " << creatureId
+					<< " and got " << creature->GetPaidDna() << std::endl;
+			}
 			user->get_account().dna = cost->dna;
 			creature->SetPaidDna(cost->paid);
 
