@@ -22,6 +22,7 @@
 
 #include "blaze/component/gamemanagercomponent.h"
 
+#include "utils/functions.h"
 #include "utils/net.h"
 
 #include "installer.h"
@@ -148,6 +149,7 @@ bool Application::OnInit() {
 	Game::Config::Load("config.xml");
 
 	if (sCheckScripts) {
+		utils::random::seed(std::mt19937::default_seed); // The checks roll the same every time
 		(void)Game::NounDatabase::Instance();
 		Game::GlobalLua::Instance().Initialize();
 		Game::ScriptCheck::WriteReport("script-report.txt", sCheckPart);

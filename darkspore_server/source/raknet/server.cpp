@@ -170,7 +170,7 @@ namespace RakNet {
 	void Server::start(const std::string& address, uint16_t port) {
 		mThread = std::thread([this, address, port] {
 			CrashReport::GuardThread();
-			// Here and not in the generator, so the script checks roll the same every time.
+			// For the scripts: Lua's math.random uses rand(), which begins the same on every start.
 			utils::random::seed(std::random_device{}());
 			mSelf = RakNetworkFactory::GetRakPeerInterface();
 			mSelf->SetTimeoutTime(waitForEver, UNASSIGNED_SYSTEM_ADDRESS);

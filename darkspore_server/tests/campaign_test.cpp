@@ -3,6 +3,10 @@
 
 #include "game/campaign.h"
 #include "game/chainrun.h"
+#include "utils/functions.h"
+
+#include <ostream>
+#include <thread>
 
 using namespace Game;
 
@@ -101,4 +105,18 @@ TEST_CASE("a boss comes on every fourth level of a planet from where the story h
 	CHECK_FALSE(campaign.HasPlanetBoss(28, "a_1")); // The next round begins anew
 	CHECK(campaign.HasPlanetBoss(48, "a_1"));
 	CHECK_FALSE(campaign.HasPlanetBoss(Campaign::tutorial, "a_1"));
+}
+
+TEST_CASE("every thread rolls numbers of its own") {
+	// The level is chosen on the thread of the one who asks: with the same start it was the same map after every start.
+	const auto rolls = [] {
+		std::vector<uint32_t> numbers;
+		std::thread([&numbers] {
+			for (int i = 0; i < 8; ++i) {
+				numbers.push_back(utils::random::get<uint32_t>(0, 1'000'000));
+			}
+		}).join();
+		return numbers;
+	};
+	CHECK(rolls() != rolls());
 }
