@@ -196,6 +196,7 @@ add_executable(recap_tests
     tests/victimdamage_test.cpp
     tests/statshares_test.cpp
     tests/cooldowntable_test.cpp
+    tests/thinkclock_test.cpp
     tests/triggervolume_test.cpp
     tests/jumparc_test.cpp
     tests/orbit_test.cpp
@@ -326,6 +327,7 @@ add_executable(recap_tests
     source/game/magicnumbers.cpp
     source/game/statshares.cpp
     source/game/cooldowntable.cpp
+    source/game/thinkclock.cpp
     source/game/triggeroccupancy.cpp
     source/game/bodysphere.cpp
     source/game/bossmask.cpp

@@ -334,6 +334,17 @@ namespace {
 		-- caster's part. The game's own nAbility.GetManaCost (global.lua) finds the ability by its
 		-- namespace, so it is used when that name leads back to this ability.
 		AbilityApi = {}
+
+		-- The client keeps a cooldown for each rank, and reads a plain number into the first only (0xa0f750): above rank 1
+		-- such an ability has none, and only its swing holds the next one up. A film of 3-2 shows the captain (cooldown = 2,
+		-- rank 2, Frenzied) punch every 1.14 s; his swing takes 1.07.
+		local function cooldownAt(value, rank)
+			if type(value) == "number" then
+				return rank <= 1 and value or 0
+			end
+			return GetRankedValueHelper(value or 0, rank) or 0
+		end
+
 		function AbilityApi.CostData(ability, agentId, rank)
 			local manaCost
 			if ability.namespace and rawget(_G, ability.namespace) == ability then
@@ -344,9 +355,9 @@ namespace {
 			local manual = nCooldownType ~= nil and ability.cooldownType ~= nil and ability.cooldownType == nCooldownType.Manual
 			return manaCost or 0,
 				GetRankedValueHelper(ability.manaCoefficient or 0, rank) or 0,
-				GetRankedValueHelper(ability.cooldown or 0, rank) or 0,
+				cooldownAt(ability.cooldown, rank),
 				manual,
-				GetRankedValueHelper(ability.cooldownVariance or 0, rank) or 0
+				cooldownAt(ability.cooldownVariance, rank)
 		end
 
 		function AbilityApi.Range(ability, rank)
@@ -558,6 +569,9 @@ namespace {
 
 		function nAbility.BindAgent(_)
 			local cast = currentCast()
+			if cast and cast.modifierId then
+				ModifierEngine.Bind(cast.modifierId)
+			end
 			local id = agentOf(cast)
 			if id then
 				boundBy[id] = cast
@@ -2616,6 +2630,9 @@ namespace Game {
 		};
 		modifierEngine["End"] = [this](uint32_t id) {
 			GetGame().GetModifiers().End(id);
+		};
+		modifierEngine["Bind"] = [this](uint32_t id) {
+			GetGame().GetModifiers().Bind(id);
 		};
 		modifierEngine["LetGo"] = [this](uint32_t id) {
 			GetGame().GetModifiers().LetGo(id);

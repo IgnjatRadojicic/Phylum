@@ -4,6 +4,7 @@
 
 #include "config.h"
 #include "damageevents.h"
+#include "gamefile.h"
 #include "instance.h"
 #include "lua.h"
 #include "modifiersystem.h"
@@ -245,7 +246,7 @@ namespace Game {
 	}
 
 	std::string DevCommands::Spawn(const DevCommandLine& line) {
-		const auto noun = utils::hash_id(std::string(line.GetArgument(0)) + ".Noun");
+		const auto noun = GameFile::GetAssetId(std::string(line.GetArgument(0)) + ".Noun"); // Some are known by a number only
 		if (!NounDatabase::Instance().Get(noun)) {
 			return std::format("no noun \"{}\"", line.GetArgument(0));
 		}

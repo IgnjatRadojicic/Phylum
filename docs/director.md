@@ -73,7 +73,7 @@ one, and no other script function is used.
 `EnemySpawner::SpawnLeader`, `LevelEncounters::StartBossFight`, `Object::MakeElite`.
 
 - **Who.** A level names a captain for each range of difficulty (`levelConfig`, `captain`): 1-1 has Illust the Accelerator. A planet names its boss, such as Polaris for Zelem's Nexus, for the last level of each world.
-- **When.** The boss's spawn point is a trigger itself (the marker's noun is `SpawnPoint_DirectorBoss`; its event is called differently from level to level, and 1-1, 1-3 and 2-1 name no function). The horde points around it listen to the same event: a captain has a whole horde and comes with its last wave.
+- **When.** The boss's spawn point is a trigger itself (the marker's noun is `SpawnPoint_DirectorBoss`; its event is called differently from level to level, and 1-1, 1-3 and 2-1 name no function). The horde points around it listen to the same event: a captain has a whole horde and comes with its last wave but one. All 18 films of a level with a captain show it, with 4 waves in the first world and 5 after. The last wave comes when the one before is dead, whether he lives or not, and only with him and all waves dead does "Horde defeated!" come, the clock stop and the level count as won (2-1: he falls at 10:52, the last wave comes at 10:56, the end at 11:22).
 - **What makes a captain.** `CaptainCreateModifier` calls `nGameObject.MakeElite` and adds `CaptainModifier`. With `EliteModifier` that is +400% health; both raise damage, and the captain's class names its affixes (Illust: Swift and its aura).
 - **The client** hears of it through DirectorState: the boss's id, a captain or not, and when it is dead.
 

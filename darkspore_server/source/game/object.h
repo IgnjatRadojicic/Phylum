@@ -15,6 +15,7 @@
 #include "behaviorrunner.h"
 #include "hitdescription.h"
 #include "cooldowntable.h"
+#include "thinkclock.h"
 #include "hitroll.h"
 #include "locomotion.h"
 #include "lua.h"
@@ -339,7 +340,7 @@ namespace Game {
 			std::weak_ptr<Object> mTarget;
 			BehaviorRunner mBehavior;
 
-			uint64_t mNextThink = 0;
+			ThinkClock mThinkClock;
 			bool mDied = false;
 
 			// The target the last pursuit walked to, and where it stood then.

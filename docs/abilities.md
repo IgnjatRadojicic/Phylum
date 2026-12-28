@@ -38,6 +38,8 @@ and the server does the same (`AbilityCost`):
 
 1. The ranked `cooldown`, randomly longer or shorter by up to the ranked `cooldownVariance` share of
    it. One roll picks how much, another picks longer or shorter. Only enemy abilities set a variance.
+   A plain number instead of a list counts at rank 1 only (0xa0f750 fills one of the client's eight places), so above it
+   the ability has no cooldown and its swing (`timetorelease`) sets the pace. A film of 3-2 shows it.
 2. A basic attack's is divided by 1 + `AttackSpeedScale`, which never counts below -0.9.
    Any other's is multiplied by 1 - `CooldownScale`. Overdrive adds 0.4 to `CooldownScale`.
    A negative `CooldownScale` lengthens cooldowns.

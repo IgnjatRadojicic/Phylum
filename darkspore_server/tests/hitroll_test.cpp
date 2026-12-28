@@ -39,6 +39,17 @@ TEST_CASE("physical defense dodges physical hits and energy defense resists ener
 	CHECK(Roll(false, defense, 0.29f) == HitOutcome::Resisted);
 }
 
+TEST_CASE("the incorporeal dodge every physical hit, but nothing else") {
+	HitDefense defense;
+	defense.physicalDefense = 1000; // 100%, as Ghostform gives
+	CHECK(Roll(true, defense, 0.9f) == HitOutcome::Hit);
+
+	defense.isIncorporeal = true;
+	CHECK(Roll(true, defense, 0.999f) == HitOutcome::Dodged);
+	CHECK(Roll(false, defense, 0.f) == HitOutcome::Hit);
+	CHECK(Roll(true, defense, 0.f, true) == HitOutcome::Hit);
+}
+
 TEST_CASE("immunity stops every hit, and damage over time is never avoided") {
 	HitDefense defense;
 	defense.physicalDefense = 5000;
