@@ -21,6 +21,11 @@ internal sealed partial class GameBookReader(LauncherFolders folders, GameServic
     /// <summary>The hash of a table whose name nobody has found. It holds "Floating Isles" and the others.</summary>
     private const uint PlanetNames = 0xD28E4282;
 
+    private const uint EmblemGroup = 0x011C0C59;
+
+    /// <summary>The others are called like "icon_plasma". The name of this one is not known.</summary>
+    private const uint QuantumEmblem = 0xE54432EC;
+
     private static readonly string[] EnemyLists = ["minion", "special"];
 
     public async Task<GameBook?> ReadAsync(CancellationToken cancellation)
@@ -32,8 +37,19 @@ internal sealed partial class GameBookReader(LauncherFolders folders, GameServic
         return await Task.Run(() =>
         {
             var texts = new GameTexts(game);
-            return new GameBook(ReadHeroes(texts, new AbilityTexts(folders, texts), cancellation), ReadEnemies(game), ReadPlanets(texts, cancellation));
+            using var pictures = new InterfacePictures(game);
+            return new GameBook(ReadHeroes(texts, new AbilityTexts(folders, texts, pictures), cancellation), ReadEnemies(game), ReadPlanets(texts, cancellation), ReadEmblems(pictures));
         }, cancellation);
+    }
+
+    private static Emblems ReadEmblems(InterfacePictures pictures)
+    {
+        return new Emblems(
+            Find(Enum.GetValues<Genesis>(), genesis => genesis == Genesis.Quantum ? QuantumEmblem : DbpfReader.FnvHash($"icon_{genesis}")),
+            Find(Enum.GetValues<HeroClass>(), hero => DbpfReader.FnvHash($"icon_{hero}")));
+
+        Dictionary<T, ReadOnlyMemory<byte>> Find<T>(IEnumerable<T> all, Func<T, uint> name) where T : notnull =>
+            all.Select(one => (one, picture: pictures.Find(EmblemGroup, name(one)))).Where(found => found.picture is not null).ToDictionary(found => found.one, found => new ReadOnlyMemory<byte>(found.picture));
     }
 
     // The game has a few heroes for its own tests as well. The real ones all start like this

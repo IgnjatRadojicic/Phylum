@@ -21,7 +21,7 @@
     </Style>
     <Style Selector="Button.link:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#BDF55A" />
+      <Setter Property="Foreground" Value="#ADC873" />
     </Style>
     <Style Selector="Button.picture">
       <Setter Property="Padding" Value="2" />

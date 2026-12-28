@@ -15,8 +15,8 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.play:disabled /template/ ContentPresenter">
-      <Setter Property="Background" Value="#35510F" />
-      <Setter Property="Foreground" Value="#B9D98A" />
+      <Setter Property="Background" Value="#313C22" />
+      <Setter Property="Foreground" Value="#A9B88C" />
     </Style>
     <Style Selector="Panel.actions">
       <Setter Property="Grid.Column" Value="1" />

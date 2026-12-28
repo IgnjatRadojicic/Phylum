@@ -9,10 +9,8 @@
     <SolidColorBrush x:Key="ExpanderContentBackground" Color="#0C161E" />
     <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#1D2E39" />
     <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#1D2E39" />
-    <LinearGradientBrush x:Key="Dusk" StartPoint="0%,0%" EndPoint="0%,100%">
-      <GradientStop Offset="0" Color="#12303E" />
-      <GradientStop Offset="1" Color="#0A1219" />
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Stage" Color="#16242E" />
+    <SolidColorBrush x:Key="Marked" Color="#8AA0AC" />
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="ListBox.sections">
@@ -28,7 +26,7 @@
     </Style>
     <Style Selector="ListBox.sections ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderThickness" Value="0,0,0,3" />
+      <Setter Property="BorderThickness" Value="0,0,0,2" />
       <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="ListBox.sections ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -38,16 +36,16 @@
     <Style Selector="ListBox.sections ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="White" />
-      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+      <Setter Property="BorderBrush" Value="White" />
     </Style>
     <Style Selector="ListBox.kinds">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Padding" Value="0" />
     </Style>
     <Style Selector="ListBox.kinds ListBoxItem">
-      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="Padding" Value="12,6" />
       <Setter Property="Margin" Value="0,0,8,8" />
-      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="CornerRadius" Value="3" />
       <Setter Property="FontSize" Value="14" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
@@ -58,7 +56,7 @@
     </Style>
     <Style Selector="ListBox.kinds ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource Raised}" />
-      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Marked}" />
     </Style>
     <Style Selector="SelectableTextBlock.body">
       <Setter Property="FontSize" Value="16" />
@@ -74,16 +72,7 @@
       <Setter Property="Background" Value="{StaticResource Card}" />
       <Setter Property="BorderBrush" Value="{StaticResource Line}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="6" />
-    </Style>
-    <Style Selector="Border.tag">
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Padding" Value="8,2" />
-      <Setter Property="Background" Value="{StaticResource Raised}" />
-    </Style>
-    <Style Selector="Border.tag > TextBlock">
-      <Setter Property="FontSize" Value="13" />
-      <Setter Property="Foreground" Value="#C3D2DA" />
+      <Setter Property="CornerRadius" Value="3" />
     </Style>
     <Style Selector="Button.link">
       <Setter Property="Padding" Value="0,2" />
@@ -93,12 +82,12 @@
     </Style>
     <Style Selector="Button.link:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#BDF55A" />
+      <Setter Property="Foreground" Value="#ADC873" />
     </Style>
     <Style Selector="Button.hero">
       <Setter Property="Width" Value="140" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="3" />
       <Setter Property="ClipToBounds" Value="True" />
       <Setter Property="Background" Value="{StaticResource Card}" />
       <Setter Property="BorderBrush" Value="{StaticResource Line}" />
@@ -107,7 +96,7 @@
     </Style>
     <Style Selector="Button.hero:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource Raised}" />
-      <Setter Property="BorderBrush" Value="{Binding Genesis, Converter={x:Static guide:GenesisColors.Plain}}" x:DataType="guide:Card" />
+      <Setter Property="BorderBrush" Value="{StaticResource Marked}" />
     </Style>
     <Style Selector="ListBox.variants">
       <Setter Property="Background" Value="Transparent" />
@@ -116,7 +105,7 @@
     <Style Selector="ListBox.variants ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="0,0,10,0" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="3" />
     </Style>
     <Style Selector="ListBox.variants ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource Card}" />
@@ -125,11 +114,11 @@
     </Style>
     <Style Selector="ListBox.variants ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{StaticResource Raised}" />
-      <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Marked}" />
     </Style>
     <Style Selector="Expander">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="CornerRadius" Value="3" />
       <Setter Property="Padding" Value="20,16,20,8" />
       <Setter Property="MinHeight" Value="56" />
       <Setter Property="Margin" Value="0,0,0,10" />
@@ -145,21 +134,19 @@
     <DataTemplate DataType="guide:SmallHeading"><TextBlock Classes="strong" Text="{Binding Text}" TextWrapping="Wrap" Margin="0,12,0,8" /></DataTemplate>
     <DataTemplate DataType="guide:Paragraph"><SelectableTextBlock Classes="body" Text="{Binding Text}" Margin="0,0,0,12" /></DataTemplate>
     <DataTemplate DataType="guide:Point">
-      <Grid ColumnDefinitions="38,*" Margin="0,0,0,10">
-        <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource Raised}" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding HasNumber}">
-          <TextBlock Text="{Binding Number}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-        </Border>
-        <Ellipse Width="7" Height="7" Margin="10,10,0,0" Fill="{StaticResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding !HasNumber}" />
+      <Grid ColumnDefinitions="30,*" Margin="0,0,0,10">
+        <TextBlock Text="{Binding Number}" FontSize="16" LineHeight="25" FontWeight="Bold" Foreground="{StaticResource Quiet}" />
+        <Rectangle Width="5" Height="5" Margin="2,11,0,0" Fill="{StaticResource Marked}" HorizontalAlignment="Left" VerticalAlignment="Top" IsVisible="{Binding !HasNumber}" />
         <SelectableTextBlock Grid.Column="1" Classes="body" Text="{Binding Text}" />
       </Grid>
     </DataTemplate>
     <DataTemplate DataType="guide:Typed">
-      <Border Background="#070D12" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="38,0,0,14" HorizontalAlignment="Left">
-        <SelectableTextBlock Text="{Binding Text}" FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" FontSize="15" LineHeight="24" Foreground="#CFE9A6" />
+      <Border Background="#070D12" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="16,10" Margin="30,0,0,14" HorizontalAlignment="Left">
+        <SelectableTextBlock Text="{Binding Text}" FontFamily="Cascadia Mono, Consolas, DejaVu Sans Mono, monospace" FontSize="15" LineHeight="24" Foreground="#D5DEE3" />
       </Border>
     </DataTemplate>
     <DataTemplate DataType="guide:Link">
-      <Button Classes="link" Content="{Binding Text}" Margin="38,0,0,14" CommandParameter="{Binding Address}"
+      <Button Classes="link" Content="{Binding Text}" Margin="30,0,0,14" CommandParameter="{Binding Address}"
               Command="{Binding $parent[UserControl].((guide:GuideViewModel)DataContext).FollowCommand}" />
     </DataTemplate>
     <DataTemplate DataType="guide:GuidePage">
@@ -169,7 +156,7 @@
             <DataTemplate x:DataType="guide:GuidePart">
               <Border Classes="card" ClipToBounds="True" Margin="0,0,0,16">
                 <StackPanel>
-                  <Border Background="{StaticResource Dusk}" Padding="24,20,24,14"><TextBlock Classes="part" Text="{Binding Title}" /></Border>
+                  <Border Background="{StaticResource Stage}" Padding="24,20,24,14"><TextBlock Classes="part" Text="{Binding Title}" /></Border>
                   <ItemsControl ItemsSource="{Binding Blocks}" Margin="24,6,24,12" />
                 </StackPanel>
               </Border>
@@ -202,29 +189,43 @@
     </DataTemplate>
 
     <!-- What comes out of the game -->
-    <DataTemplate DataType="guide:GenesisChoice">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Ellipse Width="9" Height="9" VerticalAlignment="Center" Fill="{Binding Genesis, Converter={x:Static guide:GenesisColors.Plain}}" IsVisible="{Binding Genesis, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <TextBlock Text="{Binding Name}" />
+    <DataTemplate DataType="guide:Emblem">
+      <StackPanel Orientation="Horizontal" Spacing="7">
+        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="24" Height="24" IsVisible="{Binding Image, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Name}" FontSize="15" MinHeight="24" Padding="0,2,0,0" VerticalAlignment="Center" />
       </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="guide:AbilityEntry">
+      <Border Classes="card" Margin="0,0,0,8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18" Margin="16,14">
+          <Border Width="56" Height="56" CornerRadius="3" Background="#070D12" BorderBrush="#2A3C48" BorderThickness="1" VerticalAlignment="Top">
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="42" Height="42" />
+          </Border>
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Classes="strong" FontSize="17" Text="{Binding Title}" TextWrapping="Wrap" />
+              <ContentControl Grid.Column="1" Content="{Binding Genesis}" />
+            </Grid>
+            <TextBlock Classes="quiet" FontSize="14" Text="{Binding Side}" />
+            <ItemsControl ItemsSource="{Binding Lines}">
+              <ItemsControl.ItemTemplate><DataTemplate><SelectableTextBlock Classes="body" FontSize="15" LineHeight="22" Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Grid>
+      </Border>
     </DataTemplate>
     <DataTemplate DataType="guide:Entry">
       <Border Classes="card" Margin="0,0,0,10" ClipToBounds="True">
         <Grid ColumnDefinitions="Auto,*">
-          <Border Width="116" MinHeight="116" Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Light}}" IsVisible="{Binding HasImage}">
-            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="104" Height="104" />
+          <Border Width="120" MinHeight="120" Background="{StaticResource Stage}" IsVisible="{Binding HasImage}">
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="112" Height="112" />
           </Border>
-          <StackPanel Grid.Column="1" Spacing="8" Margin="18,14" VerticalAlignment="Center">
-            <TextBlock Classes="strong" FontSize="17" Text="{Binding Title}" TextWrapping="Wrap" />
-            <WrapPanel ItemSpacing="6" LineSpacing="6">
-              <Border Classes="tag" Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Faint}}" IsVisible="{Binding Genesis, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="{Binding Genesis}" FontWeight="SemiBold" Foreground="{Binding Genesis, Converter={x:Static guide:GenesisColors.Plain}}" />
-              </Border>
-              <ItemsControl ItemsSource="{Binding Tags}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate><DataTemplate><Border Classes="tag"><TextBlock Text="{Binding}" /></Border></DataTemplate></ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </WrapPanel>
+          <StackPanel Grid.Column="1" Spacing="5" Margin="20,14" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <TextBlock Classes="strong" FontSize="18" Text="{Binding Title}" TextWrapping="Wrap" />
+              <ContentControl Grid.Column="1" Content="{Binding Genesis}" />
+            </Grid>
+            <TextBlock Classes="quiet" FontSize="14" Text="{Binding Side}" IsVisible="{Binding Side, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <ItemsControl ItemsSource="{Binding Lines}">
               <ItemsControl.ItemTemplate><DataTemplate><SelectableTextBlock Classes="body" FontSize="15" LineHeight="22" Text="{Binding}" /></DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -235,16 +236,16 @@
     <DataTemplate DataType="guide:MapCard">
       <Border Classes="card" Margin="0,0,0,14" ClipToBounds="True">
         <StackPanel>
-          <Border Background="{StaticResource Dusk}" Padding="20,16,20,10"><TextBlock Classes="part" Text="{Binding Title}" /></Border>
+          <Border Background="{StaticResource Stage}" Padding="20,16,20,10"><TextBlock Classes="part" Text="{Binding Title}" /></Border>
           <ItemsControl ItemsSource="{Binding Stops}" Margin="20,8,20,8">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="guide:Stop">
-                <Border CornerRadius="6" Background="{Binding End.Genesis, Converter={x:Static guide:GenesisColors.Light}}" Padding="10">
+                <Border CornerRadius="3" Background="{StaticResource Stage}" Padding="10">
                   <StackPanel Spacing="6">
                     <DockPanel LastChildFill="False">
-                      <Border Classes="tag" DockPanel.Dock="Left"><TextBlock Text="{Binding Level}" FontWeight="Bold" /></Border>
-                      <TextBlock Classes="quiet" FontSize="13" Text="Boss" Foreground="{StaticResource Accent}" DockPanel.Dock="Right" IsVisible="{Binding IsBoss}" />
+                      <TextBlock DockPanel.Dock="Left" Text="{Binding Level}" FontWeight="Bold" />
+                      <TextBlock Classes="quiet" FontSize="13" Text="Boss" Foreground="{StaticResource Ink}" FontWeight="Bold" DockPanel.Dock="Right" IsVisible="{Binding IsBoss}" />
                       <TextBlock Classes="quiet" FontSize="13" Text="Captain" DockPanel.Dock="Right" IsVisible="{Binding !IsBoss}" />
                     </DockPanel>
                     <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding End.Image}" Height="96" />
@@ -258,7 +259,7 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="8" LineSpacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="guide:Entry">
-                <Border CornerRadius="4" Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Faint}}" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
+                <Border CornerRadius="4" Background="{StaticResource Stage}" ToolTip.Tip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
                   <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="52" Height="52" Margin="2" />
                 </Border>
               </DataTemplate>
@@ -288,8 +289,8 @@
     <DataTemplate DataType="guide:Bar">
       <Grid ColumnDefinitions="86,*,48" Margin="0,0,0,9">
         <TextBlock Classes="quiet" Text="{Binding Name}" VerticalAlignment="Center" />
-        <ProgressBar Grid.Column="1" Value="{Binding Value, Mode=OneWay}" Maximum="{Binding Most}" Height="8" MinWidth="60" CornerRadius="4" Background="{StaticResource Raised}"
-                     Foreground="{Binding Genesis, Converter={x:Static guide:GenesisColors.Plain}}" VerticalAlignment="Center" />
+        <ProgressBar Grid.Column="1" Value="{Binding Value, Mode=OneWay}" Maximum="{Binding Most}" Height="6" MinWidth="60" CornerRadius="1" Background="{StaticResource Raised}"
+                     Foreground="{StaticResource Marked}" VerticalAlignment="Center" />
         <TextBlock Grid.Column="2" Text="{Binding Value}" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
@@ -297,13 +298,12 @@
       <Button Classes="hero" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title}"
               Command="{Binding $parent[ItemsControl].((guide:HeroList)DataContext).OpenCommand}">
         <StackPanel>
-          <Border Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Light}}"><Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Height="122" Margin="6,8,6,0" /></Border>
-          <Border Height="2" Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Plain}}" />
-          <TextBlock Text="{Binding Name}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,0" />
-          <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center" Margin="0,1,0,10">
-            <TextBlock Text="{Binding Genesis}" FontSize="13" Foreground="{Binding Genesis, Converter={x:Static guide:GenesisColors.Plain}}" />
-            <TextBlock Classes="quiet" Text="{Binding Class}" FontSize="13" />
-          </StackPanel>
+          <Panel Background="{StaticResource Stage}">
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Height="124" Margin="6,12,6,0" />
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Genesis.Image}" Width="26" Height="26" Margin="5" HorizontalAlignment="Left" VerticalAlignment="Top" ToolTip.Tip="{Binding Genesis.Name}" />
+            <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Class.Image}" Width="20" Height="20" Margin="8" Opacity="0.7" HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip.Tip="{Binding Class.Name}" />
+          </Panel>
+          <TextBlock Text="{Binding Name}" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,8,0,9" />
         </StackPanel>
       </Button>
     </DataTemplate>
@@ -331,16 +331,14 @@
                 <Button DockPanel.Dock="Top" Classes="link" Content="All heroes" Margin="0,0,0,10" Command="{Binding $parent[ContentControl].((guide:HeroList)DataContext).BackCommand}" />
                 <ScrollViewer>
                   <StackPanel MaxWidth="980" Margin="0,0,20,16" Spacing="18">
-                    <Border Classes="card" Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Band}}" ClipToBounds="True">
+                    <Border Classes="card" Background="{StaticResource Stage}" ClipToBounds="True">
                       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
                         <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Variant.Image}" Width="176" Height="176" Margin="16,8,0,0" VerticalAlignment="Bottom" />
                         <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center" Margin="0,20,20,20">
                           <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Lettering}" FontSize="23" TextWrapping="Wrap" />
-                          <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Border Classes="tag" Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Faint}}">
-                              <TextBlock Text="{Binding Genesis}" FontWeight="SemiBold" Foreground="{Binding Genesis, Converter={x:Static guide:GenesisColors.Plain}}" />
-                            </Border>
-                            <Border Classes="tag"><TextBlock Text="{Binding Class}" /></Border>
+                          <StackPanel Orientation="Horizontal" Spacing="24">
+                            <ContentControl Content="{Binding Genesis}" />
+                            <ContentControl Content="{Binding Class}" />
                           </StackPanel>
                           <TextBlock Classes="quiet" Text="{Binding Variant.Unlock}" />
                         </StackPanel>
@@ -358,7 +356,7 @@
                           <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" RowSpacing="10" /></ItemsPanelTemplate></ListBox.ItemsPanel>
                           <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="guide:HeroVariant">
-                              <Border CornerRadius="5" Background="{Binding Genesis, Converter={x:Static guide:GenesisColors.Light}}"><Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="92" Height="92" Margin="4" /></Border>
+                              <Border CornerRadius="2" Background="{StaticResource Stage}"><Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image}" Width="92" Height="92" Margin="4" /></Border>
                             </DataTemplate>
                           </ListBox.ItemTemplate>
                         </ListBox>
@@ -389,7 +387,6 @@
     </DataTemplate>
   </UserControl.DataTemplates>
   <Panel>
-    <Border Height="190" VerticalAlignment="Top" Background="{StaticResource Dusk}" Opacity="0.75" />
     <DockPanel Margin="48,40,28,0">
       <TextBlock Classes="title" DockPanel.Dock="Top" Text="Guide" Margin="0,0,0,10" />
       <ListBox DockPanel.Dock="Top" Classes="sections" ItemsSource="{Binding Sections}" SelectedItem="{Binding CurrentSection}" Margin="0,0,0,18">

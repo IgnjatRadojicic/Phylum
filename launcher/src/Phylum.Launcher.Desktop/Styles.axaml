@@ -46,9 +46,9 @@
     <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
   </Style>
   <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="#BDF55A" />
+    <Setter Property="Background" Value="#ADC873" />
     <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
-    <Setter Property="BorderBrush" Value="#BDF55A" />
+    <Setter Property="BorderBrush" Value="#ADC873" />
   </Style>
 
   <Style Selector="ListBox.menu">

@@ -1,5 +1,7 @@
 using System.Globalization;
+using AssetData.Parser;
 using Phylum.Launcher.Domain.Guide;
+using Phylum.Launcher.Infrastructure.GameData;
 
 namespace Phylum.Launcher.Infrastructure.Guide;
 
@@ -8,14 +10,17 @@ internal sealed class AbilityTexts
 {
     private static readonly string[] Folders = ["Abilities", "Modifiers"];
 
+    private const uint IconGroup = 0x099DFB88;  // The largest of three, with 40 x 40 pixels
+
     private readonly GameTexts _texts;
+    private readonly InterfacePictures _pictures;
 
     /// <summary>By every name that a script mentions, its own among them.</summary>
     private readonly ILookup<string, Script> _scripts;
 
-    public AbilityTexts(LauncherFolders folders, GameTexts texts)
+    public AbilityTexts(LauncherFolders folders, GameTexts texts, InterfacePictures pictures)
     {
-        _texts = texts;
+        (_texts, _pictures) = (texts, pictures);
         var scripts =
             from folder in Folders
             from path in Directory.EnumerateFiles(Path.Combine(folders.ServerData, folder), "*.lua")
@@ -41,10 +46,17 @@ internal sealed class AbilityTexts
         // A few scripts keep the numbers of their texts at the top, the name first
         var name = Find(IdAfter(script, "localizedName") ?? ids.FirstOrDefault());
         var text = Find(ids.FirstOrDefault(id => id >> 16 == ShortTexts)) ?? Find(IdAfter(script, "localizedDescription") ?? 0);
-        return name is null ? null : new Ability(kind, name, text ?? "");
+        return name is null ? null : new Ability(kind, name, text ?? "", IconOf(script));
 
         string? Find(uint id) => tables.Select(table => _texts.Find(table, id)).OfType<string>().FirstOrDefault();
     }
+
+    /// <summary>
+    /// A script says <c>icon = nUtil.SPID("blinkStrike")</c>. A few name the icon before that, and then it is the first of
+    /// their words that an icon is called by.
+    /// </summary>
+    private byte[]? IconOf(Script script) => script.Constants.SkipWhile(constant => constant != "icon").Skip(1).Take(3).Concat(script.Constants)
+        .Select(name => _pictures.Find(IconGroup, DbpfReader.FnvHash(name))).OfType<byte[]>().FirstOrDefault();
 
     /// <summary>The numbers of all texts that tell about an ability without its numbers begin like this.</summary>
     private const uint ShortTexts = 0x0BB4;

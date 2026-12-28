@@ -1,7 +1,10 @@
 namespace Phylum.Launcher.Domain.Guide;
 
 /// <summary>What Darkspore says about itself, read from the player's own copy: none of it is ours to hand out.</summary>
-public sealed record GameBook(IReadOnlyList<Hero> Heroes, IReadOnlyList<Enemy> Enemies, IReadOnlyList<Planet> Planets);
+public sealed record GameBook(IReadOnlyList<Hero> Heroes, IReadOnlyList<Enemy> Enemies, IReadOnlyList<Planet> Planets, Emblems Emblems);
+
+/// <summary>The signs that the game itself uses, each a PNG. One that is missing is not in here.</summary>
+public sealed record Emblems(IReadOnlyDictionary<Genesis, ReadOnlyMemory<byte>> Genesis, IReadOnlyDictionary<HeroClass, ReadOnlyMemory<byte>> Classes);
 
 /// <summary>What a hero or an enemy is made of. The numbers are the game's.</summary>
 public enum Genesis
@@ -30,7 +33,8 @@ public sealed record Hero(
 /// <summary>At the hero's first level, without any items.</summary>
 public sealed record HeroValues(int Health, int Power, int Strength, int Dexterity, int Mind);
 
-public sealed record Ability(AbilityKind Kind, string Name, string Text);
+/// <param name="Icon">A PNG. Empty if the game has none.</param>
+public sealed record Ability(AbilityKind Kind, string Name, string Text, ReadOnlyMemory<byte> Icon);
 
 public enum AbilityKind
 {

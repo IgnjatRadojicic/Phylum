@@ -46,11 +46,12 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
         }
         var places = book.Planets.SelectMany(planet => planet.Visits, (planet, visit) => (visit.End, visit.World, Place: $"{visit.Level} {planet.Name}")).OrderBy(end => end.World).ToLookup(end => end.End, end => end.Place);
         var homes = book.Planets.SelectMany(planet => planet.Enemies, (planet, enemy) => (enemy, planet.Name)).ToLookup(home => home.enemy, home => home.Name);
-        var enemies = book.Enemies.ToDictionary(enemy => enemy.Name, enemy => new Entry(enemy.Name, enemy.Genesis,
-            [.. (enemy.Kind == EnemyKind.Common ? homes : places)[enemy.Name].Distinct()], enemy.Details.Count > 0 ? enemy.Details : [enemy.Text], enemy.Picture));
+        var genesis = Enum.GetValues<Genesis>().ToDictionary(one => one, one => new Emblem(one.ToString(), book.Emblems.Genesis.GetValueOrDefault(one)));
+        var enemies = book.Enemies.ToDictionary(enemy => enemy.Name, enemy => new Entry(enemy.Name, enemy.Genesis is { } one ? genesis[one] : null,
+            string.Join(", ", (enemy.Kind == EnemyKind.Common ? homes : places)[enemy.Name].Distinct()), enemy.Details.Count > 0 ? enemy.Details : [enemy.Text], enemy.Picture));
         // Reading a hundred pictures takes a moment
-        _heroes.Content = await Task.Run(() => HeroesOf(book));
-        _abilities.Content = AbilitiesOf(book);
+        _heroes.Content = await Task.Run(() => HeroesOf(book, genesis));
+        _abilities.Content = AbilitiesOf(book, genesis);
         _enemies.Content = Those(EnemyKind.Common, null);
         _bosses.Content = Those(EnemyKind.Boss, FirstTime);
         _captains.Content = Those(EnemyKind.Captain, FirstTime);
@@ -66,27 +67,28 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
 
     private static Topic Text(string title, string file) => new(title, new GuidePage(file));
 
-    private static HeroList HeroesOf(GameBook book)
+    private static HeroList HeroesOf(GameBook book, Dictionary<Genesis, Emblem> genesis)
     {
+        var classes = Enum.GetValues<HeroClass>().ToDictionary(one => one, one => new Emblem(one.ToString(), book.Emblems.Classes.GetValueOrDefault(one)));
         var values = book.Heroes.Select(hero => hero.Values).ToList();
         var most = new HeroValues(values.Max(v => v.Health), values.Max(v => v.Power), values.Max(v => v.Strength), values.Max(v => v.Dexterity), values.Max(v => v.Mind));
-        return new HeroList([.. book.Heroes.GroupBy(hero => hero.Name).Select(group => new HeroCard([.. group], most))]);
+        return new HeroList([.. book.Heroes.GroupBy(hero => hero.Name).Select(group => new HeroCard([.. group], most, genesis[group.First().Genesis], classes[group.First().Class]))]);
     }
 
-    private static EntryList AbilitiesOf(GameBook book) => new(
+    private static EntryList AbilitiesOf(GameBook book, Dictionary<Genesis, Emblem> genesis) => new(
     [
         .. from pair in book.Heroes.SelectMany(hero => hero.Abilities, (hero, ability) => (hero, ability))
            group pair by pair.ability.Name into same
            orderby same.Key
            let ability = same.First().ability
            let owners = ability.Kind == AbilityKind.Variant ? ["One variant of each hero"] : same.Select(pair => pair.hero.Name).Distinct().Append(HeroCard.Describe(ability.Kind))
-           select new Entry(same.Key, same.First().hero.Genesis, [.. owners], [ability.Text]),
+           select new AbilityEntry(ability, genesis[same.First().hero.Genesis], string.Join(", ", owners)),
     ]);
 
     private static EntryList MapsOf(GameBook book, Dictionary<string, Entry> enemies) => new(
     [
         .. book.Planets.Select(planet => new MapCard(planet.Name,
-            [.. planet.Visits.Select(visit => new Stop(visit.Level, enemies.GetValueOrDefault(visit.End) ?? new Entry(visit.End, null, [], []), visit.IsBoss))],
+            [.. planet.Visits.Select(visit => new Stop(visit.Level, enemies.GetValueOrDefault(visit.End) ?? new Entry(visit.End, null, "", []), visit.IsBoss))],
             [.. planet.Enemies.Select(name => enemies.GetValueOrDefault(name)).OfType<Entry>()])),
     ], FirstTime);
 }

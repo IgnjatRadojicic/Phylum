@@ -52,8 +52,8 @@ internal sealed class CellAvatar : Control
     {
         var random = new Growth(Seed);
         var hue = Hues[(int)(random.Next() * Hues.Length)];
-        _parts.Add((Blob(random, 50, 50, 43, 9), Colour(hue, .45, .13), new Pen(Colour(hue, .75, .58), 4)));
-        _parts.Add((Blob(random, 50, 50, 15, 7), Colour(hue, .8, .62), null));
+        _parts.Add((Blob(random, 50, 50, 43, 9), Colour(hue, .3, .15), new Pen(Colour(hue, .38, .55), 4)));
+        _parts.Add((Blob(random, 50, 50, 15, 7), Colour(hue, .42, .6), null));
         var turn = Math.Tau * random.Next();
         for (var k = 0; k < 5; k++)
         {

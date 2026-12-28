@@ -16,7 +16,6 @@ internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
     private const int Form = 2;
     private const uint LevelType = 0xB9193960;
     private const uint NavigationType = 0x1999AE0B;
-    private const uint PictureType = 0x2F7D0004;
     private const uint PlayerPictureGroup = 0x011C0C59;  // The game finds avatar0.png to avatar16.png in it
 
     private readonly DataMark _mark = new(Path.Combine(folders.ServerData, "phylum_levels.txt"), Form);
@@ -90,15 +89,14 @@ internal sealed class LevelDataWriter(LauncherFolders folders) : IGameDataWriter
 
     private void WritePlayerPictures(GameInstallation game)
     {
-        using var package = GamePackage.Open(game, "UI");
-        var pictures = package.OfType(PictureType).Where(entry => entry.Key.GroupId == PlayerPictureGroup).ToLookup(entry => entry.Key.InstanceId);
+        using var pictures = new InterfacePictures(game);
         foreach (var picture in ProfilePicture.All)
         {
-            foreach (var entry in pictures[DbpfReader.FnvHash($"avatar{picture.Number}")])
+            if (pictures.Find(PlayerPictureGroup, DbpfReader.FnvHash($"avatar{picture.Number}")) is { } content)
             {
                 var path = PlayerPictures.PathOf(folders, picture);
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllBytes(path, package.Read(entry));
+                File.WriteAllBytes(path, content);
             }
         }
     }

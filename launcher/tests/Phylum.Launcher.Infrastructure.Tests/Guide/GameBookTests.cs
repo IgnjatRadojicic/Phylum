@@ -31,6 +31,8 @@ public sealed class GameBookTests : IDisposable
             Assert.Equal(Enum.GetValues<AbilityKind>(), hero.Abilities.Select(ability => ability.Kind));
             Assert.All(hero.Abilities, ability => Assert.Matches(@"^[^~\p{Co}]{20,}$", ability.Text));
         });
+        Assert.All(book.Heroes.SelectMany(hero => hero.Abilities), ability => Assert.False(ability.Icon.IsEmpty, ability.Name));
+        Assert.Equal((5, 3), (book.Emblems.Genesis.Count, book.Emblems.Classes.Count));
         var blitz = book.Heroes.Single(hero => hero.Id == "PC_EL_Rogue");
         Assert.Equal(("Blitz, the Storm Striker", Genesis.Plasma, HeroClass.Ravager, 1), (blitz.Title, blitz.Genesis, blitz.Class, blitz.UnlockLevel));
         Assert.Equal("Ride the Lightning", blitz.Abilities[1].Name);
