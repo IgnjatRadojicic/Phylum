@@ -31,6 +31,8 @@ namespace Game {
 			std::optional<CooldownSpan> Get(uint32_t abilityId) const;
 			// Milliseconds until it has cooled down, 0 when it has.
 			uint32_t Left(uint32_t abilityId, uint64_t now) const;
+			// Whether one ran out after then, up to now.
+			bool HasEndedSince(uint64_t then, uint64_t now) const;
 
 			// ResetAbilityCooldown (0x9dfc70) and paying for a cast: cools down from now.
 			CooldownSpan Start(uint32_t abilityId, uint64_t now, uint32_t milliseconds);

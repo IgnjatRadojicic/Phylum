@@ -347,10 +347,6 @@ namespace Game {
 		// What marks an elite, and gives it its health and damage.
 		const uint32_t eliteModifier = utils::hash_id("EliteModifier");
 
-		// How often an AI with gambits picks one: its conditions are scripts. A judgement call;
-		// the client's AI does not run there, and Darkspin re-picks on each attack.
-		constexpr uint64_t thinkMilliseconds = 250;
-
 		// Turns smaller than this are not worth an orientation update.
 		constexpr float turnRadians = 0.01f;
 
@@ -388,7 +384,7 @@ namespace Game {
 		if (mObject.GetGame().GetModifiers().GetManager().GetController(mObject.GetId()) != 0) {
 			// Free again, it takes a moment to choose. The Citadel's enemies queue to charge a friend; one that
 			// chose at once began its discharge between two charges, and the second, a stun, always ended it.
-			mNextThink = mObject.GetGame().GetTime() + thinkMilliseconds;
+			mThinkClock.Hold(mObject.GetGame().GetTime());
 			return;
 		}
 
@@ -447,11 +443,9 @@ namespace Game {
 
 	void AI::Think() {
 		auto& game = mObject.GetGame();
-		const auto now = game.GetTime();
-		if (now < mNextThink) {
+		if (!mThinkClock.IsTime(game.GetTime(), mObject.GetLuaThread() != nullptr, mObject.GetCooldowns())) {
 			return;
 		}
-		mNextThink = now + thinkMilliseconds;
 
 		const auto* definition = Definition();
 		if (!definition) {
