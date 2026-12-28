@@ -38,6 +38,9 @@ namespace Game {
 			const CampaignLevel* Get(uint32_t index) const;
 			uint32_t GetLast() const;
 
+			// Whether somebody who has finished so many levels may start this one: any before, or the next.
+			static bool MayStart(uint32_t index, uint32_t finished) { return index == tutorial || index - 1 <= finished; }
+
 			// The map for a level the players have finished: any of those they have been to, but not the one they come from.
 			std::string DrawMap(uint32_t finished, std::string_view last, const std::function<size_t(size_t count)>& roll) const;
 

@@ -100,6 +100,10 @@ namespace Game {
 				mConfig[CONFIG_LOG_PACKETS] = value;
 			} else if (name == "CHECK_HERO_COST") {
 				mConfig[CONFIG_CHECK_HERO_COST] = value;
+			} else if (name == "CHECK_LEVELS") {
+				mConfig[CONFIG_CHECK_LEVELS] = value;
+			} else if (name == "LIVE_LOG") {
+				mConfig[CONFIG_LIVE_LOG] = value;
 			} else if (name == "HERO_EDITS_PER_HOUR") {
 				mConfig[CONFIG_HERO_EDITS_PER_HOUR] = value;
 			} else if (name == "CHAT_AT_ONCE") {
@@ -162,6 +166,8 @@ namespace Game {
 		mConfig[CONFIG_LOG_PACKETS] = "false";
 		mConfig[CONFIG_CHECK_HERO_COST] = "false";
 		mConfig[CONFIG_HERO_EDITS_PER_HOUR] = "0";
+		mConfig[CONFIG_CHECK_LEVELS] = "false";
+		mConfig[CONFIG_LIVE_LOG] = "true";
 		mConfig[CONFIG_CHAT_AT_ONCE] = "0";
 		mConfig[CONFIG_CHAT_MS_PER_MESSAGE] = "2000";
 		mConfig[CONFIG_CHAT_LONGEST] = "0";
@@ -262,6 +268,8 @@ namespace Game {
 				case CONFIG_LOG_PACKETS: return "LOG_PACKETS";
 				case CONFIG_CHECK_HERO_COST: return "CHECK_HERO_COST";
 				case CONFIG_HERO_EDITS_PER_HOUR: return "HERO_EDITS_PER_HOUR";
+				case CONFIG_CHECK_LEVELS: return "CHECK_LEVELS";
+				case CONFIG_LIVE_LOG: return "LIVE_LOG";
 				case CONFIG_CHAT_AT_ONCE: return "CHAT_AT_ONCE";
 				case CONFIG_CHAT_MS_PER_MESSAGE: return "CHAT_MS_PER_MESSAGE";
 				case CONFIG_CHAT_LONGEST: return "CHAT_LONGEST";

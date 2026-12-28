@@ -23,6 +23,18 @@ TEST_CASE("The campaign knows its levels and the films between them") {
 	CHECK(campaign.FilmAfter(3) == 4);
 }
 
+TEST_CASE("a player starts any level up to the one after their last") {
+	CHECK(Game::Campaign::MayStart(Game::Campaign::tutorial, 0));
+	CHECK(Game::Campaign::MayStart(1, 0));
+	CHECK_FALSE(Game::Campaign::MayStart(2, 0));
+	CHECK_FALSE(Game::Campaign::MayStart(72, 0));
+	CHECK(Game::Campaign::MayStart(5, 19));
+	CHECK(Game::Campaign::MayStart(20, 19));
+	CHECK_FALSE(Game::Campaign::MayStart(21, 19));
+	CHECK(Game::Campaign::MayStart(72, 72));
+	CHECK(Game::Campaign::MayStart(3, 0xFFFFFFFF)); // An account that a test has made
+}
+
 TEST_CASE("A run adds up its planets") {
 	ChainRun run;
 	ChainRun::Medals medals {};

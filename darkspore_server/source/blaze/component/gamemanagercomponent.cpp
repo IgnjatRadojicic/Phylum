@@ -1474,19 +1474,28 @@ namespace Blaze {
 		const auto gameType = utils::to_number<GameType>(gameInfo.attributes["GameType"]);
 		const auto levelId = gameType == GameType::Tutorial ? Game::Campaign::tutorial : utils::to_number<uint32_t>(gameInfo.attributes["SelectedDifficulty"]);
 
+		const auto refuse = [&](std::string_view why) {
+			std::cout << "A match of " << user->get_name() << " was refused: " << why << std::endl;
+			const auto gameId = game->GetId();
+			for (const auto companionId : companions) {
+				SporeNet::Get().GetUserManager().GetUserById(companionId)->set_game(nullptr);
+			}
+			user->set_game(nullptr);
+			Game::GameManager::RemoveGame(gameId);
+			request.reply(ErrorCode::GAMEMANAGER_ERR_INVALID_GAME_ID);
+		};
+		// Friends may come along to a level that they have not reached. It is the leader who starts it.
+		if (Game::Config::GetBool(Game::CONFIG_CHECK_LEVELS) && gameType != GameType::Arena && !Game::Campaign::MayStart(levelId, user->get_account().chainProgression)) {
+			refuse("they have not come as far as level " + std::to_string(levelId) + ".");
+			return;
+		}
+
 		auto& chainData = game->GetChainData();
 		game->CreateWorld();
 		if (gameType == GameType::Arena) {
 			auto teams = Game::ArenaTeams::Read(gameInfo.attributes, game->GetRoster().GetUsers());
 			if (!teams) {
-				std::cout << "A PvP match was refused: its teams do not fit its players." << std::endl;
-				const auto gameId = game->GetId();
-				for (const auto companionId : companions) {
-					SporeNet::Get().GetUserManager().GetUserById(companionId)->set_game(nullptr);
-				}
-				user->set_game(nullptr);
-				Game::GameManager::RemoveGame(gameId);
-				request.reply(ErrorCode::GAMEMANAGER_ERR_INVALID_GAME_ID);
+				refuse("its teams do not fit its players.");
 				return;
 			}
 			game->ChooseArena(std::move(*teams));

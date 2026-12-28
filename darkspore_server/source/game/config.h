@@ -55,6 +55,8 @@ namespace Game {
 		CONFIG_CHECK_HERO_COST,
 		// Each edit stores two pictures. 0: no limit
 		CONFIG_HERO_EDITS_PER_HOUR,
+		CONFIG_CHECK_LEVELS, // Whether a player may only start levels up to the one after their last. Else the game says which, and a changed one can say any
+		CONFIG_LIVE_LOG,     // Whether everything that happens in a level is written down, for looking into faults. Several megabytes an hour
 		// The chat (ChatRules). 0 and empty: no limit, as at home
 		CONFIG_CHAT_AT_ONCE,
 		CONFIG_CHAT_MS_PER_MESSAGE,

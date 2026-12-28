@@ -1,6 +1,7 @@
 
 // Include
 #include "conditionregistry.h"
+#include "config.h"
 #include "difficultytuning.h"
 #include "gamefile.h"
 #include "magicnumbers.h"
@@ -17,6 +18,7 @@
 #include "utils/functions.h"
 
 #include <format>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 
@@ -2304,10 +2306,20 @@ namespace Game {
 	}
 
 	void Lua::Trace(const std::string& line) {
-		if (!mTrace.is_open()) {
-			mTrace.open(mTracePath, std::ios::app);
+		constexpr std::streamoff mostTrace = 50 * 1024 * 1024;
+		if (Config::GetBool(CONFIG_LIVE_LOG)) {
+			if (!mTrace.is_open()) {
+				mTrace.open(mTracePath, std::ios::app);
+			}
+			mTrace << GetGame().GetTime() << " " << line << std::endl;
+			if (mTrace.tellp() > mostTrace) {
+				// The part before stays beside it, so the file never has more than twice that
+				mTrace.close();
+				std::error_code error;
+				std::filesystem::rename(mTracePath, "earlier-" + mTracePath, error);
+				mTrace.open(mTracePath, std::ios::trunc);
+			}
 		}
-		mTrace << GetGame().GetTime() << " " << line << std::endl;
 		if (mTraceObserver) {
 			mTraceObserver(line);
 		}
