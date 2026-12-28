@@ -38,6 +38,7 @@ If it does not open because of FUSE, start it with `./PhylumLauncher.AppImage --
 
 ## Good to know
 
+- **The guide** in Phylum explains the heroes, enemies and maps, how playing with friends works, and what to do when something does not work. It takes the pictures and texts of the game from your own Darkspore.
 - **Skipping the films:** press Escape while they play.
 - **Signing in:** the game does it by itself. If you see a login form, wait a moment and do not register.
 - **Updates** come by themselves. They install when you restart Phylum, never during a game. After some of them, Phylum unpacks the game's data once more.
