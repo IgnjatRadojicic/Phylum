@@ -32,7 +32,9 @@ services:
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     mem_limit: ${DOOR_MEMORY:-1g}
     memswap_limit: ${DOOR_MEMORY:-1g}
-    cpus: ${DOOR_CPUS:-2}
+    # 0 is no limit: Docker refuses to start with more than the computer has. When all want to work at once, the door goes first
+    cpus: ${DOOR_CPUS:-0}
+    cpu_shares: 4096
     pids_limit: 512
     ulimits: { core: 0 }
     stop_grace_period: 2m
@@ -54,7 +56,9 @@ services:
       - "/tmp:size=16m,noexec,nosuid,nodev"
     mem_limit: ${FLEET_MEMORY:-1536m}
     memswap_limit: ${FLEET_MEMORY:-1536m}
-    cpus: ${FLEET_CPUS:-2}
+    # The fleets share what there is evenly, so one that takes all it can does not stop the others
+    cpus: ${FLEET_CPUS:-0}
+    cpu_shares: 1024
     pids_limit: 512
     ulimits: { core: 0 }
     stop_grace_period: 2m

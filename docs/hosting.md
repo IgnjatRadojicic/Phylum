@@ -101,8 +101,8 @@ With more than one fleet, players choose in the launcher where they want to go.
    | Setting | Means | Usually |
    |---|---|---|
    | `FLEETS` | How many fleets run | 1 |
-   | `FLEET_MEMORY`, `FLEET_CPUS` | The most that one fleet may take | `1536m`, 2 |
-   | `DOOR_MEMORY`, `DOOR_CPUS` | The same for the door | `1g`, 2 |
+   | `FLEET_MEMORY`, `FLEET_CPUS` | The most that one fleet may take. 0 processors is no limit, and then all fleets share them evenly | `1536m`, 0 |
+   | `DOOR_MEMORY`, `DOOR_CPUS` | The same for the door, which goes first when all want to work | `1g`, 0 |
 
 4. Start, in the same folder:
 
