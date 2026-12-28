@@ -26,6 +26,13 @@ level is won and when it is lost. They are in the save under `<stats>`.
 - The PvP half is there and stays at 0 until there are PvP matches.
 - How the original wrote the play time is not known; ours is `3h 04m 05s`.
 
+## The Stats tab
+
+`leaderboards.html` asks `api.leaderboard.getLeaderboard` with `name` (the column to sort by), `start`, `count`, `varient`
+(`friends`, `centered`) and `vs`. `Leaderboard` answers with the column names, a `count`, and each player's values in elements
+named like the columns. `progression` is the number of levels done in the upper 16 bits and the stars in the lower. Everyone
+signed in to the server is on it, friends or not.
+
 ## One hero
 
 A click on a hero opens `creatureprofile.html`, which asks for `api.creature.getCreature` with `include_abilities` and
@@ -54,4 +61,4 @@ keeps what it has.
 
 ## Not done yet
 
-- "Stats" (`leaderboards.html`, `api.leaderboard.getLeaderboard`), and entries for the Helix log.
+- Entries for the Helix log.

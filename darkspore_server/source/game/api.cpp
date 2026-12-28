@@ -15,6 +15,7 @@
 #include "blaze/onlineclients.h"
 
 #include "sporenet/instance.h"
+#include "sporenet/leaderboard.h"
 #include "sporenet/user.h"
 #include "sporenet/creature.h"
 #include "sporenet/vendor.h"
@@ -1875,74 +1876,23 @@ version = 1
 
 	void API::game_leaderboard_getLeaderboard(HTTP::Session& session, HTTP::Response& response) {
 		// DR:225364700
-
-		constexpr std::string_view pveCategories[] {
-			"progression",
-			"xp",
-			"totalKills",
-			"deaths",
-			"killDeathRatio",
-			"damageMax",
-			"healingMax"
-		};
-
-		constexpr std::string_view pvpCategories[] {
-			"wins",
-			"playerKills",
-			"damageMax",
-			"healingMax"
-		};
-
 		const auto& request = session.get_request();
 		const auto& user = session.get_user();
 
-		bool success = false;
-
 		auto [document, docResponse] = create_xml_response();
+		add_common_keys(docResponse, user != nullptr);
 		if (user) {
-			auto sortBy = request.uri.parameter("name");
-			auto varient = request.uri.parameter("varient");
-			auto teamSize = request.uri.parameter<uint32_t>("vs");
-
-			auto start = request.uri.parameter<uint32_t>("start");
-			auto count = request.uri.parameter<uint32_t>("count");
-
-			bool pvp = sortBy.find("pvp") != std::string::npos;
-
-			add_common_keys(docResponse, true);
-			if (auto statsNode = docResponse.append_child("stats")) {
-				// priority order
-				if (pvp) {
-					for (const auto& category : pvpCategories) {
-						utils::xml_add_text_node(statsNode, "stat", category);
-					}
-				} else {
-					for (const auto& category : pveCategories) {
-						utils::xml_add_text_node(statsNode, "stat", category);
-					}
+			std::vector<SporeNet::LeaderboardEntry> players;
+			for (const auto& other : SporeNet::Get().GetUserManager().GetUsers()) {
+				if (!other->IsBot()) {
+					const auto& account = other->get_account();
+					players.push_back({ account.id, other->get_name(), account.chainProgression, account.starLevel, account.xp, other->get_stats() });
 				}
 			}
-
-			if (auto playersNode = docResponse.append_child("players")) {
-				const auto& account = user->get_account();
-
-				auto playerNode = playersNode.append_child("player");
-				utils::xml_add_text_node(playerNode, "id", account.id);
-				utils::xml_add_text_node(playerNode, "name", user->get_name());
-
-				auto playerStatsNode = playerNode.append_child("stats");
-				if (pvp) {
-					for (const auto& category : pvpCategories) {
-						utils::xml_add_text_node(playerStatsNode, "stat", category);
-					}
-				} else {
-					for (const auto& category : pveCategories) {
-						utils::xml_add_text_node(playerStatsNode, "stat", category);
-					}
-				}
-			}
-		} else {
-			add_common_keys(docResponse, false);
+			// "friends" shows everyone here too: the server knows who is signed in to it, and no one else.
+			const bool isCentered = request.uri.parameter("varient") == "centered";
+			SporeNet::Leaderboard(std::move(players)).Write(docResponse, request.uri.parameter("name"),
+				request.uri.parameter<uint32_t>("start"), request.uri.parameter<uint32_t>("count"), isCentered ? user->get_account().id : 0);
 		}
 
 		set_page_body(response, document);
