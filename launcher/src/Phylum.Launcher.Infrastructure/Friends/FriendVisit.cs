@@ -19,6 +19,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     /// <summary>Those below are for the system's own services. The host names the ports that we open here, and no launcher chooses such a one.</summary>
     private const int FirstPort = 1024;
 
+    /// <summary>More than anybody reads in a list.</summary>
+    private const int MostFleets = 64;
+
     /// <summary>For one message to the host, on a slow line too.</summary>
     internal TimeSpan SendTime { get; init; } = TimeSpan.FromMinutes(2);
 
@@ -66,9 +69,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             await wire.SendAsync(new Hello(Wire.Version, (request.Name ?? profile.Name).Value, profile.Picture?.Number, request.Invitation?.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
                 Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery is { } code ? RecoveryProof.Of(code, host, KeyFingerprint.Of(profile.Key.PublicKey.Span)) : null), cancellation);
             progress.Report(JoinStage.WaitingForHost);
-            using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            time.CancelAfter(AnswerTime);
-            var answer = await wire.ReceiveAnswerAsync(time.Token);
+            var answer = await AnswerAsync(wire, request.ChooseFleet ?? FleetMenu.TakeUsualAsync, cancellation);
             if (answer.Kind != AnswerKind.Welcome)
             {
                 if (answer.Text is not null || answer.Until is not null)
@@ -86,6 +87,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                     AnswerKind.HasAccount => JoinError.HasAccount,
                     AnswerKind.OldCode => JoinError.OldCode,
                     AnswerKind.Full => JoinError.Full,
+                    AnswerKind.NotReady => JoinError.NotReady,
                     AnswerKind.OtherVersion => JoinError.OtherVersion,
                     _ => JoinError.HostSaidNo,
                 };
@@ -138,6 +140,55 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
         }
     }
 
+    /// <summary>Until the host has said yes or no. Before that it may ask into which fleet we want.</summary>
+    private static async Task<Answer> AnswerAsync(Wire wire, Func<FleetMenu, CancellationToken, Task<int>> choose, CancellationToken cancellation)
+    {
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        time.CancelAfter(AnswerTime);
+        var menu = new FleetMenu();
+        Task<int>? choosing = null;
+        try
+        {
+            var coming = wire.ReceiveAsync(time.Token);
+            while (true)
+            {
+                if (choosing is not null && await Task.WhenAny(coming, choosing) == choosing)
+                {
+                    var chosen = await choosing;
+                    choosing = null;
+                    time.CancelAfter(AnswerTime);
+                    await wire.SendChoiceAsync(chosen, time.Token);
+                    continue;
+                }
+                var (kind, content) = await coming;
+                if (kind == MessageKind.Answer)
+                {
+                    return Wire.ReadAnswer(content);
+                }
+                var news = kind == MessageKind.Fleets ? Wire.ReadFleets(content) : throw new WireException($"The host's launcher sent {kind} in place of an answer.");
+                menu.Show(Checked(news.Fleets), news.Last, news.IsAgain);
+                if (news.IsQuestion)
+                {
+                    time.CancelAfter(Timeout.InfiniteTimeSpan);  // Players may think. The host tells when it is too long
+                    choosing ??= choose(menu, time.Token);
+                }
+                coming = wire.ReceiveAsync(time.Token);
+            }
+        }
+        finally
+        {
+            await time.CancelAsync();  // Nobody waits for a choice any more
+            _ = choosing?.ContinueWith(late => late.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>A stranger's server says all this, and the player sees it.</summary>
+    internal static IReadOnlyList<FleetInfo> Checked(IReadOnlyList<FleetInfo>? fleets) =>
+    [
+        .. (fleets ?? []).Where(fleet => fleet is not null).Take(MostFleets).Select(fleet => new FleetInfo(fleet.Id, PlainText(fleet.Name, ProfileName.MaxLength), Math.Clamp(fleet.Places, 0, ServerSize.Most),
+            [.. (fleet.Players ?? []).Where(name => ProfileName.TryCreate(name, out _)).Take(ServerSize.Most)])),
+    ];
+
     private async Task<byte[]?> ReadOursAsync(SaveKey save, CancellationToken cancellation)
     {
         var ours = await saves.ReadAsync(save, cancellation);
@@ -172,7 +223,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     }
 
     /// <summary>A stranger wrote it. One line, not too long, and nothing in it that hides or turns the text beside it.</summary>
-    private static string PlainText(string? text) => string.Concat((text ?? "").Where(c => char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsSymbol(c) || c == ' ').Take(200));
+    private static string PlainText(string? text, int most = 200) => string.Concat((text ?? "").Where(c => char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsSymbol(c) || c == ' ').Take(most));
 
     /// <summary>A code has places in it. An address may have a name, which can lead elsewhere tomorrow.</summary>
     private async Task<IReadOnlyList<IPEndPoint>> PlacesAsync(JoinRequest request, CancellationToken cancellation)

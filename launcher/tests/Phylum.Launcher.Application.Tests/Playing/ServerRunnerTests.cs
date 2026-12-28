@@ -154,13 +154,15 @@ public sealed class ServerRunnerTests : IDisposable
 
         public IReadOnlyList<Visitor> Away => [];
 
+        public IReadOnlyList<FleetInfo> Fleets => [];
+
         public event Action? Changed;
 
         public System.Net.IPEndPoint? Outside => null;
 
         public Task<Invitation> InviteAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
-        public Task SendHomeAsync() => Task.CompletedTask;
+        public Task SendHomeAsync(IServerSession server) => Task.CompletedTask;
 
         public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length) => Task.CompletedTask;
 

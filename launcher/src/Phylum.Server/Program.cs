@@ -22,6 +22,7 @@ const string Help = """
     phylum-server address full    the same with the server's key in it, for whoever wants to be sure at the first visit
     phylum-server invite          a code for one player, good for 24 hours. It puts them on the whitelist
     phylum-server who             who is here
+    phylum-server fleets          who is in which fleet
     phylum-server players         everybody who has an account
     phylum-server waiting         who wants to join and is not on the whitelist
     phylum-server allow NAME      puts somebody on the whitelist. @3 is number 3 of those who wait
@@ -46,7 +47,7 @@ switch (args)
         return await RunAsync();
     case ["setup", var game]:
         return await SetUpAsync(game);
-    case ["address" or "invite" or "who" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "mute" or "unmute" or "newcode" or "earlier" or "restore", ..]:
+    case ["address" or "invite" or "who" or "fleets" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "mute" or "unmute" or "newcode" or "earlier" or "restore", ..]:
         if (await Desk.AskAsync(folders, args, stop.Token) is { } answer)
         {
             var isDone = answer is not (Desk.Failed or Desk.TooLong);
@@ -62,6 +63,8 @@ switch (args)
 
 async Task<int> RunAsync()
 {
+    // Where fleets come in, if the game servers run apart from the door. Without it, one runs right here
+    var harbour = Environment.GetEnvironmentVariable("PHYLUM_FLEETS") is { Length: > 0 } fleets ? Path.Combine(Path.GetFullPath(fleets), "door.sock") : null;
     var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
     ServerOptions options;
     List<string> problems;
@@ -71,7 +74,7 @@ async Task<int> RunAsync()
         builder.Configuration.AddJsonFile(file, optional: true);  // How much is logged
         // From the file alone: the builder also has every environment variable, and one called NAME or PORT would count
         options = new ConfigurationBuilder().AddJsonFile(file, optional: true).Build().Get<ServerOptions>() ?? new ServerOptions();
-        problems = [.. options.Problems()];
+        problems = [.. options.Problems(hasFleets: harbour is not null)];
     }
     catch (Exception fault) when (fault is InvalidDataException or InvalidOperationException)
     {
@@ -82,8 +85,6 @@ async Task<int> RunAsync()
         Console.Error.WriteLine($"The settings in {folders.Data}/appsettings.json are not right:\n  {string.Join("\n  ", problems)}");
         return 1;
     }
-    // Where fleets come in, if the game servers run apart from the door. Without it, one runs right here
-    var harbour = Environment.GetEnvironmentVariable("PHYLUM_FLEETS") is { Length: > 0 } fleets ? Path.Combine(Path.GetFullPath(fleets), "door.sock") : null;
     if (harbour is null && !Directory.Exists(folders.ServerData))
     {
         Console.Error.WriteLine($"The game's data is missing in {folders.ServerData}. Run: phylum-server setup FOLDER_OF_THE_GAME");
@@ -117,6 +118,7 @@ async Task<int> RunAsync()
     if (harbour is not null)
     {
         builder.Services
+            .AddSingleton(new FleetNames([.. options.FleetNames]))
             .AddSingleton(services => ActivatorUtilities.CreateInstance<FleetHarbour>(services, harbour))
             .AddSingleton<IGameServer>(services => services.GetRequiredService<FleetHarbour>());
     }

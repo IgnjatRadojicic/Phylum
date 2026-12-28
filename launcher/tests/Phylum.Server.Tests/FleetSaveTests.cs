@@ -28,7 +28,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(Place, new ServerSize(5), new ServerRules(), _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(Place, new FleetNames([]), new ServerSize(5), new ServerRules(), _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -48,7 +48,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
     {
         var (fleet, game) = (new Shelter(Path.Combine(_folder, name)), new FleetTests.GameOfATest());
         _open.AddRange([fleet, game]);
-        var running = new FleetShip(Place, name, (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(game, isSlow ? SlowDisk.Of(fleet.Saves) : fleet.Saves, fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100) }.RunAsync(default);
+        var running = new FleetShip(Place, (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(game, isSlow ? SlowDisk.Of(fleet.Saves) : fleet.Saves, fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100) }.RunAsync(default);
         return ((FleetSession)(await _harbour.StartAsync(_stop.Token)).Value!, fleet, game, running);
     }
 
@@ -247,7 +247,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         await using var ending = good;
         await good.AdmitAsync(PlayerOf(cleos, "Cleo"), SignInTicket.New());
         await using var evil = new FleetWire(await KnockAsync());
-        evil.Send(FleetMessage.Hello, new FleetHello(FleetWire.Version, "Evil"), FleetJson.Default.FleetHello);
+        evil.Send(FleetMessage.Hello, new FleetHello(FleetWire.Version), FleetJson.Default.FleetHello);
         await evil.ReceiveAsync(_stop.Token);
         evil.Send(FleetMessage.Ready, new FleetReady(8081, 42127, 3660, [8081], [3659]), FleetJson.Default.FleetReady);
         var session = (FleetSession)(await _harbour.StartAsync(_stop.Token)).Value!;

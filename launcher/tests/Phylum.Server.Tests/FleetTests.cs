@@ -30,7 +30,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(Place, new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(Place, new FleetNames(["One"]), new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -49,7 +49,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private Task<bool> StartFleet(CancellationToken stop = default) => new FleetShip(Place, "One", (size, rules, _) =>
+    private Task<bool> StartFleet(CancellationToken stop = default) => new FleetShip(Place, (size, rules, _) =>
     {
         (_game.Size, _game.Rules) = (size, rules);
         return Task.FromResult<FleetGame?>(new FleetGame(_game, _fleet.Saves, _fleet.Pictures));
@@ -226,6 +226,28 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Fleets_are_called_as_the_host_says_and_one_that_comes_back_has_its_name_again()
+    {
+        var first = StartFleet();
+        var one = await NextAsync();
+        _ = StartFleet();
+        await using var two = await NextAsync();
+        Assert.Equal(("One", "Fleet 2"), (one.Name, two.Name));
+
+        one.Kill();
+        await one.DisposeAsync();
+        await first;
+        _ = StartFleet();
+        await using var again = await NextAsync();
+
+        Assert.Equal("One", again.Name);
+        var running = new RunningFleets();
+        running.Add(two.Name, two);
+        running.Add(again.Name, again);
+        Assert.Equal(["One", "Fleet 2"], running.Now.Select(fleet => fleet.Name));  // Where players are used to find it
+    }
+
+    [Fact]
     public async Task The_harbour_can_be_closed_twice()
     {
         var fleet = StartFleet();
@@ -252,8 +274,8 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     }
 
     [Theory]
-    [InlineData(2, """{"version":99,"name":"Old"}""")]  // Not even a hello
-    [InlineData(1, """{"version":99,"name":"Old"}""")]
+    [InlineData(2, """{"version":99}""")]  // Not even a hello
+    [InlineData(1, """{"version":99}""")]
     [InlineData(1, "nonsense")]
     [InlineData(1, "null")]
     public async Task A_fleet_that_says_what_cannot_be_is_left_and_the_next_one_is_taken(byte kind, string text)
@@ -278,7 +300,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         Assert.Equal(0, await large.ReceiveAsync(new byte[1], _stop.Token));
 
         using var odd = await KnockAsync();
-        await odd.SendAsync(Message(1, Encoding.UTF8.GetBytes($$"""{"version":{{FleetWire.Version}},"name":"<b>Odd</b>"}""")), _stop.Token);
+        await odd.SendAsync(Message(1, Encoding.UTF8.GetBytes($$"""{"version":{{FleetWire.Version}}}""")), _stop.Token);
         await odd.ReceiveAsync(new byte[4096], _stop.Token);  // How to start
         await odd.SendAsync(Message(3, """{"web":8081,"redirector":42127,"quality":3660,"connections":[-5],"levels":[3659]}"""u8.ToArray()), _stop.Token);
         Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));

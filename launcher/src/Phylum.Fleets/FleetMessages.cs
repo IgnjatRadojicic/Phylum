@@ -31,9 +31,10 @@ internal enum FleetMessage : byte
 }
 
 /// <param name="Version">Of these messages. Door and fleet come from one release, but an update may have reached only one of them.</param>
-internal sealed record FleetHello(int Version, string? Name);
+internal sealed record FleetHello(int Version);
 
-internal sealed record FleetStart(int Guests, ServerRules Rules);
+/// <param name="Name">How the door calls it. Only for the fleet's own log.</param>
+internal sealed record FleetStart(string Name, int Guests, ServerRules Rules);
 
 internal sealed record FleetReady(int Web, int Redirector, int Quality, IReadOnlyList<int> Connections, IReadOnlyList<int> Levels);
 

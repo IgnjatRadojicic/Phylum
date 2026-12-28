@@ -32,6 +32,12 @@ public sealed record JoinRequest
     /// </summary>
     public bool TrustsNewKey { get; init; }
 
+    /// <summary>
+    /// Asked if the server has more than one fleet, and again if the one that was chosen is full by then. Null: <see cref="FleetMenu.TakeUsualAsync"/>.
+    /// The token ends when nobody waits for the answer any more.
+    /// </summary>
+    public Func<FleetMenu, CancellationToken, Task<int>>? ChooseFleet { get; init; }
+
     /// <summary>Hears the host's words if we are not let in, such as why somebody is banned.</summary>
     public Action<HostWord>? HostSays { get; init; }
 }
@@ -107,6 +113,9 @@ public enum JoinError
 
     /// <summary>As many friends are there as fit in a party.</summary>
     Full,
+
+    /// <summary>The server is there, but its game server is not, or not yet.</summary>
+    NotReady,
 
     /// <summary>
     /// The server has another key than at our first visit. Its admin has set it up anew, or somebody poses as it

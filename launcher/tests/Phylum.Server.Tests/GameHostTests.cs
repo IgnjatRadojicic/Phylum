@@ -54,26 +54,27 @@ public sealed class GameHostTests : IDisposable
         await Until(() => _opened.Now is not null);
 
         _games.Started[0].Crash();
-        await Until(() => _games.Started.Count == 2 && !_doors.Opened[0].Server.Ended.IsCompleted);
+        await Until(() => _games.Started.Count == 2 && _doors.Opened[0].Running.Count == 1);
 
         var door = Assert.Single(_doors.Opened);
-        Assert.Equal(1, door.SentHome);
+        Assert.Equal([_games.Started[0]], door.SentHome);
+        Assert.Same(_games.Started[1], door.Server);
         await _host.StopAsync(default);
         Assert.True(_games.Started[1].IsStopped);
         Assert.True(door.ClosedBeforeTheGame);
     }
 
     [Fact]
-    public async Task A_game_server_on_other_ports_gets_a_new_door()
+    public async Task A_game_server_on_other_ports_is_behind_the_same_door()
     {
         await _host.StartAsync(default);
         await Until(() => _opened.Now is not null);
 
         _games.Next = FakeGames.Usual with { Levels = [3700] };
         _games.Started[0].Crash();
-        await Until(() => _doors.Opened.Count == 2);
+        await Until(() => _games.Started.Count == 2 && _doors.Opened[0].Running.Count == 1);
 
-        Assert.Equal([3700], _doors.Opened[1].Server.Ports.Levels);
+        Assert.Equal([3700], Assert.Single(_doors.Opened).Server.Ports.Levels);
         await _host.StopAsync(default);
         Assert.All(_games.Started.Skip(1), game => Assert.True(game.IsStopped));
     }
@@ -111,9 +112,30 @@ public sealed class GameHostTests : IDisposable
         await Until(() => _games.Started.Count == 2);
 
         Assert.True(_games.Started[0].IsKilled);
-        Assert.Equal(1, Assert.Single(_doors.Opened).SentHome);
+        Assert.Equal([_games.Started[0]], Assert.Single(_doors.Opened).SentHome);
         await _host.StopAsync(default);
         Assert.False(_games.Started[1].IsKilled);
+    }
+
+    [Fact]
+    public async Task When_one_fleet_crashes_the_others_go_on()
+    {
+        (_games.MostAtOnce, _games.Coming) = (5, 3);
+        await _host.StartAsync(default);
+        await Until(() => _opened.Now is not null && _doors.Opened[0].Running.Count == 3);
+        var door = _doors.Opened[0];
+
+        _games.Started[1].Crash();
+        await Until(() => door.Running.Count == 2);
+        _games.Coming = 4;  // It comes back
+        await Until(() => door.Running.Count == 3);
+
+        Assert.Equal([_games.Started[1]], door.SentHome);
+        Assert.Equal([_games.Started[0], _games.Started[2], _games.Started[3]], door.Running.Select(fleet => fleet.Session));
+        Assert.Equal([1, 3, 4], door.Running.Select(fleet => fleet.Id));  // Not the number of the one that crashed
+        await _host.StopAsync(default);
+        Assert.True(door.ClosedBeforeTheGame);
+        Assert.All(_games.Started.Where((_, i) => i != 1), game => Assert.True(game.IsStopped));
     }
 
     /// <summary>A clock whose waits are a thousand times shorter.</summary>

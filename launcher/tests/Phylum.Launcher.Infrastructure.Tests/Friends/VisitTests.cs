@@ -15,7 +15,7 @@ using Phylum.Launcher.Infrastructure.Playing;
 namespace Phylum.Launcher.Infrastructure.Tests.Friends;
 
 /// <summary>Two launchers with their own folders, on one computer, over a real connection. Only the game and the server are missing.</summary>
-public sealed class VisitTests : IAsyncLifetime, IDisposable
+public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 {
     private readonly TemporaryFolders _host = new(), _home = new();
     private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(80));
@@ -26,10 +26,12 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     private bool _answer = true;
     private ServerSize _size = ServerSize.Home;
     private IOpenDoor _door = null!;
+    private readonly RunningFleets _fleets;
 
     public VisitTests(Xunit.Abstractions.ITestOutputHelper output)
     {
         _log = new TestLog(output);
+        _fleets = RunningFleets.Of(_server);
     }
 
     private static ProfileName Name(string text) => ProfileName.TryCreate(text, out var name) ? name : throw new InvalidOperationException(text);
@@ -46,7 +48,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _server, new InvitedFriends((visitor, _) =>
+    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _fleets, new InvitedFriends((visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
@@ -761,7 +763,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         ServerAddress.TryCreate("127.0.0.1", door.Port, KeyFingerprint.Of(_hostProfile.Key.PublicKey.Span), out var address) ? address : throw new InvalidOperationException();
 
     private async Task<IOpenDoor> OpenAsync(IEntry entry) => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System,
-        new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _server, entry, _stop.Token)).Value!;
+        new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _fleets, entry, _stop.Token)).Value!;
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(ServerAddress address, Action<HostWord>? text = null, RecoveryCode? recovery = null, bool trustsNewKey = false) =>
         new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))

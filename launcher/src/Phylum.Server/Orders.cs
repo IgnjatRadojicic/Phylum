@@ -25,6 +25,8 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["address", "full"] => Address(door, KeyFingerprint.Of((await identity.GetAsync(cancellation)).Key.PublicKey.Span)),
             ["invite"] => (await door.InviteAsync(cancellation)).ToCode(),
             ["who"] => List(door.Visitors.Select(visitor => visitor.Name.Value).Order(StringComparer.OrdinalIgnoreCase), "Nobody is here."),
+            ["fleets"] => List(door.Fleets.Select(fleet => $"{(fleet.Name.Length > 0 ? fleet.Name : options.Name)}  {fleet.Players.Count} of {fleet.Places}{(fleet.Players.Count > 0 ? ": " : "")}{string.Join(", ", fleet.Players)}"),
+                "No game server is running right now."),
             ["waiting"] => List((await accounts.WaitingAsync(cancellation)).Select(one =>
                 $"{AccountAdmin.NumberSign}{one.Number}  {one.Name}  ({Since(one.AskedAt)}, key {one.KeyStart}{(one.IsKnown ? ", has an account here" : "")})"), "Nobody waits."),
             ["players"] => List((await accounts.PlayersAsync(cancellation)).Select(Describe), "Nobody has played here yet."),

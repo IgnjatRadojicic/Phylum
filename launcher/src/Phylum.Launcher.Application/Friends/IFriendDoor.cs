@@ -9,8 +9,9 @@ namespace Phylum.Launcher.Application.Friends;
 /// <summary>Lets friends on other computers onto this computer's server.</summary>
 public interface IFriendDoor
 {
+    /// <param name="fleets">Where they can go. It may change while the door is open.</param>
     /// <param name="entry">Who may come in.</param>
-    Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, IEntry entry, CancellationToken cancellation);
+    Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, RunningFleets fleets, IEntry entry, CancellationToken cancellation);
 }
 
 /// <summary>Open until it is disposed of. That sends every friend their progress first.</summary>
@@ -30,14 +31,17 @@ public interface IOpenDoor : IAsyncDisposable
 
     IReadOnlyList<Visitor> Visitors { get; }
 
+    /// <summary>Who is where.</summary>
+    IReadOnlyList<FleetInfo> Fleets { get; }
+
     /// <summary>Those who are gone, but may come back with the code they had.</summary>
     IReadOnlyList<Visitor> Away { get; }
 
     /// <summary>Somebody came or left. Called from any thread.</summary>
     event Action? Changed;
 
-    /// <summary>Sends everybody home with their progress. They can come back with the code they have: the server begins anew.</summary>
-    Task SendHomeAsync();
+    /// <summary>Sends everybody home who plays on this server, with their progress. They can come back with the code they have.</summary>
+    Task SendHomeAsync(IServerSession server);
 
     /// <summary>If they are here, they write nothing in the chat for so long, from now on. Null: they may again.</summary>
     Task MuteAsync(KeyFingerprint visitor, TimeSpan? length);

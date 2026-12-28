@@ -54,7 +54,7 @@ public sealed class ServerTests : IDisposable
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Desk.PlaceIn(_folders)));
         Assert.Contains("not open yet", await Desk.AskAsync(_folders, ["invite"], default), StringComparison.Ordinal);
 
-        var door = new FakeDoor(new FakeGame(FakeGames.Usual));
+        var door = new FakeDoor(RunningFleets.Of(new FakeGame(FakeGames.Usual)));
         ProfileName.TryCreate("Silver Gecko", out var name);
         door.Here.Add(new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), name!, null));
         using var shown = opened.Show(door);
@@ -80,7 +80,7 @@ public sealed class ServerTests : IDisposable
         await desk.StartAsync(default);
         await Task.Delay(200);
         await _accounts.PrepareAsync(default);
-        var door = new FakeDoor(new FakeGame(FakeGames.Usual)) { GoodbyeTakes = TimeSpan.FromSeconds(8) };
+        var door = new FakeDoor(RunningFleets.Of(new FakeGame(FakeGames.Usual))) { GoodbyeTakes = TimeSpan.FromSeconds(8) };
         ProfileName.TryCreate("Silver Gecko", out var name);
         door.Here.Add(new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), name!, null));
         using var shown = opened.Show(door);
@@ -100,7 +100,7 @@ public sealed class ServerTests : IDisposable
         var opened = new OpenedDoor();
         var orders = OrdersFor(opened);
         var entry = new AccountEntry(_accounts, _options, new NewcomerLimit(TimeProvider.System), TimeProvider.System);
-        var door = new FakeDoor(new FakeGame(FakeGames.Usual));
+        var door = new FakeDoor(RunningFleets.Of(new FakeGame(FakeGames.Usual)));
         using var shown = opened.Show(door);
         ProfileName.TryCreate("Silver Gecko 7", out var name);
         var gecko = new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), name!, null);
@@ -110,6 +110,7 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("Silver Gecko 7 can join now.", await Do("allow", "silver", "gecko", "7"));
         Assert.Equal("Nobody waits.", await Do("waiting"));
         door.Here.Add(gecko);
+        Assert.Equal("Phylum Server  1 of 16: Silver Gecko 7", await Do("fleets"));
 
         Assert.StartsWith("For how long?", await Do("ban", "Silver", "Gecko"), StringComparison.Ordinal);
         Assert.StartsWith("For how long?", await Do("ban", "Silver"), StringComparison.Ordinal);
@@ -179,7 +180,7 @@ public sealed class ServerTests : IDisposable
         using var desk = new Desk(_folders, OrdersFor(opened), NullLogger<Desk>.Instance);
         await desk.StartAsync(default);
         await Task.Delay(200);
-        using var shown = opened.Show(new FakeDoor(new FakeGame(FakeGames.Usual)));
+        using var shown = opened.Show(new FakeDoor(RunningFleets.Of(new FakeGame(FakeGames.Usual))));
 
         // The tables were never made
         Assert.Equal(Desk.Failed, await Desk.AskAsync(_folders, ["ban", "Ana", "7"], default));
@@ -386,7 +387,16 @@ public sealed class ServerTests : IDisposable
     public void PostgreSQL_needs_to_know_where() => Assert.Single(new ServerOptions { Database = DatabaseKind.PostgreSql }.Problems());
 
     [Fact]
-    public void The_settings_are_fine_as_they_come() => Assert.Empty(new ServerOptions().Problems());
+    public void The_settings_are_fine_as_they_come() => Assert.Empty(new ServerOptions().Problems().Concat(new ServerOptions().Problems(hasFleets: true)));
+
+    [Fact]
+    public void A_fleet_has_16_players_at_most_and_a_name_of_its_own()
+    {
+        Assert.Empty(new ServerOptions { Guests = 30, FleetNames = ["Alpha", "Omega 2"] }.Problems());
+        Assert.Single(new ServerOptions { Guests = 30 }.Problems(hasFleets: true));
+        Assert.Single(new ServerOptions { FleetNames = ["Alpha", "ALPHA"] }.Problems(hasFleets: true));
+        Assert.Single(new ServerOptions { FleetNames = ["<b>"] }.Problems(hasFleets: true));
+    }
 
     private sealed class Clock : TimeProvider
     {

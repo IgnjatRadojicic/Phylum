@@ -44,6 +44,8 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
 
     public SaveKey Account => _account;
 
+    public IServerSession Server => server;
+
     public void Dispose() => _hasEnded.TrySetResult();
 
     /// <summary>Sends them home with their progress, and waits until they are gone.</summary>

@@ -19,15 +19,18 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <summary>So many calls at once may come from one guest: a new one while the old is still ending, and one to spare.</summary>
     private const int MostCallsOfAGuest = 3;
 
-    private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3), ChooseTime = TimeSpan.FromMinutes(5);
 
-    private readonly int _mostVisitors;
+    /// <summary>Players who look at the list of fleets. They take no place there, but each has a line open.</summary>
+    private const int MostChoosing = 64;
+
+    private readonly int _places;
     private readonly QuicLinkListener _listener;
     private readonly RouterDoor _router;
-    private readonly Func<IReadOnlyList<IPEndPoint>> _places;
+    private readonly Func<IReadOnlyList<IPEndPoint>> _addresses;
     private readonly KeyFingerprint _me;
     private readonly ProfileName _myName;
-    private readonly IServerSession _server;
+    private readonly RunningFleets _fleets;
     private readonly IEntry _entry;
     private readonly ISaveStore _saves;
     private readonly KnownSaves _known;
@@ -47,12 +50,13 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly Dictionary<KeyFingerprint, int> _callsOf = [];
     private readonly Task _running;
     private bool _isClosing;
+    private int _choosing;
 
-    public OpenDoor(ServerSize size, QuicLinkListener listener, RouterDoor router, Func<IReadOnlyList<IPEndPoint>> places, Profile host, IServerSession server,
+    public OpenDoor(ServerSize size, QuicLinkListener listener, RouterDoor router, Func<IReadOnlyList<IPEndPoint>> places, Profile host, RunningFleets fleets,
         IEntry entry, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
     {
-        (_listener, _router, _places, _server, _entry, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, entry, saves, known, folders, clock, logger);
-        _mostVisitors = size.Guests;
+        (_listener, _router, _addresses, _fleets, _entry, _saves, _known, _folders, _clock, _logger) = (listener, router, places, fleets, entry, saves, known, folders, clock, logger);
+        _places = size.Guests;
         (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
         _latelyIn = new LatelyIn(clock);
         listener.IsKnown = _latelyIn.Contains;
@@ -76,6 +80,18 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
+    public IReadOnlyList<FleetInfo> Fleets
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _fleets.Now.Select(fleet => new FleetInfo(fleet.Id, fleet.Name, _places,
+                    [.. _stays.Values.Where(stay => stay.Server == fleet.Session).Select(stay => stay.Visitor.Name.Value).Order(StringComparer.OrdinalIgnoreCase)]))];
+            }
+        }
+    }
+
     public IReadOnlyList<Visitor> Away
     {
         get
@@ -92,16 +108,16 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     public async Task<Invitation> InviteAsync(CancellationToken cancellation)
     {
-        var invitation = Invitation.Create(_places(), _me, _clock.GetUtcNow() + CodeLasts);
+        var invitation = Invitation.Create(_addresses(), _me, _clock.GetUtcNow() + CodeLasts);
         await _entry.ExpectAsync(invitation, cancellation);
         return invitation;
     }
 
-    public Task SendHomeAsync()
+    public Task SendHomeAsync(IServerSession server)
     {
         lock (_gate)
         {
-            return Task.WhenAll(_stays.Values.Select(stay => stay.EndAsync()).ToList());
+            return Task.WhenAll(_stays.Values.Where(stay => stay.Server == server).Select(stay => stay.EndAsync()).ToList());
         }
     }
 
@@ -109,7 +125,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     {
         lock (_gate)
         {
-            return _stays.TryGetValue(visitor, out var stay) ? _server.MuteAsync(stay.Account, length) : Task.CompletedTask;
+            return _stays.TryGetValue(visitor, out var stay) ? stay.Server.MuteAsync(stay.Account, length) : Task.CompletedTask;
         }
     }
 
@@ -301,28 +317,34 @@ internal sealed partial class OpenDoor : IOpenDoor
             earlier = [.. _stays.Where(other => other.Key == key || other.Value.Account == welcome.Account).Select(other => other.Value)];
         }
         await Task.WhenAll(earlier.Select(stay => stay.EndAsync()));
-        Stay? stay = null;
-        lock (_gate)
+        var visitor = new Visitor(key, name, picture);
+        var (stay, isClosed) = (default(Stay), false);
+        if (!TryChoose())
         {
-            // We may have closed while we waited, or they called twice at once
-            if (_isClosing || _stays.ContainsKey(key) || _stays.Values.Any(other => other.Account == welcome.Account))
+            await RefuseAsync(link, wire, AnswerKind.Full);
+            return;
+        }
+        try
+        {
+            using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            time.CancelAfter(ChooseTime);
+            var choice = new FleetChoice(wire, () => Fleets, LastOf(key));
+            for (var isAgain = false; stay is null && !isClosed; isAgain = true)
             {
-                return;
-            }
-            if (_stays.Count < _mostVisitors)
-            {
-                if (!_guests.TryGetValue(key, out var guest))
+                if (await choice.AskAsync(isAgain, time.Token) is not { } fleet)
                 {
-                    _guests.Add(key, guest = new Guest(AddressOf(_guests.Count)));
+                    await RefuseAsync(link, wire, Fleets.Count == 0 ? AnswerKind.NotReady : AnswerKind.Full);
+                    return;
                 }
-                (guest.Name, guest.Picture, guest.MayReturn) = (welcome.Name ?? FreeName(key, name), picture, true);
-                stay = new Stay(link, wire, new Visitor(key, guest.Name, picture), welcome, guest.Address, _entry, _server, _saves, _known, _folders, _clock, _logger);
-                _stays.Add(key, stay);
+                (stay, isClosed) = Enter(link, wire, visitor, welcome, fleet);
             }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _choosing);
         }
         if (stay is null)
         {
-            await RefuseAsync(link, wire, AnswerKind.Full);
             return;
         }
         try
@@ -345,6 +367,48 @@ internal sealed partial class OpenDoor : IOpenDoor
             stay.Dispose();
             LogOut(stay.Visitor.Name.Value);
             Changed?.Invoke();
+        }
+    }
+
+    private bool TryChoose()
+    {
+        if (Interlocked.Increment(ref _choosing) <= MostChoosing)
+        {
+            return true;
+        }
+        Interlocked.Decrement(ref _choosing);
+        return false;
+    }
+
+    private int? LastOf(KeyFingerprint key)
+    {
+        lock (_gate)
+        {
+            return _guests.TryGetValue(key, out var guest) && _fleets.Now.Any(fleet => fleet.Id == guest.Fleet) ? guest.Fleet : null;
+        }
+    }
+
+    /// <returns>Null if the fleet is full or gone. And whether there is no use in asking for another: we may have closed while they chose, or they called twice at once.</returns>
+    private (Stay? Stay, bool IsClosed) Enter(QuicLink link, Wire wire, Visitor visitor, Admission.Welcome welcome, int id)
+    {
+        lock (_gate)
+        {
+            if (_isClosing || _stays.ContainsKey(visitor.Key) || _stays.Values.Any(other => other.Account == welcome.Account))
+            {
+                return (null, true);
+            }
+            if (_fleets.Now.FirstOrDefault(one => one.Id == id) is not { } fleet || _stays.Values.Count(other => other.Server == fleet.Session) >= _places)
+            {
+                return (null, false);
+            }
+            if (!_guests.TryGetValue(visitor.Key, out var guest))
+            {
+                _guests.Add(visitor.Key, guest = new Guest(AddressOf(_guests.Count)));
+            }
+            (guest.Name, guest.Picture, guest.MayReturn, guest.Fleet) = (welcome.Name ?? FreeName(visitor.Key, visitor.Name), visitor.Picture, true, id);
+            var stay = new Stay(link, wire, visitor with { Name = guest.Name }, welcome, guest.Address, _entry, fleet.Session, _saves, _known, _folders, _clock, _logger);
+            _stays.Add(visitor.Key, stay);
+            return (stay, false);
         }
     }
 
@@ -390,7 +454,8 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 return new Admission.Refused(Refusal.No);
             }
-            if (_stays.Count >= _mostVisitors && !_stays.ContainsKey(visitor.Key))
+            // With several fleets they see for themselves which one is full
+            if (_fleets.Now is [var only] && !_stays.ContainsKey(visitor.Key) && _stays.Values.Count(stay => stay.Server == only.Session) >= _places)
             {
                 return new Admission.Refused(Refusal.Full);  // Before anybody is asked: a code stays good for when there is room
             }
@@ -454,5 +519,8 @@ internal sealed partial class OpenDoor : IOpenDoor
         public ProfilePicture? Picture { get; set; }
 
         public bool MayReturn { get; set; }
+
+        /// <summary>Where they were last.</summary>
+        public int Fleet { get; set; }
     }
 }

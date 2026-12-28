@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.Versioning;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Friends;
@@ -60,6 +61,11 @@ internal sealed class FakeGames : IGameServer
 
     public int Failures { get; set; }
 
+    public int MostAtOnce { get; set; } = 1;
+
+    /// <summary>So many fleets come in all.</summary>
+    public int Coming { get; set; }
+
     public ServerPorts Next { get; set; } = Usual;
 
     public Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation)
@@ -68,9 +74,22 @@ internal sealed class FakeGames : IGameServer
         {
             return Task.FromResult<Result<IServerSession, PlayError>>(PlayError.ServerDidNotStart);
         }
+        if (MostAtOnce > 1 && Started.Count >= Coming)
+        {
+            return NeverAsync();  // As a fleet that does not come
+        }
         var game = new FakeGame(Next);
         Started.Add(game);
         return Task.FromResult<Result<IServerSession, PlayError>>(game);
+
+        async Task<Result<IServerSession, PlayError>> NeverAsync()
+        {
+            while (Started.Count >= Coming)
+            {
+                await Task.Delay(10, cancellation);
+            }
+            return await StartAsync(cancellation);
+        }
     }
 }
 
@@ -80,23 +99,28 @@ internal sealed class FakeDoors : IFriendDoor
 
     public HostError? Error { get; set; }
 
-    public Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, IEntry entry, CancellationToken cancellation)
+    public Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, RunningFleets fleets, IEntry entry, CancellationToken cancellation)
     {
         if (Error is { } error)
         {
             return Task.FromResult<Result<IOpenDoor, HostError>>(error);
         }
-        var door = new FakeDoor(server);
+        var door = new FakeDoor(fleets);
         Opened.Add(door);
         return Task.FromResult<Result<IOpenDoor, HostError>>(door);
     }
 }
 
-internal sealed class FakeDoor(IServerSession server) : IOpenDoor
+internal sealed class FakeDoor(RunningFleets fleets) : IOpenDoor
 {
-    public IServerSession Server => server;
+    /// <summary>The only one, or the first.</summary>
+    public IServerSession Server => fleets.Now[0].Session;
 
-    public int SentHome { get; private set; }
+    public IReadOnlyList<Fleet> Running => fleets.Now;
+
+    public IReadOnlyList<FleetInfo> Fleets => [.. fleets.Now.Select(fleet => new FleetInfo(fleet.Id, fleet.Name, 16, [.. Here.Select(one => one.Name.Value)]))];
+
+    public ConcurrentQueue<IServerSession> SentHome { get; } = [];
 
     /// <summary>Whether the game server still ran when the door closed. Else nobody's progress could be fetched.</summary>
     public bool? ClosedBeforeTheGame { get; private set; }
@@ -119,9 +143,9 @@ internal sealed class FakeDoor(IServerSession server) : IOpenDoor
 
     public Task<Invitation> InviteAsync(CancellationToken cancellation) => Task.FromResult(Invitation.Create([new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, Port)], KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1)));
 
-    public Task SendHomeAsync()
+    public Task SendHomeAsync(IServerSession server)
     {
-        SentHome++;
+        SentHome.Enqueue(server);
         Changed?.Invoke();
         return Task.CompletedTask;
     }
@@ -145,7 +169,7 @@ internal sealed class FakeDoor(IServerSession server) : IOpenDoor
 
     public ValueTask DisposeAsync()
     {
-        ClosedBeforeTheGame ??= !server.Ended.IsCompleted;
+        ClosedBeforeTheGame ??= fleets.Now.All(fleet => !fleet.Session.Ended.IsCompleted);
         return ValueTask.CompletedTask;
     }
 }

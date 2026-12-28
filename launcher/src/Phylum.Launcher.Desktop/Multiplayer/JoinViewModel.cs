@@ -144,6 +144,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.WrongRecoveryCode => "No account on this server has this recovery code.",
         JoinError.HasAccount => "This profile has an account on this server already. Use another profile to get the lost one back.",
         JoinError.Full => "Your friend's server is full.",
+        JoinError.NotReady => "This server is still starting. Try again in a minute.",
         JoinError.OtherVersion => "You and your friend have different versions of Phylum. Both need the newest one.",
         JoinError.AlreadyPlaying => "Darkspore or another Phylum is running on this computer. Close it, then try again.",
         JoinError.PortTaken => "Another program on this computer has a port that the game needs. The log names the port.",

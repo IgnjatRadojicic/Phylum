@@ -18,7 +18,7 @@ public sealed class HostService(ServerRunner runner, IFriendDoor door, TimeProvi
         OpenServer? opened = null;
         try
         {
-            var open = await door.OpenAsync(host, start.Value.Session, new InvitedFriends(ask, clock), cancellation);
+            var open = await door.OpenAsync(host, RunningFleets.Of(start.Value.Session), new InvitedFriends(ask, clock), cancellation);
             return open.IsSuccess ? opened = new OpenServer(start.Value, open.Value) : open.Error.Value;
         }
         finally

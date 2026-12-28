@@ -16,7 +16,7 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
     /// <returns>What went wrong, or null.</returns>
     public async Task<JoinError?> JoinAsync(Profile me, string code, IProgress<JoinStage> progress, JoinWishes? wishes = null, CancellationToken cancellation = default)
     {
-        var request = new JoinRequest { Name = wishes?.Name, Recovery = wishes?.Recovery, TrustsNewKey = wishes?.TrustsNewKey ?? false, HostSays = wishes?.HostSays };
+        var request = new JoinRequest { Name = wishes?.Name, Recovery = wishes?.Recovery, TrustsNewKey = wishes?.TrustsNewKey ?? false, HostSays = wishes?.HostSays, ChooseFleet = wishes?.ChooseFleet };
         if (ServerAddress.TryRead(code, out var address))
         {
             request = request with { Address = address };
@@ -85,6 +85,9 @@ public sealed record JoinWishes
 
     /// <inheritdoc cref="JoinRequest.HostSays"/>
     public Action<HostWord>? HostSays { get; init; }
+
+    /// <inheritdoc cref="JoinRequest.ChooseFleet"/>
+    public Func<FleetMenu, CancellationToken, Task<int>>? ChooseFleet { get; init; }
 
     /// <summary>Shows the player the recovery code of their new account. The game starts once they have written it down.</summary>
     public Func<string, CancellationToken, Task>? ShowRecoveryCode { get; init; }

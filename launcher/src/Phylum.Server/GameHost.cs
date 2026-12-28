@@ -6,7 +6,7 @@ using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Server;
 
-/// <summary>Keeps the game server running and the door to it open, until the program is asked to end.</summary>
+/// <summary>Keeps the door open and looks after each game server behind it, until the program is asked to end. If one crashes, the others go on.</summary>
 internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, ServerIdentity identity, IEntry entry, OpenedDoor opened, Restarts restarts, Pulse pulse, CrashLogs crashes, TimeProvider clock,
     IHostApplicationLifetime life, ILogger<GameHost> logger) : BackgroundService
 {
@@ -14,67 +14,103 @@ internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, Ser
     {
         try
         {
-            while (!await HostAsync(stop))
-            {
-                // Begins anew, door and all
-            }
+            await HostAsync(stop);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
-            // Asked to end before it had begun
+            // Asked to end
         }
         life.StopApplication();
     }
 
-    /// <returns>False if the door has to be opened anew.</returns>
-    private async Task<bool> HostAsync(CancellationToken stop)
+    private async Task HostAsync(CancellationToken stop)
     {
         var me = await identity.GetAsync(stop);
-        var game = await StartGameAsync(stop);
+        var fleets = new RunningFleets();
+        var room = new SemaphoreSlim(games.MostAtOnce);  // Not disposed of: it holds nothing of the system's
+        var isOpen = new TaskCompletionSource<IOpenDoor>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var doorIsClosed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var kept = new List<Task>();
+        IOpenDoor? door = null;
+        IDisposable? shown = null;
         try
         {
-            var lasting = new LastingSession(game);
-            var open = await doors.OpenAsync(me, lasting, entry, stop);
-            if (!open.IsSuccess)
-            {
-                LogNoDoor(open.Error.Value);
-                Environment.ExitCode = 1;
-                return true;
-            }
-            await using var door = open.Value;  // Sends everybody their progress, and only then does the server below end
-            using var shown = opened.Show(door);
-            LogOpen(door.Port, door.Router);
             while (true)
             {
-                if (await pulse.HangsAsync(game, stop))
+                await room.WaitAsync(stop);
+                var game = await StartGameAsync(stop);
+                var fleet = fleets.Add(game.Name, game);
+                kept.RemoveAll(one => one.IsCompletedSuccessfully);
+                kept.Add(KeepAsync(fleets, fleet, isOpen.Task, room, doorIsClosed.Task, stop));
+                if (door is null)
                 {
-                    LogHangs();
-                    game.Kill();
-                    await game.Ended;
-                }
-                else
-                {
-                    LogCrashed();
-                }
-                KeepLog();
-                await door.SendHomeAsync();  // As it was last saved. The rest is lost with the server
-                await game.DisposeAsync();
-                await Task.Delay(restarts.NextWait(), clock, stop);
-                game = await StartGameAsync(stop);
-                if (!lasting.TryReplace(game))
-                {
-                    LogOtherPorts();
-                    return false;
+                    var open = await doors.OpenAsync(me, fleets, entry, stop);
+                    if (!open.IsSuccess)
+                    {
+                        LogNoDoor(open.Error.Value);
+                        Environment.ExitCode = 1;
+                        return;
+                    }
+                    door = open.Value;
+                    shown = opened.Show(door);
+                    LogOpen(door.Port, door.Router);
+                    isOpen.SetResult(door);
                 }
             }
         }
         finally
         {
+            shown?.Dispose();
+            if (door is not null)
+            {
+                await door.DisposeAsync();  // Sends everybody their progress, and only then do the game servers end
+            }
+            isOpen.TrySetCanceled(CancellationToken.None);
+            doorIsClosed.SetResult();
+            await Task.WhenAll(kept);
+        }
+    }
+
+    /// <summary>One game server, until it is gone.</summary>
+    private async Task KeepAsync(RunningFleets fleets, Fleet fleet, Task<IOpenDoor> opening, SemaphoreSlim room, Task doorIsClosed, CancellationToken stop)
+    {
+        var (game, isOver) = (fleet.Session, false);
+        try
+        {
+            var door = await opening;
+            if (await pulse.HangsAsync(game, stop))
+            {
+                LogHangs(fleet.Name);
+                game.Kill();
+                await game.Ended;
+            }
+            else
+            {
+                LogCrashed(fleet.Name);
+            }
+            KeepLog();
+            fleets.Remove(fleet);
+            await door.SendHomeAsync(game);  // As it was last saved. The rest is lost with the server
+            await game.DisposeAsync();
+            isOver = true;
+            if (games.MostAtOnce == 1)  // Else it is not we who start them
+            {
+                await Task.Delay(restarts.NextWait(), clock, stop);
+            }
+            room.Release();
+        }
+        catch (OperationCanceledException) when (!isOver)
+        {
+            await doorIsClosed;
             if (!await game.StopAsync())
             {
-                LogNotSaved();
+                LogNotSaved(fleet.Name);
             }
             await game.DisposeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Asked to end while nothing ran
         }
     }
 
@@ -112,11 +148,11 @@ internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, Ser
     [LoggerMessage(LogLevel.Critical, "The door cannot be opened: {Error}")]
     private partial void LogNoDoor(HostError error);
 
-    [LoggerMessage(LogLevel.Error, "The game server has crashed. Everybody is sent home, and it starts again")]
-    private partial void LogCrashed();
+    [LoggerMessage(LogLevel.Error, "The game server {Name} has crashed. Everybody there is sent home, and it starts again")]
+    private partial void LogCrashed(string name);
 
-    [LoggerMessage(LogLevel.Error, "The game server no longer answers. It is ended by force, everybody is sent home, and it starts again")]
-    private partial void LogHangs();
+    [LoggerMessage(LogLevel.Error, "The game server {Name} no longer answers. It is ended by force, everybody there is sent home, and it starts again")]
+    private partial void LogHangs(string name);
 
     [LoggerMessage(LogLevel.Warning, "The log of the crash could not be kept")]
     private partial void LogNotKept(Exception fault);
@@ -124,11 +160,8 @@ internal sealed partial class GameHost(IGameServer games, IFriendDoor doors, Ser
     [LoggerMessage(LogLevel.Error, "The game server did not start: {Error}. Again in {Wait}")]
     private partial void LogNoStart(PlayError error, TimeSpan wait);
 
-    [LoggerMessage(LogLevel.Warning, "The game server has other ports than before, so the codes from before no longer work")]
-    private partial void LogOtherPorts();
-
-    [LoggerMessage(LogLevel.Error, "The game server did not end by itself. The last minutes of progress may be missing")]
-    private partial void LogNotSaved();
+    [LoggerMessage(LogLevel.Error, "The game server {Name} did not end by itself. The last minutes of progress may be missing")]
+    private partial void LogNotSaved(string name);
 }
 
 /// <summary>The door that is open right now, for whoever gives orders.</summary>

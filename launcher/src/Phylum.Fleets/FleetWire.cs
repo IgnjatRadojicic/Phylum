@@ -16,7 +16,7 @@ namespace Phylum.Fleets;
 internal sealed class FleetWire : IAsyncDisposable
 {
     /// <summary>One more with every change to the messages.</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>The first byte of a connection: the fleet's talk, or one connection of a guest with its token.</summary>
     public const byte Talk = (byte)'T', GuestConnection = (byte)'G';

@@ -34,13 +34,15 @@ internal sealed partial class FleetSession : IServerSession
     private int _isDisposed;
 
     /// <param name="connecting">Guests' connections that a fleet is about to bring, by their token.</param>
-    public FleetSession(FleetWire wire, string name, ServerPorts ports, ConcurrentDictionary<string, TaskCompletionSource<Socket>> connecting, SaveVault vault, ILogger logger)
+    public FleetSession(FleetWire wire, string name, int place, ServerPorts ports, ConcurrentDictionary<string, TaskCompletionSource<Socket>> connecting, SaveVault vault, ILogger logger)
     {
-        (_wire, Name, Ports, _connecting, _vault, _logger) = (wire, name, ports, connecting, vault, logger);
+        (_wire, Name, Place, Ports, _connecting, _vault, _logger) = (wire, name, place, ports, connecting, vault, logger);
         _reading = ReadAsync();
     }
 
     public string Name { get; }
+
+    public int Place { get; }
 
     public ServerPorts Ports { get; }
 

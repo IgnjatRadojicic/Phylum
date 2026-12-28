@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Domain.Servers;
 
@@ -39,6 +40,12 @@ internal enum MessageKind : byte
 
     /// <summary>The player: I have written it down.</summary>
     RecoveryKept = 12,
+
+    /// <summary>The host: these fleets are there. Before the answer, and only if there is more than one.</summary>
+    Fleets = 13,
+
+    /// <summary>The player: into this one.</summary>
+    Choose = 14,
 }
 
 internal enum AnswerKind
@@ -57,6 +64,9 @@ internal enum AnswerKind
     TooManyNewHere,
     WrongRecoveryCode,
     HasAccount,
+
+    /// <summary>No game server runs right now.</summary>
+    NotReady,
 }
 
 /// <param name="Version">Of these messages. The connection itself has one as well.</param>
@@ -74,22 +84,31 @@ internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Se
 internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, IReadOnlyList<int>? Levels = null, bool NeedsSave = false, IReadOnlyList<uint>? Looks = null,
     string? Text = null, DateTimeOffset? Until = null, bool StaysHere = false, bool NeedsRecovery = false);
 
+/// <param name="Last">The one where the player was before, if it is still there.</param>
+/// <param name="IsQuestion">Whether they have to choose now. Else it only tells what has changed while they think.</param>
+/// <param name="IsAgain">Whether what they chose before was full or gone.</param>
+internal sealed record FleetNews(IReadOnlyList<FleetInfo>? Fleets, int? Last, bool IsQuestion, bool IsAgain);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(Hello))]
 [JsonSerializable(typeof(Answer))]
+[JsonSerializable(typeof(FleetNews))]
 internal sealed partial class WireJson : JsonSerializerContext;
 
 /// <summary>The launchers' own talk, on the first stream: a kind, a length, and so many bytes.</summary>
 internal sealed class Wire(Stream stream) : IDisposable
 {
     /// <summary>One more with every change to the messages, so that two launchers that cannot understand each other say so.</summary>
-    public const int Version = 6;
+    public const int Version = 7;
 
     /// <summary>A save with everything in the game has a little over one million bytes.</summary>
     private const int Largest = 8 * 1024 * 1024;
 
     /// <summary>All but a save. So a stranger who has said hello and nothing else cannot fill our memory.</summary>
     private const int LargestWord = 4 * 1024;
+
+    /// <summary>All fleets, with the names of everybody in them.</summary>
+    private const int LargestNews = 64 * 1024;
 
     /// <summary>A player has at most a hundred heroes or so.</summary>
     public const int MostLooks = 150;
@@ -147,7 +166,7 @@ internal sealed class Wire(Stream stream) : IDisposable
     public static IReadOnlyList<HeroLookId> Unpack(IReadOnlyList<uint>? looks) =>
         [.. (looks ?? []).Chunk(2).Where(pair => pair.Length == 2).Take(MostLooks).Select(pair => new HeroLookId(pair[0], pair[1])).Distinct()];
 
-    private static int LargestOf(MessageKind kind) => kind switch { MessageKind.Save => Largest, MessageKind.Look => LargestLook, _ => LargestWord };
+    private static int LargestOf(MessageKind kind) => kind switch { MessageKind.Save => Largest, MessageKind.Look => LargestLook, MessageKind.Fleets => LargestNews, _ => LargestWord };
 
     /// <exception cref="IOException">The other side is gone, or says something that makes no sense.</exception>
     public Task<(MessageKind Kind, byte[] Content)> ReceiveAsync(CancellationToken cancellation) => ReceiveAnyAsync(expected: null, cancellation);
@@ -181,6 +200,19 @@ internal sealed class Wire(Stream stream) : IDisposable
         }
         return (kind, content.ToArray());
     }
+
+    public Task SendChoiceAsync(int fleet, CancellationToken cancellation)
+    {
+        var content = new byte[sizeof(int)];
+        BinaryPrimitives.WriteInt32BigEndian(content, fleet);
+        return SendAsync(MessageKind.Choose, content, cancellation);
+    }
+
+    public static byte[] Pack(FleetNews news) => JsonSerializer.SerializeToUtf8Bytes(news, WireJson.Default.FleetNews);
+
+    public static FleetNews ReadFleets(byte[] content) => Read(content, WireJson.Default.FleetNews);
+
+    public static Answer ReadAnswer(byte[] content) => Read(content, WireJson.Default.Answer);
 
     public async Task<Hello> ReceiveHelloAsync(CancellationToken cancellation) => Read(await ReceiveAsync(MessageKind.Hello, cancellation), WireJson.Default.Hello);
 

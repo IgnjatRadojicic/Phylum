@@ -13,7 +13,7 @@ namespace Phylum.Fleets;
 internal sealed record FleetGame(IServerSession Session, ISaveStore Saves, LeftoverPictures Pictures);
 
 /// <summary>The fleet's end: runs one game server and does what the door says. When either is gone, it ends, and is to be started again from outside.</summary>
-internal sealed partial class FleetShip(string place, string name, Func<ServerSize, ServerRules, CancellationToken, Task<FleetGame?>> start, ILogger logger)
+internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRules, CancellationToken, Task<FleetGame?>> start, ILogger logger)
 {
     private static readonly TimeSpan NextTry = TimeSpan.FromSeconds(2);
 
@@ -26,7 +26,7 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
     public async Task<bool> RunAsync(CancellationToken stop)
     {
         await using var wire = new FleetWire(await ReachDoorAsync(FleetWire.Talk, stop));
-        wire.Send(FleetMessage.Hello, new FleetHello(FleetWire.Version, name), FleetJson.Default.FleetHello);
+        wire.Send(FleetMessage.Hello, new FleetHello(FleetWire.Version), FleetJson.Default.FleetHello);
         var how = await wire.ReceiveAsync(FleetMessage.Start, FleetJson.Default.FleetStart, stop);
         if (how.Guests is < 1 or > ServerSize.Most || await start(new ServerSize(how.Guests), how.Rules, stop) is not var (game, saves, pictures))
         {
@@ -41,7 +41,7 @@ internal sealed partial class FleetShip(string place, string name, Func<ServerSi
         {
             var ports = game.Ports;
             wire.Send(FleetMessage.Ready, new FleetReady(ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels), FleetJson.Default.FleetReady);
-            LogReady(name);
+            LogReady(how.Name);
             using var over = CancellationTokenSource.CreateLinkedTokenSource(stop);
             var obeying = ObeyAsync(wire, game, shelf, over.Token);
             if (await Task.WhenAny(obeying, game.Ended) == game.Ended)

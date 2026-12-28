@@ -10,7 +10,14 @@ internal sealed class ServerOptions
     /// <summary>What the server calls itself. Its key, not this, is what a launcher knows it by.</summary>
     public string Name { get; set; } = "Phylum Server";
 
+    /// <summary>In one fleet. A crash hits no more than these, and there can be more fleets.</summary>
+    private const int MostInAFleet = 16;
+
+    /// <summary>In each fleet.</summary>
     public int Guests { get; set; } = 16;
+
+    /// <summary>What players choose from. The rest are called "Fleet 1", "Fleet 2" and so on.</summary>
+    public IList<string> FleetNames { get; init; } = [];
 
     /// <summary>The UDP port that players come in by. The firewall has to let it through.</summary>
     public int Port { get; set; } = 42200;
@@ -40,16 +47,22 @@ internal sealed class ServerOptions
 
     public int BackupsKept { get; set; } = 14;
 
+    /// <param name="hasFleets">Whether the game servers run apart from the door.</param>
     /// <returns>What is wrong, in words for the one who wrote the file.</returns>
-    public IEnumerable<string> Problems()
+    public IEnumerable<string> Problems(bool hasFleets = false)
     {
         if (!ProfileName.TryCreate(Name, out _))
         {
             yield return $"Name: 1 to {ProfileName.MaxLength} letters, digits, spaces, '-' or '_'.";
         }
-        if (Guests is < 1 or > ServerSize.Most)
+        var most = hasFleets ? MostInAFleet : ServerSize.Most;
+        if (Guests < 1 || Guests > most)
         {
-            yield return $"Guests: 1 to {ServerSize.Most}.";
+            yield return $"Guests: 1 to {most}{(hasFleets ? " in each fleet. For more players, start more fleets" : "")}.";
+        }
+        if (FleetNames.Any(name => !ProfileName.TryCreate(name, out _)) || FleetNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != FleetNames.Count)
+        {
+            yield return $"FleetNames: each another one, with 1 to {ProfileName.MaxLength} letters, digits, spaces, '-' or '_'.";
         }
         if (Port is < 1024 or > ushort.MaxValue)
         {

@@ -8,7 +8,7 @@ using Phylum.Launcher.Application.Playing;
 namespace Phylum.Fleets;
 
 /// <summary>Where fleets come in: a socket that is a file. The door is an ordinary game server to those above, only that it waits for a fleet in place of starting one.</summary>
-internal sealed partial class FleetHarbour(string place, ServerSize size, ServerRules rules, SaveVault vault, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
+internal sealed partial class FleetHarbour(string place, FleetNames names, ServerSize size, ServerRules rules, SaveVault vault, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
 {
     private static readonly TimeSpan HelloTime = TimeSpan.FromSeconds(10), StartTime = TimeSpan.FromMinutes(2);
 
@@ -18,6 +18,9 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
     private Task _running = Task.CompletedTask;
     private Socket? _socket;
     private int _isDisposed;
+
+    /// <summary>More than one computer can take.</summary>
+    public int MostAtOnce => 32;
 
     /// <summary>From here on fleets can come.</summary>
     public void Open()
@@ -86,6 +89,7 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
     private async Task GreetAsync(Socket caller)
     {
         FleetWire? wire = null;
+        string? name = null;
         var isKept = false;
         try
         {
@@ -107,17 +111,19 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
             }
             wire = new FleetWire(caller);
             var hello = await wire.ReceiveAsync(FleetMessage.Hello, FleetJson.Default.FleetHello, time.Token);
-            var name = string.Concat((hello.Name ?? "").Where(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_').Take(20));
             if (hello.Version != FleetWire.Version)
             {
-                LogOtherVersion(name, hello.Version, FleetWire.Version);
+                LogOtherVersion(hello.Version, FleetWire.Version);
                 return;
             }
-            wire.Send(FleetMessage.Start, new FleetStart(size.Guests, rules), FleetJson.Default.FleetStart);
+            (name, var place) = names.Take();
+            wire.Send(FleetMessage.Start, new FleetStart(name, size.Guests, rules), FleetJson.Default.FleetStart);
             time.CancelAfter(StartTime);
             var ready = await wire.ReceiveAsync(FleetMessage.Ready, FleetJson.Default.FleetReady, time.Token);
-            _ready.Writer.TryWrite(new FleetSession(wire, name, PortsOf(ready), _connecting, vault, logger));
+            var fleet = new FleetSession(wire, name, place, PortsOf(ready), _connecting, vault, logger);
+            _ = fleet.Ended.ContinueWith(_ => names.Return(fleet.Name), TaskScheduler.Default);
             isKept = true;
+            _ready.Writer.TryWrite(fleet);
             LogReady(name);
         }
         catch (Exception fault) when (fault is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
@@ -128,6 +134,10 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
         {
             if (!isKept)
             {
+                if (name is not null)
+                {
+                    names.Return(name);
+                }
                 if (wire is not null)
                 {
                     await wire.DisposeAsync();
@@ -168,6 +178,6 @@ internal sealed partial class FleetHarbour(string place, ServerSize size, Server
     [LoggerMessage(LogLevel.Warning, "A fleet did not get ready: {Reason}")]
     private partial void LogNotReady(string reason);
 
-    [LoggerMessage(LogLevel.Error, "The fleet \"{Name}\" has version {Theirs} and the door {Ours}. Update both")]
-    private partial void LogOtherVersion(string name, int theirs, int ours);
+    [LoggerMessage(LogLevel.Error, "A fleet has version {Theirs} and the door {Ours}. Update both")]
+    private partial void LogOtherVersion(int theirs, int ours);
 }

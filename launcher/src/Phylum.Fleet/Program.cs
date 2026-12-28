@@ -16,7 +16,6 @@ using Phylum.Launcher.Linux;
 // runs the containers starts it again.
 var place = Environment.GetEnvironmentVariable("PHYLUM_DOOR") is { Length: > 0 } door ? door : "/run/phylum/door.sock";
 var data = Path.GetFullPath(Environment.GetEnvironmentVariable("PHYLUM_DATA") is { Length: > 0 } folder ? folder : "/var/lib/phylum");
-var name = Environment.GetEnvironmentVariable("PHYLUM_NAME") ?? "";
 var programs = Environment.GetEnvironmentVariable("PHYLUM_PROGRAMS") is { Length: > 0 } other ? Path.GetFullPath(other) : AppContext.BaseDirectory;
 var folders = new LauncherFolders(data, Path.Combine(data, "server"), programs);
 
@@ -34,7 +33,7 @@ if (!Directory.Exists(folders.ServerData))
 ServiceProvider? services = null;
 try
 {
-    return await new FleetShip(place, name, StartAsync, logger).RunAsync(stop.Token) ? 0 : 1;
+    return await new FleetShip(place, StartAsync, logger).RunAsync(stop.Token) ? 0 : 1;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested)
 {
