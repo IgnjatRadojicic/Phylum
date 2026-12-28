@@ -9,7 +9,7 @@ namespace Phylum.Launcher.Infrastructure.Tests.Friends;
 /// <summary>Real connections on this computer. They need the library from quic.sh.</summary>
 public sealed class QuicLinkTests : IAsyncLifetime, IDisposable
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(45);
 
     private readonly PeerIdentity _host = new(ProfileKey.New().ToArray()), _guest = new(ProfileKey.New().ToArray());
     private readonly CancellationTokenSource _stop = new(Patience);

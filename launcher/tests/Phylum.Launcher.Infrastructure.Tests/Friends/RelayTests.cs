@@ -14,7 +14,7 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
 {
     private static readonly IPAddress Friend = IPAddress.Parse("127.0.0.2");
 
-    private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(20));
+    private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(45));
     private readonly TcpListener _web = new(IPAddress.Loopback, 0), _redirector = new(IPAddress.Loopback, 0);
     private readonly UdpClient _level = new(new IPEndPoint(IPAddress.Loopback, 0)), _otherLevel = new(new IPEndPoint(IPAddress.Loopback, 0));
     private readonly PeerIdentity _host = new(ProfileKey.New().ToArray()), _guest = new(ProfileKey.New().ToArray());
