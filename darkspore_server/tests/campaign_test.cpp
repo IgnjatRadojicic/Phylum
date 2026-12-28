@@ -46,3 +46,16 @@ TEST_CASE("Fuel tanks say how many planets fit into a run") {
 	CHECK(ChainRun::MostPlanets(3) == 3);
 	CHECK(ChainRun::MostPlanets(9) == 5);
 }
+
+TEST_CASE("a ship with the last upgrade flies on without end, any other goes home at its limit") {
+	ChainRun run;
+	for (int planet = 0; planet < 4; ++planet) {
+		run.Add({}, {}, {});
+	}
+	CHECK_FALSE(run.CanFlyOn(ChainRun::MostPlanets(4)));
+	CHECK(run.CanFlyOn(ChainRun::MostPlanets(5)));
+	for (int planet = 0; planet < 20; ++planet) {
+		run.Add({}, {}, {});
+	}
+	CHECK(run.CanFlyOn(ChainRun::MostPlanets(5)));
+}

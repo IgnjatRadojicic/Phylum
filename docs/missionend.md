@@ -41,7 +41,7 @@ See [campaign.md](campaign.md) for how many planets fit into a run.
 | 0x11 | Six enemies and two bosses of the next planet |
 | 0x39 | Film to the planet from the ship. The client waits for it to end |
 | 0x45 | What the ship says about the planet. Only for a player who has just finished the one before it |
-| 0x49 | How many planets the ship may fly to in a row, 0 when it has to go home ("Ship engine upgrade required") |
+| 0x49 | How many planets the ship may fly to in a row, 5 for any number, 0 when it has to go home ("Ship engine upgrade required") |
 | 0x51 | Number of the completed planet |
 | 0x55, 0x65 | DNA and XP for each of four players |
 | 0x75 | A row for each player, all planets so far |

@@ -22,7 +22,8 @@ A run is all planets since the ship (`ChainRun`). Medals and deeds add up, and s
 Going back to the ship ends it.
 
 The account's `unlock_fuel_tanks` says how many planets fit into a run. Without an upgrade it is two (Darkspin's
-number), and the client counts up to five.
+number), then three and four. Five is the last upgrade and means without limit: the game's text for it is "chain
+unlimited Darkspore Threat levels", and the client does not end a run at five (0x529726).
 
 ## Choosing a level
 

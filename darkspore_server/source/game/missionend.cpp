@@ -261,7 +261,7 @@ namespace Game {
 				most = std::min<uint32_t>(most, ChainRun::MostPlanets(player->GetUser()->get_account().unlockFuelTanks));
 			}
 		}
-		return mGame.GetRun().GetPlanets() < most ? most : 0;
+		return mGame.GetRun().CanFlyOn(most) ? most : 0;
 	}
 
 	bool MissionEnd::KeepProgress(uint32_t completed) const {

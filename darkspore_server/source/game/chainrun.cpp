@@ -25,7 +25,11 @@ namespace Game {
 	}
 
 	uint8_t ChainRun::MostPlanets(uint32_t fuelTanks) {
-		// Two without an upgrade (Darkspin's), and the client counts up to five.
-		return static_cast<uint8_t>(std::clamp<uint32_t>(fuelTanks, 2, 5));
+		// Two without an upgrade (Darkspin's).
+		return static_cast<uint8_t>(std::clamp<uint32_t>(fuelTanks, 2, unlimited));
+	}
+
+	bool ChainRun::CanFlyOn(uint32_t mostPlanets) const {
+		return mostPlanets >= unlimited || mPlanets < mostPlanets;
 	}
 }
