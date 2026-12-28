@@ -11,7 +11,9 @@ namespace Phylum.Launcher.Infrastructure.Tests.Friends;
 public sealed class UpnpRouterTests : IDisposable
 {
     private readonly PretendRouter _router = new();
-    private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(20));
+    private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(45));
+
+    private static readonly TimeSpan Patient = TimeSpan.FromSeconds(20);
 
     public void Dispose()
     {
@@ -20,7 +22,7 @@ public sealed class UpnpRouterTests : IDisposable
     }
 
     private Task<RouterDoor> OpenAsync() =>
-        new UpnpRouter(new PublicAddress { Servers = [("127.0.0.1", _router.StunPort)] }, NullLogger<UpnpRouter>.Instance) { Everybody = _router.SearchPlace }.OpenAsync(42200, _stop.Token);
+        new UpnpRouter(new PublicAddress { Servers = [("127.0.0.1", _router.StunPort)] }, NullLogger<UpnpRouter>.Instance) { Everybody = _router.SearchPlace, SearchTime = Patient }.OpenAsync(42200, _stop.Token);
 
     [Fact]
     public async Task Opens_the_port_and_closes_it_again()
@@ -44,6 +46,7 @@ public sealed class UpnpRouterTests : IDisposable
         var router = new UpnpRouter(new PublicAddress { Servers = [] }, NullLogger<UpnpRouter>.Instance)
         {
             Everybody = _router.SearchPlace,
+            SearchTime = Patient,
             RenewEvery = TimeSpan.FromMilliseconds(100),
             OwnAddress = (_, _) => Task.FromResult(here),
         };
@@ -158,7 +161,7 @@ public sealed class UpnpRouterTests : IDisposable
     {
         _router.Delay = TimeSpan.FromSeconds(3);
         using var gaveUp = new CancellationTokenSource();
-        var opening = new UpnpRouter(new PublicAddress { Servers = [] }, NullLogger<UpnpRouter>.Instance) { Everybody = _router.SearchPlace }.OpenAsync(42200, gaveUp.Token);
+        var opening = new UpnpRouter(new PublicAddress { Servers = [] }, NullLogger<UpnpRouter>.Instance) { Everybody = _router.SearchPlace, SearchTime = Patient }.OpenAsync(42200, gaveUp.Token);
         while (_router.Calls.Count == 0)
         {
             await Task.Delay(20, _stop.Token);

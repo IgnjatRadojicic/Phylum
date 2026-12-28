@@ -15,7 +15,10 @@ internal sealed partial class UpnpRouter(PublicAddress publicAddress, ILogger<Up
 {
     private const int LeaseSeconds = 3600, LargestAnswer = 256 * 1024;
 
-    private static readonly TimeSpan SearchTime = TimeSpan.FromSeconds(3), AnswerTime = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan AnswerTime = TimeSpan.FromSeconds(5);
+
+    /// <summary>A router answers within one second. Tests wait longer: on a busy computer their router may not get its turn.</summary>
+    internal TimeSpan SearchTime { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <summary>Much more often than needed for an hour's lease: after the computer has slept, or got another address, friends soon find it again.</summary>
     internal TimeSpan RenewEvery { get; init; } = TimeSpan.FromMinutes(5);
