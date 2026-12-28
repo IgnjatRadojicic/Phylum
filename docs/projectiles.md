@@ -47,7 +47,7 @@ A shot's caster data travels on the projectile through `SetAttributeSnapshot`, a
 
 `ProjectileSweep` tests the whole path of a tick, so a fast shot cannot jump over a mob. It sweeps the projectile's box, from its noun's `creatureCollisionVolume`, against a box around each mob, so a shot can pass over a short mob. A mob's box comes from its footprint and height.
 
-Hits are ordered by distance along the path, then the intended target, then lowest object id. A shot stops at its range, and a contact right at the end of its range is a miss.
+Hits are ordered by distance along the path, then the intended target, then lowest object id. A shot stops at its range, and a contact right at the end of its range is a miss. The range counts by the way flown, added up step by step (0xa08a50), so a shot that flies a curve gets less far.
 
 ## Lobs
 

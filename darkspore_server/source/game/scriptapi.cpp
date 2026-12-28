@@ -1742,13 +1742,10 @@ namespace {
 			return furthest
 		end
 
-		-- GetCreaturesBetweenObjects passes kType_Creature where the radius goes. To the client an id is a
-		-- handle, not a number, and it reads 0 there (0x9ff4b0, 0x8f1aa0). Ours are numbers: the laser walls
-		-- between ScaldronBasicCopters were 113 million wide and burned every hero in the level.
+		-- The radius does nothing in the client, either. GetCreaturesBetweenObjects passes kType_Creature there.
 		local alongLine = nObjectManager.GetObjectsAlongLine
-		function nObjectManager.GetObjectsAlongLine(x1, y1, z1, x2, y2, z2, radius, types)
-			radius = radius ~= kType_Creature and tonumber(radius) or 0
-			return toIds(alongLine(vector(x1, y1, z1), vector(x2, y2, z2), radius, type(types) == "table" and types or {}))
+		function nObjectManager.GetObjectsAlongLine(x1, y1, z1, x2, y2, z2, _, types)
+			return toIds(alongLine(vector(x1, y1, z1), vector(x2, y2, z2), type(types) == "table" and types or {}))
 		end
 
 		-- CreateCreature(noun, creatureId, x, y, z, [value, dx, dy, dz, health]). The noun is a name or

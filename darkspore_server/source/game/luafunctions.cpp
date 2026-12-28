@@ -287,26 +287,14 @@ namespace LuaFunction {
 		return result;
 	}
 
-	// Nearest first, so a beam that stops at the first hit can take the first entry.
-	auto nObjectManager_GetObjectsAlongLine(sol::this_state L, glm::vec3 from, glm::vec3 to, float radius, sol::table objectTypes) {
-		auto& game = LuaGetGame(L);
-		const auto& objectManager = game.GetObjectManager();
-
+	// Nearest first, so a beam that stops at the first hit can take the first entry. The client reads a radius,
+	// too, and never uses it (0xa10eb0, 0x9d4cf0).
+	auto nObjectManager_GetObjectsAlongLine(sol::this_state L, glm::vec3 from, glm::vec3 to, sol::table objectTypes) {
 		std::vector<Game::NounType> types;
 		for (const auto& entry : objectTypes) {
 			types.push_back(static_cast<Game::NounType>(entry.second.as<uint32_t>()));
 		}
-
-		const auto hits = objectManager.SweepObjects(from, to, glm::vec3(std::max(0.f, radius)), types, 0, nullptr);
-		auto result = sol::state_view(L).create_table(static_cast<int>(hits.size()), 0);
-		int index = 0;
-		for (const auto& hit : hits) {
-			if (auto object = objectManager.Get(hit.id)) {
-				result[++index] = object;
-			}
-		}
-
-		return result;
+		return sol::as_table(LuaGetGame(L).GetObjectManager().GetObjectsAlongLine(from, to, types));
 	}
 
 	// The new creature's id, or 0. A direction turns it to face that way, taking +Y as forward
@@ -2114,7 +2102,7 @@ namespace Game {
 						projectile->SetAttributeValue(Game::AttributeType::MovementSpeedBuff, faster);
 					}
 				}
-				locomotion->BeginFlight(projectile->GetPosition());
+				locomotion->BeginFlight();
 
 				projectile->SetLinearVelocity(parameters.mDirection * parameters.mSpeed);
 				projectile->SetAngularVelocity(parameters.mDirection * parameters.mSpinRate);
@@ -2157,7 +2145,7 @@ namespace Game {
 				// Scripts take one result at a time: the creature hit or 0, whether the shot hit
 				// anything at all (a creature or the ground) before its range ran out, where it is, and
 				// how much range it has left (0xa08a50).
-				thread->set_resume_condition([this, chooseTarget, &objectManager, id = projectile->GetId(), position = projectile->GetPosition(), range = parameters.mRange](lua_State* L, sol::variadic_results& results) {
+				thread->set_resume_condition([this, chooseTarget, &objectManager, id = projectile->GetId(), position = projectile->GetPosition()](lua_State* L, sol::variadic_results& results) {
 					const auto finish = [&](uint32_t hitId, bool hasHit, const glm::vec3& at, float remaining) {
 						results.push_back({ L, sol::in_place, hitId });
 						results.push_back({ L, sol::in_place, hasHit });
@@ -2172,7 +2160,7 @@ namespace Game {
 					}
 
 					const auto& locomotionData = object->GetLocomotionData();
-					const float remaining = range - glm::length(position - object->GetPosition());
+					const float remaining = locomotionData->GetRangeLeft();
 
 					Game::SweepHit hit;
 					if (locomotionData->TakeProjectileHit(hit)) {

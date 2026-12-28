@@ -176,8 +176,9 @@ namespace Game {
 			bool HasCollidedWithCreature() const;
 			void SetHasCollidedWithCreature(bool hasCollided);
 
-			// Marks where a shot's range is measured from.
-			void BeginFlight(const glm::vec3& position);
+			// A shot's range counts from here, and by the way it flies, not by how far it got.
+			void BeginFlight();
+			float GetRangeLeft() const;
 			// The shot came to the end of its range. Asked instead of measured: the distance flown can fall a rounding
 			// short of the range, and the shot would hang there forever.
 			bool HasSpentRange() const;
@@ -320,7 +321,9 @@ namespace Game {
 			bool mHasCollidedWithCreature = false;
 			bool mHasCollided = false;
 
-			glm::vec3 mFlightStart {};
+			// Added up step by step, as the client does (0xa08a50). Measured from the start instead, the ends of
+			// the twin laser never left it: at 0.001 a second and a place near 1000 a step is lost in rounding.
+			float mFlownDistance = 0;
 			bool mHasSpentRange = false;
 
 			std::optional<LobArc> mLobArc;

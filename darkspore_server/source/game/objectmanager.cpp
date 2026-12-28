@@ -1,6 +1,7 @@
 
 // Include
 #include "objectmanager.h"
+#include "bodysphere.h"
 #include "instance.h"
 #include "modifiersystem.h"
 #include "lua.h"
@@ -141,6 +142,23 @@ namespace Game {
 		std::erase_if(objects, [](const ObjectPtr& object) {
 			return object->IsInSquadReserve();
 		});
+		return objects;
+	}
+
+	std::vector<ObjectPtr> ObjectManager::GetObjectsAlongLine(const glm::vec3& from, const glm::vec3& to, const std::vector<NounType>& types) const {
+		std::vector<std::pair<float, ObjectPtr>> crossed;
+		for (const auto& object : GetObjectsInRadius(BoundingSphere((from + to) * 0.5f, glm::distance(from, to) * 0.5f), types)) {
+			const auto ball = object->GetBoundingSphere();
+			if (const auto entry = BodySphere::Entry(ball.center, ball.radius, from, to)) {
+				crossed.emplace_back(*entry, object);
+			}
+		}
+		std::ranges::sort(crossed, {}, [](const auto& entry) { return std::pair(entry.first, entry.second->GetId()); });
+
+		std::vector<ObjectPtr> objects;
+		for (const auto& [_, object] : crossed) {
+			objects.push_back(object);
+		}
 		return objects;
 	}
 
