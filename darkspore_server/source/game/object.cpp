@@ -2206,6 +2206,13 @@ namespace Game {
 		bonuses.physicalDefense = value(AttributeType::PhysicalDefense);
 		bonuses.energyDefense = value(AttributeType::EnergyDefense);
 		bonuses.defenseBoostBasicDamage = value(AttributeType::DefenseBoostBasicDamage);
+		bonuses.defenseBoostPhysicalDamage = value(AttributeType::DefenseBoostPhysicalDamage);
+		if (attacker && bonuses.defenseBoostPhysicalDamage != 0.f) {
+			const auto& numbers = MagicNumbers::Game();
+			const float perPercent = attacker->GetRatingPerPercent();
+			bonuses.defenseChance = 100.f * (HitRoll::AvoidChance(bonuses.physicalDefense, perPercent, numbers.dodgePercentCap) +
+				HitRoll::AvoidChance(bonuses.energyDefense, perPercent, numbers.resistPercentCap));
+		}
 		bonuses.directAttackDamage = value(AttributeType::DirectAttackDamage);
 
 		float scale = 1.f;

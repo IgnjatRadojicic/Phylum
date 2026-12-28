@@ -554,6 +554,7 @@ namespace {
 				CheckWeaknesses();
 				CheckOwnTypeHitsHarder();
 				CheckThornsIgnoreTheLevel();
+				CheckScriptCorrections();
 				CheckDamageSource();
 				CheckRejectedModifiers();
 				CheckStrafeMoves();
@@ -1149,6 +1150,79 @@ namespace {
 				}
 				Report("own-type-hits-harder", toHero == 200.f && fromAlly == 100.f && toAlly == 100.f,
 					std::format("hero={:.1f} from-ally={:.1f} ally={:.1f}", toHero, fromAlly, toAlly));
+			}
+
+			// With the game's own scripts, as they are once everything is loaded (docs/corrections.md).
+			void CheckScriptCorrections() {
+				const auto check = [this](const char* name, const char* script) {
+					const sol::protected_function_result result = mState.safe_script(script, sol::script_pass_on_error);
+					std::string said;
+					if (result.valid()) {
+						said = result.get<std::string>();
+					} else {
+						const sol::error error = result;
+						said = error.what();
+					}
+					Report(name, said == "good", said);
+				};
+				check("orcus-shield-lets-a-tenth-through", R"lua(
+					local percent = nModifier.registered[nUtil.SPID("VerdanthBossDamageReductionModifier")].damageReductionPercent
+					return percent[2] < 0.95 and percent[3] == 0.9 and "good" or tostring(percent[3])
+				)lua");
+				check("chrono-flux-takes-a-third-off", R"lua(
+					local scale = nAbility.scripts.LightspeedTempestSupport.cooldownScale
+					return math.abs(scale - 0.67) < 0.001 and "good" or tostring(scale)
+				)lua");
+				check("physical-and-area-marks", R"lua(
+					local function has(name, flag) return nBit.And(nAbility.scripts[name].descriptors, nDescriptors[flag]) ~= 0 end
+					local smash = has("BeastSmash", "IsPhysicalDamage") and not has("BeastSmash", "IsEnergyDamage") and has("BeastSmash", "IsBasic")
+					local mine = has("ClaymoreTrapDetonate", "IsAoE") and has("ClaymoreTrapDetonate", "IsEnergyDamage")
+					return smash and mine and "good" or "smash=" .. tostring(smash) .. " mine=" .. tostring(mine)
+				)lua");
+				check("soul-link-renews", R"lua(
+					return nModifier.registered[nUtil.SPID("SoulLink")].activationType == nActivationType.UniqueResets and "good" or "refuses"
+				)lua");
+				check("fiery-eruption-hits-all-at-once", R"lua(
+					local takeDamage, isHostile, gameTime = nGameObject.TakeDamage, nGameObject.ValidateHostileTarget, nGameSimulator.GetGameTime
+					local hit, now = {}, 100
+					nGameObject.TakeDamage = function(_, target) hit[target] = (hit[target] or 0) + 1 end
+					nGameObject.ValidateHostileTarget = function() return false end
+					nGameSimulator.GetGameTime = function() return now end
+					local ability, cast = nAbility.scripts.FireTempestSupport, { firstTime = false }
+					local works, why = pcall(function()
+						for target = 1, 3 do ability.OnDamage(0, target, 0, 1, 1, cast) end
+						now = 101
+						for target = 1, 4 do ability.OnDamage(0, target, 0, 1, 1, cast) end
+					end)
+					nGameObject.TakeDamage, nGameObject.ValidateHostileTarget, nGameSimulator.GetGameTime = takeDamage, isHostile, gameTime
+					local all = hit[1] == 1 and hit[2] == 1 and hit[3] == 1 and hit[4] == nil
+					return works and all and "good" or tostring(why) .. " hits=" .. table.concat({ hit[1] or 0, hit[2] or 0, hit[3] or 0, hit[4] or 0 }, ",")
+				)lua");
+
+				const auto target = Spawn();
+				const sol::protected_function canLift = mState["nModifier"]["registered"][utils::hash_id("GravityStormModifier")]["CanUseModifier"];
+				const bool liftsCommon = canLift(target->GetId()).get<bool>();
+				target->SetAttributeValue(Game::AttributeType::ImmuneToKnockback, 1);
+				target->SetAttributeValue(Game::AttributeType::ImmuneToPull, 1);
+				const bool liftsImmune = canLift(target->GetId()).get<bool>();
+				target->MarkForDeletion();
+				Report("gravity-storm-spares-the-immune", liftsCommon && !liftsImmune, std::format("common={} immune={}", liftsCommon, liftsImmune));
+
+				const auto magnos = Spawn();
+				const float perPercent = magnos->GetRatingPerPercent();
+				magnos->SetAttributeValue(Game::AttributeType::PhysicalDefense, 20.f * perPercent);
+				magnos->SetAttributeValue(Game::AttributeType::EnergyDefense, 15.f * perPercent);
+				const auto strongest = [&](Game::Descriptors descriptors) {
+					return std::get<1>(Game::ScaleForAttacker(
+						magnos.get(), nullptr, { 100.f, 100.f }, Game::DamageType::Spacetime, Game::DamageSource::Physical, 0.f, descriptors
+					));
+				};
+				const float physicalBefore = strongest(Game::Descriptors::IsPhysicalDamage), energyBefore = strongest(Game::Descriptors::IsEnergyDamage);
+				Request(magnos, magnos, utils::hash_id("BinarySentinelPassive"));
+				const float physical = strongest(Game::Descriptors::IsPhysicalDamage) / physicalBefore;
+				const float energy = strongest(Game::Descriptors::IsEnergyDamage) / energyBefore;
+				magnos->MarkForDeletion();
+				Report("resonance-raises-physical-attacks", std::abs(physical - 1.35f) < 0.001f && energy == 1.f, std::format("physical={:.3f} energy={:.3f}", physical, energy));
 			}
 
 			// An enemy hits harder on a later level, but its thorns throw back a share of a hit, not more.
