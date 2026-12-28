@@ -146,6 +146,7 @@ namespace Game {
 			// Objects and scripts with no network, which is all a check needs.
 			void CreateWorld();
 			// Goes to a level of the campaign, with new enemies and paths. False when there is no such level.
+			// A level that everybody has finished comes on one of the maps they know.
 			bool ChooseLevel(uint32_t index);
 			// A PvP match between these teams, on one of its own maps.
 			void ChooseArena(ArenaTeams teams);
@@ -435,6 +436,8 @@ namespace Game {
 			void ReportObjectiveDeath(const Object& victim);
 			void SendObjectiveUpdate(const ObjectiveUpdate& update) const;
 			void SendObjectiveAdd(const ObjectiveRecord& added) const;
+			// The last level that each of the players has finished.
+			uint32_t GetSharedProgress() const;
 			void ShowWorld(const RakNet::ClientPtr& client);
 			void RememberEffect(const ServerEvent& serverEvent);
 			void TellOthers(int64_t id, ClientEventID message);

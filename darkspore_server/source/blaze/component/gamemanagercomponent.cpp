@@ -1490,7 +1490,6 @@ namespace Blaze {
 			chainData.SetIntroduction(level->film, level->voice);
 		}
 		chainData.SetStarLevel(0);
-		chainData.SetCompleted(false);
 
 		if (!game->LoadLevel()) {
 			// some error, could not load level.

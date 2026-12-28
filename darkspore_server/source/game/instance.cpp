@@ -200,13 +200,27 @@ namespace Game {
 	}
 
 	bool Instance::ChooseLevel(uint32_t index) {
-		if (!mChainData.SetLevelByIndex(index)) {
+		const auto finished = GetSharedProgress();
+		const bool isReplay = index != Campaign::tutorial && index <= finished;
+		const auto roll = [](size_t count) { return utils::random::get<size_t>(0, count - 1); };
+		if (!mChainData.SetLevelByIndex(index, isReplay ? Campaign::Instance().DrawMap(finished, mChainData.GetName(), roll) : std::string())) {
 			return false;
 		}
+		mChainData.SetReplay(isReplay);
 		const auto testSeed = Config::GetU32(CONFIG_TEST_LAYOUT_SEED);
 		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? LevelLayout::RollSeed() : testSeed);
 		std::cout << "Level " << index << " " << mChainData.GetName() << ", layout seed: " << mChainData.GetLayoutSeed() << std::endl;
 		return true;
+	}
+
+	uint32_t Instance::GetSharedProgress() const {
+		uint32_t shared = Campaign::Instance().GetLast();
+		for (const auto id : mRoster.GetUsers()) {
+			if (const auto user = mRoster.IsBot(id) ? nullptr : SporeNet::Get().GetUserManager().GetUserById(id)) {
+				shared = std::min(shared, user->get_account().chainProgression);
+			}
+		}
+		return shared;
 	}
 
 	void Instance::ChooseArena(ArenaTeams teams) {
@@ -336,7 +350,7 @@ namespace Game {
 			return true;
 		}
 
-		const std::string levelName(mArena ? std::string_view(mArena->GetLevelName()) : mChainData.GetName());
+		const std::string levelName = mArena ? std::string(mArena->GetLevelName()) : mChainData.GetName();
 		mLevelLoaded = mLevel.Load(mChainData.GetDifficultyName(), levelName, mChainData.GetLayoutSeed());
 		if (mLevelLoaded) {
 			mNavigation.Load(levelName);
@@ -347,7 +361,7 @@ namespace Game {
 				return true;
 			}
 
-			mEnemySpawner->Load(mLevel, mChainData.GetLevelIndex(), !mChainData.IsCompleted(), mChainData.GetLayoutSeed());
+			mEnemySpawner->Load(mLevel, mChainData);
 			mEnemySpawner->Describe(mChainData);
 
 			Markerset markerset;

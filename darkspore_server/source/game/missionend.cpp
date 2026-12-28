@@ -222,12 +222,12 @@ namespace Game {
 
 		// The planet that comes next, as the players will find it.
 		if (mGame.ChooseLevel(completed + 1)) {
-			chain.SetIntroduction(0, campaign.Get(completed + 1)->voice);
+			chain.SetIntroduction(0, chain.IsReplay() ? 0 : campaign.Get(completed + 1)->voice);
 			result.mostPlanets = MostPlanets();
 			Level next;
-			if (next.Load(chain.GetDifficultyName(), std::string(chain.GetName()), chain.GetLayoutSeed())) {
+			if (next.Load(chain.GetDifficultyName(), chain.GetName(), chain.GetLayoutSeed())) {
 				EnemySpawner spawner(mGame);
-				spawner.Load(next, chain.GetLevelIndex(), true, chain.GetLayoutSeed());
+				spawner.Load(next, chain);
 				spawner.Describe(chain);
 			}
 		}

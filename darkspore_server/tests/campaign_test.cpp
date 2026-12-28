@@ -59,3 +59,46 @@ TEST_CASE("a ship with the last upgrade flies on without end, any other goes hom
 	}
 	CHECK(run.CanFlyOn(ChainRun::MostPlanets(5)));
 }
+
+namespace {
+	// Two rounds of 24 levels. The planets' own bosses are on a4, b8 and so on, and in the second round the other way round.
+	Campaign TwoRounds() {
+		std::vector<CampaignLevel> levels;
+		const std::string planets = "abcdef";
+		for (int round = 0; round < 2; ++round) {
+			for (int level = 0; level < 24; ++level) {
+				const int world = round == 0 ? level / 4 : 5 - level / 4;
+				levels.push_back({ .name = std::string(1, planets[world]) + "_" + std::to_string(level % 4 + 1) });
+			}
+		}
+		return Campaign(std::move(levels));
+	}
+}
+
+TEST_CASE("a finished level comes on a map the players know, and not on the last one again") {
+	const auto campaign = TwoRounds();
+	const auto first = [](size_t) -> size_t { return 0; };
+	const auto last = [](size_t count) { return count - 1; };
+	CHECK(campaign.DrawMap(1, "", last) == "a_1");
+	CHECK(campaign.DrawMap(1, "a_1", first) == "a_1"); // There is no other
+	CHECK(campaign.DrawMap(3, "", last) == "a_3");
+	CHECK(campaign.DrawMap(3, "a_3", last) == "a_2");
+	CHECK(campaign.DrawMap(3, "a_1", first) == "a_2");
+
+	size_t choices = 0;
+	campaign.DrawMap(48, "", [&choices](size_t count) { choices = count; return size_t { 0 }; });
+	CHECK(choices == 24); // Each map once, however many rounds have it
+}
+
+TEST_CASE("a boss comes on every fourth level of a planet from where the story has them") {
+	const auto campaign = TwoRounds();
+	CHECK(campaign.HasPlanetBoss(4, "a_4"));
+	CHECK(campaign.HasPlanetBoss(4, "a_1"));
+	CHECK_FALSE(campaign.HasPlanetBoss(3, "a_4"));
+	CHECK_FALSE(campaign.HasPlanetBoss(4, "c_1")); // 1-4 where the story has the boss on 3-4
+	CHECK(campaign.HasPlanetBoss(12, "c_1"));
+	CHECK(campaign.HasPlanetBoss(24, "c_2"));
+	CHECK_FALSE(campaign.HasPlanetBoss(28, "a_1")); // The next round begins anew
+	CHECK(campaign.HasPlanetBoss(48, "a_1"));
+	CHECK_FALSE(campaign.HasPlanetBoss(Campaign::tutorial, "a_1"));
+}
