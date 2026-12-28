@@ -86,7 +86,8 @@ internal static class GuideText
         {
             return new Point("", line[2..]);
         }
-        if (char.IsAsciiDigit(line[0]) && line.IndexOf(". ", StringComparison.Ordinal) is > 0 and var dot)
+        // Only digits before the dot: a paragraph may well begin with a level, such as 18-4
+        if (line.IndexOf(". ", StringComparison.Ordinal) is > 0 and var dot && !line.AsSpan(0, dot).ContainsAnyExceptInRange('0', '9'))
         {
             return new Point(line[..dot], line[(dot + 2)..]);
         }
