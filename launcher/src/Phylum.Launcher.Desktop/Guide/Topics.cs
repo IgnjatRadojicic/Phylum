@@ -48,8 +48,11 @@ internal sealed class GuidePage(string file)
 internal sealed class NoGameYet;
 
 /// <summary>A long list to search in, such as the enemies.</summary>
-internal sealed partial class EntryList(IReadOnlyList<Entry> entries) : ObservableObject
+internal sealed partial class EntryList(IReadOnlyList<Entry> entries, string? note = null) : ObservableObject
 {
+    /// <summary>What has to be known about the whole list.</summary>
+    public string? Note => note;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Found))]
     [NotifyPropertyChangedFor(nameof(Count))]

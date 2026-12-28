@@ -24,7 +24,7 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
     [
         new Section("The game",
         [
-            Text("How the game plays", "game-start"), _heroes, _abilities, _enemies, _bosses, _captains, _maps, Text("Endless run", "game-run"),
+            Text("How the game plays", "game-start"), _heroes, _abilities, _enemies, _bosses, _captains, _maps, Text("Runs and Endless Mode", "game-run"),
             Text("Objectives and medals", "game-objectives"), Text("Items, crystals and DNA", "game-items"), Text("Overdrive", "game-overdrive"),
         ]),
         new Section("Phylum", [Text("Phylum", "phylum")]),
@@ -69,7 +69,7 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
     ]);
 
     private static EntryList MapsOf(GameBook book) => new([.. book.Planets.Select(planet => new Entry(planet.Name, string.Join(", ", planet.Visits.Select(visit => visit.Level)),
-        string.Join('\n', planet.Visits.Select(visit => $"{visit.Level} ends with {visit.End}{(visit.IsBoss ? ", the boss of this world" : "")}."))))]);
+        string.Join('\n', planet.Visits.Select(visit => $"{visit.Level} ends with {visit.End}{(visit.IsBoss ? ", the boss of this planet" : "")}."))))], FirstTime);
 
     /// <param name="places">Where each of them can be met.</param>
     private static EntryList EnemiesOf(GameBook book, EnemyKind kind, ILookup<string, string> places) => new(
@@ -78,7 +78,9 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
            where enemy.Kind == kind
            let side = places[enemy.Name].Distinct().Prepend(enemy.Genesis?.ToString() ?? "").Where(text => text.Length > 0)
            select new Entry(enemy.Name, string.Join(", ", side), string.Join('\n', enemy.Details.Count > 0 ? enemy.Details : [enemy.Text])),
-    ]);
+    ], kind == EnemyKind.Common ? null : FirstTime);
+
+    private const string FirstTime = "The levels are those of your first time through the campaign. One that you have finished comes on a random planet when you play it again, and its captain comes with the planet.";
 
     /// <summary>Whose ability it is: one hero's, or one that a whole type shares.</summary>
     private static string SideOf(IReadOnlyList<Hero> heroes, AbilityKind kind) => kind == AbilityKind.Variant

@@ -108,6 +108,8 @@
           <TextBox Text="{Binding Search}" PlaceholderText="Search" AutomationProperties.Name="Search" />
           <TextBlock Grid.Column="1" Classes="quiet" Text="{Binding Count}" VerticalAlignment="Center" />
         </Grid>
+        <TextBlock DockPanel.Dock="Top" Classes="quiet" Text="{Binding Note}" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,20,18"
+                   IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}" />
         <ScrollViewer>
           <ItemsControl ItemsSource="{Binding Found}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
