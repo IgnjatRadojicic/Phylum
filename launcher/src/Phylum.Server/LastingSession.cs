@@ -1,3 +1,4 @@
+using System.Net;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
 
@@ -31,6 +32,8 @@ internal sealed class LastingSession(IServerSession first) : IServerSession
         _now = next;
         return true;
     }
+
+    public IGuestLine OpenLine(IPAddress from) => _now.OpenLine(from);
 
     public Task AdmitAsync(Player player, SignInTicket ticket) => _now.AdmitAsync(player, ticket);
 

@@ -1,3 +1,4 @@
+using System.Net;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Domain.Profiles;
 
@@ -23,6 +24,10 @@ public interface IServerSession : IAsyncDisposable
 
     /// <summary>Ends it by force, without saving. For one that does not answer.</summary>
     void Kill();
+
+    /// <summary>For one guest from another computer.</summary>
+    /// <param name="from">127.0.0.2 or above, and nobody else's.</param>
+    IGuestLine OpenLine(IPAddress from);
 
     /// <summary>Tells the server to let this player in with this ticket, once.</summary>
     Task AdmitAsync(Player player, SignInTicket ticket);

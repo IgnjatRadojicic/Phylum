@@ -36,6 +36,8 @@ internal sealed class FakeGame(ServerPorts ports) : IServerSession
 
     public Task AdmitAsync(Player player, SignInTicket ticket) => Task.CompletedTask;
 
+    public IGuestLine OpenLine(System.Net.IPAddress from) => throw new NotSupportedException();
+
     public Task MuteAsync(SaveKey save, TimeSpan? length) => Task.CompletedTask;
 
     public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);

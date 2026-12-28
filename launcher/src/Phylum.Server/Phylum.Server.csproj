@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
     <ProjectReference Include="../Phylum.Launcher.Linux/Phylum.Launcher.Linux.csproj" />
+    <ProjectReference Include="../Phylum.Fleets/Phylum.Fleets.csproj" />
     <InternalsVisibleTo Include="Phylum.Server.Tests" />
   </ItemGroup>
 </Project>

@@ -1262,6 +1262,8 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
 
         public ConcurrentBag<(SaveKey Save, TimeSpan? Length)> Muted { get; } = [];
 
+        public IGuestLine OpenLine(IPAddress from) => new LocalLine(Ports, from);
+
         public Task MuteAsync(SaveKey save, TimeSpan? length)
         {
             Muted.Add((save, length));

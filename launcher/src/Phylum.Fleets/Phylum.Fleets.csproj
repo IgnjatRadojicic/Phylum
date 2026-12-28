@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Phylum.Server.Tests" />
+    <InternalsVisibleTo Include="Phylum.Server" />
+    <InternalsVisibleTo Include="phylum-server" />
+    <InternalsVisibleTo Include="phylum-fleet" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <ProjectReference Include="../Phylum.Launcher.Application/Phylum.Launcher.Application.csproj" />
+  </ItemGroup>
+</Project>

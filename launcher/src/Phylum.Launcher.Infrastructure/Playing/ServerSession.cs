@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Infrastructure.Friends;
 
 namespace Phylum.Launcher.Infrastructure.Playing;
 
@@ -55,6 +56,8 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
             // It has just ended
         }
     }
+
+    public IGuestLine OpenLine(IPAddress from) => new LocalLine(ports, from);
 
     public async Task AdmitAsync(Player player, SignInTicket ticket)
     {

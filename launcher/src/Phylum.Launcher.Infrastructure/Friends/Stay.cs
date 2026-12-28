@@ -83,7 +83,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
         link.AllowStreams(GameStreams);
         changed();
 
-        await using var relay = new HostRelay(link, ports, address);
+        await using var relay = new HostRelay(link, ports, server.OpenLine(address));
         var messages = Channel.CreateBounded<(MessageKind Kind, byte[] Content)>(4);
         using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var reading = ReadAsync(messages.Writer, listening.Token);

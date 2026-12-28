@@ -8,6 +8,8 @@
     <Project Path="src/Phylum.Launcher.Linux/Phylum.Launcher.Linux.csproj" />
     <Project Path="src/Phylum.Launcher.Desktop/Phylum.Launcher.Desktop.csproj" />
     <Project Path="src/Phylum.Server/Phylum.Server.csproj" />
+    <Project Path="src/Phylum.Fleets/Phylum.Fleets.csproj" />
+    <Project Path="src/Phylum.Fleet/Phylum.Fleet.csproj" />
   </Folder>
   <Folder Name="/vendor/">
     <Project Path="vendor/AssetData.Parser/AssetData.Parser.csproj" />

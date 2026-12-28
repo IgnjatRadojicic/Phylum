@@ -32,7 +32,7 @@ public sealed class RelayTests : IAsyncLifetime, IDisposable
         _there = await _listener.AcceptAsync(_stop.Token);
         _here = (await connecting)!;
         var ports = new ServerPorts(PortOf(_web.LocalEndpoint), PortOf(_redirector.LocalEndpoint)) { Levels = [PortOf(_level.Client.LocalEndPoint!), PortOf(_otherLevel.Client.LocalEndPoint!)] };
-        _hostRelay = new HostRelay(_there, ports, Friend);
+        _hostRelay = new HostRelay(_there, ports, new LocalLine(ports, Friend));
         // Both ends are on one computer here, so the friend's ports for levels have to be others than the server's
         using (UdpClient first = new(new IPEndPoint(IPAddress.Loopback, 0)), second = new(new IPEndPoint(IPAddress.Loopback, 0)))
         {

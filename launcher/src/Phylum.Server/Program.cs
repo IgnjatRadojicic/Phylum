@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Phylum.Fleets;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
@@ -78,7 +79,9 @@ async Task<int> RunAsync()
         Console.Error.WriteLine($"The settings in {folders.Data}/appsettings.json are not right:\n  {string.Join("\n  ", problems)}");
         return 1;
     }
-    if (!Directory.Exists(folders.ServerData))
+    // Where fleets come in, if the game servers run apart from the door. Without it, one runs right here
+    var harbour = Environment.GetEnvironmentVariable("PHYLUM_FLEETS") is { Length: > 0 } fleets ? Path.Combine(Path.GetFullPath(fleets), "door.sock") : null;
+    if (harbour is null && !Directory.Exists(folders.ServerData))
     {
         Console.Error.WriteLine($"The game's data is missing in {folders.ServerData}. Run: phylum-server setup FOLDER_OF_THE_GAME");
         return 1;
@@ -106,6 +109,12 @@ async Task<int> RunAsync()
         .AddHostedService<BackupKeeper>()
         .AddHostedService<LogLimit>()
         .AddHostedService<PictureKeeper>();
+    if (harbour is not null)
+    {
+        builder.Services
+            .AddSingleton(services => ActivatorUtilities.CreateInstance<FleetHarbour>(services, harbour))
+            .AddSingleton<IGameServer>(services => services.GetRequiredService<FleetHarbour>());
+    }
     using var host = builder.Build();
     try
     {
@@ -115,6 +124,11 @@ async Task<int> RunAsync()
     {
         Console.Error.WriteLine($"The database with the accounts does not work: {fault.Message}");
         return 1;
+    }
+    if (harbour is not null)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(harbour)!);
+        host.Services.GetRequiredService<FleetHarbour>().Open();
     }
     await host.RunAsync();
     return Environment.ExitCode;

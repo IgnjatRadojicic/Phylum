@@ -1,0 +1,365 @@
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using Microsoft.Extensions.Logging.Abstractions;
+using Phylum.Fleets;
+using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Infrastructure.Friends;
+
+namespace Phylum.Server.Tests;
+
+/// <summary>The door and a fleet, with the socket in a file between them and a stand-in for the game server behind the fleet.</summary>
+public sealed class FleetTests : IAsyncLifetime, IDisposable
+{
+    private static readonly IPAddress Guest = IPAddress.Parse("127.0.0.7");
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("phylum-fleet-").FullName;
+    private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(30));
+    private readonly GameOfATest _game = new();
+    private readonly ServerRules _rules = new() { AreHeroCostsChecked = true, HeroEditsPerHour = 7, Chat = new ChatRules { BlockedWords = ["darn"], Lobby = false } };
+    private FleetHarbour _harbour = null!;
+
+    private string Place => Path.Combine(_folder, "door.sock");
+
+    public Task InitializeAsync()
+    {
+        _harbour = new FleetHarbour(Place, new ServerSize(5), _rules, NullLogger<FleetHarbour>.Instance);
+        _harbour.Open();
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _harbour.DisposeAsync();
+        Directory.Delete(_folder, recursive: true);
+    }
+
+    public void Dispose()
+    {
+        _game.Dispose();
+        _stop.Dispose();
+    }
+
+    private Task<bool> StartFleet(CancellationToken stop = default) => new FleetShip(Place, "One", (size, rules, _) =>
+    {
+        (_game.Size, _game.Rules) = (size, rules);
+        return Task.FromResult<IServerSession?>(_game);
+    }, NullLogger.Instance).RunAsync(stop);
+
+    private async Task<FleetSession> NextAsync() => (FleetSession)(await _harbour.StartAsync(_stop.Token)).Value!;
+
+    [Fact]
+    public async Task The_fleet_starts_as_the_hosts_settings_say_and_obeys()
+    {
+        var fleet = StartFleet();
+        await using var session = await NextAsync();
+
+        Assert.Equal(("One", 5, 7), (session.Name, _game.Size!.Guests, _game.Rules!.HeroEditsPerHour));
+        Assert.Equal((true, false, "darn"), (_game.Rules.AreHeroCostsChecked, _game.Rules.Chat!.Lobby, _game.Rules.Chat.BlockedWords[0]));
+        Assert.Equal((_game.Ports.Web, _game.Ports.Quality), (session.Ports.Web, session.Ports.Quality));
+        Assert.Equal(_game.Ports.Levels, session.Ports.Levels);
+        Assert.True(await session.AnswersAsync(_stop.Token));
+
+        var (save, ticket) = (SaveKey.NewAccount(), SignInTicket.New());
+        ProfileName.TryCreate("Silver Gecko", out var name);
+        await session.AdmitAsync(new Player(save, name!, ProfilePicture.All[4]), ticket);
+        await session.MuteAsync(save, TimeSpan.FromMinutes(3));
+        await session.MuteAsync(save, null);
+        Assert.True(await session.ReleaseAsync(save, _stop.Token));
+        _game.LetsGo = false;
+        Assert.False(await session.ReleaseAsync(save, _stop.Token));
+
+        Assert.Equal([$"admit {save} Silver Gecko 4 {ticket.Value}", $"mute {save} 180", $"mute {save} ", $"release {save}", $"release {save}"], _game.Heard);
+        Assert.True(await session.StopAsync());
+        Assert.True(await fleet);
+    }
+
+    [Fact]
+    public async Task A_guests_connections_and_packets_reach_the_game_server_from_their_own_address()
+    {
+        _ = StartFleet();
+        await using var session = await NextAsync();
+        await using var line = session.OpenLine(Guest);
+
+        using var near = await line.ConnectAsync(_game.Ports.Web, _stop.Token);
+        using var server = await _game.Web.AcceptSocketAsync(_stop.Token);
+        Assert.Equal(Guest, ((IPEndPoint)server.RemoteEndPoint!).Address);
+        await near.SendAsync("hello"u8.ToArray(), _stop.Token);
+        near.Shutdown(SocketShutdown.Send);
+        Assert.Equal("hello", await ReadAllAsync(server));
+        await server.SendAsync(new byte[300_000], _stop.Token);  // One side has ended, the other goes on
+        server.Shutdown(SocketShutdown.Send);
+        Assert.Equal(300_000, (await ReadAllAsync(near)).Length);
+
+        var answer = new TaskCompletionSource<string>();
+        line.Received = (port, flow, packet) => answer.TrySetResult($"{port} {flow} {Encoding.ASCII.GetString(packet)}");
+        line.Send(1, 9, "ping"u8);
+        var came = await _game.Level.ReceiveAsync(_stop.Token);
+        Assert.Equal((Guest, "ping"), (came.RemoteEndPoint.Address, Encoding.ASCII.GetString(came.Buffer)));
+        await _game.Level.SendAsync("pong"u8.ToArray(), came.RemoteEndPoint, _stop.Token);
+        Assert.Equal("1 9 pong", await answer.Task.WaitAsync(_stop.Token));
+    }
+
+    [Fact]
+    public async Task Many_connections_at_once_do_not_get_mixed_up()
+    {
+        _ = StartFleet();
+        await using var session = await NextAsync();
+        await using var line = session.OpenLine(Guest);
+        var serving = Task.Run(async () =>
+        {
+            for (var i = 0; i < 40; ++i)
+            {
+                var one = await _game.Web.AcceptSocketAsync(_stop.Token);
+                _ = Task.Run(async () =>
+                {
+                    using (one)
+                    {
+                        await one.SendAsync(Encoding.ASCII.GetBytes("you said " + await ReadAllAsync(one)), _stop.Token);
+                    }
+                });
+            }
+        });
+
+        var said = await Task.WhenAll(Enumerable.Range(0, 40).Select(async i =>
+        {
+            using var near = await line.ConnectAsync(_game.Ports.Web, _stop.Token);
+            await near.SendAsync(Encoding.ASCII.GetBytes($"{i}"), _stop.Token);
+            near.Shutdown(SocketShutdown.Send);
+            return await ReadAllAsync(near);
+        }));
+
+        await serving;
+        Assert.Equal(Enumerable.Range(0, 40).Select(i => $"you said {i}"), said);
+    }
+
+    [Fact]
+    public async Task Nothing_but_the_game_servers_own_ports_can_be_reached()
+    {
+        using var other = new TcpListener(IPAddress.Loopback, 0);
+        other.Start();
+        _ = StartFleet();
+        await using var session = await NextAsync();
+        await using var line = session.OpenLine(Guest);
+
+        await Assert.ThrowsAsync<IOException>(() => line.ConnectAsync(((IPEndPoint)other.LocalEndpoint).Port, _stop.Token));
+        Assert.False(other.Pending());
+        Assert.True(await session.AnswersAsync(_stop.Token));
+    }
+
+    [Fact]
+    public async Task Nobody_can_come_to_the_game_server_as_its_host()
+    {
+        var fleet = StartFleet();
+        await using var session = await NextAsync();
+
+        session.OpenLine(IPAddress.Loopback);  // From there it takes orders that no guest may give
+
+        await session.Ended.WaitAsync(_stop.Token);
+        await fleet;
+        Assert.Empty(_game.Lines);
+    }
+
+    [Fact]
+    public async Task When_the_game_server_crashes_the_fleet_ends_and_the_door_knows()
+    {
+        var fleet = StartFleet();
+        await using var session = await NextAsync();
+        await using var line = session.OpenLine(Guest);
+
+        _game.Crash();
+
+        Assert.False(await fleet);
+        await session.Ended.WaitAsync(_stop.Token);
+        Assert.False(await session.AnswersAsync(_stop.Token));
+        Assert.False(await session.ReleaseAsync(SaveKey.NewAccount(), _stop.Token));
+        await Assert.ThrowsAsync<IOException>(() => line.ConnectAsync(_game.Ports.Web, _stop.Token));
+    }
+
+    [Fact]
+    public async Task When_the_door_is_gone_the_fleet_saves_and_ends()
+    {
+        var fleet = StartFleet();
+        var session = await NextAsync();
+
+        session.Kill();
+        await session.DisposeAsync();
+
+        Assert.True(await fleet);
+        Assert.True(_game.IsStopped);
+    }
+
+    [Fact]
+    public async Task The_fleet_waits_for_a_door_that_is_not_there_yet()
+    {
+        await _harbour.DisposeAsync();
+        var fleet = StartFleet(_stop.Token);
+        await Task.Delay(300);
+        Assert.False(fleet.IsCompleted);
+
+        await InitializeAsync();
+        await using var session = await NextAsync();
+        Assert.True(await session.AnswersAsync(_stop.Token));
+    }
+
+    [Theory]
+    [InlineData(2, """{"version":99,"name":"Old"}""")]  // Not even a hello
+    [InlineData(1, """{"version":99,"name":"Old"}""")]
+    [InlineData(1, "nonsense")]
+    [InlineData(1, "null")]
+    public async Task A_fleet_that_says_what_cannot_be_is_left_and_the_next_one_is_taken(byte kind, string text)
+    {
+        using var odd = await KnockAsync();
+        await odd.SendAsync(Message(kind, Encoding.UTF8.GetBytes(text)), _stop.Token);
+        Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));  // Hung up
+
+        _ = StartFleet();
+        await using var session = await NextAsync();
+        Assert.True(await session.AnswersAsync(_stop.Token));
+    }
+
+    [Fact]
+    public async Task A_fleet_cannot_make_the_door_set_aside_much_memory_or_name_ports_that_are_none()
+    {
+        using var large = await KnockAsync();
+        var head = new byte[5];
+        BinaryPrimitives.WriteInt32BigEndian(head, int.MaxValue);
+        head[4] = 1;
+        await large.SendAsync(head, _stop.Token);
+        Assert.Equal(0, await large.ReceiveAsync(new byte[1], _stop.Token));
+
+        using var odd = await KnockAsync();
+        await odd.SendAsync(Message(1, Encoding.UTF8.GetBytes($$"""{"version":{{FleetWire.Version}},"name":"<b>Odd</b>"}""")), _stop.Token);
+        await odd.ReceiveAsync(new byte[4096], _stop.Token);  // How to start
+        await odd.SendAsync(Message(3, """{"web":8081,"redirector":42127,"quality":3660,"connections":[-5],"levels":[3659]}"""u8.ToArray()), _stop.Token);
+        Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));
+    }
+
+    [Fact]
+    public async Task A_connection_that_nobody_waits_for_is_hung_up_on()
+    {
+        using var odd = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        await odd.ConnectAsync(new UnixDomainSocketEndPoint(Place), _stop.Token);
+        await odd.SendAsync((byte[])[FleetWire.GuestConnection, .. new byte[FleetWire.TokenLength]], _stop.Token);
+
+        Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));
+    }
+
+    private async Task<Socket> KnockAsync()
+    {
+        var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        await socket.ConnectAsync(new UnixDomainSocketEndPoint(Place), _stop.Token);
+        await socket.SendAsync(new[] { FleetWire.Talk }, _stop.Token);
+        return socket;
+    }
+
+    private static byte[] Message(byte kind, byte[] content)
+    {
+        var head = new byte[5];
+        BinaryPrimitives.WriteInt32BigEndian(head, content.Length);
+        head[4] = kind;
+        return [.. head, .. content];
+    }
+
+    private async Task<string> ReadAllAsync(Socket socket)
+    {
+        using var all = new MemoryStream();
+        var buffer = new byte[16 * 1024];
+        while (await socket.ReceiveAsync(buffer, _stop.Token) is > 0 and var length)
+        {
+            all.Write(buffer, 0, length);
+        }
+        return Encoding.ASCII.GetString(all.ToArray());
+    }
+
+    private sealed class GameOfATest : IServerSession, IDisposable
+    {
+        private readonly TaskCompletionSource _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TcpListener _redirector = new(IPAddress.Loopback, 0);
+        private bool _hasCrashed;
+
+        public GameOfATest()
+        {
+            Web.Start();
+            _redirector.Start();
+            int web = PortOf(Web.LocalEndpoint), redirector = PortOf(_redirector.LocalEndpoint);
+            Ports = new ServerPorts(web, redirector) { Quality = PortOf(Quality.Client.LocalEndPoint!), Levels = [PortOf(Level.Client.LocalEndPoint!)] };
+        }
+
+        public TcpListener Web { get; } = new(IPAddress.Loopback, 0);
+
+        public UdpClient Quality { get; } = new(new IPEndPoint(IPAddress.Loopback, 0));
+
+        public UdpClient Level { get; } = new(new IPEndPoint(IPAddress.Loopback, 0));
+
+        public ServerSize? Size { get; set; }
+
+        public ServerRules? Rules { get; set; }
+
+        public bool LetsGo { get; set; } = true;
+
+        public bool IsStopped { get; private set; }
+
+        public ConcurrentQueue<string> Heard { get; } = [];
+
+        public ConcurrentQueue<IPAddress> Lines { get; } = [];
+
+        public ServerPorts Ports { get; }
+
+        public Task Ended => _ended.Task;
+
+        public void Crash()
+        {
+            _hasCrashed = true;
+            _ended.TrySetResult();
+        }
+
+        public void Kill() => Crash();
+
+        public Task<bool> AnswersAsync(CancellationToken cancellation) => Task.FromResult(true);
+
+        public IGuestLine OpenLine(IPAddress from)
+        {
+            Lines.Enqueue(from);
+            return new LocalLine(Ports, from);
+        }
+
+        public Task AdmitAsync(Player player, SignInTicket ticket) => Hear($"admit {player.Save} {player.Name} {player.Picture?.Number} {ticket.Value}");
+
+        public Task MuteAsync(SaveKey save, TimeSpan? length) => Hear($"mute {save} {length?.TotalSeconds}");
+
+        public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
+        {
+            await Hear($"release {save}");
+            return LetsGo;
+        }
+
+        public Task<bool> StopAsync()
+        {
+            IsStopped = true;
+            _ended.TrySetResult();
+            return Task.FromResult(!_hasCrashed);
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public void Dispose()
+        {
+            Web.Dispose();
+            _redirector.Dispose();
+            Quality.Dispose();
+            Level.Dispose();
+        }
+
+        private Task Hear(string what)
+        {
+            Heard.Enqueue(what);
+            return Task.CompletedTask;
+        }
+
+        private static int PortOf(EndPoint place) => ((IPEndPoint)place).Port;
+    }
+}
