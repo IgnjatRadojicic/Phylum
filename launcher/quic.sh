@@ -14,7 +14,12 @@ trap 'rm -rf "$files"' EXIT
 mkdir -p bin
 curl -fsSL -o "$files/windows.zip" "https://api.nuget.org/v3-flatcontainer/microsoft.native.quic.msquic.openssl/$version/microsoft.native.quic.msquic.openssl.$version.nupkg"
 echo "$windows  $files/windows.zip" | sha256sum -c --quiet
-unzip -p "$files/windows.zip" build/native/bin/x64/msquic.dll > bin/phylum-quic.dll
+inside=build/native/bin/x64/msquic.dll
+if command -v unzip > /dev/null; then
+	unzip -p "$files/windows.zip" "$inside" > bin/phylum-quic.dll
+else  # A small Git Bash has none, but Windows' own tar reads zip files
+	"$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xOf "$(cygpath -w "$files/windows.zip")" "$inside" > bin/phylum-quic.dll
+fi
 if [ -n "$needs_linux" ]; then
 	curl -fsSL -o "$files/linux.deb" "https://packages.microsoft.com/debian/13/prod/pool/main/libm/libmsquic/libmsquic_${version}_amd64.deb"
 	echo "$linux  $files/linux.deb" | sha256sum -c --quiet
