@@ -42,9 +42,9 @@ internal sealed class SignedSource(IUpdateSource inner, IReadOnlyList<ECDsa> key
         }
         var signed = (await Task.WhenAll(found.Select(asset => asset.Version).Distinct().Select(version => SignedOfAsync(version, channel)))).SelectMany(assets => assets).ToHashSet();
         var good = found.Where(asset => signed.Contains(Identity.Of(asset))).ToArray();
-        // An older one that is not signed only costs a bigger download. The newest is what would be installed
-        var newest = found.Max(asset => asset.Version)!;
-        return good.Any(asset => asset.Version == newest && asset.Type == VelopackAssetType.Full) ? new VelopackAssetFeed { Assets = good } : throw new NotSignedException($"Version {newest} is not signed");
+        // One that we do not know the key of may be right all the same: it is signed with a key that came with a version between, and this launcher
+        // has skipped that one. So it takes the step between first, and knows more afterwards
+        return good.Any(asset => asset.Type == VelopackAssetType.Full) ? new VelopackAssetFeed { Assets = good } : throw new NotSignedException($"Version {found.Max(asset => asset.Version)} is not signed");
     }
 
     public async Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default)

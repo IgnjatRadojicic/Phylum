@@ -6,6 +6,7 @@ using Velopack;
 
 const string Help = """
     phylum-release new-keys SPARE_FOLDER     makes the daily key and the spare, once. SPARE_FOLDER is on a stick that you keep elsewhere
+    phylum-release new-daily                 makes another daily key, if the old one was lost or stolen. The next version has to be signed with the spare
     phylum-release publish VERSION           checks the draft of that version, signs it with the daily key and publishes it
     phylum-release publish VERSION --key FILE    the same with another key, such as the spare
     phylum-release check VERSION             only the checks
@@ -15,7 +16,8 @@ const string Help = """
 
 const string Repository = "IgnjatRadojicic/Phylum", PublicKeys = "src/Phylum.Launcher.Infrastructure/Updates/Keys";
 
-var daily = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "phylum-release", "daily.pem");
+var own = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "phylum-release");
+var (daily, lastSigned) = (Path.Combine(own, "daily.pem"), Path.Combine(own, "last-signed.txt"));
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, press) => (press.Cancel, _) = (true, stop.CancelAsync());
 try
@@ -24,6 +26,9 @@ try
     {
         case ["new-keys", var spare]:
             NewKeys(spare);
+            return 0;
+        case ["new-daily"]:
+            NewDaily();
             return 0;
         case ["publish", var version]:
             return await ReleaseAsync(version, daily);
@@ -49,29 +54,66 @@ catch (OperationCanceledException)
 
 void NewKeys(string folder)
 {
-    var spare = Path.Combine(Path.GetFullPath(folder), "phylum-spare.pem");
-    if (!Directory.Exists(PublicKeys))
-    {
-        throw new ReleaseException($"There is no {PublicKeys} here. Start this in the folder \"launcher\".");
-    }
+    CheckFolder();
     if (!Directory.Exists(folder))
     {
         throw new ReleaseException($"There is no folder {folder}. Is the stick plugged in?");
     }
-    if (File.Exists(daily) || File.Exists(spare) || Directory.EnumerateFiles(PublicKeys, "*.pem").Any())
-    {
-        throw new ReleaseException($"There are keys already, in {daily}, {spare} or {PublicKeys}. They are never written over: launchers may trust them.");
-    }
-    foreach (var (name, file) in new[] { ("daily", daily), ("spare", spare) })
-    {
-        Console.WriteLine($"The {name} key goes to {file}");
-        File.WriteAllText(Path.Combine(PublicKeys, name + ".pem"), KeyFile.Create(file, NewPassword(name)) + "\n");
-    }
+    // One after the other, and each only if it is not there: whoever is interrupted can start again
+    MakeKey("daily", daily);
+    MakeKey("spare", Path.Combine(Path.GetFullPath(folder), "phylum-spare.pem"));
     Console.WriteLine($"""
 
         Done. The public halves are in {PublicKeys}. Commit them: they are no secret, and launchers know your signature by them.
         Now take the stick out and keep it somewhere else than this computer. Write both passwords down where you keep others.
         """);
+}
+
+void NewDaily()
+{
+    CheckFolder();
+    if (!File.Exists(Path.Combine(PublicKeys, "spare.pem")))
+    {
+        throw new ReleaseException("There is no spare key that launchers know, so none of them would take the next version. Make both with \"new-keys\".");
+    }
+    if (File.Exists(daily))
+    {
+        var old = Path.Combine(own, $"daily-until-{DateTime.Now:yyyyMMdd-HHmmss}.pem");
+        File.Move(daily, old);
+        Console.WriteLine($"The old one is now {old}");
+    }
+    File.Delete(Path.Combine(PublicKeys, "daily.pem"));
+    MakeKey("daily", daily);
+    Console.WriteLine("""
+
+        Done. Commit the new public half. The launchers out there do not know it yet: sign the next version with the spare (--key), and leave
+        that version on GitHub, as launchers that come later go over it.
+        """);
+}
+
+void MakeKey(string name, string file)
+{
+    var known = Path.Combine(PublicKeys, name + ".pem");
+    if (File.Exists(file) && File.Exists(known))
+    {
+        Console.WriteLine($"The {name} key is there already, in {file}");
+        return;
+    }
+    if (File.Exists(known))
+    {
+        throw new ReleaseException($"Launchers may trust a {name} key already ({known}), but it is not in {file}. If it is lost: RELEASING.md.");
+    }
+    Console.WriteLine($"The {name} key {(File.Exists(file) ? "is in" : "goes to")} {file}");
+    File.WriteAllText(known, (File.Exists(file) ? KeyFile.PublicOf(file, Ask("Its password: ")) : KeyFile.Create(file, NewPassword(name))) + "\n");
+}
+
+static void CheckFolder()
+{
+    if (!File.Exists("Phylum.Launcher.slnx"))
+    {
+        throw new ReleaseException("Start this in the folder \"launcher\" of the code.");
+    }
+    Directory.CreateDirectory(PublicKeys);
 }
 
 async Task<int> ReleaseAsync(string text, string? keyFile)
@@ -92,7 +134,13 @@ async Task<int> ReleaseAsync(string text, string? keyFile)
         {
             throw new ReleaseException($"{version} is public already.");
         }
-        Console.WriteLine($"Phylum {version}\n  built from  {release.Commit}\n              {await github.TellAsync(release.Commit, stop.Token)}");
+        var since = File.Exists(lastSigned) ? (await File.ReadAllTextAsync(lastSigned, stop.Token)).Trim() : null;
+        var (commits, delicate) = await Github.CompareAsync(since, release.Commit, stop.Token);
+        Console.WriteLine($"Phylum {version}, built from {release.Commit}\n\n{(since is null ? "Nothing was signed on this computer before. The last commits" : $"New since the last one that you signed ({since[..7]})")}:\n{commits}\n");
+        if (delicate.Length > 0)
+        {
+            Console.WriteLine($"LOOK AT THESE. They decide what is built and what launchers accept:\n{delicate}\n");
+        }
         Console.WriteLine("  Downloading what GitHub has");
         await github.DownloadAsync(tag, folder, stop.Token);
         var draft = new Draft(folder, version);
@@ -108,7 +156,7 @@ async Task<int> ReleaseAsync(string text, string? keyFile)
         {
             return 0;
         }
-        Console.Write($"\nIs this what you want every player to get? Type {version} to publish it: ");
+        Console.Write($"\nDo you know every commit above, and is this what every player should get? Type {version} to publish it: ");
         if (Console.ReadLine()?.Trim() != version.ToString())
         {
             Console.WriteLine("Nothing was published.");
@@ -117,6 +165,7 @@ async Task<int> ReleaseAsync(string text, string? keyFile)
         using var key = KeyFile.Open(keyFile, Ask("Password of the key: "));
         await github.UploadAsync(tag, draft.Sign(key, UpdateKeys.All), stop.Token);
         await github.PublishAsync(tag, stop.Token);
+        await File.WriteAllTextAsync(lastSigned, release.Commit, CancellationToken.None);
         Console.WriteLine($"{version} is signed and public.");
         return 0;
     }

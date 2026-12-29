@@ -78,7 +78,8 @@ public sealed class SignedUpdateTests : IDisposable
         _github.Told["0.9.0"] = ReleasesOfATest.ListOf("0.9.0");
         _github.Files["0.9.0/releases.win.json"] = _github.Files["0.2.0/releases.win.json"];
         _github.Files["0.9.0/releases.win.json.sig"] = _github.Files["0.2.0/releases.win.json.sig"];
-        await Assert.ThrowsAsync<NotSignedException>(() => FoundAsync("0.1.0"));
+        Assert.Equal(["app-0.2.0-full", "app-0.2.0-delta"], await FoundAsync("0.1.0"));  // Only what it really is
+        await Assert.ThrowsAsync<NotSignedException>(() => FoundAsync("0.2.0"));
     }
 
     [Fact]
@@ -92,6 +93,17 @@ public sealed class SignedUpdateTests : IDisposable
         Assert.Equal(["app-0.4.0-full", "app-0.4.0-delta"], await FoundAsync("0.3.0"));
         Assert.Empty(await FoundAsync("0.4.0"));
         Assert.Empty(await FoundAsync("0.5.0"));  // Never back
+    }
+
+    [Fact]
+    public async Task Whoever_skipped_the_version_with_a_new_key_goes_over_it()
+    {
+        using var newDaily = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        _github.Release("0.2.0", _spare);  // Has the new key in it
+        _github.Release("0.3.0", newDaily);
+
+        Assert.Equal(["app-0.2.0-full", "app-0.2.0-delta"], await FoundAsync("0.1.0"));
+        Assert.Equal(["app-0.3.0-full", "app-0.3.0-delta"], await FoundAsync("0.2.0", [newDaily, _spare]));
     }
 
     [Fact]

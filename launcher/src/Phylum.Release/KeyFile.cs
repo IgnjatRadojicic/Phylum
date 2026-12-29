@@ -26,6 +26,14 @@ internal static class KeyFile
         return key.ExportSubjectPublicKeyInfoPem();
     }
 
+    /// <summary>For one whose public half got lost.</summary>
+    /// <inheritdoc cref="Open"/>
+    public static string PublicOf(string file, string password)
+    {
+        using var key = Open(file, password);
+        return key.ExportSubjectPublicKeyInfoPem();
+    }
+
     /// <exception cref="CryptographicException">The password is wrong.</exception>
     /// <exception cref="ArgumentException">There is no key in it, or none that is closed.</exception>
     public static ECDsa Open(string file, string password)
