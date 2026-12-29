@@ -24,7 +24,7 @@ export default function PlayerNumbers({ page: { player, createdAt, numbers } }: 
 	];
 	return (
 		<>
-			<div className="grid items-start gap-4 min-[760px]:grid-cols-2">
+			<div className="grid gap-4 min-[760px]:grid-cols-2">
 				{groups.map(({ title, rows }) => (
 					<Panel key={title}>
 						<PanelTitle>{title}</PanelTitle>
