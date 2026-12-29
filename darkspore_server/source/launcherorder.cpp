@@ -37,6 +37,57 @@ namespace {
 			return static_cast<unsigned char>(c) < 0x20;
 		});
 	}
+
+	// One line of the chat.
+	bool IsText(std::string_view text) {
+		constexpr size_t longest = 200;
+		return IsPlayerName(text) && text.size() <= longest;
+	}
+
+	std::optional<ChangeOrder> ParseChange(std::string_view account, std::string_view line) {
+		using SporeNet::ChangeKind;
+		constexpr auto any = std::numeric_limits<uint32_t>::max();
+		constexpr auto highestRarity = static_cast<uint32_t>(SporeNet::PartRarity::EpicUnique);
+
+		const auto answer = TakeField(line);
+		const auto number = TakeField(line);
+		const auto kind = TakeField(line);
+		if (!IsCode(answer) || !IsCode(number)) {
+			return std::nullopt;
+		}
+		ChangeOrder order { .account = std::string(account), .answer = std::string(answer), .change = { .number = std::string(number) } };
+		auto& change = order.change;
+		if (kind != "give-pick") {
+			const auto what = ParseNumber(TakeField(line), any);
+			if (!what) {
+				return std::nullopt;
+			}
+			change.what = *what;
+		}
+		if (kind == "give-hero") {
+			change.kind = ChangeKind::GiveHero;
+		} else if (kind == "take-hero") {
+			change.kind = ChangeKind::TakeHero;
+		} else if (kind == "take-item") {
+			change.kind = ChangeKind::TakeItem;
+		} else if (kind == "give-item") {
+			const auto level = ParseNumber(TakeField(line), std::numeric_limits<uint16_t>::max());
+			const auto rarity = ParseNumber(TakeField(line), highestRarity);
+			if (!level || !rarity || change.what > std::numeric_limits<uint16_t>::max()) {
+				return std::nullopt;
+			}
+			change.kind = ChangeKind::GiveItem;
+			change.level = *level;
+			change.rarity = static_cast<SporeNet::PartRarity>(*rarity);
+		} else if (kind != "give-pick") {
+			return std::nullopt;
+		}
+		if (!IsText(line)) {
+			return std::nullopt;
+		}
+		order.text = line;
+		return order;
+	}
 }
 
 std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
@@ -48,8 +99,7 @@ std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
 	}
 	const auto kind = TakeField(line);
 	if (kind == "say") {
-		constexpr size_t longest = 200;
-		return IsPlayerName(line) && line.size() <= longest ? std::optional<LauncherOrder>(SayOrder { std::string(line) }) : std::nullopt;
+		return IsText(line) ? std::optional<LauncherOrder>(SayOrder { std::string(line) }) : std::nullopt;
 	}
 	const auto account = TakeField(line);
 	if (!SporeNet::IsAccountName(account)) {
@@ -66,6 +116,9 @@ std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
 	}
 	if (kind == "release") {
 		return IsCode(line) ? std::optional<LauncherOrder>(ReleaseOrder { std::string(account), std::string(line) }) : std::nullopt;
+	}
+	if (kind == "change") {
+		return ParseChange(account, line);
 	}
 
 	constexpr uint32_t longestLife = 600;

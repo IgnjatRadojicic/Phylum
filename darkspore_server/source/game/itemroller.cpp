@@ -133,9 +133,7 @@ namespace Game {
 	ItemRoller::ItemRoller(const ItemTables& tables, Random random) : mTables(tables), mRandom(std::move(random)) {}
 
 	std::optional<RolledItem> ItemRoller::Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const {
-		using SporeNet::PartRarity;
-
-		const bool isUnique = rarity >= PartRarity::Unique;
+		const bool isUnique = rarity >= SporeNet::PartRarity::Unique;
 		// The tutorial (0) has the types of 1-1.
 		const auto type = PickType(std::max(difficulty, 1u));
 		// Weapons are of any science, and so is everything on 1-1.
@@ -146,12 +144,22 @@ namespace Game {
 			return piece.isUnique == isUnique && piece.FitsLevel(level) && ShareAny(piece.partTypes, { std::string(type) })
 				&& (isAnyScience || ShareAny(piece.scienceTypes, science));
 		});
-		if (!part) {
-			return std::nullopt;
-		}
-		RolledItem item { .part = part->id, .level = level, .price = SporeNet::PriceOfLevel(level), .rarity = rarity };
+		return part ? Improve(*part, level, rarity) : std::nullopt;
+	}
 
-		const auto improves = [&](const ItemPiece& piece) { return piece.FitsLevel(level) && piece.Improves(*part); };
+	std::optional<RolledItem> ItemRoller::RollFor(uint16_t part, uint32_t level, SporeNet::PartRarity rarity) const {
+		const auto* piece = ItemTables::Find(mTables.parts, part);
+		const bool fits = piece && piece->FitsLevel(level) && piece->isUnique == (rarity >= SporeNet::PartRarity::Unique);
+		return fits ? Improve(*piece, level, rarity) : std::nullopt;
+	}
+
+	std::optional<RolledItem> ItemRoller::Improve(const ItemPiece& part, uint32_t level, SporeNet::PartRarity rarity) const {
+		using SporeNet::PartRarity;
+
+		const bool isUnique = part.isUnique;
+		RolledItem item { .part = part.id, .level = level, .price = SporeNet::PriceOfLevel(level), .rarity = rarity };
+
+		const auto improves = [&](const ItemPiece& piece) { return piece.FitsLevel(level) && piece.Improves(part); };
 		const auto* suffix = PickOne(mTables.suffixes, [&](const ItemPiece& piece) {
 			return piece.isUnique == isUnique && (rarity != PartRarity::Basic || piece.isBasic) && improves(piece);
 		});

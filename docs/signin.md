@@ -17,6 +17,7 @@ does not repeat it.
     picture <account> <0-16>
     release <account> <answer>
     mute <account> <seconds>
+    change <account> <answer> <number> <what> <text>
     stop
 
 - **ticket:** 32 lowercase hex characters, good for 1 to 600 seconds and one sign-in (`SignInTickets`). An account has one
@@ -32,6 +33,7 @@ does not repeat it.
   the progress could not be saved.
 - **mute:** the player writes nothing in the chat for so long, 0 lets them again. It is only in memory, so the launcher says it again with
   the next ticket.
+- **change:** the host gives the player something or takes it from them (`docs/hostchanges.md`).
 - **stop:** ends the missions, saves everyone signed in, and ends the program. SIGTERM and Ctrl+C do the same.
 
 If the pipe closes without `stop`, the server carries on, so that a running game is not cut off.

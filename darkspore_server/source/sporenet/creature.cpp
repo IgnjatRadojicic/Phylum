@@ -637,6 +637,10 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 		return 0;
 	}
 
+	void Creatures::Remove(uint32_t creatureId) {
+		std::erase_if(mCreatures, [creatureId](const CreaturePtr& creature) { return creature->GetId() == creatureId; });
+	}
+
 	CreaturePtr Creatures::Get(size_t creatureId) const {
 		for (const auto& creature : mCreatures) {
 			if (creature->GetId() == creatureId) {

@@ -1,6 +1,7 @@
 
 // Include
 #include "main.h"
+#include "hostchanges.h"
 #include "launcherorder.h"
 #include "crashreport.h"
 #include "scheduler.h"
@@ -327,11 +328,23 @@ void Application::ObeyLauncher() {
 				for (const auto userId : Blaze::OnlineClients::Instance().GetUsers()) {
 					Blaze::MessagingComponent::Say(userId, say->text);
 				}
+			} else if (const auto* change = std::get_if<ChangeOrder>(&*order)) {
+				if (const auto answer = HostChanges::Apply(*change)) {
+					Answer(change->answer, SporeNet::ToString(*answer));
+				}
 			} else {
 				mIoService.stop();
 			}
 		});
 	});
+}
+
+void Application::Answer(const std::string& name, std::string_view text) {
+	const auto folder = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "released/";
+	std::error_code error;
+	std::filesystem::create_directories(folder, error);
+	std::ofstream(folder + name + ".new") << text << '\n';
+	std::filesystem::rename(folder + name + ".new", folder + name, error); // Whole as soon as it is there
 }
 
 void Application::Release(const std::string& account, const std::string& answer) {
@@ -340,10 +353,7 @@ void Application::Release(const std::string& account, const std::string& answer)
 			std::cout << "Could not save " << account << std::endl;
 			return; // No answer: the launcher must not take the old file for what the player has now
 		}
-		const auto folder = Game::Config::Get(Game::CONFIG_STORAGE_PATH) + "released/";
-		std::error_code error;
-		std::filesystem::create_directories(folder, error);
-		std::ofstream(folder + answer).put('\n');
+		Answer(answer, "");
 	};
 	const auto user = mSporeNet->GetUserManager().GetUserByEmail(account);
 	const auto game = user ? Game::GameManager::GetGame(user->get_game() ? user->get_game()->GetId() : user->GetKeptGame()) : nullptr;

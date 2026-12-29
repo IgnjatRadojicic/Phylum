@@ -49,6 +49,11 @@ namespace SporeNet {
 				continue;
 			}
 			auto* part = newParts.Find(id);
+			if (!part && newParts.WasTaken(id)) {
+				// The game still shows it, and its editor hangs for good if a sale or buying back is refused (0x4bdb80, seen 2026-12-29).
+				// So the answer is yes, and nothing happens.
+				continue;
+			}
 			if (!part) {
 				return std::nullopt;
 			}

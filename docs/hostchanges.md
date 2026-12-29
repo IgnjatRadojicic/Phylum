@@ -1,0 +1,41 @@
+# What a host gives and takes
+
+The host of a server can give a player a hero, a hero pick or an item, and take a hero or an item from them. The game server alone
+carries it out (`HostChanges`), also for a player who is not there. So there is one place that knows the rules.
+
+The launcher's pipe has a line for it (`docs/signin.md`):
+
+    change <account> <answer> <number> give-hero <noun> <text>
+    change <account> <answer> <number> take-hero <noun> <text>
+    change <account> <answer> <number> give-pick <text>
+    change <account> <answer> <number> give-item <body part> <level> <rarity> <text>
+    change <account> <answer> <number> take-item <item> <text>
+
+- **number:** 32 lowercase hex characters, of this change alone. It is written into the save together with what it changed (`ChangeReceipts`). If the same
+  one comes again it is answered with `done` and nothing happens. So whoever did not hear an answer can ask again.
+- **answer:** `storage/released/<answer>` appears with one word in it. It does not appear if the save could not be written.
+- **text:** what the player reads in the chat, at once or after the next sign-in.
+
+| Answer | |
+|---|---|
+| `done` | It is in the save |
+| `later` | A hero cannot be taken during a level, and somebody who has never played here has no save yet |
+| `worn` | A hero wears the item |
+| `last` | Nobody loses their only hero |
+| `not-there`, `owned` | The player does not have it, or has it already |
+| `full` | The bag is full, or they have 100 picks |
+| `unknown` | No such hero, or no such item at that level and rarity |
+
+## What the game shows
+
+Seen in the game on 2026-12-29, with 5.3.0.103.
+
+- **Items:** the game asks for its list when the editor opens and after a level, and forgets the old one. In a level a given item comes as loot
+  (`SetLootPickup`).
+- **Heroes and picks:** heroes only come with the sign-in, the number of picks also after a level. If the player activates a hero who was given to them meanwhile,
+  `UnlockCreature` answers with the one they have, which costs no pick, and the game shows the hero. It took 0 for a hero as well.
+- **A taken item is still there to see.** A hero cannot be saved with it: "Unable to Save Hero", and the old one stays. **The editor hangs for good if a sale or buying back is refused**
+  (it waits for a yes, 0x4bdb80; not even Cancel works). So `Vendor::Trade` says yes to everything about an item that was taken since the sign-in, and does
+  nothing. The game may show the price as earned until the next sign-in.
+- **A taken hero is still there to see**, until the next sign-in. Editing them is refused with the same message. In their squad a hero who is in no squad takes the
+  place, else it is empty, and `Player::FillEmptyPlaces` shuts it in the level.

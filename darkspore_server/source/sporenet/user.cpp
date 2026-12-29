@@ -247,8 +247,10 @@ namespace SporeNet {
 	}
 
 	uint32_t User::UnlockCreature(uint32_t templateId) {
-		const bool isOwned = std::ranges::any_of(mCreatures, [templateId](const auto& hero) { return hero->GetNoun() == templateId; });
-		if (mAccount.creatureRewards == 0 || isOwned) {
+		if (const auto owned = FindHero(templateId)) {
+			return owned->GetId(); // Such as one that the host has given them. The game takes 0 for a hero, too
+		}
+		if (mAccount.creatureRewards == 0) {
 			return 0;
 		}
 		const auto id = mCreatures.Add(templateId);
@@ -256,6 +258,65 @@ namespace SporeNet {
 			mAccount.creatureRewards--;
 		}
 		return id;
+	}
+
+	CreaturePtr User::FindHero(uint32_t templateId) const {
+		const auto hero = std::ranges::find_if(mCreatures, [templateId](const auto& creature) { return creature->GetNoun() == templateId; });
+		return hero != mCreatures.end() ? *hero : nullptr;
+	}
+
+	bool User::IsInSquad(uint32_t heroId) const {
+		return std::ranges::any_of(mSquads, [heroId](const auto& squad) { return std::ranges::contains(squad->GetCreatureIds(), heroId); });
+	}
+
+	ChangeAnswer User::GiveHero(uint32_t templateId) {
+		if (FindHero(templateId)) {
+			return ChangeAnswer::Owned;
+		}
+		return mCreatures.Add(templateId) != 0 ? ChangeAnswer::Done : ChangeAnswer::Unknown;
+	}
+
+	ChangeAnswer User::GiveHeroPick() {
+		constexpr uint32_t most = 100; // As many as there are heroes
+		if (mAccount.creatureRewards >= most) {
+			return ChangeAnswer::Full;
+		}
+		++mAccount.creatureRewards;
+		return ChangeAnswer::Done;
+	}
+
+	ChangeAnswer User::TakeHero(uint32_t templateId) {
+		const auto hero = FindHero(templateId);
+		if (!hero) {
+			return ChangeAnswer::NotThere;
+		}
+		if (std::ranges::distance(mCreatures) < 2) {
+			return ChangeAnswer::Last;
+		}
+		if (IsInMatch()) {
+			return ChangeAnswer::Later;
+		}
+		mParts.Equip(hero->GetId(), {});
+		mCreatures.Remove(hero->GetId());
+		for (const auto& squad : mSquads) {
+			auto ids = squad->GetCreatureIds();
+			const auto place = std::ranges::find(ids, hero->GetId());
+			if (place == ids.end()) {
+				continue;
+			}
+			const auto other = std::ranges::find_if(mCreatures, [this](const auto& creature) { return !IsInSquad(creature->GetId()); });
+			*place = other != mCreatures.end() ? (*other)->GetId() : 0;
+			squad->SetCreatureIds(ids);
+		}
+		return ChangeAnswer::Done;
+	}
+
+	bool User::GiveItem(const Part& part) {
+		if (!Vendor::HasRoom(mParts, { .inventorySize = mAccount.unlockInventory })) {
+			return false;
+		}
+		mParts.AddPart(part);
+		return true;
 	}
 
 	const std::vector<SquadPtr>& User::GetSquads() const {
@@ -353,6 +414,7 @@ namespace SporeNet {
 			mFeed.Read(docUser);
 			mStats.Read(docUser);
 			mParts.Read(docUser);
+			mReceipts.Read(docUser);
 			mParts.ForgetSold();
 		}
 
@@ -390,6 +452,7 @@ namespace SporeNet {
 			mFeed.Write(docUser);
 			mStats.Write(docUser);
 			mParts.Write(docUser);
+			mReceipts.Write(docUser);
 		}
 
 		// Written beside the old file first, so a server that is closed meanwhile leaves the account whole.
@@ -497,6 +560,27 @@ namespace SporeNet {
 			sUsersByEmail.emplace(username, user);
 		}
 		return user;
+	}
+
+	UserPtr UserManager::Peek(const std::string& username) const {
+		const std::scoped_lock lock(mMutex);
+		const auto user = GetUserByEmail(username);
+		return user ? user : Read(username);
+	}
+
+	void UserManager::AddNews(const std::string& username, const std::string& text) {
+		constexpr size_t most = 10;
+		const std::scoped_lock lock(mMutex);
+		auto& news = mNews[username];
+		if (news.size() < most) {
+			news.push_back(text);
+		}
+	}
+
+	std::vector<std::string> UserManager::TakeNews(const std::string& username) {
+		const std::scoped_lock lock(mMutex);
+		auto news = mNews.extract(username);
+		return news.empty() ? std::vector<std::string>() : std::move(news.mapped());
 	}
 
 	UserPtr UserManager::AddBot(const std::string& name) {

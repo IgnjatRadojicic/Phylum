@@ -48,6 +48,8 @@ namespace SporeNet {
 			// (the game's text 0x0b874922).
 			static void SellIfNoRoom(Part& part, const Parts& parts, Buyer& buyer);
 
+			static bool HasRoom(const Parts& parts, const Buyer& buyer);
+
 		private:
 			bool Buy(uint32_t offerId, Parts& parts, Buyer& buyer) const;
 			static bool BuyBack(Part& part, const Parts& parts, Buyer& buyer);
@@ -55,7 +57,6 @@ namespace SporeNet {
 			static bool MakeFlair(Part& part);
 
 			static uint32_t SalePrice(const Part& part);
-			static bool HasRoom(const Parts& parts, const Buyer& buyer);
 
 		private:
 			std::vector<WeaponOffer> mOffers;

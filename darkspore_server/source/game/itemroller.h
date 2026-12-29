@@ -72,12 +72,15 @@ namespace Game {
 			// Nothing when the tables have no piece that fits, as in the client (Darkspore.exe 0x9cd990).
 			// The difficulty decides which types of parts there are; the item's level, which of them.
 			std::optional<RolledItem> Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const;
+			// With this body part. Nothing if it does not come at the level, or in the rarity.
+			std::optional<RolledItem> RollFor(uint16_t part, uint32_t level, SporeNet::PartRarity rarity) const;
 
 			// Whether there are parts for this place yet: the first for hands and feet come later in the campaign.
 			static bool Makes(ItemSlot slot, uint32_t difficulty);
 
 		private:
 			using Pick = std::function<bool(const ItemPiece&)>;
+			std::optional<RolledItem> Improve(const ItemPiece& part, uint32_t level, SporeNet::PartRarity rarity) const;
 			std::string_view PickType(uint32_t difficulty) const;
 			const ItemPiece* PickOne(const std::vector<ItemPiece>& pieces, const Pick& fits) const;
 

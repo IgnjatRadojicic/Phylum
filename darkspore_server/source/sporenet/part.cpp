@@ -331,6 +331,23 @@ namespace SporeNet {
 		return true;
 	}
 
+	ChangeAnswer Parts::Take(uint32_t id) {
+		const auto* part = Find(id);
+		if (!part || part->mMarketStatus != MarketStatus::Owned) {
+			return ChangeAnswer::NotThere;
+		}
+		if (part->mEquippedToCreatureId != 0) {
+			return ChangeAnswer::Worn;
+		}
+		std::erase_if(mItems, [id](const Part& item) { return item.mId == id; });
+		mTaken.push_back(id);
+		return ChangeAnswer::Done;
+	}
+
+	bool Parts::WasTaken(uint32_t id) const {
+		return std::ranges::find(mTaken, id) != mTaken.end();
+	}
+
 	void Parts::ForgetSold() {
 		std::erase_if(mItems, [](const Part& part) { return part.mMarketStatus == MarketStatus::Sold; });
 	}

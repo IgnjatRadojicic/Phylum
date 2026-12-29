@@ -67,6 +67,8 @@ class Application {
 	private:
 		void ObeyLauncher();
 		void Release(const std::string& account, const std::string& answer);
+		// The launcher waits for a file with this name.
+		static void Answer(const std::string& name, std::string_view text);
 
 	private:
 		static Application* sApplication;

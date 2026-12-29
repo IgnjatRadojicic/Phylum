@@ -279,6 +279,7 @@ namespace SporeNet {
 			void WriteApi(pugi::xml_node& node) const;
 
 			uint32_t Add(uint32_t templateId);
+			void Remove(uint32_t creatureId);
 
 			CreaturePtr Get(size_t creatureId) const;
 

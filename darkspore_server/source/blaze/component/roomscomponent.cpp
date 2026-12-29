@@ -530,6 +530,9 @@ namespace Blaze {
 		if (const auto& welcome = Game::GameRules::Get().welcome; !welcome.empty() && OnlineClients::Instance().Greet(userId)) {
 			MessagingComponent::Say(userId, welcome);
 		}
+		for (const auto& news : SporeNet::Get().GetUserManager().TakeNews(user->get_username())) {
+			MessagingComponent::Say(userId, news);
+		}
 	}
 
 	void RoomsComponent::LeaveRoom(Request& request) {

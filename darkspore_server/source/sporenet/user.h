@@ -124,7 +124,18 @@ namespace SporeNet {
 			// Creature
 			CreaturePtr GetCreatureById(uint32_t id) const;
 
+			// Pays with one of the picks that the player has. One they have already costs nothing.
 			uint32_t UnlockCreature(uint32_t templateId);
+
+			// What the host gives and takes. The game knows its heroes from the sign-in only, and shows a taken one until then.
+			ChangeAnswer GiveHero(uint32_t templateId);
+			ChangeAnswer GiveHeroPick();
+			// One who is in no squad takes their place, and what they wear goes back into the bag.
+			ChangeAnswer TakeHero(uint32_t templateId);
+			// False if there is no room.
+			bool GiveItem(const Part& part);
+
+			auto& GetReceipts() { return mReceipts; }
 
 			// Squads
 			const std::vector<SquadPtr>& GetSquads() const;
@@ -170,6 +181,10 @@ namespace SporeNet {
 			void WriteSquadsAPI(pugi::xml_node& node) const;
 
 		private:
+			CreaturePtr FindHero(uint32_t templateId) const;
+			bool IsInSquad(uint32_t heroId) const;
+
+		private:
 			mutable std::recursive_mutex mMutex;
 
 			Account mAccount;
@@ -181,6 +196,7 @@ namespace SporeNet {
 			Feed mFeed;
 			PlayerStats mStats;
 			Parts mParts;
+			ChangeReceipts mReceipts;
 
 			std::string mUsername;
 			std::string mPassword;
@@ -207,6 +223,12 @@ namespace SporeNet {
 
 			// Signs in without a password, for who has shown a ticket. Null without a save that can be read.
 			UserPtr Open(const std::string& username);
+			// The account of somebody who may not be signed in. Not kept then: whoever changes it has to save it.
+			UserPtr Peek(const std::string& username) const;
+
+			// What to tell a player as soon as they have signed in.
+			void AddNews(const std::string& username, const std::string& text);
+			std::vector<std::string> TakeNews(const std::string& username);
 
 			// An account that is in memory only, for a bot.
 			UserPtr AddBot(const std::string& name);
@@ -231,6 +253,7 @@ namespace SporeNet {
 			mutable std::recursive_mutex mMutex;
 			std::map<std::string, UserPtr> sUsersByEmail;
 			SignInTickets mTickets;
+			std::map<std::string, std::vector<std::string>> mNews;
 
 			friend class User;
 	};

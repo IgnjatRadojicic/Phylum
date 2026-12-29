@@ -3,6 +3,7 @@
 #define _SPORENET_PART_HEADER
 
 // Include
+#include "accountchange.h"
 #include "partrarity.h"
 #include <cstdint>
 #include <span>
@@ -130,6 +131,11 @@ namespace SporeNet {
 			// taken off. As the editor counts it (0x4cfbb0, 0x9cd3d0).
 			uint32_t PriceOfWearing(uint32_t creatureId, std::span<const uint32_t> ids) const;
 
+			// Takes it from the player for good. The game still shows it until it asks for the list again.
+			ChangeAnswer Take(uint32_t id);
+			// Whether it was taken since the player signed in.
+			bool WasTaken(uint32_t id) const;
+
 			// What the player sold is gone for good.
 			void ForgetSold();
 
@@ -139,6 +145,7 @@ namespace SporeNet {
 
 		private:
 			std::vector<Part> mItems;
+			std::vector<uint32_t> mTaken;
 			uint32_t mLastId = 0; // Never given twice, or the client would take one item for another
 	};
 }

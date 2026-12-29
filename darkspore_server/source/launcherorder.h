@@ -3,6 +3,7 @@
 #define _LAUNCHERORDER_HEADER
 
 // Include
+#include "sporenet/accountchange.h"
 #include "sporenet/signintickets.h"
 
 #include <cstdint>
@@ -40,7 +41,16 @@ struct SayOrder {
 	std::string text;
 };
 
-using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, MuteOrder, SayOrder, StopOrder>;
+// ChangeOrder
+// The host gives the player something, or takes it from them.
+struct ChangeOrder {
+	std::string account;
+	std::string answer; // The name of the file that tells the launcher how it went
+	SporeNet::AccountChange change;
+	std::string text; // What the player is told
+};
+
+using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, MuteOrder, SayOrder, ChangeOrder, StopOrder>;
 
 // What a line from the launcher asks for (docs/signin.md). Nothing if it is not exactly in the agreed form.
 std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line);
