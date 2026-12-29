@@ -58,14 +58,20 @@ jobs:
             echo "$part=${name#*@}" >> "$GITHUB_OUTPUT"
           done
           echo "place=$place" >> "$GITHUB_OUTPUT"
-          docker/package.sh "$VERSION" release "${names[@]}"
+          bash docker/package.sh "$VERSION" release "${names[@]}"
       - name: Try the file as a host would  # As far as it goes without the game
         run: |
           mkdir try
           tar -C try -xzf "release/phylum-server-$VERSION.tar.gz"
           cd try/phylum-server
+          mkdir -p data panel-data panel-keys game-data/serverdata game-data/pictures  # Or Docker makes them, and they are root's
           docker compose pull --quiet
           docker compose run --rm --no-deps --entrypoint phylum-server door help
+          docker compose run --rm --no-deps --entrypoint sh fleet-1 -c "test -x /opt/phylum/phylum-fleet && test -x /opt/phylum/server/recap_server"
+          docker compose run --rm prepare
+          docker compose up -d --no-deps switch panel
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors http://localhost:42280/ | grep '<div id="root">'
+          docker compose down
       # Anybody can check them: gh attestation verify FILE --repo IgnjatRadojicic/Phylum
       - uses: actions/attest-build-provenance@v2
         with:

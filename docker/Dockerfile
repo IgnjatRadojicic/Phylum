@@ -50,7 +50,7 @@ LABEL org.opencontainers.image.source=https://github.com/IgnjatRadojicic/Phylum 
 
 FROM base AS door
 COPY --from=programs /out/door /opt/phylum
-COPY docker/prepare.sh /opt/phylum/prepare.sh
+COPY --chmod=755 docker/prepare.sh /opt/phylum/prepare.sh
 RUN ln -s /opt/phylum/phylum-server /usr/local/bin/phylum-server
 RUN install -d -o door -g phylum -m 750 /run/phylum /run/phylum/1 /run/phylum/2 /run/phylum/3 /run/phylum/4 /run/phylum/5 /run/phylum/6 /run/phylum/7 /run/phylum/8
 ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_FLEETS=/run/phylum PHYLUM_DESK=/run/desk/desk.sock PHYLUM_PICTURES=/pictures
