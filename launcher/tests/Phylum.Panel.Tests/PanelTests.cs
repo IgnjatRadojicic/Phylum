@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -37,7 +38,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         _door = new DoorOfATest(Path.Combine(_folder, "desk.sock"));
         _switch = SwitchProgram.Build(place, _line, "ours");
         await _switch.StartAsync();
-        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), place, Path.Combine(_folder, "desk.sock"), IPAddress.Loopback, 0), _clock);
+        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), Path.Combine(_folder, "keys"), place, Path.Combine(_folder, "desk.sock"), IPAddress.Loopback, 0), _clock);
         _panel.Services.GetRequiredService<ILoggerFactory>().AddProvider(_log);
         await _panel.StartAsync();
         _place = new Uri(_panel.Urls.Single());
@@ -378,6 +379,52 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.Gone, await PostAsync(stranger, "/api/join", new { code, account = new { name = "Mod", password = Password, packed, phoneCode = CodeOf(secret) } }));
         Assert.Equal(HttpStatusCode.NotFound, await PostAsync(admin, $"/api/users/invitations/{id}", null, Ours, HttpMethod.Delete));
+    }
+
+    [Fact]
+    public async Task Whoever_takes_the_database_has_neither_the_phones_secret_nor_the_emergency_codes()
+    {
+        var codes = new List<string>();
+        var secret = await MakeAccountAsync(codes);
+        var user = Assert.Single(await UsersAsync());
+        await using (var scope = _panel.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PanelDb>();
+            AssertHidden(await db.UserTokens.Select(token => token.Value).ToListAsync());
+
+            // As it was before
+            await db.UserTokens.Where(token => token.Name == "AuthenticatorKey").ExecuteUpdateAsync(set => set.SetProperty(token => token.Value, secret));
+            await db.UserTokens.Where(token => token.Name == "RecoveryCodes").ExecuteUpdateAsync(set => set.SetProperty(token => token.Value, string.Join(';', codes)));
+        }
+        await using (var scope = _panel.Services.CreateAsyncScope())
+        {
+            var store = (PanelUserStore)scope.ServiceProvider.GetRequiredService<IUserStore<PanelUser>>();
+            Assert.Equal(2, await store.CloseOldOnesAsync(default));
+            Assert.Equal(0, await store.CloseOldOnesAsync(default));
+            Assert.Equal(10, await store.CountCodesAsync(user, default));
+        }
+        AssertHidden(Directory.GetFiles(Path.Combine(_folder, "data"), "*", SearchOption.AllDirectories).Select(ReadShared));  // Nor in what SQLite has set free
+
+        using var browser = Browse();
+        await PostAsync(browser, "/api/signin", new { name = "Host", password = Password });
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(browser, "/api/signin/code", new { code = CodeOf(secret) }));
+
+        // Without the other folder the phone is worth nothing, and an emergency code still is
+        await using (var scope = _panel.Services.CreateAsyncScope())
+        {
+            using var other = new PanelUserStore(scope.ServiceProvider.GetRequiredService<PanelDb>(), new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(), Microsoft.Extensions.Logging.Abstractions.NullLogger<PanelUserStore>.Instance);
+            Assert.Null(await other.GetAuthenticatorKeyAsync(user, default));
+            Assert.True(await other.RedeemCodeAsync(user, codes[3], default));
+            Assert.False(await other.RedeemCodeAsync(user, codes[3], default));
+        }
+
+        void AssertHidden(IEnumerable<string?> texts) => Assert.All(texts, text => Assert.DoesNotContain(codes.Append(secret), one => text!.Contains(one, StringComparison.Ordinal)));
+        static string ReadShared(string file)
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var reader = new StreamReader(stream, System.Text.Encoding.Latin1);
+            return reader.ReadToEnd();
+        }
     }
 
     [Fact]

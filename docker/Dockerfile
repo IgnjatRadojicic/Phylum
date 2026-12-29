@@ -69,7 +69,7 @@ ENTRYPOINT ["/opt/phylum/phylum-fleet"]
 FROM base AS panel
 COPY --from=programs /out/panel /opt/phylum
 RUN ln -s /opt/phylum/phylum-panel /usr/local/bin/phylum-panel
-ENV PHYLUM_PANEL_DATA=/var/lib/panel PHYLUM_PANEL_ADDRESS=0.0.0.0
+ENV PHYLUM_PANEL_DATA=/var/lib/panel PHYLUM_PANEL_KEYS=/var/lib/panel-keys PHYLUM_PANEL_ADDRESS=0.0.0.0
 USER panel:phylum
 ENTRYPOINT ["phylum-panel"]
 

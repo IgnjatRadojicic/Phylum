@@ -6,6 +6,7 @@ using Phylum.Panel.Accounts;
 
 var settings = new PanelSettings(
     Path.GetFullPath(Setting("PHYLUM_PANEL_DATA", "/var/lib/panel")),
+    Path.GetFullPath(Setting("PHYLUM_PANEL_KEYS", "/var/lib/panel-keys")),
     Setting("PHYLUM_SWITCH", "/run/switch/switch.sock"),
     Setting("PHYLUM_DESK", "/run/desk/desk.sock"),
     IPAddress.Parse(Setting("PHYLUM_PANEL_ADDRESS", "127.0.0.1")),

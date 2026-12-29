@@ -130,6 +130,8 @@ services:
     ports: ["127.0.0.1:${PANEL_PORT:-42280}:42280/tcp"]
     volumes:
       - ./panel-data:/var/lib/panel
+      # Apart, so that a copy of the one is worth nothing without the other
+      - ./panel-keys:/var/lib/panel-keys
       - switch:/run/switch:ro
       - desk:/run/desk:ro
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
@@ -169,6 +171,7 @@ services:
       - ./data:/data
       - ./game-data:/game-data
       - ./panel-data:/panel-data
+      - ./panel-keys:/panel-keys
 
   # Only by hand, once: docker compose run --rm -v "FOLDER_OF_THE_GAME:/game:ro" setup
   setup:

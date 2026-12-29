@@ -6,10 +6,12 @@ for folder in /data /game-data; do
 	chown -R 10001:10000 "$folder"
 done
 chmod 700 /data
-if [ -d /panel-data ]; then
-	chown -R 10003:10000 /panel-data
-	chmod 700 /panel-data
-fi
+for folder in /panel-data /panel-keys; do
+	if [ -d "$folder" ]; then
+		chown -R 10003:10000 "$folder"
+		chmod 700 "$folder"
+	fi
+done
 chmod 750 /game-data  # The fleets read it as another user of the same group
 if [ -n "$(ls -A /game 2>/dev/null)" ]; then
 	# Unpacked in a folder of its own. The mounted one cannot be moved, and what is in it can

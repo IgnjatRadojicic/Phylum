@@ -14,8 +14,9 @@ using Phylum.Panel.Server;
 namespace Phylum.Panel;
 
 /// <param name="Data">The panel's own folder: who may sign in, and the diary.</param>
+/// <param name="Keys">Apart from it: what the phones' secrets are encrypted with, and the cookies.</param>
 /// <param name="Port">Docker opens it on this computer alone, never to the network.</param>
-internal sealed record PanelSettings(string Data, string SwitchPlace, string DeskPlace, IPAddress Address, int Port);
+internal sealed record PanelSettings(string Data, string Keys, string SwitchPlace, string DeskPlace, IPAddress Address, int Port);
 
 internal static class PanelApp
 {
@@ -28,6 +29,7 @@ internal static class PanelApp
     public static async Task<WebApplication> BuildAsync(PanelSettings settings, TimeProvider? clock = null)
     {
         Directory.CreateDirectory(settings.Data);
+        MoveKeys(Path.Combine(settings.Data, "keys"), settings.Keys);
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory, ApplicationName = typeof(PanelApp).Assembly.GetName().Name });
         builder.Configuration.Sources.Clear();  // Nothing from the environment decides who gets in
         builder.Logging.ClearProviders().AddSimpleConsole(line => (line.SingleLine, line.TimestampFormat) = (true, "HH:mm:ss "))
@@ -43,7 +45,7 @@ internal static class PanelApp
         services.AddSingleton(clock ?? TimeProvider.System).AddSingleton(new SwitchLine(settings.SwitchPlace)).AddSingleton(new DoorLine(settings.DeskPlace)).AddSingleton<Watch>().AddHostedService(all => all.GetRequiredService<Watch>());
         services.AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<Invitations>().AddScoped<NewAccounts>();
         services.AddDbContext<PanelDb>(db => db.UseSqlite($"Data Source={Path.Combine(settings.Data, "panel.db")}"));
-        services.AddDataProtection().SetApplicationName("Phylum.Panel").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(settings.Data, "keys")));
+        services.AddDataProtection().SetApplicationName("Phylum.Panel").PersistKeysToFileSystem(new DirectoryInfo(settings.Keys));
 
         services.AddIdentityCore<PanelUser>(identity =>
         {
@@ -53,7 +55,7 @@ internal static class PanelApp
             identity.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.";
             identity.Lockout.MaxFailedAccessAttempts = 5;
             identity.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-        }).AddEntityFrameworkStores<PanelDb>().AddClaimsPrincipalFactory<PanelUserClaims>().AddSignInManager().AddDefaultTokenProviders();
+        }).AddUserStore<PanelUserStore>().AddClaimsPrincipalFactory<PanelUserClaims>().AddSignInManager().AddDefaultTokenProviders();
         services.Configure<PasswordHasherOptions>(hashing => hashing.IterationCount = 600_000);  // What OWASP asks for with SHA-512 and more
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(cookies =>
@@ -114,7 +116,23 @@ internal static class PanelApp
 
         await using var scope = app.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<PanelDb>().Database.MigrateAsync();
+        await ((PanelUserStore)scope.ServiceProvider.GetRequiredService<IUserStore<PanelUser>>()).CloseOldOnesAsync(CancellationToken.None);
         return app;
+    }
+
+    /// <summary>They lay beside the database once, where whoever took one had both.</summary>
+    private static void MoveKeys(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        if (!Directory.Exists(from) || Path.GetFullPath(from) == Path.GetFullPath(to))
+        {
+            return;
+        }
+        foreach (var key in Directory.GetFiles(from))
+        {
+            File.Copy(key, Path.Combine(to, Path.GetFileName(key)), overwrite: true);  // The two folders can be on different disks
+        }
+        Directory.Delete(from, recursive: true);
     }
 
     /// <summary>No "secure": the way from the browser to here does not leave the computer, and there is no certificate for that.</summary>

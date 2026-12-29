@@ -150,6 +150,8 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 - **Signing in** lasts for a day at most, and signing out counts for all browsers at once. Each code from the phone works once.
 - **Password or phone lost:** remove a moderator under Users and send a new link. For yourself, `docker compose exec panel phylum-panel forget NAME` removes the account. Then open the panel, and there is
   a new code in its log.
+- **Backups of the panel:** `panel-data` has the accounts and the diary, `panel-keys` what the phones' secrets are encrypted with. Keep the two apart, or whoever finds one has both. Without
+  `panel-keys` nobody gets in with the phone any more, only with an emergency code.
 - `PANEL_PORT` in the file `.env` changes the port.
 
 To change how the panel looks: the page is in `launcher/src/Phylum.Panel.Web` (React, Tailwind CSS and TanStack Query; its README tells what is where). `npm ci && npm run dev` in there shows each change at once, with the data of a panel that runs on the same computer. The containers' build makes the page by itself, so a host needs none of that.
