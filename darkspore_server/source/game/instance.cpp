@@ -240,8 +240,7 @@ namespace Game {
 	void Instance::ChooseArena(ArenaTeams teams) {
 		mArena = std::make_unique<ArenaMatch>(std::move(teams), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
 		// Its difficulty is that of the first level. The heroes' own numbers are what counts.
-		mChainData.SetLevelByIndex(1);
-		mChainData.SetLevel(utils::hash_id(mArena->GetLevelName() + ".Level"));
+		mChainData.SetLevelByIndex(1, std::string(mArena->GetLevelName()));
 		mChainData.SetLayoutSeed(LevelLayout::RollSeed());
 		std::cout << "PvP map " << mArena->GetLevelName() << std::endl;
 	}

@@ -1045,11 +1045,6 @@ namespace RakNet {
 		return mLevel;
 	}
 
-	void ChainVoteData::SetLevel(uint32_t level) {
-		mLevel = level;
-		mLevelIndex = 0;
-	}
-
 	uint8_t ChainVoteData::GetProgression() const {
 		return mProgression;
 	}

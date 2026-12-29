@@ -758,7 +758,6 @@ namespace RakNet {
 			const std::string& GetName() const;
 
 			uint32_t GetLevel() const;
-			void SetLevel(uint32_t level);
 
 			uint8_t GetProgression() const;
 			void SetProgression(uint8_t progression);
