@@ -12,6 +12,10 @@ for folder in /panel-data /panel-keys; do
 		chmod 700 "$folder"
 	fi
 done
+if [ -d /panel-web ]; then
+	chown -R 10004:10000 /panel-web
+	chmod 700 /panel-web
+fi
 chmod 750 /game-data  # The fleets read it as another user of the same group
 if [ -n "$(ls -A /game 2>/dev/null)" ]; then
 	# Unpacked in a folder of its own. The mounted one cannot be moved, and what is in it can

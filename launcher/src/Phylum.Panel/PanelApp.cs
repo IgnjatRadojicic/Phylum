@@ -4,19 +4,21 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Phylum.Panel.Accounts;
 using Phylum.Panel.Api;
 using Phylum.Panel.Server;
+using Phylum.Panel.Web;
 
 namespace Phylum.Panel;
 
 /// <param name="Data">The panel's own folder: who may sign in, and the diary.</param>
 /// <param name="Keys">Apart from it: what the phones' secrets are encrypted with, and the cookies.</param>
+/// <param name="Domain">Under which the panel is on the internet. Null: it is not.</param>
+/// <param name="WebPort">For the program in front of it that has the certificate. Docker opens it to nobody else.</param>
 /// <param name="Port">Docker opens it on this computer alone, never to the network.</param>
-internal sealed record PanelSettings(string Data, string Keys, string SwitchPlace, string DeskPlace, IPAddress Address, int Port);
+internal sealed record PanelSettings(string Data, string Keys, string SwitchPlace, string DeskPlace, IPAddress Address, int Port, string? Domain = null, int WebPort = 0);
 
 internal static class PanelApp
 {
@@ -39,12 +41,16 @@ internal static class PanelApp
             server.AddServerHeader = false;
             server.Limits.MaxRequestBodySize = 64 * 1024;
             server.Listen(settings.Address, settings.Port);
+            if (settings.Domain is not null)
+            {
+                server.Listen(settings.Address, settings.WebPort, port => port.MarkAsWeb());
+            }
         });
 
         var services = builder.Services;
         services.AddSingleton(clock ?? TimeProvider.System).AddSingleton(new SwitchLine(settings.SwitchPlace)).AddSingleton(new DoorLine(settings.DeskPlace)).AddSingleton<Watch>().AddHostedService(all => all.GetRequiredService<Watch>())
             .AddSingleton<RestartClock>().AddHostedService(all => all.GetRequiredService<RestartClock>());
-        services.AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<Invitations>().AddScoped<NewAccounts>();
+        services.AddSingleton(settings).AddSingleton<GuessLimit>().AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<Invitations>().AddScoped<NewAccounts>();
         services.AddDbContext<PanelDb>(db => db.UseSqlite($"Data Source={Path.Combine(settings.Data, "panel.db")}"));
         services.AddDataProtection().SetApplicationName("Phylum.Panel").PersistKeysToFileSystem(new DirectoryInfo(settings.Keys));
 
@@ -73,11 +79,8 @@ internal static class PanelApp
             cookies.TwoFactorUserIdCookie!.Configure(cookie => Harden(cookie.Cookie, "phylum-panel-half"));
         });
         services.AddAuthorizationBuilder().SetFallbackPolicy(SignedIn().Build()).AddPolicy(AdminOnly, SignedIn().RequireRole(nameof(PanelRole.Admin)).Build());
-        // Otherwise a page elsewhere could have its own name lead to 127.0.0.1, and would then be one of ours for the browser
-        services.Configure<HostFilteringOptions>(hosts => (hosts.AllowedHosts, hosts.AllowEmptyHosts) = (["localhost", "127.0.0.1", "[::1]"], false));
 
         var app = builder.Build();
-        app.UseHostFiltering();
         app.Use(async (context, next) =>
         {
             var head = context.Response.Headers;
@@ -86,7 +89,7 @@ internal static class PanelApp
             head["Referrer-Policy"] = "no-referrer";
             head["Cross-Origin-Resource-Policy"] = "same-origin";
             head.CacheControl = "no-store";
-            if (IsForeign(context.Request))
+            if (!WebEntrance.Admit(context, settings.Domain) || IsForeign(context.Request))
             {
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;

@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Phylum.Panel.Accounts;
 using Phylum.Panel.Server;
+using Phylum.Panel.Web;
 using Phylum.Switch;
 
 namespace Phylum.Panel.Tests;
@@ -20,6 +21,8 @@ namespace Phylum.Panel.Tests;
 /// <summary>The panel and the switch as they run, with a stand-in for Docker. The tests do what a browser does.</summary>
 public sealed class PanelTests : IAsyncLifetime, IDisposable
 {
+    private const string Domain = "panel.example.com";
+
     private const string Password = "moss lantern 42";
 
     private readonly string _folder = Directory.CreateTempSubdirectory("phylum-panel-").FullName;
@@ -29,7 +32,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     private DoorOfATest _door = null!;
     private Docker _line = null!;
     private WebApplication _switch = null!, _panel = null!;
-    private Uri _place = null!;
+    private Uri _place = null!, _web = null!;
 
     public async Task InitializeAsync()
     {
@@ -39,10 +42,10 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         _door = new DoorOfATest(Path.Combine(_folder, "desk.sock"));
         _switch = SwitchProgram.Build(place, _line, "ours");
         await _switch.StartAsync();
-        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), Path.Combine(_folder, "keys"), place, Path.Combine(_folder, "desk.sock"), IPAddress.Loopback, 0), _clock);
+        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), Path.Combine(_folder, "keys"), place, Path.Combine(_folder, "desk.sock"), IPAddress.Loopback, 0, Domain), _clock);
         _panel.Services.GetRequiredService<ILoggerFactory>().AddProvider(_log);
         await _panel.StartAsync();
-        _place = new Uri(_panel.Urls.Single());
+        (_place, _web) = (new Uri(_panel.Urls.First()), new Uri(_panel.Urls.Last()));
     }
 
     public async Task DisposeAsync()
@@ -429,6 +432,83 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Over_the_internet_only_the_domain_counts_and_cookies_are_for_https()
+    {
+        var secret = await MakeAccountAsync();
+        using var browser = FromWeb("203.0.113.7");
+        Assert.Equal("signin", await StageAsync(browser));
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(browser, "/api/signin", new { name = "Host", password = Password }, "https://" + Domain));
+        using var second = await SendAsync(browser, "/api/signin/code", new { code = CodeOf(secret) }, "https://" + Domain);
+        Assert.Equal(HttpStatusCode.NoContent, second.StatusCode);
+        var cookie = second.Headers.GetValues("Set-Cookie").Single(one => one.StartsWith("phylum-panel=", StringComparison.Ordinal));
+        Assert.Contains("; secure; samesite=strict; httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("max-age", second.Headers.GetValues("Strict-Transport-Security").Single(), StringComparison.Ordinal);
+
+        // An order from another page, and another name for this port
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signout", new { }, "http://" + Domain));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signout", new { }, "https://evil.example"));
+        foreach (var host in new[] { "localhost", "evil.example", Domain + ":8443" })
+        {
+            using var other = FromWeb("203.0.113.7", host);
+            Assert.Equal(HttpStatusCode.BadRequest, await GetAsync(other, "/api/me"));
+        }
+        // And the domain is none of the names on the server's own computer, whatever somebody there says about where they come from
+        using var local = new HttpRequestMessage(HttpMethod.Get, new Uri(_place, "/api/me"));
+        local.Headers.Host = Domain;
+        local.Headers.Add("X-Forwarded-For", "203.0.113.7");
+        using var refused = await browser.SendAsync(local);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_first_account_cannot_be_made_over_the_internet()
+    {
+        using var browser = FromWeb("203.0.113.7");
+        Assert.Equal("signin", await StageAsync(browser));
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(browser, "/api/setup"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await PostAsync(browser, "/api/setup", new { setupCode = "x" }, "https://" + Domain));
+        Assert.Empty(_log.Codes);
+    }
+
+    [Fact]
+    public async Task Whoever_guesses_over_the_internet_waits_and_the_host_does_not()
+    {
+        var secret = await MakeAccountAsync();
+        using var guesser = FromWeb("2001:db8:1:2::7");
+        using var neighbour = FromWeb("2001:db8:1:2:ffff::1");  // The same home
+        using var host = FromWeb("198.51.100.3");
+        var answers = new List<HttpStatusCode>();
+        for (var i = 0; i < 10; ++i)
+        {
+            answers.Add(await PostAsync(i % 2 == 0 ? guesser : neighbour, "/api/signin", new { name = "Host", password = "wrong wrong wrong" }, "https://" + Domain));
+        }
+        Assert.Equal((8, 2), (answers.Count(one => one == HttpStatusCode.BadRequest), answers.Count(one => one == HttpStatusCode.TooManyRequests)));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await PostAsync(guesser, "/api/join/phone", new { code = "x" }, "https://" + Domain));
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(host, "/api/signin", new { name = "Host", password = Password }, "https://" + Domain));
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(host, "/api/signin/code", new { code = CodeOf(secret) }, "https://" + Domain));
+        _clock.Ahead += TimeSpan.FromMinutes(16);
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(guesser, "/api/signin", new { name = "Host", password = "wrong wrong wrong" }, "https://" + Domain));
+    }
+
+    [Fact]
+    public void Many_callers_together_do_not_get_further()
+    {
+        var limit = new GuessLimit(_clock);
+        var tries = 0;
+        for (var minute = 0; minute < 10; ++minute, _clock.Ahead += TimeSpan.FromMinutes(1))
+        {
+            for (var i = 0; i < 200; ++i)
+            {
+                tries += limit.MayTry(new IPAddress([10, (byte)minute, (byte)(i / 200), (byte)i]), "Host") ? 1 : 0;
+            }
+        }
+        Assert.Equal(100, tries);  // In an hour, for one account
+        Assert.True(limit.MayTry(IPAddress.Parse("10.99.0.1"), "Somebody else"));
+        Assert.True(limit.MayTry(IPAddress.Parse("10.99.0.2"), ""));
+    }
+
+    [Fact]
     public async Task Commands_go_to_the_door_but_never_the_settings()
     {
         using var browser = await SignInAsync();
@@ -559,6 +639,15 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     private CookieContainer _cookies = new();
 
     private HttpClient Browse() => new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = _cookies = new CookieContainer() }) { BaseAddress = _place };
+
+    /// <summary>As Caddy passes somebody on. What they themselves say about where they come from stands in front.</summary>
+    private HttpClient FromWeb(string address, string host = Domain)
+    {
+        var browser = new HttpClient(new CookiesOfATest()) { BaseAddress = _web };
+        browser.DefaultRequestHeaders.Host = host;
+        browser.DefaultRequestHeaders.Add("X-Forwarded-For", "127.0.0.1, " + address);
+        return browser;
+    }
 
     /// <returns>The code in the link.</returns>
     private async Task<string> InviteAsync(HttpClient admin)
@@ -692,6 +781,27 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
 #pragma warning restore CA5350
         var number = BinaryPrimitives.ReadInt32BigEndian(hash.AsSpan(hash[^1] & 15)) & int.MaxValue;
         return (number % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>A browser has them from an HTTPS page. Between Caddy and the panel it is HTTP, and .NET would not send them there.</summary>
+    private sealed class CookiesOfATest() : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    {
+        private readonly Dictionary<string, string> _all = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (_all.Count > 0)
+            {
+                request.Headers.Add("Cookie", string.Join("; ", _all.Select(one => $"{one.Key}={one.Value}")));
+            }
+            var answer = await base.SendAsync(request, cancellationToken);
+            foreach (var cookie in answer.Headers.TryGetValues("Set-Cookie", out var set) ? set : [])
+            {
+                var (name, value) = cookie.Split(';')[0].Split('=', 2) is [var left, var right] ? (left, right) : throw new FormatException(cookie);
+                _all[name] = value;
+            }
+            return answer;
+        }
     }
 
     /// <summary>Goes as the real one does, and can be turned forward.</summary>

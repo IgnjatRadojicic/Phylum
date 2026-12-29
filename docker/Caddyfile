@@ -1,0 +1,25 @@
+# The panel's way in over the internet. It is off unless .env has the profile "web" and a PANEL_DOMAIN (docs/hosting.md).
+{
+	admin off
+	# Docker leads 80 and 443 here
+	http_port 8080
+	https_port 8443
+	servers {
+		protocols h1 h2
+		max_header_size 16KB
+		timeouts {
+			read_header 10s
+			read_body 20s
+		}
+	}
+}
+
+{$PANEL_DOMAIN} {
+	# Empty: a real certificate, by itself. "internal" is only for trying it out
+	{$PANEL_TLS}
+	request_body {
+		max_size 64KB
+	}
+	encode zstd gzip
+	reverse_proxy panel:42281
+}

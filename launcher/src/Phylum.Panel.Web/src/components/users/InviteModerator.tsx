@@ -12,7 +12,7 @@ import TextField from '../ui/TextField';
 
 export default function InviteModerator() {
 	const { mutate: invite, data: invitation, isPending, error } = useUsersMutation(({ note }: { note: string }) => UsersAPIService.invite(note));
-	const link = invitation && `${location.origin}${ROUTES.JOIN}#${invitation.code}`;
+	const link = invitation && `${invitation.origin ?? location.origin}${ROUTES.JOIN}#${invitation.code}`;
 	return (
 		<Panel>
 			<PanelTitle>New moderator</PanelTitle>
@@ -30,8 +30,8 @@ export default function InviteModerator() {
 							<CopyButton key={link} text={link} />
 						</div>
 						<p className="text-sm text-quiet">
-							It is shown only now, works once and for 24 hours. Send it to nobody else: whoever has it can become a moderator. It leads to the same address that you use, so the
-							moderator needs a way to this server first. The guide for hosts tells how.
+							It is shown only now, works once and for 24 hours. Send it to nobody else: whoever has it can become a moderator.
+							{!invitation.origin && ' It leads to the same address that you use, so the moderator needs a way to this server first. The guide for hosts tells how.'}
 						</p>
 					</div>
 				)}

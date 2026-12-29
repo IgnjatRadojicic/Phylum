@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Phylum.Panel.Accounts;
+using Phylum.Panel.Web;
 
 namespace Phylum.Panel.Api;
 
@@ -45,16 +46,17 @@ internal static class AccountApi
         {
             return new Me("in", context.User.Identity!.Name, context.User.FindFirstValue(ClaimTypes.Role));
         }
-        if (await accounts.IsAdminMissingAsync(cancellation))
+        if (!context.IsFromWeb() && await accounts.IsAdminMissingAsync(cancellation))
         {
             return new Me("setup");
         }
         return new Me(await signIn.GetTwoFactorAuthenticationUserAsync() is null ? "signin" : "code");
     }
 
-    private static async Task<IResult> NewSecretAsync(NewAccounts accounts, SetupCode setup, PhoneCode phone, CancellationToken cancellation)
+    private static async Task<IResult> NewSecretAsync(HttpContext context, NewAccounts accounts, SetupCode setup, PhoneCode phone, CancellationToken cancellation)
     {
-        if (!await accounts.IsAdminMissingAsync(cancellation))
+        // The first account is made on the server's own computer, or through SSH. Out there everybody could try
+        if (context.IsFromWeb() || !await accounts.IsAdminMissingAsync(cancellation))
         {
             return Results.Unauthorized();
         }
@@ -62,14 +64,16 @@ internal static class AccountApi
         return Results.Ok(NewSecret(phone));
     }
 
-    private static async Task<IResult> SetUpAsync(SetupForm form, NewAccounts accounts, CancellationToken cancellation) =>
-        Tell(await accounts.MakeFirstAsync(form.SetupCode, form.Account ?? new(null, null, null, null), cancellation), Results.Unauthorized());
+    private static async Task<IResult> SetUpAsync(SetupForm form, HttpContext context, NewAccounts accounts, CancellationToken cancellation) =>
+        context.IsFromWeb() ? Results.Unauthorized() : Tell(await accounts.MakeFirstAsync(form.SetupCode, form.Account ?? new(null, null, null, null), cancellation), Results.Unauthorized());
 
-    private static async Task<IResult> InvitedSecretAsync(CodeForm form, Invitations invitations, PhoneCode phone, CancellationToken cancellation) =>
-        await invitations.FindAsync(form.Code, cancellation) is null ? UsedUp : Results.Ok(NewSecret(phone));
+    private static async Task<IResult> InvitedSecretAsync(CodeForm form, HttpContext context, GuessLimit limit, Invitations invitations, PhoneCode phone, CancellationToken cancellation) =>
+        context.IsFromWeb() && !limit.MayTry(context.Connection.RemoteIpAddress, null) ? TooOften : await invitations.FindAsync(form.Code, cancellation) is null ? UsedUp : Results.Ok(NewSecret(phone));
 
-    private static async Task<IResult> JoinAsync(JoinForm form, NewAccounts accounts, CancellationToken cancellation) =>
-        Tell(await accounts.AcceptAsync(form.Code, form.Account ?? new(null, null, null, null), cancellation), UsedUp);
+    private static async Task<IResult> JoinAsync(JoinForm form, HttpContext context, GuessLimit limit, NewAccounts accounts, CancellationToken cancellation) =>
+        context.IsFromWeb() && !limit.MayTry(context.Connection.RemoteIpAddress, null) ? TooOften : Tell(await accounts.AcceptAsync(form.Code, form.Account ?? new(null, null, null, null), cancellation), UsedUp);
+
+    private static IResult TooOften => Results.Json(new Trouble("Too many tries. Wait a quarter of an hour."), statusCode: StatusCodes.Status429TooManyRequests);
 
     private static IResult UsedUp => Results.Json(new Trouble("This link was used already, or it is older than a day. Ask for a new one."), statusCode: StatusCodes.Status410Gone);
 
@@ -87,19 +91,28 @@ internal static class AccountApi
     };
 
     /// <summary>The first step. It leads to nothing but the second.</summary>
-    private static async Task<IResult> SignInAsync(SignInForm form, SignInManager<PanelUser> signIn)
+    private static async Task<IResult> SignInAsync(SignInForm form, HttpContext context, GuessLimit limit, SignInManager<PanelUser> signIn)
     {
+        var isFromWeb = context.IsFromWeb();
+        if (isFromWeb && !limit.MayTry(context.Connection.RemoteIpAddress, form.Name ?? ""))
+        {
+            return TooOften;
+        }
         var user = await signIn.UserManager.FindByNameAsync(form.Name ?? "");
         if (user is null)
         {
             // Takes as long as a wrong password, so nobody learns which names there are
             signIn.UserManager.PasswordHasher.HashPassword(new PanelUser(), form.Password ?? "");
         }
-        else if ((await signIn.PasswordSignInAsync(user, form.Password ?? "", isPersistent: false, lockoutOnFailure: true)).RequiresTwoFactor)
+        else if ((await signIn.PasswordSignInAsync(user, form.Password ?? "", isPersistent: false, lockoutOnFailure: !isFromWeb)).RequiresTwoFactor)
         {
+            if (isFromWeb)
+            {
+                limit.WasRight(context.Connection.RemoteIpAddress, form.Name ?? "");
+            }
             return Results.NoContent();
         }
-        return Results.BadRequest(new Trouble("That is not right. After five wrong tries, an account is closed for five minutes."));
+        return Results.BadRequest(new Trouble(isFromWeb ? "That is not right. After a few wrong tries you have to wait." : "That is not right. After five wrong tries, an account is closed for five minutes."));
     }
 
     /// <summary>The second step. Only for whoever has just given the right password.</summary>

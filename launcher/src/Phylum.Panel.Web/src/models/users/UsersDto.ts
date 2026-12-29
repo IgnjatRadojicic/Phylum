@@ -22,5 +22,7 @@ export interface UsersDto {
 export interface NewInvitationDto {
 	/** Told only this once. */
 	code: string;
+	/** Where the panel is on the internet. Null: only where this page is. */
+	origin: string | null;
 	endsAt: string;
 }

@@ -161,11 +161,29 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 
 To change how the panel looks: the page is in `launcher/src/Phylum.Panel.Web` (React, Tailwind CSS and TanStack Query; its README tells what is where). `npm ci && npm run dev` in there shows each change at once, with the data of a panel that runs on the same computer. The containers' build makes the page by itself, so a host needs none of that.
 
+### The panel over the internet
+
+Usually nobody but you reaches the panel, and that is the safest. If moderators should open it in their browser without SSH, you need a domain, and the ports 80 and 443 have to be free
+and open in your provider's firewall.
+
+1. Point a DNS record (type A) such as `panel.example.com` at the server.
+2. Write into `.env`, with the profile `web` behind the one for your fleets:
+
+   ```
+   COMPOSE_PROFILES=fleets-3,web
+   PANEL_DOMAIN=panel.example.com
+   ```
+
+3. `docker compose up -d`. It gets a certificate by itself and renews it. `docker compose logs web` tells how that went.
+
+The sign-in page is then open to everybody. So whoever comes this way has to wait after eight wrong tries, the very first account cannot be made there, and everything else works only with
+HTTPS. The way through SSH stays open. To close the other one, take `web` out of `.env` again and run `docker compose up -d --remove-orphans`, then `docker compose rm -sf web`.
+
 ### A moderator
 
 Under Users, make a link and send it to the moderator, best in a message that only they can read. It works once and for 24 hours, and they set up their own password and phone with it.
 
-**They also need a way to the panel,** as it is open to nobody from outside. Do not give them your own SSH access: that is the whole computer. This makes one that leads to the panel and to nothing else:
+**They also need a way to the panel.** With a domain, the link is all they need. Without one, the panel is open to nobody from outside. Do not give them your own SSH access: that is the whole computer. This makes one that leads to the panel and to nothing else:
 
 1. The moderator makes a key with `ssh-keygen -t ed25519` and sends you the file that ends in `.pub`. The other one stays with them.
 2. On the server, with the content of that file in place of `KEY`:

@@ -14,7 +14,8 @@ internal sealed record UsersView(IReadOnlyList<UserView> Users, IReadOnlyList<In
 internal sealed record InvitationForm(string? Note);
 
 /// <param name="Code">Told only this once.</param>
-internal sealed record NewInvitation(string Code, DateTime EndsAt);
+/// <param name="Origin">Where the panel is on the internet. Null: only where the admin sees it.</param>
+internal sealed record NewInvitation(string Code, DateTime EndsAt, string? Origin);
 
 /// <summary>Who may sign in here. For an admin alone.</summary>
 internal static class UsersApi
@@ -40,7 +41,7 @@ internal static class UsersApi
         });
     }
 
-    private static async Task<IResult> InviteAsync(InvitationForm form, ClaimsPrincipal who, Invitations invitations, DiaryKeeper diary, CancellationToken cancellation)
+    private static async Task<IResult> InviteAsync(InvitationForm form, ClaimsPrincipal who, Invitations invitations, PanelSettings settings, DiaryKeeper diary, CancellationToken cancellation)
     {
         var note = form.Note?.Trim() ?? "";
         if (note.Length is 0 or > LongestNote || note.Any(char.IsControl))
@@ -49,7 +50,7 @@ internal static class UsersApi
         }
         var (code, invitation) = await invitations.MakeAsync(note, who.Identity!.Name!, cancellation);
         await diary.WriteAsync(who.Identity!.Name!, $"made a link for a moderator: {note}");
-        return Results.Ok(new NewInvitation(code, invitation.EndsAt));
+        return Results.Ok(new NewInvitation(code, invitation.EndsAt, settings.Domain is { } domain ? $"https://{domain}" : null));
     }
 
     private static async Task<IResult> RemoveAsync(string name, ClaimsPrincipal who, UserManager<PanelUser> users, DiaryKeeper diary)
