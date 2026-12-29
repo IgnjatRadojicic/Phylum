@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Phylum.Release/Phylum.Release.csproj" />
     <ProjectReference Include="../../src/Phylum.Launcher.Linux/Phylum.Launcher.Linux.csproj" />
   </ItemGroup>
 </Project>

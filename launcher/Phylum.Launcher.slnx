@@ -7,6 +7,7 @@
     <Project Path="src/Phylum.Launcher.Windows/Phylum.Launcher.Windows.csproj" />
     <Project Path="src/Phylum.Launcher.Linux/Phylum.Launcher.Linux.csproj" />
     <Project Path="src/Phylum.Launcher.Desktop/Phylum.Launcher.Desktop.csproj" />
+    <Project Path="src/Phylum.Release/Phylum.Release.csproj" />
   </Folder>
   <Folder Name="/vendor/">
     <Project Path="vendor/AssetData.Parser/AssetData.Parser.csproj" />

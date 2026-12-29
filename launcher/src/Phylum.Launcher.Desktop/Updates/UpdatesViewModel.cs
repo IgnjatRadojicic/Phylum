@@ -33,6 +33,10 @@ internal sealed partial class UpdatesViewModel(IUpdater updater) : ObservableObj
             IsReady = version is not null;
             Status = version is null ? "This is the newest version" : $"Version {version} is ready. It will be used from the next start on";
         }
+        catch (UpdateException fault) when (fault.IsForeign)
+        {
+            Status = "There is a new version, but it is not signed by Phylum, so it was not installed. Please tell us on GitHub";
+        }
         catch (UpdateException)
         {
             // Playing works without a connection, so this is no reason for a warning

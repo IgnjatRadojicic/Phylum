@@ -1,7 +1,8 @@
 name: Release Phylum
 
 # Builds the server, our helper for the game and the launcher, and puts them together for Windows and Linux.
-# Started by hand. The result is a draft release: players see nothing, and no launcher updates, until somebody publishes it.
+# Started by hand. The result is a draft release: players see nothing, and no launcher updates, until somebody publishes it. That is done with
+# launcher/src/Phylum.Release, which signs it first: launchers take nothing that is not signed, and GitHub does not have the key.
 on:
   workflow_dispatch:
     inputs:
@@ -154,6 +155,7 @@ jobs:
             release/*Setup.exe
             release/*.AppImage
             release/*.zip
+            release/*-${{ inputs.version }}-*.nupkg
       - name: Make the draft release
         working-directory: launcher
         run: |
