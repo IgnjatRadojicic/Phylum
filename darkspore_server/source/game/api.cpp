@@ -1902,7 +1902,6 @@ version = 1
 			return heroIds;
 		};
 		user->SetSquads(readHeroes("pve_creatures"), request.uri.parameter<uint32_t>("pve_active_slot"));
-		user->SetPvpSquad(readHeroes("pvp_creatures"));
 		user->Save();
 
 		auto [document, docResponse] = create_xml_response();

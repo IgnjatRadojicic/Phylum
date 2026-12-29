@@ -28,7 +28,6 @@ namespace SporeNet {
 		uint32_t currentPlaygroupId = 0;
 
 		uint32_t defaultDeckPveId = 1;
-		uint32_t defaultDeckPvpId = 1;
 
 		uint32_t level = 1;
 		uint32_t xp = 0;

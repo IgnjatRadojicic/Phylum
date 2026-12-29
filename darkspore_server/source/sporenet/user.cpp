@@ -80,7 +80,6 @@ namespace SporeNet {
 		creatureRewards = utils::xml_get_text_node<uint32_t>(account, "creature_rewards");
 
 		defaultDeckPveId = utils::xml_get_text_node<uint32_t>(account, "default_deck_pve_id");
-		defaultDeckPvpId = utils::xml_get_text_node<uint32_t>(account, "default_deck_pvp_id");
 
 		level = utils::xml_get_text_node<uint32_t>(account, "level");
 		xp = utils::xml_get_text_node<uint32_t>(account, "xp");
@@ -120,7 +119,7 @@ namespace SporeNet {
 		utils::xml_add_text_node(node, "current_game_id", currentGameId);
 		utils::xml_add_text_node(node, "current_playgroup_id", currentPlaygroupId);
 		utils::xml_add_text_node(node, "default_deck_pve_id", defaultDeckPveId);
-		utils::xml_add_text_node(node, "default_deck_pvp_id", defaultDeckPvpId);
+		utils::xml_add_text_node(node, "default_deck_pvp_id", defaultDeckPveId); // There is one kind of squad
 		utils::xml_add_text_node(node, "dna", dna);
 		utils::xml_add_text_node(node, "level", level);
 		utils::xml_add_text_node(node, "avatar_id", avatarId);
@@ -150,7 +149,7 @@ namespace SporeNet {
 		utils::xml_add_text_node(node, "tutorial_completed", tutorialCompleted ? "Y" : "N");
 		utils::xml_add_text_node(node, "chain_progression", chainProgression);
 		utils::xml_add_text_node(node, "default_deck_pve_id", defaultDeckPveId);
-		utils::xml_add_text_node(node, "default_deck_pvp_id", defaultDeckPvpId);
+		utils::xml_add_text_node(node, "default_deck_pvp_id", defaultDeckPveId);
 		utils::xml_add_text_node(node, "level", level);
 		utils::xml_add_text_node(node, "avatar_id", avatarId);
 		utils::xml_add_text_node(node, "blaze_id", id);
@@ -281,50 +280,21 @@ namespace SporeNet {
 	}
 
 	void User::ResetSquads() {
-		constexpr uint32_t count = 3;
 		mSquads.clear();
-		for (uint32_t id = 1; id <= count; ++id) {
+		for (uint32_t id = 1; id <= Squad::count; ++id) {
 			mSquads.push_back(std::make_shared<Squad>(id));
-		}
-		AddPvpSquad();
-	}
-
-	void User::AddPvpSquad() {
-		if (!GetSquadById(Squad::pvpId)) {
-			mSquads.push_back(std::make_shared<Squad>(Squad::pvpId));
-		}
-		// Without heroes in it the client says that PvP is not bought yet
-		const auto squad = GetSquadById(Squad::pvpId);
-		if (const auto first = GetSquadById(1); first && squad->IsEmpty()) {
-			squad->SetCreatureIds(first->GetCreatureIds());
-		}
-		mAccount.defaultDeckPvpId = Squad::pvpId;
-	}
-
-	void User::SetPvpSquad(std::span<const uint32_t> heroIds) {
-		const auto squad = GetSquadById(Squad::pvpId);
-		if (!squad || heroIds.size() != Squad::places) {
-			return; // The editor had nothing to say about it
-		}
-		std::array<uint32_t, Squad::places> owned {};
-		std::ranges::transform(heroIds, owned.begin(), [this](uint32_t id) { return mCreatures.Get(id) ? id : 0; });
-		if (std::ranges::any_of(owned, [](uint32_t id) { return id != 0; })) { // Nobody can play without heroes
-			squad->SetCreatureIds(owned);
 		}
 	}
 
 	void User::SetSquads(std::span<const uint32_t> heroIds, uint32_t activeSquad) {
 		size_t place = 0;
 		for (const auto& squad : mSquads) {
-			if (squad->IsForPvp()) {
-				continue;
-			}
 			for (uint8_t index = 0; index < Squad::places && place < heroIds.size(); ++index, ++place) {
 				const auto heroId = heroIds[place];
 				squad->SetCreatureId(index, mCreatures.Get(heroId) ? heroId : 0);
 			}
 		}
-		if (const auto active = GetSquadById(activeSquad); active && !active->IsForPvp()) {
+		if (GetSquadById(activeSquad)) {
 			mAccount.defaultDeckPveId = activeSquad;
 		}
 	}
@@ -369,11 +339,10 @@ namespace SporeNet {
 			if (auto docSquads = docUser.child("squads")) {
 				for (const auto& docSquad : docSquads) {
 					auto squad = std::make_shared<Squad>();
-					if (squad->Read(docSquad)) {
+					if (squad->Read(docSquad) && squad->GetId() <= Squad::count) { // Accounts of December 2026 have a fourth, for PvP
 						mSquads.push_back(std::move(squad));
 					}
 				}
-				AddPvpSquad(); // Accounts from before PvP have none
 			}
 
 			mContacts.Read(docUser);
@@ -445,10 +414,10 @@ namespace SporeNet {
 			const auto id = squad->GetId();
 			auto deck = decks.append_child("deck");
 			utils::xml_add_text_node(deck, "name", "Squad " + std::to_string(id));
-			utils::xml_add_text_node(deck, "category", squad->IsForPvp() ? "pvp" : "pve");
+			utils::xml_add_text_node(deck, "category", "pve");
 			utils::xml_add_text_node(deck, "id", id);
-			utils::xml_add_text_node(deck, "slot", squad->GetSlot());
-			utils::xml_add_text_node(deck, "locked", squad->IsLocked(squad->IsForPvp() ? mAccount.unlockPvpDecks : mAccount.unlockPveDecks) ? 1 : 0);
+			utils::xml_add_text_node(deck, "slot", id);
+			utils::xml_add_text_node(deck, "locked", squad->IsLocked(mAccount.unlockPveDecks) ? 1 : 0);
 
 			// The client fills the places in order, so an empty one needs a node too.
 			auto heroes = deck.append_child("creatures");

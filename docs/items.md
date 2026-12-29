@@ -82,6 +82,10 @@ bag's value is the number of places, and the client takes it from `unlock_invent
 `api.deck.updateDecks` comes when the player leaves the hero room, with all nine places of the three squads in one list
 and 0 for an empty one. In the answers an empty place needs a node too, as the client fills them in order.
 
+The client also knows squads of a kind `pvp`, but this version can not show them in the hero room and plays PvP with the
+campaign's (0x4039A0). A hero in any squad can not be added to another one (0x414C10). So a player has three squads and none
+for PvP: its heroes could never be put back, and the room can not be left with an incomplete squad.
+
 ## Pictures and accounts
 
 A picture's name has the hero's id and version but no account, and two accounts can have the same ids. So a new version comes

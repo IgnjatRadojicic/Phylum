@@ -28,7 +28,6 @@ namespace Game {
 		account.tutorialCompleted = false;
 		account.chainProgression = 0;
 		account.defaultDeckPveId = 1;
-		account.defaultDeckPvpId = 1;
 		account.newPlayerInventory = 1;
 		account.grantAllAccess = true; // The full game, not the trial
 		account.grantOnlineAccess = true;

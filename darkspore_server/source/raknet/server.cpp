@@ -1633,7 +1633,7 @@ namespace RakNet {
 					if (!mGame.GetArena()) {
 						Game::BotAccounts::Instance().ChooseHeroes(*client->GetUser(), mGame.GetChainData().GetKnownEnemies());
 					}
-					ChooseSquad(client, mGame.GetArena() ? SporeNet::Squad::pvpId : 1);
+					ChooseSquad(client, client->GetUser()->get_account().defaultDeckPveId);
 				} else {
 					ReachStep(client, step);
 				}
@@ -1715,7 +1715,7 @@ namespace RakNet {
 			// The lobby draws three heroes of everybody and crashes without them (0x4035BA). What they pick there comes after.
 			const auto hasHeroes = [](const auto& client) {
 				const auto lock = client->GetUser()->Lock();
-				return client->GetUser()->GetPlayableSquad(SporeNet::Squad::pvpId) != nullptr;
+				return client->GetUser()->GetPlayableSquad(client->GetUser()->get_account().defaultDeckPveId) != nullptr;
 			};
 			// A team may have gone before the lobby, too.
 			if (arena->GetScore().GetWinner() || !std::ranges::all_of(std::views::values(mClients), hasHeroes)) {
@@ -1725,7 +1725,7 @@ namespace RakNet {
 			for (const auto& [_, client] : mClients) {
 				const auto& user = client->GetUser();
 				const auto lock = user->Lock();
-				client->GetPlayer()->SetSquad(user->GetPlayableSquad(user->get_account().defaultDeckPvpId));
+				client->GetPlayer()->SetSquad(user->GetPlayableSquad(user->get_account().defaultDeckPveId));
 			}
 		}
 		if (mClients.size() > 1) {

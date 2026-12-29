@@ -132,12 +132,11 @@ namespace SporeNet {
 			SquadPtr GetSquadById(uint32_t id) const;
 			// That one, or if it has no heroes the first that has. Nothing without any.
 			SquadPtr GetPlayableSquad(uint32_t id) const;
-			// As the ship's editor sends it. A hero the player does not have leaves its place empty.
-			void SetPvpSquad(std::span<const uint32_t> heroIds);
 
 			void ResetSquads();
 
-			// The heroes of all squads, one squad after the other, with 0 for an empty place.
+			// As the hero room sends it: the heroes of all squads, one squad after the other, with 0 for an empty place. A hero
+			// the player does not have leaves its place empty.
 			void SetSquads(std::span<const uint32_t> heroIds, uint32_t activeSquad);
 
 			// Parts
@@ -169,9 +168,6 @@ namespace SporeNet {
 			void WriteAccountAPI(pugi::xml_node& node) const;
 			void WriteCreaturesAPI(pugi::xml_node& node) const;
 			void WriteSquadsAPI(pugi::xml_node& node) const;
-
-		private:
-			void AddPvpSquad();
 
 		private:
 			mutable std::recursive_mutex mMutex;

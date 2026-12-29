@@ -21,7 +21,7 @@ namespace Game {
 			std::pair("EasyBot", BotBrain::Skill::Easy), std::pair("NormalBot", BotBrain::Skill::Normal), std::pair("HardBot", BotBrain::Skill::Hard)
 		};
 
-		constexpr uint32_t missionSquad = 1;
+		constexpr uint32_t botSquad = 1;
 
 		size_t PickBelow(size_t count) {
 			return utils::random::get<size_t>(0, count - 1);
@@ -63,7 +63,7 @@ namespace Game {
 			}
 			bot.get_parts() = {};
 			bot.ResetSquads();
-			account.defaultDeckPveId = missionSquad;
+			account.defaultDeckPveId = botSquad;
 		}
 	}
 
@@ -112,9 +112,7 @@ namespace Game {
 				found->second.lent = std::move(lent);
 			}
 		}
-		for (const auto squadId : { missionSquad, SporeNet::Squad::pvpId }) {
-			FillSquad(bot, squadId, {});
-		}
+		FillSquad(bot, {});
 	}
 
 	void BotAccounts::ChooseHeroes(SporeNet::User& bot, std::span<const uint32_t> enemyNouns) {
@@ -125,10 +123,10 @@ namespace Game {
 				enemyTypes.push_back(npc->GetCreatureType());
 			}
 		}
-		FillSquad(bot, missionSquad, enemyTypes);
+		FillSquad(bot, enemyTypes);
 	}
 
-	void BotAccounts::FillSquad(SporeNet::User& bot, uint32_t squadId, std::span<const uint32_t> enemyTypes) const {
+	void BotAccounts::FillSquad(SporeNet::User& bot, std::span<const uint32_t> enemyTypes) const {
 		std::shared_ptr<const SporeNet::Parts> lent;
 		{
 			const std::scoped_lock lock(mMutex);
@@ -137,7 +135,7 @@ namespace Game {
 			}
 		}
 		const auto lock = bot.Lock();
-		const auto squad = bot.GetSquadById(squadId);
+		const auto squad = bot.GetSquadById(botSquad);
 		if (!squad || !lent) {
 			return;
 		}
