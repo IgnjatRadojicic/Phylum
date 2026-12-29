@@ -18,6 +18,7 @@
 namespace Game {
 	namespace {
 		constexpr uint32_t kDeployBonus = utils::hash_id("Deploy_BonusModifier");
+		constexpr uint32_t kResurrect = utils::hash_id("ResurrectModifier");
 
 		// A tick that returns ends a modifier with no duration that is not bound to its agent's
 		// life (scripts that stay on end their tick in WaitForever). The client never ends a modifier
@@ -42,12 +43,18 @@ namespace Game {
 			utils::hash_id("BossStealthDetect"),
 			// The Hypno Mantis' protection returns once its ally is more than 11 away, and the aura (8) gives a new
 			// one only to who has none. Held on, an ally that strayed once stayed dead beside her.
-			utils::hash_id("ResurrectModifier"),
+			kResurrect,
 		};
 
 		// Blitz's Plasma Wreath returns once the last orb has struck, and its Deactivate takes the bubble
 		// off. Only ranks 1-6, which have no duration.
 		constexpr uint32_t kPlasmaWreath = utils::hash_id("LightningRogueSupportModifier");
+
+		// Two Hypno Mantises cannot raise each other: the protection's tick returns at once for the giver's own kind, and it
+		// stays on, idle. Ended, the aura gave it again on every tick.
+		bool StaysWhenIdle(const ModifierSpec& spec) {
+			return spec.guid == kResurrect;
+		}
 
 		bool EndsWithTick(const ModifierSpec& spec) {
 			if (std::ranges::find(kDoneWithTick, spec.guid) != kDoneWithTick.end() || (spec.guid == kPlasmaWreath && spec.durationMs == 0)) {
@@ -265,6 +272,7 @@ namespace Game {
 		context["instanceId"] = id;
 		context["modifierId"] = id;
 		context["endsWithTick"] = EndsWithTick(instance->spec);
+		context["staysWhenIdle"] = StaysWhenIdle(instance->spec);
 		mRuns[id].context = sol::main_table(context);
 
 		if (const auto object = mGame.GetObjectManager().Get(instance->agent)) {
