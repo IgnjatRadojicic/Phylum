@@ -181,6 +181,7 @@ add_executable(recap_tests
     tests/messagebuffer_test.cpp
     tests/scheduler_test.cpp
     tests/shipupgrades_test.cpp
+    tests/shiplessons_test.cpp
     tests/gravityfield_test.cpp
     tests/approachside_test.cpp
     tests/bodysphere_test.cpp

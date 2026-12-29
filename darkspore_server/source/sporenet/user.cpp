@@ -247,11 +247,15 @@ namespace SporeNet {
 	}
 
 	uint32_t User::UnlockCreature(uint32_t templateId) {
-		if (mAccount.creatureRewards > 0) {
-			mAccount.creatureRewards--;
-			return mCreatures.Add(templateId);
+		const bool isOwned = std::ranges::any_of(mCreatures, [templateId](const auto& hero) { return hero->GetNoun() == templateId; });
+		if (mAccount.creatureRewards == 0 || isOwned) {
+			return 0;
 		}
-		return 0;
+		const auto id = mCreatures.Add(templateId);
+		if (id != 0) { // One that this server does not know costs nothing
+			mAccount.creatureRewards--;
+		}
+		return id;
 	}
 
 	const std::vector<SquadPtr>& User::GetSquads() const {

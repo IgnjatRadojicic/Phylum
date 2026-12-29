@@ -5,6 +5,7 @@
 #include "config.h"
 #include "gamerules.h"
 #include "playerlevels.h"
+#include "shiplessons.h"
 
 #include "sporenet/instance.h"
 #include "sporenet/part.h"
@@ -12,6 +13,7 @@
 #include "utils/functions.h"
 #include "utils/json.h"
 
+#include <algorithm>
 #include <filesystem>
 
 // Game
@@ -19,7 +21,7 @@ namespace Game {
 	namespace {
 		// The client's steps: the tutorial below 3000, which only the server ends, then the lessons on the ship,
 		// which it counts itself up to 9000 (0x5187e0).
-		constexpr uint32_t tutorialDone = 3000;
+		constexpr uint32_t tutorialDone = ShipLessons::activateHero;
 		constexpr uint32_t lessonsDone = 9500;
 	}
 
@@ -100,6 +102,14 @@ namespace Game {
 		claws.SetRarity(SporeNet::PartRarity::Basic);
 		claws.SetCreationDate(utils::get_unix_time());
 		user.AddPart(claws);
+	}
+
+	void NewPlayer::ResumeLessons(SporeNet::User& user) {
+		const auto lock = user.Lock();
+		auto& account = user.get_account();
+		const auto squad = user.GetSquadById(account.defaultDeckPveId);
+		const bool isSquadFull = squad && !std::ranges::contains(squad->GetCreatureIds(), 0u);
+		account.newPlayerProgress = ShipLessons::StepAtLogin(account.newPlayerProgress, account.creatureRewards > 0, isSquadFull);
 	}
 
 	void NewPlayer::GiveEverything(SporeNet::User& user) {

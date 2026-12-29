@@ -29,6 +29,10 @@ The client goes by the account's `new_player_progress`:
 | 3000 | The tutorial is over; the lessons on the ship begin | the server |
 | 4000 to 9000 | The lessons, one room after the other | the client. It keeps 4000 and 5000 to itself (0x5187e0) |
 
+3000 asks for a third hero, 4000 for it to be added to the squad, 5000 for the editor. One who leaves in between comes back
+with 3000, where every way out of the room is locked and nothing is left to activate. So at the login the server takes the
+step from what the player has (`ShipLessons`).
+
 ## The tutorial
 
 Level 0, `Darkspore_Tutorial_cryos_1`. Unlike all others, its enemies and capsules stand where its designers put

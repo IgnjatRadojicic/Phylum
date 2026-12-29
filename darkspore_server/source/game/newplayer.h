@@ -26,6 +26,8 @@ namespace Game {
 			static bool IsInTutorial(const SporeNet::User& user);
 			// Gives what the tutorial is worth. Nothing for one who plays it again.
 			static void FinishTutorial(SporeNet::User& user);
+			// At the login: the lesson on the ship that they left at.
+			static void ResumeLessons(SporeNet::User& user);
 
 		private:
 			static void GiveStart(SporeNet::User& user);

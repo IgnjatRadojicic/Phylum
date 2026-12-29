@@ -1207,6 +1207,7 @@ namespace Game {
 		add_common_keys(docResponse, user != nullptr);
 
 		if (user) {
+			NewPlayer::ResumeLessons(*user);
 			auto timestamp = utils::get_unix_time();
 			utils::xml_add_text_node(docResponse, "timestamp", timestamp * 1000);
 
