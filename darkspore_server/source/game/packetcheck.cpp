@@ -136,8 +136,16 @@ namespace Game {
 			bytes.insert(bytes.end(), raw, raw + sizeof value);
 		}
 
+		// What came of it, over all levels of a kind.
+		struct Tally {
+			size_t packets = 0;
+			size_t withHero = 0; // While there was a living hero. The others run into nothing
+			size_t leftOut = 0;
+			bool isWrong = false;
+		};
+
 		// Everything that a game sends while it is in a level.
-		void CheckLevel(Diary& diary, Dice& dice, const SporeNet::UserPtr& user, uint32_t level, size_t rounds) {
+		void CheckLevel(Diary& diary, Dice& dice, const SporeNet::UserPtr& user, uint32_t level, size_t rounds, Tally& tally) {
 			const auto game = GameManager::CreateOfflineGame();
 			if (level == 0) {
 				const auto foe = SporeNet::Get().GetUserManager().AddBot("Broken");
@@ -156,9 +164,10 @@ namespace Game {
 
 			auto& server = game->GetServer();
 			const auto start = player->GetDeployedCharacterObject() ? player->GetDeployedCharacterObject()->GetPosition() : glm::vec3(0.f);
-			size_t left = 0;
 			for (size_t round = 0; round < rounds; ++round) {
 				const auto& hero = player->GetDeployedCharacterObject();
+				++tally.packets;
+				tally.withHero += hero && !hero->IsDead() ? 1 : 0;
 				const auto place = hero ? hero->GetPosition() : glm::vec3(0.f);
 				const auto someObject = [&] { return dice.OneIn(3) ? static_cast<uint32_t>(dice.Number()) : static_cast<uint32_t>(dice.Below(400)); };
 				const auto somePlace = [&](Bytes& bytes) {
@@ -199,7 +208,7 @@ namespace Game {
 					bytes.push_back(0);
 				}
 				if (bytes.size() >= 5 && bytes[0] == 0x88 && bytes[4] == 0x20) {
-					++left; // This one leaves the mission, and then there is nothing left to check
+					++tally.leftOut; // This one leaves the mission, and then there is nothing left to check
 					continue;
 				}
 				diary.Now(std::format("level {}", level), round, InHex(bytes));
@@ -217,8 +226,7 @@ namespace Game {
 			}
 			const auto& hero = player->GetDeployedCharacterObject();
 			const auto place = hero ? hero->GetPosition() : glm::vec3(0.f);
-			diary.Done(std::format("level {}: {} packets, {} left out, the hero is at {:.1f},{:.1f},{:.1f} {}", level, rounds, left, place.x, place.y, place.z,
-				std::isfinite(place.x + place.y + place.z) ? "" : "WRONG"));
+			tally.isWrong |= !std::isfinite(place.x + place.y + place.z);
 			GameManager::RemoveGame(game->GetId());
 		}
 
@@ -376,7 +384,13 @@ namespace Game {
 		CheckBlaze(diary, roll, user, rounds);
 		CheckWeb(diary, roll, network, webPort, user, rounds / 10);
 		for (const uint32_t level : { 1u, 6u, 0u }) {
-			CheckLevel(diary, roll, user, level, rounds);
+			constexpr size_t inOneLevel = 500; // A hero does not live long under this
+			Tally tally;
+			for (size_t left = rounds; left > 0; left -= std::min(left, inOneLevel)) {
+				CheckLevel(diary, roll, user, level, std::min(left, inOneLevel), tally);
+			}
+			diary.Done(std::format("level {}: {} packets, {} of them with a living hero, {} left out{}", level, tally.packets, tally.withHero, tally.leftOut,
+				tally.isWrong ? ", and a hero stands at no place: WRONG" : ""));
 		}
 		diary.Close();
 	}
