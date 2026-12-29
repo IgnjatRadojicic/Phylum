@@ -48,6 +48,21 @@ TEST_CASE("a sphere counts a body that touches it") {
 	CHECK_FALSE(sphere.Touches({ 4, 0, 0 }, 0));
 }
 
+TEST_CASE("a sphere that is carried touches what is on its way, one that is teleported does not") {
+	auto sphere = TriggerArea::Sphere({ 0, 0, 0 }, 1);
+	sphere.SweepTo({ 14, 0, 0 });
+	CHECK(sphere.Touches({ 7, 1.5f, 0 }, 1));
+	CHECK_FALSE(sphere.Touches({ 7, 2.5f, 0 }, 1));
+	CHECK_FALSE(sphere.Touches({ -2.5f, 0, 0 }, 1));
+
+	// Only until the next move.
+	sphere.SweepTo({ 14, 0, 0 });
+	CHECK_FALSE(sphere.Touches({ 7, 0, 0 }, 1));
+
+	sphere.MoveTo({ 0, 0, 0 });
+	CHECK_FALSE(sphere.Touches({ 7, 0, 0 }, 1));
+}
+
 TEST_CASE("a box turns to its facing, and a thin wall still meets a body") {
 	// A wall 0.1 wide and 4 long, facing +X: it runs along X.
 	const auto wall = TriggerArea::Box({ 0, 0, 0 }, { 0.1f, 4, 0.1f }, { 3, 0, 0 });

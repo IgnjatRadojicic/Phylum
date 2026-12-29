@@ -1314,6 +1314,9 @@ namespace Game {
 			object->GetLocomotionData()->Stop();
 		}
 		object->SetPosition(position);
+		if (mTriggerVolumes) {
+			mTriggerVolumes->OnObjectTeleported(object->GetId(), position);
+		}
 		SendTeleport(object);
 	}
 

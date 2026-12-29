@@ -48,6 +48,8 @@ namespace Game {
 			// After the objects have moved this tick.
 			void Update(const ObjectManager& objects);
 
+			// Its volumes are there at once, without touching what is between.
+			void OnObjectTeleported(uint32_t objectId, const glm::vec3& position);
 			// Before an object leaves the world.
 			void OnObjectRemoved(uint32_t objectId);
 

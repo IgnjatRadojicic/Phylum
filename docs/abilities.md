@@ -64,15 +64,12 @@ Each change is sent to the client as a cooldown update.
 
 Still approximate:
 
-- **No global cooldown.** The client has one (it stops `ScaleCooldownTime` from going below it),
-  but nothing here applies one yet.
 - **A player's cooldown** may go through one more client step (0x9de410) that is not read yet.
 - **The basic flag.** The client picks the attack speed rule by a flag on the ability; the server
   uses the `IsBasic` descriptor, which should be the same thing.
 - **A refused cast** (still cooling down, or not enough mana) gets a reply with no cooldown and does
   not run. The client normally stops these itself, so this only happens around lag.
 - **Abilities with no script** keep the old fixed reply: 500 ms, and 2000 ms for the squad ability.
-- **Enemies** do not pay yet. That comes with the enemy AI in Stage 2.
 
 ## A click during a swing
 
@@ -193,6 +190,9 @@ script when something touches it. About 30 of the game's scripts make them throu
 | `DestroyTriggerVolume` | volume. |
 
 Each one returns the volume's handle, and enter, exit and stay may each be left out.
+
+A sphere that moves with an object touches everything on its way since the last tick (`TriggerArea::SweepTo`). A ghost's
+charge covers 7 units a tick and stepped over 93 of 100 heroes who stood in its way. A teleport touches nothing between.
 
 In the client a volume is a physics phantom, not a game object, so the server never sends one to a
 client (`ScriptTriggerVolumes`). What the client does (`Darkspore.exe`):
