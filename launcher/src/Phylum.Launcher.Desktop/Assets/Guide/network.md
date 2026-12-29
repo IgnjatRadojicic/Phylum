@@ -45,4 +45,5 @@ A guest reaches the game server and nothing else on the host's computer. The oth
 - It asks GitHub whether there is a new version.
 - When you open a server, it needs your internet address. If your router does not tell it, Phylum asks a server of Cloudflare, or one of Google if Cloudflare does not answer.
 - While the Friends page is open, it calls the computers of your friends every 30 seconds to see whether their servers are open. A friend could learn your internet address from this, as they do when you visit them.
+- When you join a public server, its admin can see your internet address and when you were there. Your list of servers on the Multiplayer page contacts none of them until you click "Join".
 - There are no statistics, and no reports are sent. "Save logs" only writes a file on your computer, and you decide whether you send it to us. Your user name, the name of your computer and internet addresses are taken out of it.

@@ -13,6 +13,8 @@ Phylum consists of three programs that work together, and the game itself is the
 - The helper is a small DLL, also in C++. It runs inside the game and leads its connections to our server. It is in the folder client_hook.
 - The game is your own copy of Darkspore. Its files stay as they are on your disk.
 
+A public server has a few more programs, which are also written in C#, and a page for the browser in React. You find them beside the launcher in the folder launcher/src, and the page "Public servers" describes them.
+
 When you press Play, the launcher starts the server and waits until it answers. Then it starts the game with the helper inside, and the helper asks the launcher for a ticket that signs you in. After that, the game talks to the server as it once talked to EA's.
 
 ## Why the server matters so much

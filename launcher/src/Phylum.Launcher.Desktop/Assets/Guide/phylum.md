@@ -21,11 +21,11 @@ Some rules were only on EA's servers and are gone. We work those out from old ga
 - Playing with friends is new and has been tried on few computers.
 - We tested the first round of planets, 1-1 to 6-4, much more than the later ones.
 - The special effects that some planets have in later rounds are off.
-- Public servers are being built. You cannot join one yet.
+- Public servers are new as well. You can join one if you have its address, but there is no list of servers yet.
 
 ## Your progress
 
-Your progress stays on your computer. You can make several profiles, and "Export" on the Profiles page puts one into a file that you can take to another computer. Anyone who has that file can play as this profile, so give it a password if you store it somewhere else.
+Your progress stays on your computer. Only on a public server you have an account with progress of its own, which stays there. You can make several profiles, and "Export" on the Profiles page puts one into a file that you can take to another computer. Anyone who has that file can play as this profile, so give it a password if you store it somewhere else.
 
 [Phylum on GitHub](https://github.com/IgnjatRadojicic/Phylum)
 

@@ -49,6 +49,24 @@ Tailscale puts your computers into a small private network, much like the one in
 
 6. Only now the host opens the server in Phylum. If it was open before, close it and open it again, because the code has to contain the new address. The page of the server then says "Tailscale or a similar network".
 
+# A public server does not let me in
+
+Phylum shows the reason. These are the usual ones:
+
+- The server only lets in players on its list. The admin can now see that you want to join, so ask them to add you and try again later.
+- An admin has sent you home or banned you. Phylum shows the reason if they wrote one, and how long you have to wait.
+- Another player has your name on this server. Choose another one, which is only used there.
+- The server and your launcher have different versions. Look for an update under "Settings". If there is none, the server is the older one, and its admin has to update it.
+- "This server has changed" means that it has another key than at your first visit. Ask the admin whether they have set it up again. If they have not, stay away, because another computer may be posing as the server.
+
+# I have lost my account on a public server
+
+Your account belongs to the key in your profile. If you still have the file from "Export", bring the profile back with it, and you have your account again.
+
+If not, you need the recovery code that Phylum showed you at your first visit. Open "Multiplayer", click "I have lost my account" below the server and type the code. The account then belongs to the profile that you use now, and you get a new code, because the old one is used up.
+
+Without the key and the code, nobody can give you the account back, and this includes the admin.
+
 # I do not see my friend in the game
 
 You see each other once you are in one party. Open the Social window on the ship, choose the "Lobby" tab and click "Invite" beside your friend's name.

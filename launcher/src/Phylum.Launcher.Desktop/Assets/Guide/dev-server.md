@@ -19,7 +19,7 @@ The game talks to more than one server, because EA had split the work. Ours is a
 - 3660, UDP: measures how far away the server is.
 - 8080, 8443, 8999, 9988 and 17502, TCP: small helpers of EA's old system.
 
-All of them listen on 127.0.0.1 only, so other computers cannot reach the server directly.
+All of them listen on 127.0.0.1 only, so other computers cannot reach the server directly. This is also true on a public server, where another program takes the connections of the players and passes them on.
 
 # Blaze, the talk around the game
 

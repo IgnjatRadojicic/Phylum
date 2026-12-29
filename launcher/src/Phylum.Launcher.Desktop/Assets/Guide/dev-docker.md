@@ -47,7 +47,28 @@ The server also needs files from your copy of the game and the tools that unpack
 
 # Do you need Docker for Phylum?
 
-No. Players never need it, and the finished versions on GitHub are built without it. It helps if you want to build the server on a system that does not have the right compiler. The container came with ReCap, and we normally build without it, so please tell us if something in it is out of date.
+Players never need it, and the finished versions of the launcher are built without it. The container above helps if you want to build the server on a system that does not have the right compiler. It came with ReCap, and we normally build without it, so please tell us if something in it is out of date.
+
+You do need Docker if you want to host a public server.
+
+# Docker for public servers
+
+For a public server, we use Docker for another reason. A container sees only what we give it, so it also works as a wall around a program that strangers talk to. The files for this are in the folder docker, and compose.yaml describes all containers in one place. This is a shortened part of it, for the container in which a game server runs:
+
+    fleet-1:
+      read_only: true
+      cap_drop: [ALL]
+      network_mode: none
+      mem_limit: 1536m
+
+- With read_only, the program cannot change its own files.
+- With cap_drop, it loses all special rights that a container normally has.
+- With network_mode: none, it has no network, neither to the internet nor to other containers.
+- With mem_limit, it cannot take all the memory of the computer.
+
+We did not trust these lines until we had tried them. We went into the container and made 18 attempts to get out, for example by reading other files or opening a connection, and all of them failed. Then we made the same attempts from a container that is allowed to do some of these things, to be sure that our test notices it.
+
+The page "Public servers" explains which containers there are and why.
 
 One more thing to know if you run other containers on a Linux server. Docker writes its own rules into the firewall. A port that you open with -p can often be reached from outside, although ufw says that it is blocked. If only your own computer should reach it, put the address in front:
 

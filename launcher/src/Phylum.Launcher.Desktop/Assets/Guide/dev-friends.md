@@ -25,8 +25,9 @@ Most networks carry packets of up to about 1500 bytes. We put the game's packets
 
 # The code that you send
 
-The code looks like random letters, but it contains four things:
+The code looks like random letters, but it contains five things:
 
+- whether it comes from a friend or from a public server,
 - the addresses at which the host may be reached,
 - the fingerprint of the host's key, which is a hash of the public key,
 - a secret, without which the host is not even asked,
@@ -85,7 +86,9 @@ If the router names an address that does not exist on the internet, there is a s
 
 # Public servers
 
-Servers that run all day and have their own accounts are being built. They are not part of Phylum yet, so this page does not describe them.
+A server that runs all day uses the same connection. The difference is that you have an account there, so your heroes stay on the server and your launcher does not send your own progress. The page "Public servers" describes how such a server is built.
+
+The launcher has to know this before it says anything about you. At first, it only looked at whether you had typed an address, and a code from a public server was treated like one from a friend. The server would then have learned the addresses of your home network, although it had no use for them. This is why the code now says who it comes from.
 
 [MsQuic on GitHub](https://github.com/microsoft/msquic)
 

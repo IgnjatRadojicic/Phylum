@@ -43,9 +43,11 @@ It shows the protocol, which should be TLS 1.3, and the name in the certificate.
 
 # Why our server uses old encryption
 
-Darkspore is from 2011 and connects with SSL 3.0, the ancestor of today's TLS, and with RC4, an old way to encrypt. Both can be broken today, and OpenSSL is normally built without them. We therefore build OpenSSL 1.1.1 ourselves and switch the old parts on again:
+Darkspore is from 2011 and connects with SSL 3.0, the ancestor of today's TLS, and with RC4, an old way to encrypt. Both can be broken today, and OpenSSL is normally built without them. We therefore build OpenSSL 3.5.10 ourselves and switch the old parts on again:
 
     enable-ssl3 enable-ssl3-method enable-weak-ssl-ciphers
+
+OpenSSL 3 keeps old ciphers such as RC4 in a part of its own, the legacy provider, and our server loads it when it starts. We stay on version 3.5, because it gets fixes until April 2030 and version 4.0 does not know SSL 3.0 anymore.
 
 Please do not copy these settings into another project. They are only acceptable here because the game and the server run on the same computer, so nothing of it travels through a network. The key for this connection is even in our public code, which would be a serious mistake anywhere else.
 
