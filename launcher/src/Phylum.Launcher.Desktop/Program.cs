@@ -16,6 +16,10 @@ internal static class Program
 
         var folder = Folders.Find().Data;
         using var only = OnlyOne.TryTake(folder);
+        if (args is [ServerFiles.Option, var file])
+        {
+            return only is null ? ServerFiles.IsOpen : ServerFiles.Write(file);
+        }
         if (only is null)
         {
             OnlyOne.AskFirst(folder);

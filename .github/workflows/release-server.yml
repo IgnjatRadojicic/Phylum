@@ -69,7 +69,7 @@ jobs:
       # Anybody can check them: gh attestation verify FILE --repo IgnjatRadojicic/Phylum
       - uses: actions/attest-build-provenance@v2
         with:
-          subject-path: release/*.tar.gz
+          subject-path: release/phylum-server-*
       - uses: actions/attest-build-provenance@v2
         with:
           subject-name: ${{ steps.images.outputs.place }}/phylum-door
@@ -87,4 +87,4 @@ jobs:
           subject-name: ${{ steps.images.outputs.place }}/phylum-switch
           subject-digest: ${{ steps.images.outputs.switch }}
       - name: Add the file to the draft
-        run: gh release upload "v$VERSION" "release/phylum-server-$VERSION.tar.gz" --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "v$VERSION" "release/phylum-server-$VERSION.tar.gz" "release/phylum-server-$VERSION.zip" --repo "$GITHUB_REPOSITORY"

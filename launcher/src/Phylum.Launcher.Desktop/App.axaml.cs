@@ -53,7 +53,7 @@ internal sealed partial class App(OnlyOne only) : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static ServiceProvider Configure() => AddPlatform(new ServiceCollection())
+    internal static ServiceProvider Configure() => AddPlatform(new ServiceCollection())
         .AddLogging(logging => logging.AddConsole())
         .AddSingleton(Folders.Find())
         .AddInfrastructure()

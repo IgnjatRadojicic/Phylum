@@ -1,17 +1,17 @@
-A Phylum server for a Linux computer that is always on. Players join it by its address, and what they win stays on this server.
+A Phylum server for a computer with Linux that is always on. Players join it by its address, and what they win stays on this server.
 
-You need Docker 28 or newer with its compose plugin, UDP port 42200, and your own copy of Darkspore.
+Run one of these on the computer that has Darkspore:
 
-To set it up, run this in here:
+    Windows: double-click setup.cmd
+    Linux:   ./setup.sh
 
-    ./setup.sh
+It asks where the server should run. That can be a rented computer that you sign in to with SSH, or with Linux this one. Then it looks
+for everything that is needed, asks you before it installs something, copies the game's data over and starts the server. The server
+needs UDP port 42200.
 
-It asks a few questions, downloads the programs and starts the server. If Darkspore is on another computer, open Phylum there, click
-"Friends", "Your server" and "Prepare server files", and copy the file that it makes into this folder.
+For a new version, unpack the new package over this folder and run the same again. Your settings and all progress stay.
 
-For a new version, unpack the new package over this folder and run ./setup.sh again. Your settings and all progress stay.
-
-The folders "data" and "panel-data" hold everything that belongs to your server, so make a copy of them now and then. The folder
-"game-data" comes from the game, so please do not give it to others.
+On the server, everything is in the folder "phylum-server". "data" and "panel-data" in there belong to your server, so make a copy of them
+now and then. "game-data" comes from the game, so please do not give it to others.
 
 The whole guide: https://github.com/IgnjatRadojicic/Phylum/blob/main/docs/hosting.md

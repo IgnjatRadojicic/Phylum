@@ -28,27 +28,21 @@ With more than one fleet, players choose in the launcher where they want to go.
 
 **The file below is not on Releases yet.** Until it is, build the server [from the source](#from-the-source).
 
-1. On the server, download `phylum-server-….tar.gz` from [Releases](https://github.com/IgnjatRadojicic/Phylum/releases) and unpack it:
+1. On **the computer that has Darkspore**, download the package from [Releases](https://github.com/IgnjatRadojicic/Phylum/releases) and unpack it: `phylum-server-….zip` for Windows,
+   `phylum-server-….tar.gz` for Linux.
+2. On Windows, double-click `setup.cmd`. On Linux, run `./setup.sh`.
+3. Say where the server should run: on another computer that you sign in to with SSH, such as `root@203.0.113.7`, or with Linux on this one.
 
-   ```
-   tar -xzf phylum-server-*.tar.gz
-   cd phylum-server
-   ./setup.sh
-   ```
+The script does the rest:
 
-   It asks for the name, the address, who may join and the number of fleets, and downloads the programs. `compose.yaml` names each of them by its fingerprint, so you get exactly
-   those of this version.
+- It looks for Darkspore, Phylum and SSH here, and for Docker, room on the disk and the port on the server. What is missing it offers to install, and asks before each.
+- It takes what the server needs out of your copy of the game and copies it over, one file of 44 MB, and only the first time. Do not give this file to others: it comes from the game.
+- It asks for the name, the address, who may join and the number of fleets.
+- It downloads the server's programs, starts them and tells you the address for your players and the way to [the panel](#the-panel). `compose.yaml` names each program by its fingerprint, so you get
+  exactly those of this version. The server starts again by itself after a restart of the computer.
 
-2. The server needs parts of Darkspore. If the game is on this computer, `setup.sh` asks for its folder. If it is on another one, such as your own with Windows, open Phylum there, click "Friends",
-   "Your server" and "Prepare server files", and copy the file that it makes into the folder `phylum-server`:
-
-   ```
-   scp phylum-game-data.tar.gz YOUR_SERVER:phylum-server/
-   ```
-
-   Then run `./setup.sh` again. Your answers are kept. Do not give this file to others: it comes from the game.
-
-3. `setup.sh` starts the server, and tells you the address for your players and the way to [the panel](#the-panel). The server starts again by itself after a restart of the computer.
+Your password for the server goes to SSH alone: neither the script nor Phylum sees it. By hand it works as well: copy the folder to the server, make the file on the other computer with
+`Phylum --server-files phylum-game-data.tar.gz`, put it into the folder, and run `./setup.sh` there.
 
 To see for yourself that a file was built by GitHub from this code: `gh attestation verify phylum-server-0.2.0.tar.gz --repo IgnjatRadojicic/Phylum`.
 
@@ -251,7 +245,7 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
   docker compose run --rm --no-deps door restore-backup phylum-20270103-040000.zip
   docker compose up -d
   ```
-- **A new version:** download the new file, unpack it over the folder and run `./setup.sh` again. Everybody is sent home first, and settings and progress stay. Players need the same version of Phylum.
+- **A new version:** download the new package, unpack it over the old one and run the same script again. Everybody is sent home first, and settings and progress stay. Players need the same version of Phylum.
 - **Another computer:** take the newest backup along, and `backups/pictures`, and go back to it there. With the server's key in it, players' launchers know the server again.
 
 ## From the source
