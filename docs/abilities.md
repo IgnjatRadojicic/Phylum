@@ -257,7 +257,8 @@ The game keeps each object as one ball in a tree of balls (`SP_Simulator/GameWor
   0x9d8220): √(width² / 2 + height²) × scale for a size class, the furthest corner of its box for any other noun.
   That is 3.9 for a ravager, 2.5 for a small minion and 9.5 for a large boss.
 - It is found when the two balls touch, so a tall creature is hit from well outside the attack's own radius.
-- The attacker's body does not count, while a cast's range is counted from edge to edge (0x9de710). An enemy whose
+- The attacker's body does not count, while a cast's range is counted from edge to edge (0x9de710). There a missing range at
+  a higher rank is that of rank 1, a melee attack without any reaches 2, and any other without one reaches from anywhere. An enemy whose
   range equals its radius (`CitadelMinionMelee_Flamethrower`, 4 and 4) hits from the edge of its range only because of
   the victim's ball.
 - A cone then keeps those within half its angle, by their position alone.

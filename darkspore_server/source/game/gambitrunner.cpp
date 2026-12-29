@@ -46,7 +46,7 @@ namespace Game {
 					if (!cast) {
 						continue;
 					}
-					switch (order.Judge(cast->inReach, cast->ability->ShouldPursue(), Range(*cast))) {
+					switch (order.Judge(cast->inReach, cast->ability->ShouldPursue())) {
 						case GambitOrder::Verdict::Cast: return cast;
 						case GambitOrder::Verdict::WalkUp: walk = std::move(cast); break;
 						case GambitOrder::Verdict::Skip: break;
