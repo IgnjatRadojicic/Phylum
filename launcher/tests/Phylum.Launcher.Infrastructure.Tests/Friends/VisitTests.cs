@@ -265,6 +265,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         await using (var visit = (await VisitAsync((await _door.InviteAsync()))).Value!)
         {
         }
+        await WaitUntilAsync(() => _door.Visitors.Count == 0 && File.Exists(AtHost));  // Only their progress has the name
         using var elsewhere = new TemporaryFolders();
 
         await using var other = (await VisitAsync((await _door.InviteAsync()), Profile.Create(Name("silver gecko")), elsewhere)).Value!;
