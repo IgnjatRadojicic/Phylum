@@ -15,6 +15,6 @@ export interface BackupsDto {
 	kept: number;
 	/** The newest first. */
 	packs: BackupDto[];
-	/** How it went when somebody last went back to one. No problem: it worked. */
-	last: { name: string; at: string; problem: string | null } | null;
+	/** How it went when somebody last went back to one. No problem: it worked. All from before is in the folder "aside". */
+	last: { name: string; at: string; problem: string | null; aside: string | null } | null;
 }

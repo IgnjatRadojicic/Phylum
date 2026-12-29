@@ -31,8 +31,9 @@ export default function PlayerActions({ player, isWhitelist }: PlayerActionsProp
 			<div className="flex flex-wrap gap-3">
 				{player.fleet !== null && opener('kick', 'Kick')}
 				{player.mutedUntil ? <Button disabled={isPending} onClick={() => run(`unmute ${name}`)}>Let them write again</Button> : opener('mute', 'Mute')}
-				{player.isBanned || player.awayUntil ? <Button disabled={isPending} onClick={() => run(`unban ${name}`)}>{player.isBanned ? 'Lift the ban' : 'Let them come back now'}</Button> : opener('ban', 'Ban')}
-				{isWhitelist && <Button disabled={isPending} onClick={() => run(`${player.isAllowed ? 'remove' : 'allow'} ${name}`)}>{player.isAllowed ? 'Take off the whitelist' : 'Put on the whitelist'}</Button>}
+				{!player.isBanned && opener('ban', 'Ban')}
+				{(player.isBanned || player.awayUntil) && <Button disabled={isPending} onClick={() => run(`unban ${name}`)}>{player.isBanned ? 'Lift the ban' : 'Let them come back now'}</Button>}
+				{isWhitelist && (isAdmin || !player.isAllowed) && <Button disabled={isPending} onClick={() => run(`${player.isAllowed ? 'remove' : 'allow'} ${name}`)}>{player.isAllowed ? 'Take off the whitelist' : 'Put on the whitelist'}</Button>}
 				<Button disabled={isPending} onClick={() => run(`newcode ${name}`)}>New recovery code</Button>
 			</div>
 			{open === 'kick' && <KickForm onKick={(minutes, reason) => run(`kick ${name}, ${minutes} ${reason}`)} isReasonNeeded={!isAdmin} isPending={isPending} />}

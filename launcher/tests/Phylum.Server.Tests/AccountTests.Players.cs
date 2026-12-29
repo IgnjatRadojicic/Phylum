@@ -31,7 +31,7 @@ public sealed partial class AccountTests
         var ana = NewKey();
         AssertIn(await ComeAsync("Ana", ana));
 
-        Assert.Equal(ana, await _admin.KickAsync("ana", TimeSpan.FromMinutes(10), "spam", Mia, default));
+        Assert.Equal((ana, Now.AddMinutes(10)), await _admin.KickAsync("ana", TimeSpan.FromMinutes(10), "spam", Mia, default));
 
         var refused = Assert.IsType<Admission.Refused>(await ComeAsync("Ana", ana));
         Assert.Equal((Refusal.SentAway, "spam", _clock.Now.AddMinutes(10)), (refused.Why, refused.Text, refused.Until));
@@ -46,11 +46,73 @@ public sealed partial class AccountTests
         AssertIn(await ComeAsync("Ana", ana));
         await _admin.KickAsync("Ana", TimeSpan.Zero, "wake up", Mia, default);
         AssertIn(await ComeAsync("Ana", ana));
-        Assert.Null(await _admin.KickAsync("Nobody", TimeSpan.Zero, "", Mia, default));
+        Assert.Null((await _admin.KickAsync("Nobody", TimeSpan.Zero, "", Mia, default)).Key);
 
         var history = (await Book.ReadAsync("ANA", Nobody, withVisits: false, default))!.History;
-        Assert.Equal([("Kicked", "Mia", "wake up"), ("Unbanned", "Console", null), ("Kicked", "Mia", "again"), ("Kicked", "Mia", "spam")], history.Select(one => (one.Kind, one.By, one.Text)));
+        Assert.Equal([("Kicked", "Mia", "wake up"), ("Unbanned", "(console)", null), ("Kicked", "Mia", "again"), ("Kicked", "Mia", "spam")], history.Select(one => (one.Kind, one.By, one.Text)));
         Assert.Equal([null, null, Now.AddHours(1), Now], history.Select(one => one.Until));
+    }
+
+    [Theory, MemberData(nameof(Databases))]
+    public async Task A_second_kick_does_not_shorten_the_first(string database)
+    {
+        await OpenAsync(database, EntryKind.Public);
+        var ana = NewKey();
+        await ComeAsync("Ana", ana);
+        var end = Now.AddHours(1);
+        await _admin.KickAsync("Ana", TimeSpan.FromHours(1), "insults", Mia, default);
+
+        Assert.Equal((ana, end), await _admin.KickAsync("Ana", TimeSpan.Zero, "me too", Mia, default));
+        Assert.Equal((ana, end), await _admin.KickAsync("Ana", TimeSpan.FromMinutes(10), "me too", Mia, default));
+
+        AssertRefused(Refusal.SentAway, await ComeAsync("Ana", ana));
+        _clock.Now += TimeSpan.FromHours(1);
+        Assert.Equal((ana, null), await _admin.KickAsync("Ana", TimeSpan.Zero, "", Mia, default));
+        AssertIn(await ComeAsync("Ana", ana));
+    }
+
+    [Fact]
+    public async Task Neither_a_damaged_save_nor_a_database_that_is_away_ends_the_server()
+    {
+        await OpenAsync("Sqlite", EntryKind.Public);
+        using var shelter = new Shelter(new Phylum.Launcher.Infrastructure.LauncherFolders(_root, Path.Combine(_root, "server"), _root), _clock);
+        Directory.CreateDirectory(shelter.Folders.Saves);
+        foreach (var (name, content) in new[] { ("Ana", "<user><na"), ("Bo", "<user><name>Bo</name><account><level>4</level></account></user>") })
+        {
+            await File.WriteAllTextAsync(shelter.PathOf(AssertIn(await ComeAsync(name, NewKey())).Account), content);
+        }
+        using (var keeper = Numbers(_store))
+        {
+            await keeper.StartAsync(default);
+            for (var i = 0; i < 500 && (await Book.ReadAsync("Bo", Nobody, false, default))!.Numbers is null; ++i)
+            {
+                await Task.Delay(10);
+            }
+            Assert.False(keeper.ExecuteTask!.IsCompleted);
+            await keeper.StopAsync(default);
+        }
+        Assert.Equal((null, 4), ((await Book.ReadAsync("Ana", Nobody, false, default))!.Numbers, (await Book.ReadAsync("Bo", Nobody, false, default))!.Numbers!.Level));
+
+        // PostgreSQL wraps such a fault into another one than SQLite
+        using var away = new AccountStore(shelter.Folders, new ServerOptions { Database = DatabaseKind.PostgreSql, Connection = "Host=127.0.0.1;Port=1;Timeout=1" });
+        using var numbers = Numbers(away);
+        using var visits = new VisitKeeper(new OpenedDoor(), away, new Hasty(), NullLogger<VisitKeeper>.Instance);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => visits.LookAsync(default));
+        await numbers.StartAsync(default);
+        await visits.StartAsync(default);
+        await Task.Delay(1000);
+        Assert.False(numbers.ExecuteTask!.IsCompleted);
+        Assert.False(visits.ExecuteTask!.IsCompleted);
+        await numbers.StopAsync(default);
+        await visits.StopAsync(default);
+
+        NumbersKeeper Numbers(AccountStore store) => new(shelter.Vault, shelter.Saves, shelter.Folders, store, _clock, NullLogger<NumbersKeeper>.Instance);
+    }
+
+    /// <summary>A clock whose waits are a hundred times shorter.</summary>
+    private sealed class Hasty : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => base.CreateTimer(callback, state, dueTime / 100, period / 100);
     }
 
     [Theory, MemberData(nameof(Databases))]
@@ -199,7 +261,7 @@ public sealed partial class AccountTests
 
         await _store.PrepareAsync(default);
 
-        Assert.Equal([new HistoryView(lifted, "Unbanned", "Not recorded", null, null), new HistoryView(from, "Banned", "Not recorded", "insults", until)],
+        Assert.Equal([new HistoryView(lifted, "Unbanned", "(not recorded)", null, null), new HistoryView(from, "Banned", "(not recorded)", "insults", until)],
             (await Book.ReadAsync("Ana", Nobody, withVisits: false, default))!.History);
     }
 }

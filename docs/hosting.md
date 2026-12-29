@@ -143,22 +143,23 @@ docker compose logs panel
 You also need an app for sign-in codes on your phone, such as Aegis or Google Authenticator. Keep the ten emergency codes that you get: each lets you in once without the phone.
 
 - **Off, on, restart:** for the door and all fleets together. Everybody gets their progress first. A server that you turned off stays off after a restart of the computer.
-- **The logs** of the door and each fleet, as they come.
+- **The logs** of the door and each fleet, as they come. Only for admins, because they tell who came when, and from which address.
 - **The console** takes the orders from [Every day](#every-day), without anything in front of them.
 - **The players:** who is here, who waits to join, who is banned, muted or was kicked lately, sorted as you like. Each has a page with their level, time played and other numbers, notes, what was
   done about them and by whom, and what they had before. Kicking, muting, banning and the whitelist are there as well.
   - A kick is not a ban: you choose whether they may come back at once, after 10 minutes or after an hour. They stay on the whitelist.
-  - When somebody was online is shown to admins only, and deleted after 90 days. In a backup it stays for as long as you keep that one.
+  - When somebody was online is shown to admins only, and deleted after 90 days. In a backup it stays for as long as you keep that one, and in a folder `before-restore-…` until you delete it.
+    Moderators see who is here now, and when somebody was here last.
 - **The game rules:** rewards, enemies, elites, hordes, orbs, PvP and new players, for all fleets or for one.
 - **The daily restart** is under Settings, at a time of your own clock. Players are told in the chat 10, 5 and 1 minute before. A server that is off stays off.
 - **The settings:** all of `appsettings.json` but the database. They can be changed while the server is on, and count after a restart. The panel keeps what was there in
   `data/appsettings.before.json`, and notes that you wrote between the lines are only in that one afterwards.
 - **The number of fleets** is under Settings, up to as many as `COMPOSE_PROFILES` in `.env` allows. It counts after a restart, and stays so when the computer restarts. `docker compose up -d` starts all of them
   again, until the next restart from the panel.
-- **The backups:** makes one now, and goes back to an earlier one. The server restarts for that, and makes a backup of how it was first, so that you can undo it. This needs a server that is on: if it
+- **The backups:** makes one now, and goes back to an earlier one. The server restarts for that, and makes a backup of how it was first, so that you can undo it. The same is also in a folder `data/before-restore-…`, which you can delete when all is well. This needs a server that is on: if it
   does not start at all, go back [by hand](#every-day). Backups cannot be downloaded in the panel, because the server's own key is in them.
-- **Users:** makes links for moderators, and removes them. A moderator turns the server on and off, reads the logs and gives orders, but gets neither the settings, the game rules nor the users.
-  They have to give a reason for each kick and ban, can ban for 30 days at most, and cannot lift a longer ban of yours.
+- **Users:** makes links for moderators, and removes them. A moderator turns the server on and off, looks after the players and gives orders, but gets neither the logs, the settings, the game rules, the backups nor the users.
+  They have to give a reason for each kick and ban, can ban for 30 days at most, and cannot lift a longer ban of yours. They can put somebody on the whitelist, but not take them off.
 - **The diary** shows who did what.
 - **Signing in** lasts for a day at most, and signing out counts for all browsers at once. Each code from the phone works once.
 - **Password or phone lost:** remove a moderator under Users and send a new link. For yourself, `docker compose exec panel phylum-panel forget NAME` removes the account. Then open the panel, and there is

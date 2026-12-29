@@ -54,8 +54,8 @@ internal static class DeskTalk
 /// <summary>Who gives an order.</summary>
 internal sealed record Giver(string Name, bool IsAdmin)
 {
-    /// <summary>Whoever can open a shell on the server.</summary>
-    public static readonly Giver Console = new("Console", IsAdmin: true);
+    /// <summary>Whoever can open a shell on the server. Nobody in the panel can be called that: names have no brackets.</summary>
+    public static readonly Giver Console = new("(console)", IsAdmin: true);
 }
 
 /// <summary>What the panel can change in appsettings.json. The names are those in the file. The database is not here: its password stays at the door.</summary>
@@ -141,7 +141,8 @@ internal sealed record BackupsAnswer(bool IsBusy, bool CanGoBack, double EveryHo
 internal sealed record BackupView(string Name, DateTime At, long Bytes, int? Players);
 
 /// <param name="Problem">Null: it worked.</param>
-internal sealed record RestoreView(string Name, DateTime At, string? Problem);
+/// <param name="Aside">The folder in the server's data with all that was there before. Nobody deletes it but the host.</param>
+internal sealed record RestoreView(string Name, DateTime At, string? Problem, string? Aside = null);
 
 /// <param name="Number">For the order "restore".</param>
 internal sealed record EarlierView(int Number, DateTime Taken, int Level, int Dna, int Heroes, int LevelsFinished);

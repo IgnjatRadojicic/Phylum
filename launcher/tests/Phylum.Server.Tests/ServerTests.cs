@@ -246,6 +246,7 @@ public sealed class ServerTests : IDisposable
         Assert.Contains("Only an admin", await Do(mia, "unban Silver Gecko"), StringComparison.Ordinal);
         Assert.Equal("Silver Gecko is no longer banned.", await Do(host, "unban Silver Gecko"));
 
+        Assert.StartsWith("Only an admin", await Do(mia, "remove Silver Gecko"), StringComparison.Ordinal);
         Assert.StartsWith("Put a comma", await Do(mia, "note Silver Gecko asked for help"), StringComparison.Ordinal);
         Assert.StartsWith("Put a comma", await Do(mia, "note Silver Gecko,"), StringComparison.Ordinal);
         Assert.StartsWith("Written down", await Do(mia, "note Silver Gecko, asked for help"), StringComparison.Ordinal);
@@ -354,13 +355,20 @@ public sealed class ServerTests : IDisposable
         Assert.Null(await StartAsync());  // Once
         var after = await AskAsync(DeskTalk.Backups);
         Assert.Equal((pack.Name, null, 2), (after.Last!.Name, after.Last.Problem, after.Packs.Count));
+        Assert.Contains("After", await File.ReadAllTextAsync(Path.Combine(_folders.Data, after.Last.Aside!, "server", "storage", "user", "one.xml")), StringComparison.Ordinal);
 
         await AskAsync(DeskTalk.BackupRestore, after.Packs[0].Name);
         await StartAsync();
         Assert.Contains("After", await File.ReadAllTextAsync(save), StringComparison.Ordinal);
 
         pack = (await AskAsync(DeskTalk.Backups)).Packs[0];  // Only one is kept, and the first had to go by now
+        // While somebody has wished for it, no other backup pushes it out
         await AskAsync(DeskTalk.BackupRestore, pack.Name);
+        using (var keeper = new BackupKeeper(_folders, new ServerOptions { BackupsKept = 1 }, _accounts, new Clock { Now = clock.Now.AddMinutes(1) }, NullLogger<BackupKeeper>.Instance))
+        {
+            await keeper.KeepAsync(default);
+        }
+        Assert.Contains(pack.Name, (await AskAsync(DeskTalk.Backups)).Packs.Select(one => one.Name));
         clock.Now = DateTimeOffset.UtcNow.AddMinutes(20);
         Assert.Contains("too long ago", await StartAsync(), StringComparison.Ordinal);
         Assert.Contains("After", await File.ReadAllTextAsync(save), StringComparison.Ordinal);
@@ -379,6 +387,35 @@ public sealed class ServerTests : IDisposable
         }
         async Task<int> CountAsync() => (await new AccountAdmin(_accounts, TimeProvider.System).PlayersAsync(default)).Count;
         async Task<BackupsAnswer> AskAsync(params string[] order) => JsonSerializer.Deserialize(await orders.DoAsync(order, host, default), DeskJson.Default.BackupsAnswer)!;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task Going_back_that_was_cut_off_is_undone(int moved)
+    {
+        // As it lies there after a power cut: so many parts are put aside already, and then so many of the backup have come
+        string[] parts = ["profiles.json", "accounts.db"];
+        string aside = Path.Combine(_folders.Data, "before-restore-1"), coming = aside + ".tmp";
+        foreach (var folder in (string[])[_folders.Data, aside, coming])
+        {
+            Directory.CreateDirectory(folder);
+        }
+        for (var i = 0; i < parts.Length; ++i)
+        {
+            await File.WriteAllTextAsync(Path.Combine(i < moved ? aside : _folders.Data, parts[i]), "ours");
+            await File.WriteAllTextAsync(Path.Combine(i < moved - parts.Length ? _folders.Data : coming, parts[i]), "the backup's");
+        }
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "restore-unfinished"), "before-restore-1");
+
+        var told = await new BackupWish(_folders, TimeProvider.System).FulfilAsync((_, _) => throw new InvalidOperationException(), default);
+
+        Assert.Contains("cut off", told, StringComparison.Ordinal);
+        Assert.All(parts, part => Assert.Equal("ours", File.ReadAllText(Path.Combine(_folders.Data, part))));
+        Assert.False(Directory.Exists(aside) || Directory.Exists(coming));
+        Assert.False(BackupReader.UndoHalf(_folders));
     }
 
     [Fact]

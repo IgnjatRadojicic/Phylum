@@ -113,7 +113,7 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     public async Task<Invitation> InviteAsync(CancellationToken cancellation)
     {
-        var invitation = Invitation.Create(_addresses(), _me, _clock.GetUtcNow() + _entry.CodeLasts);
+        var invitation = Invitation.Create(_addresses(), _me, _clock.GetUtcNow() + _entry.CodeLasts, _entry.HasAccounts);
         await _entry.ExpectAsync(invitation, cancellation);
         return invitation;
     }

@@ -27,8 +27,8 @@ export default function BackupsPage() {
 			</PageTitle>
 			<Notice message={error?.message} />
 			{backups?.last && <Notice message={backups.last.problem && `Going back to ${backups.last.name} did not work on ${formatDateTime(backups.last.at)}, and nothing was changed: ${backups.last.problem}`} />}
-			{backups?.last && !backups.last.problem && <p className="mb-4 text-quiet">On {formatDateTime(backups.last.at)} the server went back to {backups.last.name}.</p>}
-			{backups && <BackupTable backups={backups.packs} canGoBack={backups.canGoBack} isPending={isPending} onGoBack={setChosen} />}
+			{backups?.last && !backups.last.problem && <p className="mb-4 text-quiet">On {formatDateTime(backups.last.at)} the server went back to {backups.last.name}.{backups.last.aside && ` All that was there before is also in data/${backups.last.aside}, until you delete that folder.`}</p>}
+			{backups && <BackupTable backups={backups.packs} canGoBack={backups.canGoBack} isPending={isPending || backups.isBusy} onGoBack={setChosen} />}
 			<p className="mt-4 text-quiet">
 				All accounts, bans and progress are in a backup, but not the settings. They are on the same disk as the server, in data/backups, so copy them elsewhere now and then.
 				{backups && !backups.canGoBack && ' Your accounts are in PostgreSQL and not in here, so going back has to be done by hand, together with a backup of that database.'}

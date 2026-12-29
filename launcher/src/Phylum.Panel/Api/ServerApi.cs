@@ -24,7 +24,8 @@ internal static class ServerApi
         server.MapGet("", async (SwitchLine line, CancellationToken cancellation) =>
             await line.StatusAsync(cancellation) is { } status ? Results.Json(status, SwitchJson.Default.SwitchStatus) : Results.Json(new Trouble("The switch does not answer"), statusCode: StatusCodes.Status503ServiceUnavailable));
         server.MapGet("/log/{service}", async (string service, string? after, SwitchLine line, CancellationToken cancellation) =>
-            await line.LogAsync(service, after, cancellation) is { } part ? Results.Json(part, SwitchJson.Default.LogPart) : Results.NotFound());
+            await line.LogAsync(service, after, cancellation) is { } part ? Results.Json(part, SwitchJson.Default.LogPart) : Results.NotFound())
+            .RequireAuthorization(PanelApp.AdminOnly);  // They tell who came and went, when, and from which address
         server.MapGet("/hour", (Watch watch) => watch.LastHour);
         foreach (var (act, words) in new[] { (SwitchAct.Start, "started the server"), (SwitchAct.Stop, "stopped the server"), (SwitchAct.Restart, "restarted the server") })
         {

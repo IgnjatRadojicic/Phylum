@@ -186,6 +186,50 @@ public sealed partial class VisitTests
     }
 
     [Fact]
+    public async Task A_code_says_whether_it_is_a_servers_and_that_one_hears_nothing_of_our_home_either()
+    {
+        HaveProgress();
+        await using var host = await MaliciousHost.OpenAsync();
+        var fromServer = Invitation.Create([new IPEndPoint(IPAddress.Loopback, host.Address.Port)], host.Address.Key!, DateTimeOffset.UtcNow.AddHours(1), isServers: true);
+        var visiting = VisitAsync(fromServer);
+        using (var wire = await host.WelcomeAsync(new Answer(AnswerKind.Welcome, _friend.Save.Value, 40001, 40002, 40003, [40002], [40004], StaysHere: true), _stop.Token))
+        {
+            await using var visit = (await visiting).Value!;
+            Assert.Null(host.Hello!.Places);
+            Assert.Equal(KnownSaves.HashOf(null), host.Hello.Save);
+            Assert.Equal(fromServer.Secret.ToArray(), host.Hello.Secret);
+        }
+
+        // The door of a server makes such codes, and one at home does not
+        await using var door = await OpenAsync(new AccountsOfATest());
+        Assert.True((await door.InviteAsync()).IsServers);
+        Assert.False((await _door.InviteAsync()).IsServers);
+    }
+
+    [Fact]
+    public async Task Whoever_is_taken_off_the_list_while_the_host_is_asked_comes_in_only_this_once()
+    {
+        var host = await BecomeFriendsAsync();
+        await _door.DisposeAsync();
+        var answer = new TaskCompletionSource<HostAnswer>();
+        _asked.Clear();
+        _door = await OpenAsync((visitor, _) =>
+        {
+            _asked.Add(visitor);
+            return answer.Task;
+        });
+        var visiting = VisitAsync(host with { Places = (await _door.InviteAsync()).Places });
+        await WaitUntilAsync(() => _asked.Count == 1);
+
+        await AtTheHost.RemoveAsync(_hostProfile.Id, Me);
+        answer.SetResult(HostAnswer.LetIn);
+
+        await using var visit = (await visiting).Value!;
+        Assert.Empty(await AtTheHost.GetAsync(_hostProfile.Id));
+        Assert.Empty(await AtTheFriend.GetAsync(_friend.Id));
+    }
+
+    [Fact]
     public async Task Whoever_is_sent_away_while_the_host_is_asked_does_not_get_in()
     {
         var answer = new TaskCompletionSource<HostAnswer>();

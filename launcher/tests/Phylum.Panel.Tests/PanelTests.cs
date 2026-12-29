@@ -315,7 +315,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
 
         Assert.Equal("Moderator", await RoleAsync(moderator));
         Assert.Equal("Admin", await RoleAsync(admin));
-        foreach (var place in new[] { "/api/server", "/api/server/hour", "/api/server/log/door", "/api/diary" })
+        foreach (var place in new[] { "/api/server", "/api/server/hour", "/api/diary" })
         {
             Assert.Equal(HttpStatusCode.OK, await GetAsync(moderator, place));
         }
@@ -662,9 +662,9 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         _docker.Slow = release.Task;
         Assert.Equal(HttpStatusCode.Accepted, await PostAsync(admin, "/api/server/Restart", new { }));
 
-        // The switch is busy, so the door has to forget it again
+        // The switch is busy, so the door does not even hear of it
         Assert.Equal(HttpStatusCode.Conflict, await PostAsync(admin, "/api/backups/one.zip/restore", new { }));
-        Assert.Equal(["backup-restore|one.zip", "backup-restore"], _door.Asked);
+        Assert.Empty(_door.Asked);
         release.SetResult();
         await UntilAsync(async () => await PostAsync(admin, "/api/backups/one.zip/restore", new { }) == HttpStatusCode.Accepted);
         Assert.Equal("went back to the backup one.zip", (await DiaryAsync())[0]);
@@ -687,6 +687,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         Assert.Contains("\"dna\":70", await TextAsync(moderator, "/api/players/Silver%20Gecko/earlier"), StringComparison.Ordinal);
         await TextAsync(moderator, "/api/players/x%0Asettings%09%7B%7D/earlier");
         Assert.Equal(["earlier-data|Silver Gecko", "earlier-data|xsettings{}"], _door.Asked);  // Never an order of its own
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/server/log/door"));  // It tells who was online when
         Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/restarts"));
         Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/settings/rules"));
         Assert.Contains("\"name\":\"EnemyHealth\",\"kind\":\"Number\",\"usual\":\"1\",\"least\":0.1", await TextAsync(admin, "/api/settings/rules"), StringComparison.Ordinal);

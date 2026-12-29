@@ -15,7 +15,12 @@ internal sealed class BackupWish(LauncherFolders folders, TimeProvider clock)
     /// <summary>A restart takes three minutes at most. An older wish is one that was forgotten, and must not surprise anybody weeks later.</summary>
     private static readonly TimeSpan Holds = TimeSpan.FromMinutes(15);
 
-    private string Wish => Path.Combine(folders.Data, "restore-next");
+    private string Wish => PlaceIn(folders);
+
+    private static string PlaceIn(LauncherFolders folders) => Path.Combine(folders.Data, "restore-next");
+
+    /// <summary>Which backup must not be deleted now, whatever comes. Null: nobody has wished for one.</summary>
+    public static string? NameIn(LauncherFolders folders) => File.Exists(PlaceIn(folders)) && File.ReadAllLines(PlaceIn(folders)) is [_, var name] ? name : null;
 
     private string Outcome => Path.Combine(folders.Data, "restore-last.json");
 
@@ -41,6 +46,12 @@ internal sealed class BackupWish(LauncherFolders folders, TimeProvider clock)
     /// <returns>What to write into the log, or null if nobody has wished for anything.</returns>
     public async Task<string?> FulfilAsync(Func<string, CancellationToken, Task<string>> keep, CancellationToken cancellation)
     {
+        if (BackupReader.UndoHalf(folders))
+        {
+            File.Delete(Wish);
+            await TellAsync(new RestoreView("a backup", clock.GetUtcNow().UtcDateTime, "It was cut off in the middle, so everything was put back as it was.", null), cancellation);
+            return "Going back to a backup was cut off in the middle. Everything is as it was before that.";
+        }
         if (!File.Exists(Wish))
         {
             return null;
@@ -51,29 +62,31 @@ internal sealed class BackupWish(LauncherFolders folders, TimeProvider clock)
         {
             return "Somebody wanted to go back to a backup, but that was too long ago. Nothing has changed.";
         }
+        string? problem = null, aside = null, notKept = null;
         try
         {
             await keep(name, cancellation);  // So that this can be undone in the same way
         }
         catch (Exception fault) when (IsOfTheDisk(fault))
         {
-            // What is there may be damaged, and that may be why they want to go back. It is put aside all the same
+            notKept = fault.Message;  // What is there may be damaged, and that may be why they want to go back. It is put aside all the same
         }
         // The backup above has opened the database, and .NET keeps such connections for later. They would go on with the file that is put aside now,
         // and the server would run with the accounts that it should have left behind
         SqliteConnection.ClearAllPools();
-        string? problem = null;
         try
         {
-            await BackupReader.RestoreAsync(folders, name, clock, cancellation);
+            aside = Path.GetFileName(await BackupReader.RestoreAsync(folders, name, clock, cancellation));
         }
         catch (Exception fault) when (IsOfTheDisk(fault))
         {
             problem = fault.Message;
         }
-        await SafeFile.WriteAsync(Outcome, JsonSerializer.SerializeToUtf8Bytes(new RestoreView(name, clock.GetUtcNow().UtcDateTime, problem), DeskJson.Default.RestoreView), cancellation);
-        return problem is null ? $"The server is back to how it was in {name}." : $"Going back to {name} did not work, and nothing has changed: {problem}";
+        await TellAsync(new RestoreView(name, clock.GetUtcNow().UtcDateTime, problem, aside), cancellation);
+        return problem is null ? $"The server is back to how it was in {name}. What was there before is in {aside}{(notKept is null ? " and in a backup" : $", but no backup of it could be made: {notKept}")}." : $"Going back to {name} did not work, and nothing has changed: {problem}";
     }
+
+    private Task TellAsync(RestoreView outcome, CancellationToken cancellation) => SafeFile.WriteAsync(Outcome, JsonSerializer.SerializeToUtf8Bytes(outcome, DeskJson.Default.RestoreView), cancellation);
 
     private static bool IsOfTheDisk(Exception fault) => fault is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException;
 }

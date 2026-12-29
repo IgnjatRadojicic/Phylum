@@ -128,8 +128,8 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
 
             // The bans from before belong into the history too. Who gave them, nobody wrote down
             migrationBuilder.Sql("""
-                INSERT INTO "History" ("AccountId", "At", "Kind", "By", "Text", "Until") SELECT "AccountId", "From", 'Banned', 'Not recorded', NULLIF("Reason", ''), "Until" FROM "Bans";
-                INSERT INTO "History" ("AccountId", "At", "Kind", "By") SELECT "AccountId", "LiftedAt", 'Unbanned', 'Not recorded' FROM "Bans" WHERE "LiftedAt" IS NOT NULL;
+                INSERT INTO "History" ("AccountId", "At", "Kind", "By", "Text", "Until") SELECT "AccountId", "From", 'Banned', '(not recorded)', NULLIF("Reason", ''), "Until" FROM "Bans";
+                INSERT INTO "History" ("AccountId", "At", "Kind", "By") SELECT "AccountId", "LiftedAt", 'Unbanned', '(not recorded)' FROM "Bans" WHERE "LiftedAt" IS NOT NULL;
                 """);
         }
 

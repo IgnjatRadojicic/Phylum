@@ -15,13 +15,15 @@ public sealed class Invitation
     public const int MostPlaces = 4;
 
     private const string Start = "phylum-";
-    private const byte Version = 1;
+
+    /// <summary>The first byte says who sends it. A launcher from before there were servers with accounts knows only the first, and could not play there either.</summary>
+    private const byte FromFriend = 1, FromServer = 2;
     private const int SecretLength = 10, CheckLength = 3;
 
     private readonly byte[] _secret;
 
-    private Invitation(IReadOnlyList<IPEndPoint> places, KeyFingerprint host, byte[] secret, DateTimeOffset expires) =>
-        (Places, Host, _secret, Expires) = (places, host, secret, expires);
+    private Invitation(IReadOnlyList<IPEndPoint> places, KeyFingerprint host, byte[] secret, DateTimeOffset expires, bool isServers) =>
+        (Places, Host, _secret, Expires, IsServers) = (places, host, secret, expires, isServers);
 
     /// <summary>Where the host may be reached, to be tried in this order.</summary>
     public IReadOnlyList<IPEndPoint> Places { get; }
@@ -30,14 +32,17 @@ public sealed class Invitation
 
     public ReadOnlySpan<byte> Secret => _secret;
 
+    /// <summary>Whether it leads to a server with accounts, which has no business with our own progress or our home.</summary>
+    public bool IsServers { get; }
+
     /// <summary>To the minute.</summary>
     public DateTimeOffset Expires { get; }
 
-    public static Invitation Create(IEnumerable<IPEndPoint> places, KeyFingerprint host, DateTimeOffset expires)
+    public static Invitation Create(IEnumerable<IPEndPoint> places, KeyFingerprint host, DateTimeOffset expires, bool isServers = false)
     {
         var some = places.Distinct().Take(MostPlaces).ToArray();
         ArgumentOutOfRangeException.ThrowIfZero(some.Length);
-        return new Invitation(some, host, RandomNumberGenerator.GetBytes(SecretLength), DateTimeOffset.FromUnixTimeSeconds(expires.ToUnixTimeSeconds() / 60 * 60));
+        return new Invitation(some, host, RandomNumberGenerator.GetBytes(SecretLength), DateTimeOffset.FromUnixTimeSeconds(expires.ToUnixTimeSeconds() / 60 * 60), isServers);
     }
 
     /// <summary>For a server's database, which has to know the code again but must not give it away.</summary>
@@ -49,7 +54,7 @@ public sealed class Invitation
     public string ToCode()
     {
         using var content = new MemoryStream();
-        content.WriteByte(Version);
+        content.WriteByte(IsServers ? FromServer : FromFriend);
         Span<byte> number = stackalloc byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(number, (uint)(Expires.ToUnixTimeSeconds() / 60));
         content.Write(number);
@@ -77,10 +82,11 @@ public sealed class Invitation
         }
         ReadOnlySpan<byte> content = bytes.AsSpan(..^CheckLength), rest = content;
         const int fixedPart = 1 + 4 + SecretLength + KeyFingerprint.Length;
-        if (!SHA256.HashData(content).AsSpan(..CheckLength).SequenceEqual(bytes.AsSpan(^CheckLength..)) || rest.Length <= fixedPart || rest[0] != Version)
+        if (!SHA256.HashData(content).AsSpan(..CheckLength).SequenceEqual(bytes.AsSpan(^CheckLength..)) || rest.Length <= fixedPart || rest[0] is not (FromFriend or FromServer))
         {
             return false;
         }
+        var isServers = rest[0] == FromServer;
         var seconds = BinaryPrimitives.ReadUInt32BigEndian(rest[1..]) * 60L;
         if (seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
         {
@@ -108,7 +114,7 @@ public sealed class Invitation
             places.Add(new IPEndPoint(new IPAddress(rest.Slice(1, length)), port));
             rest = rest[(1 + length + 2)..];
         }
-        invitation = new Invitation(places, host, secret, expires);
+        invitation = new Invitation(places, host, secret, expires, isServers);
         return true;
     }
 

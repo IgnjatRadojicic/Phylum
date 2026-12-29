@@ -20,6 +20,8 @@ public class InvitationTests
         Assert.True(Invitation.TryRead(sent.ToCode(), out var got));
 
         Assert.Equal([Home, Away], got.Places);
+        Assert.False(got.IsServers);
+        Assert.True(Invitation.TryRead(Invitation.Create([Home], Host, Later, isServers: true).ToCode(), out var servers) && servers.IsServers);
         Assert.Equal(Host, got.Host);
         Assert.True(got.HasSecret(sent.Secret));
         Assert.Equal(new DateTimeOffset(2026, 12, 26, 1, 2, 0, TimeSpan.Zero), got.Expires);

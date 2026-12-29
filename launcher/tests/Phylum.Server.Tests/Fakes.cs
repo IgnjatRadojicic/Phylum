@@ -206,6 +206,8 @@ internal sealed class MemoryProfiles : IProfileStore
 /// <summary>For doors at which nobody knocks.</summary>
 internal sealed class NoEntry : IEntry
 {
+    public bool HasAccounts => true;
+
     public TimeSpan CodeLasts => default;
 
     public bool HasCode => false;

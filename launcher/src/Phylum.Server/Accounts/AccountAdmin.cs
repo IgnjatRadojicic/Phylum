@@ -90,13 +90,19 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
     }, cancellation);
 
     /// <summary>They are about to be sent home. The list and their progress stay as they are.</summary>
-    /// <param name="length">For so long they cannot come back. None: they can at once.</param>
-    /// <inheritdoc cref="TakeOffAsync"/>
-    public Task<KeyFingerprint?> KickAsync(string name, TimeSpan length, string reason, Giver by, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
+    /// <param name="length">For so long they cannot come back. None: they can at once. A longer one from before stays: only <see cref="UnbanAsync"/> ends that.</param>
+    /// <returns>Null if nobody has this name here. And when they can come back, or null for at once.</returns>
+    public async Task<(KeyFingerprint? Key, DateTime? Until)> KickAsync(string name, TimeSpan length, string reason, Giver by, CancellationToken cancellation)
     {
-        account.AwayUntil = length > TimeSpan.Zero ? now + length : null;
-        account.History.Add(EntryOf(HistoryKind.Kicked, by, reason, account.AwayUntil));
-    }, cancellation);
+        DateTime? until = null;
+        var key = await ChangeAsync(name, (now, account) =>
+        {
+            until = new[] { account.AwayUntil ?? now, now + length }.Max() is var end && end > now ? end : null;
+            account.AwayUntil = until;
+            account.History.Add(EntryOf(HistoryKind.Kicked, by, reason, until));
+        }, cancellation);
+        return (key, until);
+    }
 
     /// <inheritdoc cref="TakeOffAsync"/>
     public Task<KeyFingerprint?> NoteAsync(string name, HistoryKind kind, string? text, Giver by, CancellationToken cancellation) =>

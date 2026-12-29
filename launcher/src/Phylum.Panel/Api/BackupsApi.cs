@@ -31,18 +31,24 @@ internal static class BackupsApi
     }
 
     /// <summary>The door notes it, and does it when it starts again.</summary>
-    private static async Task<IResult> GoBackAsync(string name, ClaimsPrincipal who, DoorLine door, ServerActs server, DiaryKeeper diary)
+    private static async Task<IResult> GoBackAsync(string name, ClaimsPrincipal who, DoorLine door, SwitchLine line, ServerActs server, DiaryKeeper diary)
     {
         var by = PanelApp.GiverOf(who);
+        if (await line.StatusAsync(CancellationToken.None) is not { Doing: null })
+        {
+            return Results.Conflict(new Trouble("The switch is still busy with the last order. Nothing has changed, so try again in a minute"));
+        }
         // To its end, whoever closes the browser: half of it would be a wish without a restart
         if (await door.BackupsAsync([DeskTalk.BackupRestore, name], by, CancellationToken.None) is null)
         {
-            return Results.Conflict(new Trouble("That did not work: the server is off, or it cannot go back to this one"));
+            return Results.Conflict(new Trouble("That did not work: the server is off, it is just making a backup, or it cannot go back to this one"));
         }
         if (!await server.DoAsync(SwitchAct.Restart, CancellationToken.None))
         {
-            await door.BackupsAsync([DeskTalk.BackupRestore], by, CancellationToken.None);  // Else a restart next week would do it
-            return Results.Conflict(new Trouble("The switch is still busy with the last order. Nothing has changed, so try again in a minute"));
+            // Somebody was quicker by a moment. The door has to forget it, or a restart next week would do it. But it may be closing already
+            return Results.Conflict(new Trouble(await door.BackupsAsync([DeskTalk.BackupRestore], by, CancellationToken.None) is not null
+                ? "The switch is still busy with the last order. Nothing has changed, so try again in a minute"
+                : "The server is restarting for another reason, and may go back to this backup with it. Look here again when it is on"));
         }
         await diary.WriteAsync(by.Name, $"went back to the backup {name}");
         return Results.Accepted();

@@ -17,6 +17,9 @@ public interface IEntry
     /// <summary>Asked each time somebody comes. Can take as long as a host needs to click.</summary>
     Task<Admission> AskAsync(Caller caller, CancellationToken cancellation);
 
+    /// <summary>Whether players have accounts here, with progress that stays here.</summary>
+    bool HasAccounts { get; }
+
     /// <summary>How long a new code works.</summary>
     TimeSpan CodeLasts { get; }
 

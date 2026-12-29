@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -63,10 +62,12 @@ internal sealed partial class NumbersKeeper(SaveVault vault, ISaveStore saves, L
         {
             await what(cancellation);
         }
-        catch (Exception fault) when (fault is DbException or DbUpdateException or IOException)
+#pragma warning disable CA1031  // Such as a database that is away: PostgreSQL's says that in more than one way. These are only copies, and must never end the server
+        catch (Exception fault) when (!cancellation.IsCancellationRequested)
         {
             LogFailed(fault);
         }
+#pragma warning restore CA1031
     }
 
     /// <summary>Those from before there was this copy, and those whose save changed while we were killed.</summary>
@@ -79,11 +80,18 @@ internal sealed partial class NumbersKeeper(SaveVault vault, ISaveStore saves, L
         }
         foreach (var (text, takenAt) in all)
         {
-            // The time of a file that is not there is long ago
-            if (SaveKey.TryCreate(text, out var save) && File.GetLastWriteTimeUtc(Path.Combine(folders.Saves, text + ".xml")) > (takenAt ?? DateTime.UnixEpoch)
-                && await saves.ReadAsync(save, cancellation) is { } content && ServerSave.Read(content) is { } user)
+            try
             {
-                _news.TryAdd(save, SaveNumbers.Of(user));  // Not over one that has come back meanwhile
+                // The time of a file that is not there is long ago
+                if (SaveKey.TryCreate(text, out var save) && File.GetLastWriteTimeUtc(Path.Combine(folders.Saves, text + ".xml")) > (takenAt ?? DateTime.UnixEpoch)
+                    && await saves.ReadAsync(save, cancellation) is { } content && ServerSave.Read(content) is { } user)
+                {
+                    _news.TryAdd(save, SaveNumbers.Of(user));  // Not over one that has come back meanwhile
+                }
+            }
+            catch (Exception fault) when (fault is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                LogDamaged(fault, text);  // Theirs alone. The others go on
             }
             if (_news.Count >= AtOnce)
             {
@@ -118,6 +126,9 @@ internal sealed partial class NumbersKeeper(SaveVault vault, ISaveStore saves, L
             _news.TryRemove(one);  // Only if it is still the same: a newer one waits for the next time
         }
     }
+
+    [LoggerMessage(LogLevel.Error, "The save {Save} cannot be read, so its player has no numbers")]
+    private partial void LogDamaged(Exception fault, string save);
 
     [LoggerMessage(LogLevel.Warning, "The players' numbers could not be written down")]
     private partial void LogFailed(Exception fault);

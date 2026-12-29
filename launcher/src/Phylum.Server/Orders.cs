@@ -85,7 +85,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
                 backups.KeepSoon();
                 break;
             case [DeskTalk.BackupRestore, var name]:
-                if (!canGoBack || !packs.Any(one => one.Name == name && one.Players is not null))  // Only one from the list: the name becomes a path
+                if (!canGoBack || backups.IsBusy || !packs.Any(one => one.Name == name && one.Players is not null))  // Only one from the list: the name becomes a path
                 {
                     return None;
                 }
@@ -125,6 +125,10 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         {
             return $"This server has no whitelist. To send somebody home: kick {name}, 0 REASON. To keep them away, use \"ban\".";
         }
+        if (!by.IsAdmin)
+        {
+            return "Only an admin can take somebody off the whitelist, as it has no end. A moderator can kick or ban them.";
+        }
         if (await accounts.TakeOffAsync(name, by, cancellation) is not { } gone)
         {
             return Unknown(name);
@@ -149,13 +153,13 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         {
             return $"{name} is not here.";
         }
-        if (await accounts.KickAsync(name, length, reason, by, cancellation) is not { } key)
+        if (await accounts.KickAsync(name, length, reason, by, cancellation) is not ({ } key, var until))
         {
             return Unknown(name);
         }
         LogKicked(name, by.Name);
         SendHome(door, key, name, reason);
-        return length == TimeSpan.Zero ? $"{name} is being sent home, and can come back at once." : $"{name} is being sent home, and can come back in {length.TotalMinutes:0} minutes.";
+        return until is null ? $"{name} is being sent home, and can come back at once." : $"{name} is being sent home, and can come back in {Math.Ceiling((until.Value - clock.GetUtcNow().UtcDateTime).TotalMinutes):0} minutes.";
     }
 
     private async Task<string> BanAsync(IOpenDoor door, IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
@@ -279,7 +283,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         }
         if (door.Visitors.Any(visitor => string.Equals(visitor.Name.Value, name, StringComparison.OrdinalIgnoreCase)))
         {
-            return $"{name} is here. Send them home first: remove {name}";
+            return $"{name} is here. Send them home first: kick {name}, 0";
         }
         var all = await vault.EarlierAsync(save, cancellation);
         var number = choose(all);

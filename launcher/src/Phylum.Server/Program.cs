@@ -171,6 +171,10 @@ async Task<int> RestoreAsync(string file)
     }
     try
     {
+        if (BackupReader.UndoHalf(folders))
+        {
+            Console.WriteLine("The last time was cut off in the middle. Everything was put back as it was before that.");
+        }
         var before = await BackupReader.RestoreAsync(folders, file, TimeProvider.System, stop.Token);
         Console.WriteLine($"Done. What was there until now is in {before}.");
         return 0;

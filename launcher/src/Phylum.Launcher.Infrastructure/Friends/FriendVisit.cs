@@ -27,6 +27,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, JoinRequest request, IProgress<JoinStage> progress, CancellationToken cancellation)
     {
         var expected = request.Address is { } to ? to.Key : request.Friend?.Key ?? request.Invitation?.Host ?? throw new ArgumentException("Where to?", nameof(request));
+        var isServer = request.Address is not null || request.Invitation is { IsServers: true };
         // Our own server must not run meanwhile: it would write to the same progress, and has the ports that the game wants
         if (savesLock.TryTake() is not { } alone)
         {
@@ -60,12 +61,12 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             }
             var stream = await link.OpenStreamAsync(cancellation);
             var wire = new Wire(stream);
-            var ours = request.Address is null ? await ReadOursAsync(profile.Save, cancellation) : null;
+            var ours = !isServer ? await ReadOursAsync(profile.Save, cancellation) : null;
             var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, host, cancellation);
             var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, host, ours, cancellation);
             await wire.SendAsync(new Hello(Wire.Version, (request.Name ?? profile.Name).Value, profile.Picture?.Number, request.Invitation?.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
                 Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery is { } code ? RecoveryProof.Of(code, host, KeyFingerprint.Of(profile.Key.PublicKey.Span)) : null,
-                request.Address is null ? [.. FriendDoor.OwnPlaces().Take(Invitation.MostPlaces).Select(place => place.ToString())] : null), cancellation);
+                !isServer ? [.. FriendDoor.OwnPlaces().Take(Invitation.MostPlaces).Select(place => place.ToString())] : null), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             var answer = await AnswerAsync(wire, request.ChooseFleet ?? FleetMenu.TakeUsualAsync, cancellation);
             if (answer.Kind == AnswerKind.NotAFriend)
@@ -102,9 +103,9 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             {
                 return JoinError.OtherVersion;
             }
-            // A server whose address we were given has accounts, and no business with our own progress. Only the host says which it is, so a
-            // malicious one could say "friend", take ours and write over it. And a friend's server is never one with accounts
-            if (answer.StaysHere ? answer.NeedsSave || request.Friend is not null : request.Address is not null)
+            // A server with accounts has no business with our own progress. The address or the code has told us which it is, and the host has to say
+            // the same: a malicious one could say "friend", take ours and write over it
+            if (answer.StaysHere != isServer || isServer && answer.NeedsSave)
             {
                 LogWrongKind(answer.StaysHere);
                 return JoinError.HostSaidNo;

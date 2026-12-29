@@ -20,6 +20,7 @@ export default function PlayersPage() {
 			<PageTitle title="Players" subtitle={data && `${data.counts.here} here now, ${data.counts.all} have an account`} />
 			<Notice message={(allowing.error ?? error)?.message} />
 			<div className="mb-4"><Tabs tabs={PLAYERS_TABS.map(({ id, label }) => ({ id, label: data ? `${label} (${countOf(id, data.counts)})` : label }))} activeId={tab} onSelect={showTab} /></div>
+			{allowing.data && <p role="status" className="mb-4 text-quiet">{allowing.data.answer}</p>}
 			{data && tab === 'Waiting' && <WaitingTable waiting={data.waiting} onAllow={number => allowing.mutate(`allow @${number}`)} />}
 			{data && tab !== 'Waiting' && (
 				<>

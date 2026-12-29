@@ -1036,6 +1036,8 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
         public DateTimeOffset? MutedUntil { get; init; }
 
+        public bool HasAccounts => true;
+
         public TimeSpan CodeLasts => TimeSpan.FromHours(1);
 
         public bool HasCode => true;
@@ -1449,7 +1451,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     private string LevelsAtHome() => XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value;
 
     private static Invitation WithPlaces(Invitation right, IReadOnlyList<IPEndPoint> places) =>
-        (Invitation)Activator.CreateInstance(typeof(Invitation), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, [places, right.Host, right.Secret.ToArray(), right.Expires], null)!;
+        (Invitation)Activator.CreateInstance(typeof(Invitation), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, [places, right.Host, right.Secret.ToArray(), right.Expires, right.IsServers], null)!;
 
     private static void SetLevels(string path, int levels)
     {

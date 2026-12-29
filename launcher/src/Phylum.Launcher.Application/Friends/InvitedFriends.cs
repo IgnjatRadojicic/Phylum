@@ -26,6 +26,8 @@ public sealed class InvitedFriends(Profile host, Func<Visitor, CancellationToken
 
     public event Action? CodeEnded;
 
+    public bool HasAccounts => false;
+
     /// <summary>Longer than a door stays open, and it dies with the door.</summary>
     public TimeSpan CodeLasts { get; } = TimeSpan.FromDays(30);
 
@@ -75,8 +77,8 @@ public sealed class InvitedFriends(Profile host, Func<Visitor, CancellationToken
                 }
                 return new Admission.Refused(Refusal.No);
             }
-            isFriend |= answer == HostAnswer.AddFriend;
-            var admission = await WelcomeAsync(caller, isFriend, cancellation);
+            // Asked again: the host may have taken them off the list before they said yes, and then means only this one time
+            isFriend = answer == HostAnswer.AddFriend || await friends.IsFriendAsync(host.Id, key, cancellation);
             lock (_gate)
             {
                 if (_refused.Contains(key))
@@ -85,7 +87,7 @@ public sealed class InvitedFriends(Profile host, Func<Visitor, CancellationToken
                 }
                 (_welcome[key], _refusals) = (isFriend, 0);
             }
-            return admission;
+            return await WelcomeAsync(caller, isFriend, cancellation);
         }
         finally
         {

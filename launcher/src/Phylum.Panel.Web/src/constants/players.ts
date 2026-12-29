@@ -3,6 +3,9 @@ import type { HistoryKind, PlayerFilter } from '../models/players/PlayersDto';
 /** As many as the server puts on one. */
 export const PLAYERS_ON_A_PAGE = 50;
 
+/** How the server's answer begins once a note is stored. It says other things if it could not. */
+export const NOTE_IS_KEPT = 'Written down';
+
 /** Those who wait have no account yet, so they are a list of their own beside the filters. */
 export type PlayersTab = PlayerFilter | 'Waiting';
 
@@ -20,7 +23,7 @@ export const HISTORY_LABELS: Record<HistoryKind, string> = {
 	Muted: 'Muted',
 	Unmuted: 'May write again',
 	Banned: 'Banned',
-	Unbanned: 'Ban lifted',
+	Unbanned: 'Ban or kick lifted',
 	Allowed: 'Put on the whitelist',
 	TakenOff: 'Taken off the whitelist',
 	Restored: 'Got earlier progress back',

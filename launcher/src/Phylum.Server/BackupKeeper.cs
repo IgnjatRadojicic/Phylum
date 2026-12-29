@@ -25,22 +25,37 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
     internal const string PictureList = "pictures.txt";
 
     private readonly SemaphoreSlim _oneAtATime = new(1);
+    private readonly CancellationTokenSource _stopping = new();
+    private Task _extra = Task.CompletedTask;
 
     /// <summary>Whether one is being made right now.</summary>
     public bool IsBusy => _oneAtATime.CurrentCount == 0;
 
+    /// <summary>Waits for one that is being made, so that no half of it is left behind: the server's key is in there.</summary>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await _stopping.CancelAsync();
+        await base.StopAsync(cancellationToken);
+        await _extra;
+    }
+
     public override void Dispose()
     {
+        _stopping.Dispose();
         _oneAtATime.Dispose();
         base.Dispose();
     }
 
     /// <summary>One more, now. It can take minutes, so nobody waits for it: <see cref="Packs"/> has it when it is done.</summary>
-    public void KeepSoon() => _ = Task.Run(async () =>
+    public void KeepSoon() => _extra = Task.Run(async () =>
     {
         try
         {
-            LogKept(await KeepAsync(CancellationToken.None));
+            LogKept(await KeepAsync(_stopping.Token));
+        }
+        catch (OperationCanceledException)
+        {
+            // The program ends
         }
 #pragma warning disable CA1031  // Nobody waits for this one, so it has to tell itself
         catch (Exception fault)
@@ -78,6 +93,10 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
+        foreach (var half in Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.tmp") : [])
+        {
+            File.Delete(half);  // Of one that was killed while it packed
+        }
         try
         {
             await Task.Delay(AfterStart, clock, stop);
@@ -164,7 +183,7 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
         {
             File.Delete(unfinished);
         }
-        foreach (var old in Kept().SkipLast(options.BackupsKept).Where(path => Path.GetFileName(path) != spare))
+        foreach (var old in Kept().SkipLast(options.BackupsKept).Where(path => Path.GetFileName(path) != spare && Path.GetFileName(path) != BackupWish.NameIn(folders)))
         {
             File.Delete(old);
         }

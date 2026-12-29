@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -31,10 +30,12 @@ internal sealed partial class VisitKeeper(OpenedDoor opened, AccountStore store,
                 {
                     await LookAsync(stop);
                 }
-                catch (Exception fault) when (fault is DbException or DbUpdateException)
+#pragma warning disable CA1031  // Such as a database that is away: PostgreSQL's says that in more than one way. Nobody loses their game for this
+                catch (Exception fault) when (!stop.IsCancellationRequested)
                 {
-                    LogFailed(fault);  // A database that is away for a moment. The next look counts the time since the last one
+                    LogFailed(fault);  // The next look counts the time since the last one
                 }
+#pragma warning restore CA1031
             }
         }
         catch (OperationCanceledException)

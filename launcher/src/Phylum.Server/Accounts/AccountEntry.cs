@@ -96,6 +96,8 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
             : throw new InvalidDataException($"Account {account.Id} is damaged.");
     }
 
+    public bool HasAccounts => true;
+
     /// <summary>Each code is for one player, and ends only by being used or too old.</summary>
     public bool HasCode => true;
 

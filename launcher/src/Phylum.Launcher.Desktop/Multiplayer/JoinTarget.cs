@@ -28,5 +28,7 @@ internal sealed record JoinTarget(string Code, string Name, bool IsServer)
 
     /// <summary>What was typed into the field for a friend's code. An address does as well.</summary>
     public static JoinTarget Of(string code) =>
-        ServerAddress.TryRead(code, out var address) ? new(code, address.Host, IsServer: true) : new(code, "Your friend's server", IsServer: false);
+        ServerAddress.TryRead(code, out var address) ? new(code, address.Host, IsServer: true)
+        : Invitation.TryRead(code, out var invitation) && invitation.IsServers ? new(code, invitation.Places[0].Address.ToString(), IsServer: true)  // Its admin has made it for us
+        : new(code, "Your friend's server", IsServer: false);
 }
