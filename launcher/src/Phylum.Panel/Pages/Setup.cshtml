@@ -1,0 +1,36 @@
+@page "/setup"
+@model SetupModel
+@{ ViewData["Title"] = "Your account"; }
+<main class="narrow">
+	@if (Model.EmergencyCodes is { } codes)
+	{
+		<h1>Keep these codes</h1>
+		<p>If you lose your phone, each of them lets you in once. They are shown only now, so write them down or put them where you keep your passwords.</p>
+		<div class="box form">
+			<ul class="codes">@foreach (var code in codes) { <li>@code</li> }</ul>
+			<a class="button" href="/signin"><button type="button" class="primary">I have them. Sign in</button></a>
+		</div>
+	}
+	else
+	{
+		<h1>Your account</h1>
+		<p>It is the first one here, so it can do everything. You need the code that the panel has written into its log:<br><code>docker compose logs panel</code></p>
+		<form method="post" class="box form">
+			<label>Code from the log <input name="setupCode" class="code" value="@Model.Typed" autocomplete="off" maxlength="20" required autofocus></label>
+			<label>Name <input name="name" value="@Model.Name" autocomplete="username" maxlength="32" required></label>
+			<label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="200" required>
+				<small>12 letters or more. A few words that do not belong together are good.</small></label>
+			<div class="qr">
+				<img src="@PhoneCode.PictureOf(Model.Secret)" alt="Picture for the app on your phone">
+				<div>Look at this with an app for sign-in codes on your phone, such as Aegis or Google Authenticator. Or type in: <code>@PhoneCode.InGroups(Model.Secret)</code></div>
+			</div>
+			<input type="hidden" name="packed" value="@Model.Packed">
+			<label>The six digits that the app shows now <input name="phoneCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+			@if (Model.Problem is { } problem)
+			{
+				<p class="problem" role="alert">@problem</p>
+			}
+			<button class="primary">Make the account</button>
+		</form>
+	}
+</main>

@@ -10,6 +10,8 @@
     <Project Path="src/Phylum.Server/Phylum.Server.csproj" />
     <Project Path="src/Phylum.Fleets/Phylum.Fleets.csproj" />
     <Project Path="src/Phylum.Fleet/Phylum.Fleet.csproj" />
+    <Project Path="src/Phylum.Switch/Phylum.Switch.csproj" />
+    <Project Path="src/Phylum.Panel/Phylum.Panel.csproj" />
   </Folder>
   <Folder Name="/vendor/">
     <Project Path="vendor/AssetData.Parser/AssetData.Parser.csproj" />
@@ -19,5 +21,6 @@
     <Project Path="tests/Phylum.Launcher.Application.Tests/Phylum.Launcher.Application.Tests.csproj" />
     <Project Path="tests/Phylum.Launcher.Infrastructure.Tests/Phylum.Launcher.Infrastructure.Tests.csproj" />
     <Project Path="tests/Phylum.Server.Tests/Phylum.Server.Tests.csproj" />
+    <Project Path="tests/Phylum.Panel.Tests/Phylum.Panel.Tests.csproj" />
   </Folder>
 </Solution>

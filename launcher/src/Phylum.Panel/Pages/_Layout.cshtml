@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width">
+	<title>@ViewData["Title"] - Phylum</title>
+	<link rel="icon" href="/favicon.ico">
+	<link rel="stylesheet" href="/panel.css">
+	@await RenderSectionAsync("Scripts", required: false)
+</head>
+<body>
+	<header>
+		<div class="bar">
+			<div class="top">
+				<img src="/logo.png" alt=""><span class="word">PHYLUM</span>
+				@if (User.Identity?.IsAuthenticated == true)
+				{
+					<span class="who"><span>Signed in as <b>@User.Identity.Name</b></span><form method="post" action="/signout"><button class="link">Sign out</button></form></span>
+				}
+			</div>
+		</div>
+		@if (User.Identity?.IsAuthenticated == true)
+		{
+			<nav class="bar">
+				<div class="areas">
+					@foreach (var (name, place) in new[] { ("Overview", "/"), ("Diary", "/diary") })
+					{
+						<a href="@place" aria-current="@(ViewData["Title"] as string == name ? "page" : null)">@name</a>
+					}
+				</div>
+			</nav>
+		}
+	</header>
+	@RenderBody()
+</body>
+</html>

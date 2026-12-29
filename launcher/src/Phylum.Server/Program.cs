@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Phylum.Fleets;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Games;
@@ -74,6 +75,7 @@ async Task<int> RunAsync()
     }
     var harbour = Path.GetFullPath(fleets);
     var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
+    builder.Logging.ClearProviders().AddSimpleConsole(line => (line.SingleLine, line.TimestampFormat) = (true, "HH:mm:ss "));
     ServerOptions options;
     List<string> problems;
     try

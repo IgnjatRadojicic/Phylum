@@ -1,0 +1,42 @@
+@page "/"
+@model OverviewModel
+@{ ViewData["Title"] = "Overview"; }
+@section Scripts { <script src="/overview.js" defer></script> }
+<main>
+	<div class="head">
+		<div><h1>Your server</h1><p id="state">Asking how it is</p></div>
+		<form method="post">
+			<button class="primary" name="act" value="Start" id="start" disabled>Start</button>
+			<button type="button" data-ask="restart-dialog" id="restart" disabled>Restart</button>
+			<button type="button" data-ask="stop-dialog" class="stop" id="stop" disabled>Stop</button>
+		</form>
+	</div>
+	@if (Model.Problem is { } problem)
+	{
+		<div class="note" role="alert"><span>@problem</span></div>
+	}
+	<div class="note" id="problem" role="alert" hidden><span></span></div>
+
+	<div class="work">
+		<section class="box console">
+			<div class="tabs" role="tablist" id="tabs"></div>
+			<pre id="log" tabindex="0" aria-label="The log"></pre>
+		</section>
+		<aside class="values" id="values"></aside>
+	</div>
+	<div class="charts two">
+		<section class="box chart" id="processor" data-unit=" %"><h2>Processor<span class="now"></span></h2></section>
+		<section class="box chart" id="memory" data-unit=" MB"><h2>Memory<span class="now"></span></h2></section>
+	</div>
+
+	<dialog id="stop-dialog">
+		<h2>Stop the server?</h2>
+		<p>Everybody is sent home with their progress. That can take a minute. Nobody can join until you start it again, and after a restart of the computer it stays off as well.</p>
+		<form method="post"><button type="button" data-close>Leave it on</button><button class="stop" name="act" value="Stop">Stop</button></form>
+	</dialog>
+	<dialog id="restart-dialog">
+		<h2>Restart the server?</h2>
+		<p>Everybody is sent home with their progress, and can join again a minute later.</p>
+		<form method="post"><button type="button" data-close>Leave it on</button><button class="primary" name="act" value="Restart">Restart</button></form>
+	</dialog>
+</main>

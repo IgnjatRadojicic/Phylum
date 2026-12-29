@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>phylum-switch</AssemblyName>
+    <Version>0.1.0</Version>
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Phylum.Panel.Tests" />
+  </ItemGroup>
+</Project>

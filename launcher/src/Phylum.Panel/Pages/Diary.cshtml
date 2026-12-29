@@ -1,0 +1,17 @@
+@page "/diary"
+@model DiaryModel
+@{ ViewData["Title"] = "Diary"; }
+<main>
+	<div class="head"><div><h1>Diary</h1><p>Who did what here. Nobody can delete from it.</p></div></div>
+	<section class="box">
+		<table>
+			<thead><tr><th>When (UTC)</th><th>Who</th><th>What</th></tr></thead>
+			<tbody>
+				@foreach (var entry in Model.Entries)
+				{
+					<tr><td>@entry.At.ToString("yyyy-MM-dd HH:mm:ss")</td><td><b>@entry.Who</b></td><td>@entry.What</td></tr>
+				}
+			</tbody>
+		</table>
+	</section>
+</main>

@@ -113,6 +113,45 @@ services:
     profiles: [fleets-8]
     volumes: ["place-8:/run/door:ro", "./game-data:/game-data:ro"]
 
+  # The host's page in the browser: http://localhost:42280, on this computer only. It has its own accounts, and none of the door's files.
+  # Neither of these two is stopped with the server: they are what turns it on again
+  panel:
+    <<: *every
+    image: phylum-panel:${VERSION:-latest}
+    build: { context: .., dockerfile: docker/Dockerfile, target: panel }
+    restart: unless-stopped
+    depends_on:
+      prepare: { condition: service_completed_successfully }
+      switch: { condition: service_started }
+    networks: [panel]
+    ports: ["127.0.0.1:${PANEL_PORT:-42280}:42280/tcp"]
+    volumes:
+      - ./panel-data:/var/lib/panel
+      - switch:/run/switch:ro
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 256
+    ulimits: { core: 0 }
+
+  # Starts and stops the door and the fleets, and shows their logs. Only it has Docker's socket, and whoever has that owns the computer. So it
+  # has no network, and knows no other word
+  switch:
+    <<: *every
+    image: phylum-switch:${VERSION:-latest}
+    build: { context: .., dockerfile: docker/Dockerfile, target: switch }
+    restart: unless-stopped
+    user: "0:10000"
+    network_mode: none
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - switch:/run/switch
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 256
+    ulimits: { core: 0 }
+
   # Gives the folders to the right user, then ends
   prepare: &prepare
     <<: *every
@@ -125,6 +164,7 @@ services:
     volumes:
       - ./data:/data
       - ./game-data:/game-data
+      - ./panel-data:/panel-data
 
   # Only by hand, once: docker compose run --rm -v "FOLDER_OF_THE_GAME:/game:ro" setup
   setup:
@@ -136,7 +176,13 @@ services:
       - ./game-data:/game-data
       - ./game-data:/setup/server/data
 
+networks:
+  # The panel can be reached from this computer, and has no way out to the internet itself
+  panel:
+    driver_opts: { com.docker.network.bridge.enable_ip_masquerade: "false" }
+
 volumes:
+  switch:
   place-1:
   place-2:
   place-3:
