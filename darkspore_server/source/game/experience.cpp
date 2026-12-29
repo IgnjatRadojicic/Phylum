@@ -4,6 +4,7 @@
 
 #include "aicontrol.h"
 #include "attributes.h"
+#include "gamerules.h"
 #include "instance.h"
 #include "lua.h"
 #include "noun.h"
@@ -33,7 +34,8 @@ namespace Game {
 		const auto& players = mGame.GetPlayers();
 		for (const auto& [_, player] : players) {
 			const auto hero = player->GetDeployedCharacterObject();
-			const auto worth = Worth(data->GetChallengeValue(), players.size(), hero ? hero->GetAttributeValue(AttributeType::XPBoost) : 0.f);
+			const auto usual = Worth(data->GetChallengeValue(), players.size(), hero ? hero->GetAttributeValue(AttributeType::XPBoost) : 0.f);
+			const auto worth = static_cast<uint32_t>(std::lround(static_cast<float>(usual) * GameRules::Get().experience));
 			if (player->GetId() >= mEarned.size() || worth == 0) {
 				continue;
 			}

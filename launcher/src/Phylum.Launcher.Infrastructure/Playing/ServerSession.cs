@@ -69,6 +69,14 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
     public Task MuteAsync(SaveKey save, TimeSpan? length) =>
         TellAsync(FormattableString.Invariant($"mute {save.Value} {Math.Clamp(Math.Ceiling(length?.TotalSeconds ?? 0), 0, uint.MaxValue):0}"));
 
+    public async Task SayAsync(string text)
+    {
+        if (Announcement.Clean(text) is { Length: > 0 } clean)
+        {
+            await TellAsync("say " + clean);
+        }
+    }
+
     public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
     {
         var answer = RandomNumberGenerator.GetHexString(32, lowercase: true);

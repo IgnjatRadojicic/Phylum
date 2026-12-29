@@ -1,6 +1,7 @@
 
 // Include
 #include "roomscomponent.h"
+#include "messagingcomponent.h"
 #include "usersessioncomponent.h"
 
 #include "sporenet/instance.h"
@@ -10,6 +11,7 @@
 #include "blaze/client.h"
 #include "blaze/onlineclients.h"
 #include "blaze/requestfields.h"
+#include "game/gamerules.h"
 #include "utils/functions.h"
 
 #include <iostream>
@@ -524,6 +526,9 @@ namespace Blaze {
 				UserSessionComponent::TellUserAdded(otherId, *user);
 				TellMemberJoined(otherId, *room, userId);
 			}
+		}
+		if (const auto& welcome = Game::GameRules::Get().welcome; !welcome.empty() && OnlineClients::Instance().Greet(userId)) {
+			MessagingComponent::Say(userId, welcome);
 		}
 	}
 

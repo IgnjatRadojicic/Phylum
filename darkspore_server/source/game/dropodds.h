@@ -34,7 +34,8 @@ namespace Game {
 			// The same for an item.
 			uint32_t ItemTries(NpcType type, uint32_t players) const;
 			static float ItemChance(int32_t worth, uint32_t players, float lootFind);
-			SporeNet::PartRarity ItemRarity(uint32_t world) const;
+			// scale makes the better ones that much more likely.
+			SporeNet::PartRarity ItemRarity(uint32_t world, float scale = 1.f) const;
 
 			// The DNA in one drop, 0 for none.
 			uint32_t DNA(int32_t worth, uint32_t difficulty, float dnaFind) const;

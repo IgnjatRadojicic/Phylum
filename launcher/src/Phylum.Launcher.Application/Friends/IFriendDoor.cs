@@ -43,6 +43,9 @@ public interface IOpenDoor : IAsyncDisposable
     /// <summary>Sends everybody home who plays on this server, with their progress. They can come back with the code they have.</summary>
     Task SendHomeAsync(IServerSession server);
 
+    /// <summary>To everybody on this server, in all fleets.</summary>
+    Task SayAsync(string text);
+
     /// <summary>If they are here, they write nothing in the chat for so long, from now on. Null: they may again.</summary>
     Task MuteAsync(KeyFingerprint visitor, TimeSpan? length);
 

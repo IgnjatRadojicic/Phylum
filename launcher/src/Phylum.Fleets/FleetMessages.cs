@@ -53,6 +53,9 @@ internal enum FleetAct
     Admit,
     Mute,
 
+    /// <summary><see cref="FleetOrder.Name"/> is what the host says to everybody.</summary>
+    Say,
+
     /// <summary>Let go of a player, and bring everything of theirs back.</summary>
     Release,
 

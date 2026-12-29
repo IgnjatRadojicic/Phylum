@@ -14,6 +14,8 @@ namespace Game {
 	struct CashOutOdds {
 		uint32_t rare = 0;
 		uint32_t epic = 0; // Part of the rare ones
+
+		CashOutOdds Times(float factor) const;
 	};
 
 	// CashOutRules

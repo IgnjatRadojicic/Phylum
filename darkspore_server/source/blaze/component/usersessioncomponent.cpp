@@ -9,6 +9,7 @@
 #include "blaze/parties.h"
 #include "blaze/requestfields.h"
 #include "game/botaccounts.h"
+#include "game/gamerules.h"
 #include "sporenet/instance.h"
 #include "sporenet/typedname.h"
 #include "sporenet/user.h"
@@ -226,7 +227,7 @@ namespace Blaze {
 				found = here[*meant];
 			}
 		}
-		if (const auto skill = Game::BotAccounts::ReadName(name); skill && (!found || found->IsBot())) {
+		if (const auto skill = Game::GameRules::Get().pvpBots ? Game::BotAccounts::ReadName(name) : std::nullopt; skill && (!found || found->IsBot())) {
 			found = PlaygroupsComponent::TakeBot(*skill);
 		}
 		if (!found) {

@@ -3,9 +3,16 @@
 #include "cashoutrules.h"
 
 #include <algorithm>
+#include <cmath>
 
 // Game
 namespace Game {
+	CashOutOdds CashOutOdds::Times(float factor) const {
+		// The screen shows them as percents.
+		const auto times = [factor](uint32_t percent) { return std::min(static_cast<uint32_t>(std::lround(static_cast<float>(percent) * factor)), 100u); };
+		return { .rare = times(rare), .epic = times(epic) };
+	}
+
 	uint32_t CashOutRules::ItemCount(uint32_t planets) {
 		return std::min(planets, mostItems);
 	}

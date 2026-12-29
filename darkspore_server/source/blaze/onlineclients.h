@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <set>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -37,6 +38,9 @@ namespace Blaze {
 
 			std::vector<int64_t> GetUsers();
 
+			// Whether this is the first time since the player signed in. They come back to the ships' room after each level.
+			bool Greet(int64_t userId);
+
 			// Nothing for a player who is not there.
 			void Notify(int64_t userId, std::shared_ptr<const TDF::Packet> packet, uint16_t component, uint16_t command);
 			// On the network's thread. Nothing for a player who is not there.
@@ -51,6 +55,7 @@ namespace Blaze {
 		private:
 			std::mutex mMutex;
 			std::map<int64_t, Client*> mClients;
+			std::set<int64_t> mGreeted;
 	};
 }
 

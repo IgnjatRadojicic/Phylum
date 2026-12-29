@@ -159,6 +159,8 @@ public sealed class ServerTests : IDisposable
         Assert.InRange((muted!.Value - DateTimeOffset.UtcNow).TotalMinutes, 59, 60);
         Assert.Equal("Silver Gecko 7 may write again.", await Do("unmute", "Silver", "Gecko", "7"));
         Assert.Equal([(gecko.Key, TimeSpan.FromHours(1)), (gecko.Key, null)], door.Muted);
+        await Do("say", "Back", "in", "five", "minutes");
+        Assert.Equal("Back in five minutes", Assert.Single(door.Said));
 
         Assert.Equal("There is nothing of Silver Gecko 7 from before.", await Do("earlier", "Silver Gecko 7"));
         var save = Assert.IsType<Admission.Welcome>(await entry.AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default)).Account;
@@ -405,8 +407,8 @@ public sealed class ServerTests : IDisposable
 
         Assert.Empty(options.Problems());
         Assert.Equal((3, 0.5, false, 250), (options.Chat.MessagesAtOnce, options.Chat.SecondsBetween, options.Chat.Lobby, options.Chat.LongestMessage));
-        Assert.Equal(["darn", "drat"], options.Rules.Chat!.BlockedWords);
-        Assert.Equal((true, 5), (options.Rules.AreHeroCostsChecked, options.Rules.HeroEditsPerHour));
+        Assert.Equal(["darn", "drat"], options.AllRules[0].Chat!.BlockedWords);
+        Assert.Equal((true, 5), (options.AllRules[0].AreHeroCostsChecked, options.AllRules[0].HeroEditsPerHour));
         Assert.Single(new ServerOptions { Chat = new ChatRules { LongestMessage = 0 } }.Problems());
         Assert.Single(new ServerOptions { Chat = new ChatRules { SecondsBetween = -1 } }.Problems());
         Assert.Single(new ServerOptions { Chat = new ChatRules { BlockedWords = ["one,two"] } }.Problems());

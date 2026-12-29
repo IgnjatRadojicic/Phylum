@@ -22,7 +22,7 @@ namespace Game {
 	class ArenaMatch {
 		public:
 			// The client starts the film of the countdown when 5.17 are left (0x41BA00).
-			static constexpr float countdownSeconds = static_cast<float>(ArenaRound::countdown) / 1000.f;
+			float GetCountdownSeconds() const { return static_cast<float>(mRound.GetCountdown()) / 1000.f; }
 
 			// `choose` gives a number below the one it is asked with, and settles the map.
 			ArenaMatch(ArenaTeams teams, const std::function<size_t(size_t)>& choose);

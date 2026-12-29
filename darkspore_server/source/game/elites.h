@@ -37,8 +37,9 @@ namespace Game {
 			static const EliteTuning& Game();
 
 			// None at all below the difficulty elites start at.
-			Chance ForMinion(uint32_t difficulty) const;
-			Chance ForSpecial(uint32_t difficulty) const;
+			// firstLevel is where the host lets them start, 0 for where the game does. Before that one there is no chance in the table, so the first counts.
+			Chance ForMinion(uint32_t difficulty, uint32_t firstLevel = 0) const;
+			Chance ForSpecial(uint32_t difficulty, uint32_t firstLevel = 0) const;
 
 		private:
 			Level At(uint32_t difficulty) const;
@@ -53,7 +54,15 @@ namespace Game {
 		public:
 			enum class Outcome { Common, Elite, EliteMinionInstead };
 
-			EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random, float extraChance = 0.f);
+			// What the host has made of it (GameRules).
+			struct Changes {
+				float factor = 1.f;
+				uint32_t firstLevel = 0;
+				uint32_t moreTraits = 0;
+			};
+
+			EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random, float extraChance = 0.f) : EliteDraw(tuning, difficulty, random, extraChance, Changes()) {}
+			EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random, float extraChance, Changes changes);
 
 			Outcome Draw(bool isSpecial);
 			// That many of the affixes, each once.
@@ -67,6 +76,7 @@ namespace Game {
 			EliteTuning::Chance mSpecial;
 			bool mIsSpecialReplaceable = false;
 			float mExtraChance = 0.f;
+			Changes mChanges;
 			std::mt19937& mRandom;
 	};
 }

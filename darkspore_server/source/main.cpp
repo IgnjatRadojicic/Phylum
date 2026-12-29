@@ -23,6 +23,7 @@
 
 #include "blaze/component/gamemanagercomponent.h"
 #include "blaze/component/messagingcomponent.h"
+#include "blaze/onlineclients.h"
 
 #include "utils/functions.h"
 #include "utils/net.h"
@@ -322,6 +323,10 @@ void Application::ObeyLauncher() {
 			} else if (const auto* mute = std::get_if<MuteOrder>(&*order)) {
 				const auto until = mute->seconds == 0 ? 0 : utils::get_milliseconds() + uint64_t { mute->seconds } * 1000;
 				Blaze::MessagingComponent::GetChatGuard().Mute(mute->account, until);
+			} else if (const auto* say = std::get_if<SayOrder>(&*order)) {
+				for (const auto userId : Blaze::OnlineClients::Instance().GetUsers()) {
+					Blaze::MessagingComponent::Say(userId, say->text);
+				}
 			} else {
 				mIoService.stop();
 			}

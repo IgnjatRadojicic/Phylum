@@ -5,7 +5,10 @@
 // Include
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <map>
 #include <string>
+#include <string_view>
 
 // Game
 namespace Game {
@@ -87,12 +90,15 @@ namespace Game {
 			static uint32_t GetU32(ConfigKey key);
 			static uint64_t GetU64(ConfigKey key);
 			static void Set(ConfigKey key, const std::string& value);
+			// What the host has chosen for one of the game's rules (GameRules). Empty if nothing.
+			static std::string GetRule(std::string_view name);
 
 		private:
 			static void GenerateDefault(const std::string& path);
 		
 		private:
 			static std::array<std::string, CONFIG_END> mConfig;
+			static std::map<std::string, std::string, std::less<>> mRules;
 	};
 }
 

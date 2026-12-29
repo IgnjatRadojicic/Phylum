@@ -22,7 +22,8 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(30));
     private readonly GameOfATest _game = new();
     private readonly ConcurrentBag<GameOfATest> _others = [];
-    private readonly ServerRules _rules = new() { AreHeroCostsChecked = true, HeroEditsPerHour = 7, Chat = new ChatRules { BlockedWords = ["darn"], Lobby = false } };
+    private readonly ServerRules _rules = new() { AreHeroCostsChecked = true, HeroEditsPerHour = 7, Chat = new ChatRules { BlockedWords = ["darn"], Lobby = false }, Game = new Dictionary<string, string> { ["Dna"] = "2", ["Pvp"] = "false" } };
+    private readonly Dictionary<int, IReadOnlyDictionary<string, string>> _own = new() { [0] = new Dictionary<string, string> { ["EnemyHealth"] = "3", ["Pvp"] = "true" }, [1] = new Dictionary<string, string> { ["Orbs"] = "9" } };
     private readonly Shelter _door, _fleet;
     private FleetHarbour _harbour = null!;
 
@@ -32,7 +33,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(_folder, new FleetNames(["One"]), new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(_folder, new FleetNames(["One"]), new ServerSize(5), new FleetRules(_rules, _own), _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -73,6 +74,9 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(("One", 5, 7), (session.Name, _game.Size!.Guests, _game.Rules!.HeroEditsPerHour));
         Assert.Equal((true, false, "darn"), (_game.Rules.AreHeroCostsChecked, _game.Rules.Chat!.Lobby, _game.Rules.Chat.BlockedWords[0]));
+        Assert.Equal(new Dictionary<string, string> { ["Dna"] = "2", ["EnemyHealth"] = "3" }, _game.Rules.Game);  // The server's, and what is this fleet's own
+        await session.SayAsync("Back in five minutes");
+        Assert.Equal("Back in five minutes", Assert.Single(_game.Said));
         Assert.Equal((_game.Ports.Web, _game.Ports.Quality), (session.Ports.Web, session.Ports.Quality));
         Assert.Equal(_game.Ports.Levels, session.Ports.Levels);
         Assert.True(await session.AnswersAsync(_stop.Token));
@@ -262,7 +266,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         await File.WriteAllTextAsync(log, "\n");
         var told = new Shelter.Lines();
         await _harbour.DisposeAsync();
-        _harbour = new FleetHarbour(_folder, new FleetNames(["One"]), new ServerSize(5), _rules, _door.Vault, new Logger<FleetHarbour>(new OneLog(told)));
+        _harbour = new FleetHarbour(_folder, new FleetNames(["One"]), new ServerSize(5), new FleetRules(_rules, _own), _door.Vault, new Logger<FleetHarbour>(new OneLog(told)));
         _harbour.Open();
         _ = new FleetShip(Place, (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(_game, _fleet.Saves, _fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100), Notices = log }.RunAsync(default);
         await using var session = await NextAsync();
@@ -523,6 +527,14 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         }
 
         public Task AdmitAsync(Player player, SignInTicket ticket) => Hear($"admit {player.Save} {player.Name} {player.Picture?.Number} {ticket.Value}");
+
+        public List<string> Said { get; } = [];
+
+        public Task SayAsync(string text)
+        {
+            Said.Add(text);
+            return Task.CompletedTask;
+        }
 
         public Task MuteAsync(SaveKey save, TimeSpan? length) => Hear($"mute {save} {length?.TotalSeconds}");
 

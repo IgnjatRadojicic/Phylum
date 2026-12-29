@@ -4,6 +4,7 @@
 
 #include "campaign.h"
 #include "enemyspawner.h"
+#include "gamerules.h"
 #include "instance.h"
 #include "itemlevel.h"
 #include "itemroller.h"
@@ -157,11 +158,11 @@ namespace Game {
 		const auto lock = user->Lock();
 		auto& lastBonus = user->get_account().cashoutBonusTime;
 		const auto now = utils::get_unix_time();
-		reward.hasDailyBonus = CashOutRules::HasDailyBonus(lastBonus, now);
+		reward.hasDailyBonus = GameRules::Get().dailyBonus && CashOutRules::HasDailyBonus(lastBonus, now);
 		if (reward.hasDailyBonus) {
 			lastBonus = static_cast<uint32_t>(now);
 		}
-		reward.odds = mGame.GetLua().GetCashOutOdds(cashOut.planetsCompleted, ItemLevel::World(completed), medals, reward.hasDailyBonus);
+		reward.odds = mGame.GetLua().GetCashOutOdds(cashOut.planetsCompleted, ItemLevel::World(completed), medals, reward.hasDailyBonus).Times(GameRules::Get().runRewards);
 
 		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
 		for (uint32_t i = 0; i < CashOutRules::ItemCount(cashOut.planetsCompleted); ++i) {

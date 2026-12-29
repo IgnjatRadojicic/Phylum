@@ -1,3 +1,5 @@
+using System.Globalization;
+using Phylum.Fleets;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Server.Accounts;
@@ -49,8 +51,15 @@ internal sealed class ServerOptions
 
     public ChatRules Chat { get; set; } = new();
 
+    /// <summary>What is not as usual in the game itself (<see cref="GameRules"/>).</summary>
+    public IDictionary<string, string> Rules { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The same for single fleets, by their number: "2" is the second one.</summary>
+    public IDictionary<string, Dictionary<string, string>> FleetRules { get; init; } = new Dictionary<string, Dictionary<string, string>>();
+
     /// <summary>Players here do not know each other, so the game server does not take the game's word for everything.</summary>
-    public ServerRules Rules => new() { AreHeroCostsChecked = true, AreLevelsChecked = true, AreJumpsWatched = WatchJumps, HasLiveLog = LiveLog, HeroEditsPerHour = HeroEditsPerHour, Chat = Chat };
+    public FleetRules AllRules => new(new ServerRules { AreHeroCostsChecked = true, AreLevelsChecked = true, AreJumpsWatched = WatchJumps, HasLiveLog = LiveLog, HeroEditsPerHour = HeroEditsPerHour, Chat = Chat, Game = GameRules.Clean(Rules) },
+        FleetRules.ToDictionary(fleet => int.Parse(fleet.Key, NumberStyles.None, CultureInfo.InvariantCulture) - 1, fleet => (IReadOnlyDictionary<string, string>)GameRules.Clean(fleet.Value, keepUsual: true)));
 
     public TimeSpan BackupEvery { get; set; } = TimeSpan.FromDays(1);
 
@@ -94,6 +103,21 @@ internal sealed class ServerOptions
         if (PicturesMegabytes is < 100 or > 1_000_000)
         {
             yield return "PicturesMegabytes: 100 to 1000000.";
+        }
+        foreach (var problem in GameRules.Problems(Rules, "Rules"))
+        {
+            yield return problem;
+        }
+        foreach (var (number, rules) in FleetRules)
+        {
+            if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) || which is < 1 or > Fleets.FleetNames.Most || number != which.ToString(CultureInfo.InvariantCulture))
+            {
+                yield return $"FleetRules: {number} is no fleet. They are called 1 to {Fleets.FleetNames.Most} here.";
+            }
+            foreach (var problem in GameRules.Problems(rules, $"FleetRules, {number}"))
+            {
+                yield return problem;
+            }
         }
         foreach (var problem in Chat.Problems())
         {

@@ -30,6 +30,9 @@ namespace Game {
 		return health / (health + mana);
 	}
 
+	ResurrectOrbs::ResurrectOrbs()
+		: ResurrectOrbs(Limits { DirectorTuning::ResurrectOrbLimit, DirectorTuning::ResurrectOrbDelayMs, DirectorTuning::ResurrectOrbKills }) {}
+
 	void ResurrectOrbs::HeroDied(uint64_t now) {
 		mDeathTime = now;
 		mKillsAtDeath = mKills;
@@ -40,8 +43,8 @@ namespace Game {
 	}
 
 	bool ResurrectOrbs::Take(uint64_t now) {
-		if (!mDeathTime || mGiven >= DirectorTuning::ResurrectOrbLimit || now <= *mDeathTime + DirectorTuning::ResurrectOrbDelayMs
-			|| mKills - mKillsAtDeath <= DirectorTuning::ResurrectOrbKills) {
+		if (!mDeathTime || mGiven >= mLimits.most || now <= *mDeathTime + mLimits.delayMs
+			|| mKills - mKillsAtDeath <= mLimits.kills) {
 			return false;
 		}
 		mDeathTime.reset();

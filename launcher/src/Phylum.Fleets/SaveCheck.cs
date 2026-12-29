@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Xml.Linq;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Campaign;
 using Phylum.Launcher.Domain.Profiles;
 
@@ -15,8 +16,10 @@ internal sealed class SaveCheck(TimeProvider clock)
     /// <param name="Most">No save can have more, however long somebody plays.</param>
     /// <param name="AtOnce">So much more is never questioned. 0: only <paramref name="Most"/> counts.</param>
     /// <param name="PerMinute">So much of <paramref name="AtOnce"/> comes back each minute.</param>
+    /// <param name="Given">So much a new account can have where the host gives everything away. 0: <paramref name="Most"/>.</param>
+    /// <param name="Rules">The rules that make it more, if the host has raised them.</param>
     /// <param name="IsOnlyTold">More than <paramref name="AtOnce"/> can be right, but the host should know.</param>
-    private sealed record Limit(string What, Func<XElement, long> Of, long Most, long AtOnce = 0, long PerMinute = 0, bool IsOnlyTold = false);
+    private sealed record Limit(string What, Func<XElement, long> Of, long Most, long AtOnce = 0, long PerMinute = 0, bool IsOnlyTold = false, long Given = 0, params string[] Rules);
 
     /// <summary>
     /// Early levels give about 200 DNA and 40 experience a minute, the last ones perhaps 5,000 DNA. Selling a whole bag at the end of the game
@@ -24,30 +27,34 @@ internal sealed class SaveCheck(TimeProvider clock)
     /// </summary>
     private static readonly Limit[] Limits =
     [
-        new("DNA", user => Account(user, "dna"), 1_000_000_000, 250_000, 20_000),
-        new("experience", user => Account(user, "xp"), 2_410_500, 100_000, 5_000),
+        new("DNA", user => Account(user, "dna"), 1_000_000_000, 250_000, 20_000, Rules: ["Dna", "PvpDna"]),
+        new("experience", user => Account(user, "xp"), 2_410_500, 100_000, 5_000, Rules: ["Experience"]),
         new("finished levels", user => Account(user, "chain_progression"), CampaignProgress.LevelCount, 5, 1, IsOnlyTold: true),
-        new("items", user => Items(user).Count(), 5_000, 500, 50),
+        new("items", user => Items(user).Count(), 5_000, 500, 50, Rules: ["ItemChance"]),
         new("level", user => Account(user, "level"), 100),
         new("item level", user => Items(user).Select(item => Number(item.Element("level"))).DefaultIfEmpty().Max(), 400),
         new("heroes", user => user.Elements("creatures").Elements("creature").Count(), 150),
         new("heroes to choose", user => Account(user, "creature_rewards"), 200),
-        new("room for items", user => Account(user, "unlock_inventory"), 600),
+        new("room for items", user => Account(user, "unlock_inventory"), 600, Given: 2_500),
         new("places for catalysts", user => Account(user, "unlock_catalysts"), 9),
         new("planets in a row", user => Account(user, "unlock_fuel_tanks"), 5),
         new("squads", user => Account(user, "unlock_pve_decks"), 3),
     ];
 
-    /// <summary>What each player may still win at once, and since when. Forgotten when the door ends, and then they have all of it again.</summary>
+    /// <summary>What each player may still win at once, as a share of the limit, and since when. A share, as the limits of two fleets can differ. Forgotten when the door ends, and then they have all of it again.</summary>
     private readonly ConcurrentDictionary<SaveKey, (double[] Left, DateTimeOffset At)> _left = [];
 
     /// <param name="before">What the door has. Null for a player's first save.</param>
     /// <returns>What cannot be, in words for the host, or null. And what is only odd: more than half of what is allowed at once.
     /// <see cref="Verdict.Take"/> once the save is stored: one that has to be stored again must not count twice.</returns>
-    public Verdict Look(SaveKey save, XElement now, XElement? before)
+    /// <param name="rules">What the host has changed in the fleet that brings it.</param>
+    public Verdict Look(SaveKey save, XElement now, XElement? before, IReadOnlyDictionary<string, string>? rules = null)
     {
+        rules ??= new Dictionary<string, string>();
+        var isAllGiven = before is null && GameRules.IsOn(rules, "EverythingUnlocked");
+        var gift = before is null ? (long)GameRules.NumberOf(rules, "StartDna") : 0;
         var time = clock.GetUtcNow();
-        var (had, since) = _left.TryGetValue(save, out var last) ? last : ([.. Limits.Select(limit => (double)limit.AtOnce)], time);
+        var (had, since) = _left.TryGetValue(save, out var last) ? last : ([.. Limits.Select(_ => 1.0)], time);
         var minutes = Math.Max(0, (time - since).TotalMinutes);
         var left = new double[Limits.Length];
         string? odd = null;
@@ -55,7 +62,7 @@ internal sealed class SaveCheck(TimeProvider clock)
         {
             var limit = Limits[i];
             var (old, value) = (before is null ? 0 : limit.Of(before), limit.Of(now));
-            if (value > limit.Most && value > old)  // What was already there is not this fleet's doing
+            if (value > (isAllGiven && limit.Given > 0 ? limit.Given : limit.Most) && value > old)  // What was already there is not this fleet's doing
             {
                 return new Verdict(Tell(limit, old, value), null, Nothing);
             }
@@ -63,17 +70,25 @@ internal sealed class SaveCheck(TimeProvider clock)
             {
                 continue;
             }
+            if (isAllGiven)
+            {
+                left[i] = 1;
+                continue;
+            }
+            // Whoever wins five times as much may bring five times as much
+            var factor = limit.Rules.Select(rule => GameRules.NumberOf(rules, rule)).Append(1).Max();
+            var (most, won) = (limit.AtOnce * factor, value - old - (limit.Rules.Contains("Dna") ? gift : 0));
             // What is spent counts back: somebody may sell a bag, buy it back, and sell it again
-            left[i] = Math.Min(limit.AtOnce, had[i] + Math.Min(limit.AtOnce, minutes * limit.PerMinute) - (value - old));
-            if (left[i] < 0 && !limit.IsOnlyTold)
+            var rest = Math.Min(most, had[i] * most + Math.Min(most, minutes * limit.PerMinute * factor) - won);
+            if (rest < 0 && !limit.IsOnlyTold)
             {
                 return new Verdict(Tell(limit, old, value), null, Nothing);
             }
-            if (value > old && left[i] < limit.AtOnce / 2.0)
+            if (value > old && rest < most / 2)
             {
                 odd ??= Tell(limit, old, value);
             }
-            left[i] = Math.Max(0, left[i]);
+            left[i] = Math.Max(0, rest) / most;
         }
         return new Verdict(null, odd, () => _left[save] = (left, time));
 

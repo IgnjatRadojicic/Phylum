@@ -41,6 +41,10 @@ public interface IServerSession : IAsyncDisposable
     /// <summary>The player writes nothing in the chat for so long. Null: they may again. The server forgets it when it ends.</summary>
     Task MuteAsync(SaveKey save, TimeSpan? length);
 
+    /// <summary>Something that the host says to everybody, in the chat.</summary>
+    /// <param name="text">One line, not longer than <see cref="Announcement.Longest"/> bytes.</param>
+    Task SayAsync(string text);
+
     /// <summary>The player goes to another computer: the server ends their level, saves them and forgets them, so that it reads their save anew.</summary>
     /// <returns>Whether that is done. False if the server did not answer.</returns>
     Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation);

@@ -39,6 +39,14 @@ internal sealed class FakeGame(ServerPorts ports) : IServerSession
 
     public IGuestLine OpenLine(System.Net.IPAddress from) => throw new NotSupportedException();
 
+    public List<string> Said { get; } = [];
+
+    public Task SayAsync(string text)
+    {
+        Said.Add(text);
+        return Task.CompletedTask;
+    }
+
     public Task MuteAsync(SaveKey save, TimeSpan? length) => Task.CompletedTask;
 
     public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);
@@ -145,6 +153,14 @@ internal sealed class FakeDoor(RunningFleets fleets) : IOpenDoor
     public TimeSpan GoodbyeTakes { get; init; }
 
     public List<(KeyFingerprint Who, TimeSpan? Length)> Muted { get; } = [];
+
+    public List<string> Said { get; } = [];
+
+    public Task SayAsync(string text)
+    {
+        Said.Add(text);
+        return Task.CompletedTask;
+    }
 
     public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length)
     {

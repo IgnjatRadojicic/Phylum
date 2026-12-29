@@ -70,18 +70,18 @@ namespace Game {
 		return static_cast<float>(players) * static_cast<float>(std::max(worth, 0)) * percentPerWorth * 0.01f * (1.f + lootFind);
 	}
 
-	SporeNet::PartRarity DropOdds::ItemRarity(uint32_t world) const {
+	SporeNet::PartRarity DropOdds::ItemRarity(uint32_t world, float scale) const {
 		using SporeNet::PartRarity;
 		const size_t row = std::min<size_t>(world, rarityChances.epic.size() - 1);
 		// From 1 to 100, and the highest are the best.
 		const float roll = std::ceil(mRoll() * 100.f);
-		if (roll > 100.f - rarityChances.epic[row]) {
+		if (roll > 100.f - rarityChances.epic[row] * scale) {
 			return PartRarity::Epic;
 		}
-		if (roll > 100.f - rarityChances.rare[row]) {
+		if (roll > 100.f - rarityChances.rare[row] * scale) {
 			return PartRarity::Rare;
 		}
-		return roll > 100.f - rarityChances.uncommon[row] ? PartRarity::Uncommon : PartRarity::Basic;
+		return roll > 100.f - rarityChances.uncommon[row] * scale ? PartRarity::Uncommon : PartRarity::Basic;
 	}
 
 	uint32_t DropOdds::DNA(int32_t worth, uint32_t difficulty, float dnaFind) const {

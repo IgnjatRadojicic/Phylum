@@ -18,7 +18,7 @@ namespace {
 	// Ends one round, which the first team wins, and gives the time of its end.
 	uint64_t WinRound(ArenaRound& round, ArenaScore& score, uint64_t now) {
 		round.Begin(now, score);
-		now += ArenaRound::countdown;
+		now += ArenaRound::usualCountdown;
 		REQUIRE(round.Update(now, bothAlive, Team::Second, score) == Event::Fight);
 		REQUIRE(round.Update(now + 1, secondDead, Team::Second, score) == Event::Over);
 		return now + 1;
@@ -30,11 +30,11 @@ TEST_CASE("The fight begins after the countdown") {
 	ArenaScore score;
 	CHECK_FALSE(round.Update(1'000'000, bothAlive, Team::First, score));
 	round.Begin(1'000, score);
-	CHECK_FALSE(round.Update(1'000 + ArenaRound::countdown - 1, secondDead, Team::First, score));
+	CHECK_FALSE(round.Update(1'000 + ArenaRound::usualCountdown - 1, secondDead, Team::First, score));
 	CHECK_FALSE(round.IsFighting());
-	CHECK(round.Update(1'000 + ArenaRound::countdown, bothAlive, Team::First, score) == Event::Fight);
+	CHECK(round.Update(1'000 + ArenaRound::usualCountdown, bothAlive, Team::First, score) == Event::Fight);
 	CHECK(round.IsFighting());
-	CHECK_FALSE(round.Update(1'000 + ArenaRound::countdown, bothAlive, Team::First, score));
+	CHECK_FALSE(round.Update(1'000 + ArenaRound::usualCountdown, bothAlive, Team::First, score));
 }
 
 TEST_CASE("After a round they go to the lobby, after the match to the results") {
@@ -42,13 +42,13 @@ TEST_CASE("After a round they go to the lobby, after the match to the results") 
 	ArenaScore score;
 	const auto first = WinRound(round, score, 0);
 	CHECK_FALSE(round.IsFighting());
-	CHECK_FALSE(round.Update(first + ArenaRound::restAfterRound - 1, secondDead, Team::First, score));
-	CHECK(round.Update(first + ArenaRound::restAfterRound, secondDead, Team::First, score) == Event::NextRound);
+	CHECK_FALSE(round.Update(first + ArenaRound::usualRest - 1, secondDead, Team::First, score));
+	CHECK(round.Update(first + ArenaRound::usualRest, secondDead, Team::First, score) == Event::NextRound);
 	CHECK_FALSE(round.Update(first + 1'000'000, secondDead, Team::First, score));
 
 	const auto second = WinRound(round, score, 2'000'000);
 	CHECK(score.GetWinner() == Team::First);
-	CHECK_FALSE(round.Update(second + ArenaRound::restAfterRound, secondDead, Team::First, score));
+	CHECK_FALSE(round.Update(second + ArenaRound::usualRest, secondDead, Team::First, score));
 	CHECK(round.Update(second + ArenaRound::restAfterMatch, secondDead, Team::First, score) == Event::ShowResults);
 }
 
@@ -56,8 +56,8 @@ TEST_CASE("When the time is up the healthier team has won") {
 	ArenaRound round;
 	ArenaScore score;
 	round.Begin(0, score);
-	round.Update(ArenaRound::countdown, bothAlive, Team::First, score);
-	const auto end = ArenaRound::countdown + ArenaScore::roundLength;
+	round.Update(ArenaRound::usualCountdown, bothAlive, Team::First, score);
+	const auto end = ArenaRound::usualCountdown + ArenaScore::roundLength;
 	CHECK_FALSE(round.Update(end - 1, bothAlive, Team::First, score));
 	CHECK(round.Update(end, bothAlive, Team::First, score) == Event::Over);
 	CHECK(score.GetWins(Team::Second) == 1);
@@ -66,11 +66,11 @@ TEST_CASE("When the time is up the healthier team has won") {
 }
 
 TEST_CASE("A team that has left loses the match at once, in the countdown and in the fight") {
-	for (const uint64_t time : { uint64_t { 1 }, ArenaRound::countdown + 1 }) {
+	for (const uint64_t time : { uint64_t { 1 }, ArenaRound::usualCountdown + 1 }) {
 		ArenaRound round;
 		ArenaScore score;
 		round.Begin(0, score);
-		round.Update(ArenaRound::countdown <= time ? ArenaRound::countdown : 0, bothAlive, Team::First, score);
+		round.Update(ArenaRound::usualCountdown <= time ? ArenaRound::usualCountdown : 0, bothAlive, Team::First, score);
 		score.GiveUp(Team::First);
 		CHECK(round.Update(time, bothAlive, Team::First, score) == Event::Over);
 		CHECK_FALSE(round.IsFighting());
@@ -85,7 +85,7 @@ TEST_CASE("Given up between two rounds, the results come instead of the next one
 	ArenaScore score;
 	const auto over = WinRound(round, score, 0);
 	score.GiveUp(Team::Second);
-	CHECK(round.Update(over + ArenaRound::restAfterRound, secondDead, Team::First, score) == Event::ShowResults);
+	CHECK(round.Update(over + ArenaRound::usualRest, secondDead, Team::First, score) == Event::ShowResults);
 
 	ArenaRound next;
 	next.Begin(5, score);
@@ -107,7 +107,7 @@ TEST_CASE("The clock stands in the countdown, runs in the fight and stops with i
 	CHECK(round.GetClock(1'000) == 0);
 	round.Begin(1'000, score);
 	CHECK(round.GetClock(5'000) == 0);
-	const auto start = 1'000 + ArenaRound::countdown;
+	const auto start = 1'000 + ArenaRound::usualCountdown;
 	round.Update(start, bothAlive, Team::First, score);
 	CHECK(round.GetClock(start) == 0);
 	CHECK(round.GetClock(start + 4'000) == 4'000);

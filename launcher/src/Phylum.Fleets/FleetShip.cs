@@ -201,6 +201,10 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
                     await game.MuteAsync(save, order.Seconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null);
                     isDone = true;
                     break;
+                case FleetAct.Say when order.Name is { } text:
+                    await game.SayAsync(text);
+                    isDone = true;
+                    break;
                 case FleetAct.Release when SaveOf(order) is { } save:
                     isDone = await game.ReleaseAsync(save, stop);
                     await shelf.BringBackAsync(save);

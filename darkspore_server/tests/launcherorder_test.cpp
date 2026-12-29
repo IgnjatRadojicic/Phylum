@@ -58,6 +58,16 @@ TEST_CASE("The launcher mutes a player") {
 	}
 }
 
+TEST_CASE("The host says something to everybody") {
+	const auto order = ParseLauncherOrder("say The server restarts in 5 minutes.");
+	REQUIRE(order);
+	CHECK(std::get<SayOrder>(*order).text == "The server restarts in 5 minutes.");
+	for (const auto& line : { std::string("say"), std::string("say "), std::string("say  x"), std::string("say a\tb"), "say " + std::string(201, 'x') }) {
+		CAPTURE(line);
+		CHECK_FALSE(ParseLauncherOrder(line));
+	}
+}
+
 TEST_CASE("The launcher asks the server to stop") {
 	const auto order = ParseLauncherOrder("stop");
 	REQUIRE(order);

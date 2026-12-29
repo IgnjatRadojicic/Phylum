@@ -39,15 +39,18 @@ internal sealed partial class FleetSession : IServerSession
     private int _isDisposed;
 
     /// <param name="connecting">Guests' connections that a fleet is about to bring, by their token.</param>
-    public FleetSession(FleetWire wire, string name, int place, ServerPorts ports, ConcurrentDictionary<string, TaskCompletionSource<Socket>> connecting, SaveVault vault, ILogger logger)
+    public FleetSession(FleetWire wire, string name, int place, ServerPorts ports, ConcurrentDictionary<string, TaskCompletionSource<Socket>> connecting, SaveVault vault, ServerRules rules, ILogger logger)
     {
-        (_wire, Name, Place, Ports, _connecting, _vault, _logger) = (wire, name, place, ports, connecting, vault, logger);
+        (Rules, _wire, Name, Place, Ports, _connecting, _vault, _logger) = (rules, wire, name, place, ports, connecting, vault, logger);
         _reading = ReadAsync();
     }
 
     public string Name { get; }
 
     public int Place { get; }
+
+    /// <summary>What we told it to go by. How much somebody can win there depends on it.</summary>
+    internal ServerRules Rules { get; }
 
     /// <summary>For lines in our log that the fleet can cause.</summary>
     internal Quota Quota { get; } = new();
@@ -82,6 +85,8 @@ internal sealed partial class FleetSession : IServerSession
 
     public async Task MuteAsync(SaveKey save, TimeSpan? length) =>
         await DoAsync(new FleetOrder(0, FleetAct.Mute, Save: save.Value, Seconds: length?.TotalSeconds), Patience, CancellationToken.None);
+
+    public async Task SayAsync(string text) => await DoAsync(new FleetOrder(0, FleetAct.Say, Name: text), Patience, CancellationToken.None);
 
     /// <returns>Whether the game server let go of them. Then their progress is here, and no longer there.</returns>
     public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)

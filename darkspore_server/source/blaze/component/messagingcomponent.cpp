@@ -385,13 +385,29 @@ namespace Blaze {
 		OnlineClients::Instance().Notify(userId, packet, Id, PacketID::NotifyMessage);
 	}
 
+	void MessagingComponent::Say(int64_t userId, const std::string& text) {
+		const auto user = SporeNet::Get().GetUserManager().GetUserById(userId);
+		if (!user) {
+			return;
+		}
+		if (const auto game = user->get_game()) {
+			SayIn(userId, { static_cast<uint16_t>(GameManagerComponent::Id), 1, game->GetId() }, text);
+		} else if (const auto room = SporeNet::Get().GetRoomManager().GetRoomOf(userId)) {
+			SayIn(userId, { static_cast<uint16_t>(RoomsComponent::Id), 1, room->GetId() }, text);
+		}
+	}
+
 	void MessagingComponent::Say(int64_t userId, uint32_t gameId, const std::string& text) {
+		SayIn(userId, { static_cast<uint16_t>(GameManagerComponent::Id), 1, gameId }, text);
+	}
+
+	void MessagingComponent::SayIn(int64_t userId, const decltype(ClientMessage::target)& target, const std::string& text) {
 		ServerMessage message;
 		message.name = "Server";
 		message.messageId = 1;
 		message.time = static_cast<uint32_t>(utils::get_unix_time());
 		message.message.attributes[textAttribute] = text;
-		message.message.target = { static_cast<uint16_t>(GameManagerComponent::Id), 1, gameId };
+		message.message.target = target;
 		message.message.type = chat;
 
 		const auto packet = std::make_shared<TDF::Packet>();

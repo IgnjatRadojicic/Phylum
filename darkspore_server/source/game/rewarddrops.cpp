@@ -5,6 +5,7 @@
 #include "crystaltable.h"
 #include "dropsource.h"
 #include "dropthrower.h"
+#include "gamerules.h"
 #include "instance.h"
 #include "itemlevel.h"
 #include "itemroller.h"
@@ -20,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <format>
 #include <utility>
 
@@ -61,9 +63,11 @@ namespace Game {
 		const auto worth = DropSource::WorthOf(mGame, source) + (source.IsElite() ? DropOdds::eliteBonus : 0);
 		const auto luck = [finder](AttributeType attribute) { return finder ? finder->GetAttributeValue(attribute) : 0.f; };
 
+		const auto& rules = GameRules::Get();
+
 		DropThrower thrower(mGame, source);
 		if (Includes(types, DropType::Catalysts) && difficulty >= DropOdds::crystalFirstDifficulty) {
-			const float chance = DropOdds::CrystalChance(worth, luck(AttributeType::CrystalFind));
+			const float chance = DropOdds::CrystalChance(worth, luck(AttributeType::CrystalFind)) * rules.crystalChance;
 			for (uint32_t left = mOdds.CrystalTries(type, players); left > 0; --left) {
 				if (Chance() < chance) {
 					DropRandomCrystal(thrower);
@@ -71,12 +75,13 @@ namespace Game {
 			}
 		}
 		if (Includes(types, DropType::DNA)) {
-			if (const auto amount = mOdds.DNA(worth, difficulty, luck(AttributeType::DNADropped)); amount > 0) {
+			const auto usual = mOdds.DNA(worth, difficulty, luck(AttributeType::DNADropped));
+			if (const auto amount = static_cast<uint32_t>(std::lround(static_cast<float>(usual) * rules.dna)); amount > 0) {
 				DropDNA(thrower, amount);
 			}
 		}
 		if (Includes(types, DropType::Loot)) {
-			const float chance = DropOdds::ItemChance(worth, players, luck(AttributeType::LootFind));
+			const float chance = DropOdds::ItemChance(worth, players, luck(AttributeType::LootFind)) * rules.itemChance;
 			for (uint32_t left = mOdds.ItemTries(type, players); left > 0; --left) {
 				if (Chance() < chance) {
 					DropItem(thrower, type == NpcType::Boss);
@@ -129,7 +134,7 @@ namespace Game {
 
 	void RewardDrops::DropItem(DropThrower& thrower, bool isFromBoss) {
 		const auto difficulty = mGame.GetChainData().GetLevelIndex();
-		const auto rarity = mOdds.ItemRarity(ItemLevel::World(difficulty));
+		const auto rarity = mOdds.ItemRarity(ItemLevel::World(difficulty), GameRules::Get().itemRarity);
 		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
 		const auto rolled = roller.Roll(difficulty, ItemLevel::Of(difficulty, rarity, 0, isFromBoss), rarity);
 		if (!rolled) {

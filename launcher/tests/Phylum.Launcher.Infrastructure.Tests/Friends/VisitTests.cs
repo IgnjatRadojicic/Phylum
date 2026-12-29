@@ -1322,6 +1322,8 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
         public IGuestLine OpenLine(IPAddress from) => new LocalLine(Ports, from);
 
+        public Task SayAsync(string text) => Task.CompletedTask;
+
         public Task MuteAsync(SaveKey save, TimeSpan? length)
         {
             Muted.Add((save, length));

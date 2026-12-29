@@ -22,6 +22,7 @@
 namespace Game {
 	// Config
 	std::array<std::string, CONFIG_END> Config::mConfig;
+	std::map<std::string, std::string, std::less<>> Config::mRules;
 
 	std::string Config::RecapVersion() {
 		return RECAP_VERSION_STRING;
@@ -38,6 +39,10 @@ namespace Game {
 		const auto parse_config_value = [&](pugi::xml_node& node) {
 			std::string name = node.attribute("key").value();
 			std::string value = node.attribute("value").value();
+			if (constexpr std::string_view rule = "RULE_"; name.starts_with(rule)) {
+				mRules[name.substr(rule.size())] = value;
+				return;
+			}
 			if (name == "SKIP_LAUNCHER") {
 				mConfig[CONFIG_SKIP_LAUNCHER] = value;
 			} else if (name == "VERSION_LOCKED") {
@@ -194,6 +199,11 @@ namespace Game {
 
 	const std::string& Config::Get(ConfigKey key) {
 		return mConfig[key];
+	}
+
+	std::string Config::GetRule(std::string_view name) {
+		const auto rule = mRules.find(name);
+		return rule == mRules.end() ? std::string() : rule->second;
 	}
 
 	bool Config::GetBool(ConfigKey key) {

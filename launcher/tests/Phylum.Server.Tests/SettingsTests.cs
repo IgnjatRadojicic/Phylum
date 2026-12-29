@@ -1,5 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Infrastructure;
 
 namespace Phylum.Server.Tests;
@@ -98,6 +102,74 @@ public sealed class SettingsTests : IDisposable
         Assert.True(Ask(keeper, Ask(keeper, null).Settings with { Guests = 8 }).NeedsRestart);
 
         Assert.Equal(8, SettingsKeeper.Load(System.IO.File.ReadAllText(File)).Guests);
+    }
+
+    [Fact]
+    public void The_rules_of_the_game_are_written_as_somebody_would_by_hand()
+    {
+        System.IO.File.WriteAllText(File, """{ "Rules": { "experience": "2.50", "Pvp": true }, "FleetRules": { "2": { "Dna": 1 } } }""");
+        var keeper = Keeper();
+        var now = Ask(keeper, null).Settings;
+        Assert.Equal(("Experience", "2.5"), Assert.Single(now.Rules) is var only ? (only.Key, only.Value) : default);  // PvP is on anyway
+        Assert.Equal("1", now.FleetRules["2"]["Dna"]);  // For a fleet that is a choice: the server can have another one
+
+        var after = Ask(keeper, now with
+        {
+            Rules = new Dictionary<string, string> { ["Dna"] = "3", ["Welcome"] = "007", ["Pvp"] = "false" },
+            FleetRules = new Dictionary<string, IReadOnlyDictionary<string, string>> { ["2"] = new Dictionary<string, string> { ["EnemyHealth"] = "0.5" }, ["3"] = new Dictionary<string, string>() },
+        });
+
+        Assert.Empty(after.Problems);
+        var file = JsonNode.Parse(System.IO.File.ReadAllText(File))!;
+        Assert.Equal((3.0, "007", false, 0.5), (file["Rules"]!["Dna"]!.GetValue<double>(), file["Rules"]!["Welcome"]!.GetValue<string>(), file["Rules"]!["Pvp"]!.GetValue<bool>(), file["FleetRules"]!["2"]!["EnemyHealth"]!.GetValue<double>()));
+        Assert.Null(file["Rules"]!["Experience"]);
+        Assert.Null(file["FleetRules"]!["3"]);
+        var rules = SettingsKeeper.Load(System.IO.File.ReadAllText(File)).AllRules;
+        Assert.Equal(["Dna", "Pvp", "Welcome"], rules[0].Game.Keys);
+        Assert.Equal(["Dna", "EnemyHealth", "Pvp", "Welcome"], rules[1].Game.Keys);
+
+        Assert.Empty(Ask(keeper, after.Settings with { Rules = new Dictionary<string, string>(), FleetRules = new Dictionary<string, IReadOnlyDictionary<string, string>>() }).Problems);
+        Assert.DoesNotContain("Rules", System.IO.File.ReadAllText(File), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Rules", "Experience", "1000")]
+    [InlineData("Rules", "Experience", "1,5")]
+    [InlineData("Rules", "Experience", "NaN")]
+    [InlineData("Rules", "EnemyHealth", "0")]
+    [InlineData("Rules", "Revivals", "1.5")]
+    [InlineData("Rules", "Pvp", "maybe")]
+    [InlineData("Rules", "HeroDamage", "5")]
+    [InlineData("Rules", "Welcome", "two\nlines")]
+    [InlineData("0", "Dna", "2")]
+    [InlineData("9", "Dna", "2")]
+    [InlineData("02", "Dna", "2")]
+    [InlineData("2", "Dna", "-1")]
+    public void A_rule_that_cannot_be_is_refused(string where, string name, string value)
+    {
+        var keeper = Keeper();
+        var rule = new Dictionary<string, string> { [name] = value };
+        var now = Ask(keeper, null).Settings;
+        Assert.NotEmpty(Ask(keeper, where == "Rules" ? now with { Rules = rule } : now with { FleetRules = new Dictionary<string, IReadOnlyDictionary<string, string>> { [where] = rule } }).Problems);
+        Assert.False(System.IO.File.Exists(File));
+    }
+
+    /// <summary>Two lists of the same, in two languages. They must not drift apart.</summary>
+    [Fact]
+    public void The_game_server_knows_the_same_rules_with_the_same_limits()
+    {
+        var folder = AppContext.BaseDirectory;
+        while (!Directory.Exists(Path.Combine(folder, "darkspore_server")))
+        {
+            folder = Path.GetDirectoryName(folder)!;
+        }
+        var source = System.IO.File.ReadAllText(Path.Combine(folder, "darkspore_server", "source", "game", "gamerules.cpp"));
+        var theirs = Regex.Matches(source, """Take\(value\("(\w+)"\), rules\.\w+(?:, (-?[\d.']+)[fu]*, (-?[\d.']+)[fu]*)?\);""").ToDictionary(line => line.Groups[1].Value, line => (Number(line.Groups[2]), Number(line.Groups[3])));
+
+        Assert.Equal(GameRules.All.Where(rule => rule.Kind != GameRuleKind.Text).ToDictionary(rule => rule.Name, rule => (rule.Least, rule.Most)), theirs);
+        Assert.Contains("value(\"Welcome\")", source, StringComparison.Ordinal);
+
+        static double Number(Group group) => group.Success ? double.Parse(group.Value.Replace("'", "", StringComparison.Ordinal), CultureInfo.InvariantCulture) : 0;
     }
 
     private SettingsKeeper Keeper() => new(_folders, SettingsKeeper.Load(System.IO.File.Exists(File) ? System.IO.File.ReadAllText(File) : null), NullLogger<SettingsKeeper>.Instance);

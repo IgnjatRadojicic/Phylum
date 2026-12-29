@@ -34,7 +34,13 @@ struct MuteOrder {
 	uint32_t seconds = 0;
 };
 
-using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, MuteOrder, StopOrder>;
+// SayOrder
+// The host has something to say to everybody.
+struct SayOrder {
+	std::string text;
+};
+
+using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, MuteOrder, SayOrder, StopOrder>;
 
 // What a line from the launcher asks for (docs/signin.md). Nothing if it is not exactly in the agreed form.
 std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line);

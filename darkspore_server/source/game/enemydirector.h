@@ -14,8 +14,15 @@ namespace Game {
 		public:
 			using Section = EnemyRoster::Section;
 
+			// What the host has made of it: factors (GameRules).
+			struct Strength {
+				float groupSize = 1.f;
+				float wanderers = 1.f;
+			};
+
 			EnemyDirector() = default;
-			EnemyDirector(EnemyRoster roster, EnemyGroup::ChallengeOf challengeOf, uint32_t seed);
+			EnemyDirector(EnemyRoster roster, EnemyGroup::ChallengeOf challengeOf, uint32_t seed) : EnemyDirector(std::move(roster), std::move(challengeOf), seed, Strength()) {}
+			EnemyDirector(EnemyRoster roster, EnemyGroup::ChallengeOf challengeOf, uint32_t seed, Strength strength);
 
 			// A few minions, now and then.
 			std::vector<uint32_t> Wanderers(Section section);
@@ -36,6 +43,7 @@ namespace Game {
 		private:
 			EnemyRoster mRoster;
 			EnemyGroup::ChallengeOf mChallengeOf;
+			Strength mStrength;
 			std::mt19937 mRandom;
 
 			bool mIsFirstWanderer = true;

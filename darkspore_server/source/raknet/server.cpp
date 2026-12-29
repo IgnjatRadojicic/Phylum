@@ -1780,7 +1780,7 @@ namespace RakNet {
 
 			if (mGame.GetArena()) {
 				// The client takes it only while it is still loading
-				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::Countdown(Game::ArenaMatch::countdownSeconds));
+				SendArena(client, PacketID::ArenaGameMsgs, ArenaMessages::Countdown(mGame.GetArena()->GetCountdownSeconds()));
 			}
 			SendGameStart(client);
 			client->GetPings().Ask(PingQueue::Question::LevelLoaded);

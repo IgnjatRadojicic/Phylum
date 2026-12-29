@@ -3,6 +3,7 @@
 #include "enemyspawner.h"
 #include "campaign.h"
 #include "directortuning.h"
+#include "gamerules.h"
 #include "instance.h"
 #include "level.h"
 #include "lua.h"
@@ -126,7 +127,8 @@ namespace Game {
 				PoolOfType(level.GetPrimaryType(), difficulty), PoolOfType(level.GetSecondaryType(), difficulty)
 			}, difficulty, mRandom);
 		}
-		mDirector = EnemyDirector(mRoster, ChallengeOf, static_cast<uint32_t>(mRandom()));
+		mDirector = EnemyDirector(mRoster, ChallengeOf, static_cast<uint32_t>(mRandom()),
+			{ .groupSize = GameRules::Get().groupSize, .wanderers = GameRules::Get().wanderers });
 
 		mEliteAffixes = NounDatabase::Instance().GetEliteAffixModifiers(difficulty);
 
@@ -275,7 +277,9 @@ namespace Game {
 	std::vector<uint32_t> EnemySpawner::Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point) {
 		std::vector<uint32_t> enemies;
 		std::vector<glm::vec4> taken; // Each one's place and radius
-		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom, DifficultyTuning::Game().GetExtraEliteChance(mStars));
+		const auto& rules = GameRules::Get();
+		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom, DifficultyTuning::Game().GetExtraEliteChance(mStars),
+			{ .factor = rules.elites, .firstLevel = rules.eliteFirstLevel, .moreTraits = rules.eliteTraits });
 		for (auto noun : nouns) {
 			const auto npcClass = ClassOf(noun);
 			bool isSpecial = npcClass && npcClass->GetType() == NpcType::Special;

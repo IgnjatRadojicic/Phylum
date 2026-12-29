@@ -26,6 +26,8 @@ namespace Blaze {
 		public:
 			// Something the server says to a player in the chat of their match. From any thread.
 			static void Say(int64_t userId, uint32_t gameId, const std::string& text);
+			// The same wherever they are: in the chat of their match, or of the ships' room. Only on the network's thread.
+			static void Say(int64_t userId, const std::string& text);
 			// What the host allows in the chat, and who is muted. Only for the network's thread.
 			static ChatGuard& GetChatGuard();
 
@@ -47,6 +49,8 @@ namespace Blaze {
 			// Whether this user does not want to hear from the sender.
 			static bool IsIgnored(int64_t userId, int64_t senderId);
 			static void Deliver(int64_t userId, const SporeNet::User& sender, const ClientMessage& message);
+			// From "Server", which is no player.
+			static void SayIn(int64_t userId, const decltype(ClientMessage::target)& target, const std::string& text);
 
 			static void OnFetchMessages(Request& request);
 			static void OnPurgeMessages(Request& request);

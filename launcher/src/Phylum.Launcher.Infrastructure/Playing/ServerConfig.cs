@@ -72,6 +72,10 @@ internal static class ServerConfig
         yield return ("WATCH_JUMPS", rules.AreJumpsWatched ? "true" : "false");
         yield return ("LIVE_LOG", rules.HasLiveLog ? "true" : "false");
         yield return ("HERO_EDITS_PER_HOUR", Number(rules.HeroEditsPerHour));
+        foreach (var (name, value) in rules.Game)
+        {
+            yield return ("RULE_" + name, value);
+        }
         if (rules.Chat is not { } chat)
         {
             yield break;

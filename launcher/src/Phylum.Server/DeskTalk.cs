@@ -18,7 +18,7 @@ internal static class DeskTalk
     /// <summary>What an admin or a moderator can tell the server to do. The settings are not among them.</summary>
     public static readonly IReadOnlySet<string> Orders = new HashSet<string>(StringComparer.Ordinal)
     {
-        "address", "invite", "who", "fleets", "players", "waiting", "allow", "remove", "ban", "unban", "mute", "unmute", "newcode", "earlier", "restore",
+        "address", "invite", "who", "fleets", "players", "waiting", "allow", "remove", "ban", "unban", "mute", "unmute", "newcode", "earlier", "restore", "say",
     };
 
     /// <returns>The answer, empty if there was none, or null if no server is running there.</returns>
@@ -41,7 +41,8 @@ internal static class DeskTalk
 
 /// <summary>What the panel can change in appsettings.json. The names are those in the file. The database is not here: its password stays at the door.</summary>
 internal sealed record HostSettings(string Name, string? Address, string Entry, int Guests, IReadOnlyList<string> FleetNames, int HeroEditsPerHour, int PicturesMegabytes,
-    bool WatchJumps, bool LiveLog, double BackupEveryHours, int BackupsKept, HostChat Chat);
+    bool WatchJumps, bool LiveLog, double BackupEveryHours, int BackupsKept, HostChat Chat,
+    IReadOnlyDictionary<string, string> Rules, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> FleetRules);
 
 internal sealed record HostChat(int MessagesAtOnce, double SecondsBetween, int LongestMessage, double SecondsUntilSameAgain, int MuteAfterRefused, double MuteMinutes, bool Lobby,
     IReadOnlyList<string> BlockedWords, int InvitesAtOnce, double SecondsBetweenInvites);

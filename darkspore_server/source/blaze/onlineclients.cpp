@@ -20,6 +20,12 @@ namespace Blaze {
 	void OnlineClients::Add(int64_t userId, Client& client) {
 		std::scoped_lock lock(mMutex);
 		mClients[userId] = &client;
+		mGreeted.erase(userId);
+	}
+
+	bool OnlineClients::Greet(int64_t userId) {
+		std::scoped_lock lock(mMutex);
+		return mGreeted.insert(userId).second;
 	}
 
 	void OnlineClients::Remove(const Client& client) {

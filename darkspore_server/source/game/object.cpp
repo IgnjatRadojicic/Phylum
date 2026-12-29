@@ -20,6 +20,7 @@
 #include "config.h"
 #include "conditionregistry.h"
 #include "difficultytuning.h"
+#include "gamerules.h"
 #include "magicnumbers.h"
 #include "modifiersystem.h"
 #include "partystrength.h"
@@ -1048,7 +1049,12 @@ namespace Game {
 				auto health = attributes->GetBaseAttribute(ClassAttribute::Health);
 				if (health > 0) {
 					health *= GetGame().GetHealthMultiplier();
-					health *= PartyStrength::Health(GetGame().GetPlayers().size(), data->GetPlayerCountHealthScale());
+					health *= PartyStrength::Health(GetGame().GetPlayers().size(), data->GetPlayerCountHealthScale(), GameRules::Get().partyStrength);
+					if (mNoun->IsCreature()) {
+						// Taken back if it turns out to be a hero's pet (SetOwnerObject)
+						mUsualHealth = health;
+						health *= GameRules::Get().enemyHealth;
+					}
 
 					// Zero leaves mobs as they are. Otherwise they survive being tested on in the real game.
 					if (const auto testHealth = Config::GetU32(ConfigKey::CONFIG_TEST_MOB_HEALTH); testHealth > 0 && mNoun->IsCreature()) {
@@ -1879,6 +1885,13 @@ namespace Game {
 	void Object::SetOwnerObject(const ObjectPtr& object) {
 		mOwnerObject = object;
 		mDataBits.set(ObjectDataBits::OwnerId);
+
+		// Made as every other creature, and only now it is known that it is on the heroes' side: what the host gives enemies is not for it.
+		const float enemyHealth = GameRules::Get().enemyHealth;
+		if (mUsualHealth > 0.f && enemyHealth != 1.f && IsHeroSummon(*this) && std::abs(GetAttributeValue(AttributeType::MaxHealth) - mUsualHealth * enemyHealth) < 1.f) {
+			SetAttributeValue(AttributeType::MaxHealth, std::exchange(mUsualHealth, 0.f));
+			SetHealth(GetMaxHealth());
+		}
 	}
 
 	uint32_t Object::GetSpawnModifier() const {
@@ -2277,7 +2290,7 @@ namespace Game {
 		}
 
 		float GetPartyStrength(const Instance& game) {
-			return PartyStrength::Damage(game.GetPlayers().size());
+			return PartyStrength::Damage(game.GetPlayers().size(), GameRules::Get().partyStrength);
 		}
 	}
 
@@ -2288,7 +2301,8 @@ namespace Game {
 		// Thorns throw back a part of a hit that is as strong as the level already.
 		const bool ignoresLevel = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnoreDifficulty);
 		const bool ignoresPlayers = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnorePlayerCount);
-		return (ignoresLevel ? 1.f : GetLevelStrength(GetGame())) * (ignoresPlayers ? 1.f : GetPartyStrength(GetGame()));
+		return (ignoresLevel ? 1.f : GetLevelStrength(GetGame())) * (ignoresPlayers ? 1.f : GetPartyStrength(GetGame()))
+			* (ignoresLevel || IsHeroSummon(*this) ? 1.f : GameRules::Get().enemyDamage);
 	}
 
 	float Object::GetRatingPerPercent() const {

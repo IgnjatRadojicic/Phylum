@@ -106,7 +106,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
             return;
         }
         var before = await ReadAsync(save);
-        var (absurd, odd, take) = _check.Look(save, user, before);
+        var (absurd, odd, take) = _check.Look(save, user, before, from.Rules.Game);
         var size = ServerSave.WithoutPassword(user).Length;
         if (size > FleetWire.LargestSave)  // Written out it can be much larger than it came
         {

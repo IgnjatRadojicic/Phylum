@@ -125,6 +125,8 @@ public sealed class ServerRunnerTests : IDisposable
 
         public IGuestLine OpenLine(System.Net.IPAddress from) => throw new NotSupportedException();
 
+        public Task SayAsync(string text) => Task.CompletedTask;
+
         public Task MuteAsync(SaveKey save, TimeSpan? length) => Task.CompletedTask;
 
         public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);
@@ -163,6 +165,8 @@ public sealed class ServerRunnerTests : IDisposable
         public Task<Invitation> InviteAsync(CancellationToken cancellation) => throw new NotSupportedException();
 
         public Task SendHomeAsync(IServerSession server) => Task.CompletedTask;
+
+        public Task SayAsync(string text) => Task.CompletedTask;
 
         public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length) => Task.CompletedTask;
 

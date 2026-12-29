@@ -2,6 +2,7 @@
 #include "levelencounters.h"
 #include "directortuning.h"
 #include "enemyspawner.h"
+#include "gamerules.h"
 #include "instance.h"
 #include "level.h"
 #include "lua.h"
@@ -18,6 +19,12 @@
 
 // Game
 namespace Game {
+	namespace {
+		uint64_t PauseOf(const GameRules& rules) {
+			return static_cast<uint64_t>(rules.hordePause * 1000.f);
+		}
+	}
+
 	LevelEncounters::LevelEncounters(Instance& game, EnemySpawner& spawner) : mGame(game), mSpawner(spawner) {}
 
 	void LevelEncounters::Load(const Level& level) {
@@ -146,11 +153,12 @@ namespace Game {
 	}
 
 	void LevelEncounters::StartHorde(const SpawnTriggerData& data) {
+		const auto& rules = GameRules::Get();
 		const auto difficulty = mGame.GetChainData().GetLevelIndex();
 		const auto fewer = utils::random::get<uint32_t>(DirectorTuning::HordeWavesFewerLeast, DirectorTuning::HordeWavesFewerMost);
-		const auto waves = data.waveOverride > 0 ? data.waveOverride : DirectorTuning::HordeWaveCount(difficulty) - fewer;
-		const float challenge = data.challengeOverride > 0 ? static_cast<float>(data.challengeOverride) : DirectorTuning::HordeOnTheWayChallenge;
-		mHordes.push_back({ .waves = HordeWaves(waves, challenge, 0.f), .deathEvent = data.deathEvent });
+		const auto waves = data.waveOverride > 0 ? data.waveOverride : rules.WavesOf(DirectorTuning::HordeWaveCount(difficulty) - fewer, false);
+		const float challenge = data.challengeOverride > 0 ? static_cast<float>(data.challengeOverride) : DirectorTuning::HordeOnTheWayChallenge * rules.hordeStrength;
+		mHordes.push_back({ .waves = HordeWaves(waves, challenge, 0.f, PauseOf(rules)), .deathEvent = data.deathEvent });
 		mGame.GetLua().Trace("HORDE started waves=" + std::to_string(waves));
 		// Its spawn points register themselves with the newest horde.
 		mEvents.Announce(data.trigger.onEnterEvent);
@@ -203,10 +211,12 @@ namespace Game {
 			mEvents.Announce(data.trigger.onEnterEvent);
 			return;
 		}
-		const auto waves = DirectorTuning::HordeWaveCount(mGame.GetChainData().GetLevelIndex());
+		const auto& rules = GameRules::Get();
+		const auto waves = rules.WavesOf(DirectorTuning::HordeWaveCount(mGame.GetChainData().GetLevelIndex()), true);
 		const auto captainAt = leader.noun != 0 ? std::optional(position) : std::nullopt;
 		mHordes.push_back({
-			.waves = HordeWaves(waves, DirectorTuning::HordeBossChallenge, DirectorTuning::HordeBossChallengeRamp), .captainAt = captainAt,
+			.waves = HordeWaves(waves, DirectorTuning::HordeBossChallenge * rules.hordeStrength, DirectorTuning::HordeBossChallengeRamp * rules.hordeStrength, PauseOf(rules)),
+			.captainAt = captainAt,
 			.isFinale = true, .deathEvent = data.deathEvent
 		});
 		mGame.GetLua().Trace(std::format("HORDE started waves={} captain={}", waves, captainAt.has_value()));

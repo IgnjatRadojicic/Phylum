@@ -55,12 +55,12 @@ namespace {
 }
 
 namespace Game {
-	EnemyDirector::EnemyDirector(EnemyRoster roster, EnemyGroup::ChallengeOf challengeOf, uint32_t seed)
-		: mRoster(std::move(roster)), mChallengeOf(std::move(challengeOf)), mRandom(seed) {}
+	EnemyDirector::EnemyDirector(EnemyRoster roster, EnemyGroup::ChallengeOf challengeOf, uint32_t seed, Strength strength)
+		: mRoster(std::move(roster)), mChallengeOf(std::move(challengeOf)), mStrength(strength), mRandom(seed) {}
 
 	std::vector<uint32_t> EnemyDirector::Wanderers(Section section) {
 		const auto chance = mIsFirstWanderer ? DirectorTuning::WandererFirstSpawnChance : DirectorTuning::WandererBaseSpawnChance;
-		mIsFirstWanderer = Roll() < chance;
+		mIsFirstWanderer = Roll() < chance * mStrength.wanderers;
 		if (!mIsFirstWanderer) {
 			return {};
 		}
@@ -87,8 +87,8 @@ namespace Game {
 		mBefore = mLast;
 		mLast = outcome;
 		switch (outcome) {
-			case Outcome::Hard: return FillSpike(section, DirectorTuning::SpikeGroupChallengeBase);
-			case Outcome::Medium: return FillSpike(section, DirectorTuning::SpikeGroupChallengeBase / 2.f);
+			case Outcome::Hard: return FillSpike(section, DirectorTuning::SpikeGroupChallengeBase * mStrength.groupSize);
+			case Outcome::Medium: return FillSpike(section, DirectorTuning::SpikeGroupChallengeBase / 2.f * mStrength.groupSize);
 			default: return {};
 		}
 	}

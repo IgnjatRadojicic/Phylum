@@ -33,6 +33,15 @@ namespace Game {
 	// hero died, once for a death, and only so many in a level.
 	class ResurrectOrbs {
 		public:
+			struct Limits {
+				uint32_t most; // In a level
+				uint64_t delayMs;
+				uint32_t kills;
+			};
+			// Without any, the game's own.
+			ResurrectOrbs();
+			explicit ResurrectOrbs(const Limits& limits) : mLimits(limits) {}
+
 			void HeroDied(uint64_t now);
 			void EnemyDied();
 
@@ -40,6 +49,7 @@ namespace Game {
 			bool Take(uint64_t now);
 
 		private:
+			Limits mLimits;
 			std::optional<uint64_t> mDeathTime;
 			uint32_t mKills = 0;
 			uint32_t mKillsAtDeath = 0;

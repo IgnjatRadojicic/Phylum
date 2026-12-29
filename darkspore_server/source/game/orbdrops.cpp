@@ -3,6 +3,7 @@
 #include "directortuning.h"
 #include "dropsource.h"
 #include "dropthrower.h"
+#include "gamerules.h"
 #include "instance.h"
 #include "level.h"
 #include "lua.h"
@@ -44,10 +45,12 @@ namespace {
 
 // Game
 namespace Game {
-	OrbDrops::OrbDrops(Instance& game) : mGame(game) {}
+	OrbDrops::OrbDrops(Instance& game) : mGame(game), mResurrectOrbs({
+		.most = GameRules::Get().revivals, .delayMs = static_cast<uint64_t>(GameRules::Get().revivalDelay * 1000.f), .kills = GameRules::Get().revivalKills
+	}) {}
 
 	void OrbDrops::Drop(const Object& source) {
-		const float scale = DirectorTuning::OrbDifficultyScale(mGame.GetChainData().GetLevelIndex());
+		const float scale = DirectorTuning::OrbDifficultyScale(mGame.GetChainData().GetLevelIndex()) * GameRules::Get().orbs;
 		const auto worth = static_cast<int32_t>(static_cast<float>(DropSource::WorthOf(mGame, source)) * scale);
 		const auto count = CountOrbs(worth, [] { return utils::random::get(0.f, 100.f); });
 		if (count == 0) {
@@ -186,7 +189,7 @@ namespace Game {
 				const bool isHealth = kind == OrbKind::Health;
 				const float now = isHealth ? hero->GetHealth() : hero->GetMana();
 				const float most = isHealth ? hero->GetMaxHealth() : hero->GetMaxMana();
-				const float share = ShareFor(*deployed, isHealth ? DirectorTuning::HealthOrbPercentage : DirectorTuning::ManaOrbPercentage);
+				const float share = ShareFor(*deployed, isHealth ? DirectorTuning::HealthOrbPercentage : DirectorTuning::ManaOrbPercentage) * GameRules::Get().orbHealing;
 				const float gained = std::clamp(most - now, 0.f, most * share);
 				if (gained <= 0.f) {
 					continue;

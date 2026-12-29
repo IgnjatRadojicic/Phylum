@@ -814,6 +814,7 @@ namespace Game {
 			bool mVisible = true;
 			bool mInSquadReserve = false;
 			bool mCanDropLoot = true;
+			float mUsualHealth = 0.f; // A creature's without the host's factor for enemies
 			bool mIsWorthExperience = true;
 			bool mbHasCollision = true;
 			bool mDisableRepulsion = false;

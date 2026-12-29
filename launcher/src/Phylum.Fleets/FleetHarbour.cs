@@ -17,7 +17,7 @@ namespace Phylum.Fleets;
 /// only that it waits for a fleet in place of starting one.
 /// </summary>
 /// <param name="folder">The fleets' folders are in it, called 1, 2 and so on.</param>
-internal sealed partial class FleetHarbour(string folder, FleetNames names, ServerSize size, ServerRules rules, SaveVault vault, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
+internal sealed partial class FleetHarbour(string folder, FleetNames names, ServerSize size, FleetRules rules, SaveVault vault, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
 {
     private static readonly TimeSpan HelloTime = TimeSpan.FromSeconds(10), StartTime = TimeSpan.FromMinutes(2);
 
@@ -157,11 +157,11 @@ internal sealed partial class FleetHarbour(string folder, FleetNames names, Serv
                 return;
             }
             isTheirs = true;
-            var name = names[berth.Number];
-            wire.Send(FleetMessage.Start, new FleetStart(name, size.Guests, rules), FleetJson.Default.FleetStart);
+            var (name, theirs) = (names[berth.Number], rules[berth.Number]);
+            wire.Send(FleetMessage.Start, new FleetStart(name, size.Guests, theirs), FleetJson.Default.FleetStart);
             time.CancelAfter(StartTime);
             var ready = await wire.ReceiveAsync(FleetMessage.Ready, FleetJson.Default.FleetReady, time.Token);
-            var fleet = new FleetSession(wire, name, berth.Number, PortsOf(ready), _connecting, vault, logger);
+            var fleet = new FleetSession(wire, name, berth.Number, PortsOf(ready), _connecting, vault, theirs, logger);
             _ = fleet.Ended.ContinueWith(_ => berth.Free.Release(), TaskScheduler.Default);
             isKept = true;
             _ready.Writer.TryWrite(fleet);

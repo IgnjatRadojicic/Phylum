@@ -22,6 +22,9 @@ public sealed record ServerRules
 
     /// <summary>Null: everybody writes as they like.</summary>
     public ChatRules? Chat { get; init; }
+
+    /// <summary>What the host has changed about the game itself, as <see cref="GameRules.Clean"/> gives it.</summary>
+    public IReadOnlyDictionary<string, string> Game { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>The host can change all of it. What is here suits most servers.</summary>

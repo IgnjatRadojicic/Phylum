@@ -32,6 +32,7 @@ const string Help = """
     phylum-server unban NAME
     phylum-server mute NAME, MINUTES    they write nothing in the chat for so long
     phylum-server unmute NAME
+    phylum-server say TEXT        everybody reads it in the chat
     phylum-server newcode NAME    gives somebody a new recovery code at their next visit
     phylum-server earlier NAME    what somebody had before their last visits
     phylum-server restore NAME, NUMBER    gives them back one of those
@@ -105,7 +106,7 @@ async Task<int> RunAsync()
     AddServices(builder.Services)
         .AddSingleton(options)
         .AddSingleton(new ServerSize(options.Guests))
-        .AddSingleton(options.Rules)
+        .AddSingleton(options.AllRules)
         .AddSingleton(new DoorPort(options.Port, IsFixed: true))
         .AddOwnAddress(options.Address)
         .AddSingleton<ServerIdentity>()

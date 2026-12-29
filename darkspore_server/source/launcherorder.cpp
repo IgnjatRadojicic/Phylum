@@ -47,6 +47,10 @@ std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
 		return StopOrder {};
 	}
 	const auto kind = TakeField(line);
+	if (kind == "say") {
+		constexpr size_t longest = 200;
+		return IsPlayerName(line) && line.size() <= longest ? std::optional<LauncherOrder>(SayOrder { std::string(line) }) : std::nullopt;
+	}
 	const auto account = TakeField(line);
 	if (!SporeNet::IsAccountName(account)) {
 		return std::nullopt;

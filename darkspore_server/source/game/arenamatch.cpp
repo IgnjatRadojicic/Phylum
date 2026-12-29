@@ -2,10 +2,12 @@
 // Include
 #include "arenamatch.h"
 
+#include "gamerules.h"
 #include "level.h"
 #include "utils/functions.h"
 
 #include <array>
+#include <cmath>
 #include <utility>
 
 // Game
@@ -17,6 +19,7 @@ namespace Game {
 
 	ArenaMatch::ArenaMatch(ArenaTeams teams, const std::function<size_t(size_t)>& choose) :
 		mTeams(std::move(teams)),
+		mRound(static_cast<uint64_t>(std::lround(GameRules::Get().pvpCountdown * 1000.f)), static_cast<uint64_t>(std::lround(GameRules::Get().pvpRest * 1000.f))),
 		mLevelName(levelNames.at(choose(levelNames.size()))) {}
 
 	void ArenaMatch::ReadStarts(const Level& level) {

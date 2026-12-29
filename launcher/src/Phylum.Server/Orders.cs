@@ -41,6 +41,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["mute", _, .. , var minutes] when IsMinutes(minutes) => await MuteAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), TimeSpan.FromMinutes(int.Parse(minutes, CultureInfo.InvariantCulture)), cancellation),
             ["mute", ..] => "For how many minutes? Such as: mute Silver Gecko, 60.",
             ["unmute", _, ..] => await MuteAsync(door, NameIn(order), null, cancellation),
+            ["say", _, ..] => await SayAsync(door, NameIn(order)),
             ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
             ["earlier", _, ..] => await EarlierAsync(NameIn(order), cancellation),
             ["restore", _, .. , var number] when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), which, cancellation),
@@ -141,6 +142,12 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         }
         await door.MuteAsync(key, length);
         return length is { } time ? $"{name} writes nothing in the chat for {time.TotalMinutes:0} minutes." : $"{name} may write again.";
+    }
+
+    private static async Task<string> SayAsync(IOpenDoor door, string text)
+    {
+        await door.SayAsync(text);
+        return "Everybody who is here can read it in the chat.";
     }
 
     private async Task<string> EarlierAsync(string name, CancellationToken cancellation) => await accounts.SaveOfAsync(name, cancellation) is { } save

@@ -3,6 +3,7 @@
 #include "newplayer.h"
 
 #include "config.h"
+#include "gamerules.h"
 #include "playerlevels.h"
 
 #include "sporenet/instance.h"
@@ -33,11 +34,15 @@ namespace Game {
 		account.grantOnlineAccess = true;
 
 		user.ResetSquads();
-		if (Config::GetBool(CONFIG_TEST_EVERYTHING_UNLOCKED)) {
+		if ((Config::GetBool(CONFIG_TEST_EVERYTHING_UNLOCKED) || GameRules::Get().everythingUnlocked)) {
 			account.newPlayerProgress = lessonsDone;
 			GiveEverything(user);
 		} else {
 			GiveStart(user);
+			account.dna = GameRules::Get().startDna;
+			if (GameRules::Get().skipTutorial) {
+				FinishTutorial(user); // With what it is worth, or they would begin poorer than the others
+			}
 		}
 	}
 
@@ -89,7 +94,7 @@ namespace Game {
 		account.newPlayerProgress = tutorialDone;
 		account.xp = std::max(account.xp, tutorialExperience);
 		account.level = PlayerLevels::Of(account.xp);
-		account.dna = std::max(account.dna, tutorialDNA);
+		account.dna = std::max(account.dna, tutorialDNA + GameRules::Get().startDna);
 
 		SporeNet::Part claws(electroClaws);
 		claws.SetLevel(electroClawsLevel);

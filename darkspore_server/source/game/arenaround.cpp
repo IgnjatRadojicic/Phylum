@@ -8,7 +8,7 @@
 namespace Game {
 	void ArenaRound::Begin(uint64_t now, const ArenaScore& score) {
 		mPhase = score.GetWinner() ? Phase::Rest : Phase::Countdown;
-		mEnd = score.GetWinner() ? now : now + countdown;
+		mEnd = score.GetWinner() ? now : now + mCountdown;
 		mClock = 0;
 	}
 
@@ -56,7 +56,7 @@ namespace Game {
 				mClock = GetClock(now);
 				mTimeFought += mClock;
 				mPhase = Phase::Rest;
-				mEnd = now + (score.GetWinner() ? restAfterMatch : restAfterRound);
+				mEnd = now + (score.GetWinner() ? restAfterMatch : mRestAfterRound);
 				return Event::Over;
 			}
 

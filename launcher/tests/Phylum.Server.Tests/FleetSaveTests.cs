@@ -31,7 +31,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(_folder, new FleetNames([]), new ServerSize(5), new ServerRules(), _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(_folder, new FleetNames([]), new ServerSize(5), new FleetRules(new ServerRules()), _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -312,7 +312,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         var look = Shelter.Look(4, 1);
         using var small = new Shelter(Path.Combine(_folder, "small"), pictures: look.Large.Length + look.Thumb.Length);
         await _harbour.DisposeAsync();
-        _harbour = new FleetHarbour(_folder, new FleetNames([]), new ServerSize(5), new ServerRules(), small.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(_folder, new FleetNames([]), new ServerSize(5), new FleetRules(new ServerRules()), small.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         small.Write(_ana, dna: 100);
         var (session, fleet, game, _) = await FleetAsync("One");
@@ -573,6 +573,31 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         var friends = Look(check, _ana, Save(dna: 100, levels: 40), Save(dna: 100));  // Finished in a friend's party, so all before it count as well
         Assert.Equal((null, "finished levels from 0 to 40"), friends);
         Assert.NotNull(Look(check, SaveKey.NewAccount(), Save(dna: 10_000_000), null).Absurd);  // A first save is one as well
+    }
+
+    [Fact]
+    public void Where_the_host_gives_more_more_can_be_brought()
+    {
+        var clock = new Clock();
+        var check = new SaveCheck(clock);
+        var generous = new Dictionary<string, string> { ["Dna"] = "10" };
+        Assert.NotNull(check.Look(_ana, Save(dna: 2_000_000), Save(dna: 0)).Absurd);
+        Assert.Null(check.Look(_ana, Save(dna: 2_000_000), Save(dna: 0), generous).Absurd);
+        Assert.NotNull(check.Look(_ana, Save(dna: 3_000_000), Save(dna: 0), generous).Absurd);
+
+        // What was won in one fleet counts in the other, each by its own measure
+        check.Look(_ana, Save(dna: 2_000_000), Save(dna: 0), generous).Take();
+        Assert.NotNull(check.Look(_ana, Save(dna: 2_100_000), Save(dna: 2_000_000)).Absurd);
+        Assert.Null(check.Look(_ana, Save(dna: 2_400_000), Save(dna: 2_000_000), generous).Absurd);
+
+        // And what a new account is given is not won
+        var gift = new Dictionary<string, string> { ["StartDna"] = "1000000" };
+        Assert.Null(check.Look(SaveKey.NewAccount(), Save(dna: 1_000_100), null, gift).Absurd);
+        Assert.NotNull(check.Look(SaveKey.NewAccount(), Save(dna: 1_000_100), Save(dna: 0), gift).Absurd);
+        var all = new Dictionary<string, string> { ["EverythingUnlocked"] = "true" };
+        Assert.Null(check.Look(SaveKey.NewAccount(), Save(dna: 10_000_000, room: 2500), null, all).Absurd);
+        Assert.NotNull(check.Look(SaveKey.NewAccount(), Save(dna: 10_000_000, room: 2501), null, all).Absurd);
+        Assert.NotNull(check.Look(SaveKey.NewAccount(), Save(dna: 10_000_000, room: 2500), Save(dna: 0), all).Absurd);
     }
 
     [Fact]

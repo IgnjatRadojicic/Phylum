@@ -3,6 +3,7 @@
 #include "gamemanagercomponent.h"
 #include "usersessioncomponent.h"
 #include "playgroupscomponent.h"
+#include "messagingcomponent.h"
 
 #include "blaze/client.h"
 #include "blaze/functions.h"
@@ -12,6 +13,7 @@
 #include "game/campaign.h"
 #include "game/config.h"
 #include "game/gamemanager.h"
+#include "game/gamerules.h"
 #include "sporenet/instance.h"
 #include "sporenet/user.h"
 #include "utils/functions.h"
@@ -1487,6 +1489,15 @@ namespace Blaze {
 		// Friends may come along to a level that they have not reached. It is the leader who starts it.
 		if (Game::Config::GetBool(Game::CONFIG_CHECK_LEVELS) && gameType != GameType::Arena && !Game::Campaign::MayStart(levelId, user->get_account().chainProgression)) {
 			refuse("they have not come as far as level " + std::to_string(levelId) + ".");
+			return;
+		}
+
+		if (gameType == GameType::Arena && !Game::GameRules::Get().pvp) {
+			const auto players = game->GetRoster().GetUsers();
+			refuse("there is no PvP on this server.");
+			for (const auto playerId : players) {
+				MessagingComponent::Say(playerId, "There is no PvP on this server."); // They are on the ship again
+			}
 			return;
 		}
 

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <iostream>
 #include <iterator>
+#include <optional>
 
 // Game
 namespace Game {
@@ -46,12 +47,24 @@ namespace Game {
 		return tuning;
 	}
 
-	EliteTuning::Chance EliteTuning::ForMinion(uint32_t difficulty) const {
-		return difficulty < DirectorTuning::EliteMinionFirstDifficulty ? Chance {} : At(difficulty).minion;
+	namespace {
+		// Which row of the table counts. Nothing below the first level with elites.
+		std::optional<uint32_t> RowFor(uint32_t difficulty, uint32_t firstLevel, uint32_t usualFirst) {
+			if (difficulty < (firstLevel > 0 ? firstLevel : usualFirst)) {
+				return std::nullopt;
+			}
+			return std::max(difficulty, usualFirst);
+		}
 	}
 
-	EliteTuning::Chance EliteTuning::ForSpecial(uint32_t difficulty) const {
-		return difficulty < DirectorTuning::EliteSpecialFirstDifficulty ? Chance {} : At(difficulty).special;
+	EliteTuning::Chance EliteTuning::ForMinion(uint32_t difficulty, uint32_t firstLevel) const {
+		const auto row = RowFor(difficulty, firstLevel, DirectorTuning::EliteMinionFirstDifficulty);
+		return row ? At(*row).minion : Chance {};
+	}
+
+	EliteTuning::Chance EliteTuning::ForSpecial(uint32_t difficulty, uint32_t firstLevel) const {
+		const auto row = RowFor(difficulty, firstLevel, DirectorTuning::EliteSpecialFirstDifficulty);
+		return row ? At(*row).special : Chance {};
 	}
 
 	// The table starts at 0, which is the tutorial.
@@ -60,20 +73,21 @@ namespace Game {
 	}
 
 	// EliteDraw
-	EliteDraw::EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random, float extraChance)
-		: mMinion(tuning.ForMinion(difficulty)), mSpecial(tuning.ForSpecial(difficulty)),
-		mIsSpecialReplaceable(difficulty >= DirectorTuning::EliteSpecialFirstDifficulty), mExtraChance(extraChance), mRandom(random) {}
+	EliteDraw::EliteDraw(const EliteTuning& tuning, uint32_t difficulty, std::mt19937& random, float extraChance, Changes changes)
+		: mMinion(tuning.ForMinion(difficulty, changes.firstLevel)), mSpecial(tuning.ForSpecial(difficulty, changes.firstLevel)),
+		mIsSpecialReplaceable(difficulty >= (changes.firstLevel > 0 ? changes.firstLevel : DirectorTuning::EliteSpecialFirstDifficulty)),
+		mExtraChance(extraChance), mChanges(changes), mRandom(random) {}
 
 	EliteDraw::Outcome EliteDraw::Draw(bool isSpecial) {
-		if (isSpecial && mIsSpecialReplaceable && Roll() < DirectorTuning::EliteReplaceSpecialChance) {
+		if (isSpecial && mIsSpecialReplaceable && Roll() < DirectorTuning::EliteReplaceSpecialChance * mChanges.factor) {
 			return Outcome::EliteMinionInstead;
 		}
-		return Roll() < (isSpecial ? mSpecial : mMinion).toSpawn + mExtraChance ? Outcome::Elite : Outcome::Common;
+		return Roll() < (isSpecial ? mSpecial : mMinion).toSpawn * mChanges.factor + mExtraChance ? Outcome::Elite : Outcome::Common;
 	}
 
 	std::vector<uint32_t> EliteDraw::DrawAffixes(bool isSpecial, std::span<const uint32_t> affixes) {
 		const auto& chance = isSpecial ? mSpecial : mMinion;
-		const auto count = std::uniform_int_distribution(chance.minAffixes, std::max(chance.minAffixes, chance.maxAffixes))(mRandom);
+		const auto count = std::uniform_int_distribution(chance.minAffixes, std::max(chance.minAffixes, chance.maxAffixes))(mRandom) + mChanges.moreTraits;
 
 		std::vector<uint32_t> drawn;
 		std::ranges::sample(affixes, std::back_inserter(drawn), count, mRandom);

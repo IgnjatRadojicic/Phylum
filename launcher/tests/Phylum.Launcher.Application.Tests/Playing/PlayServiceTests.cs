@@ -133,6 +133,8 @@ public sealed class PlayServiceTests
 
         public IGuestLine OpenLine(System.Net.IPAddress from) => throw new NotSupportedException();
 
+        public Task SayAsync(string text) => Task.CompletedTask;
+
         public Task MuteAsync(SaveKey save, TimeSpan? length) => Task.CompletedTask;
 
         public Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation) => Task.FromResult(true);

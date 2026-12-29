@@ -15,6 +15,7 @@
 #include "abilityeventdelivery.h"
 #include "passivemodifiers.h"
 #include "fightwatch.h"
+#include "gamerules.h"
 #include "squadoverdrive.h"
 #include "herodeploy.h"
 #include "scripttriggervolumes.h"
@@ -322,7 +323,8 @@ namespace Game {
 			const auto lock = user->Lock();
 			auto& account = user->get_account();
 			const bool hasWon = mArena->GetTeams().GetTeam(userId) == mArena->GetScore().GetWinner();
-			const auto dna = ArenaReward::DNA(account.level, hasWon, mArena->GetTeams().GetSize(), mArena->GetTimeFought());
+			const auto usual = ArenaReward::DNA(account.level, hasWon, mArena->GetTeams().GetSize(), mArena->GetTimeFought());
+			const auto dna = static_cast<uint32_t>(std::lround(static_cast<float>(usual) * GameRules::Get().pvpDna));
 			account.dna += dna;
 			mArena->GetTally().Earned(player->GetId(), dna);
 			mLua->Trace(std::format("ARENA pays player={} dna={}", player->GetId(), dna));

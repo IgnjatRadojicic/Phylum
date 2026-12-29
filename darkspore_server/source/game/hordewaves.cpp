@@ -14,7 +14,7 @@ namespace Game {
 		if (mLeft == 0) {
 			return Step::Complete;
 		}
-		if (mHasStarted && now - mClearedAt < pause) {
+		if (mHasStarted && now - mClearedAt < mPause) {
 			return Step::Wait;
 		}
 		if (mHasStarted) {
