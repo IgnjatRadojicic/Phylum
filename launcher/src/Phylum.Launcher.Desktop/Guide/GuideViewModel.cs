@@ -37,6 +37,7 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
             Text("Lua 5.1", "dev-lua"), Text("Bytecode", "dev-bytecode"), Text("The game's files", "dev-files"), Text("Reading the program", "dev-program"),
             Text("The launcher", "dev-launcher"), Text("Tests and releases", "dev-testing"),
         ]),
+        new Section("Hall of Fame", [new Topic("Hall of Fame", new HallOfFame("hall-of-fame"))]),
     ];
 
     [ObservableProperty]

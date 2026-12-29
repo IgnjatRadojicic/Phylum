@@ -51,6 +51,22 @@ internal sealed class QuestionPage(string file)
     public IReadOnlyList<GuidePart> Parts => field ??= GuideText.Load(file);
 }
 
+/// <summary>Those who built ReCap. The first part of the text introduces them, the last one thanks the others, and each one between is a person.</summary>
+internal sealed class HallOfFame(string file)
+{
+    private IReadOnlyList<GuidePart> Parts => field ??= GuideText.Load(file);
+
+    public GuidePart Introduction => Parts[0];
+
+    public IReadOnlyList<GuidePart> People => [.. Parts.Skip(1).SkipLast(1)];
+
+    public string ThanksTitle => Parts[^1].Title;
+
+    public IReadOnlyList<GuideBlock> Names => [.. Parts[^1].Blocks.OfType<Point>()];
+
+    public IReadOnlyList<GuideBlock> Thanks => [.. Parts[^1].Blocks.Where(block => block is not Point)];
+}
+
 /// <summary>Stands in for what comes out of the game, until there is one.</summary>
 internal sealed class NoGameYet;
 

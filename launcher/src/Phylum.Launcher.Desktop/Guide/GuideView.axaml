@@ -169,6 +169,46 @@
         </ItemsControl>
       </ScrollViewer>
     </DataTemplate>
+    <DataTemplate DataType="guide:HallOfFame">
+      <ScrollViewer controls:Scroll.Shown="{Binding}">
+        <StackPanel Margin="0,4,20,16" Spacing="16">
+          <Border Classes="card" Background="{StaticResource Stage}" Padding="24,20,24,10">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="part" Text="{Binding Introduction.Title}" />
+              <ItemsControl ItemsSource="{Binding Introduction.Blocks}" />
+            </StackPanel>
+          </Border>
+          <ItemsControl ItemsSource="{Binding People}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" ColumnSpacing="16" RowSpacing="16" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="guide:GuidePart">
+                <Border Classes="card" Padding="24,22,24,10">
+                  <StackPanel Spacing="12">
+                    <TextBlock Classes="part" FontSize="21" Text="{Binding Title}" />
+                    <Rectangle Width="36" Height="2" Fill="{StaticResource Marked}" HorizontalAlignment="Left" />
+                    <ItemsControl ItemsSource="{Binding Blocks}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Classes="card" Padding="24,20,24,10">
+            <StackPanel Spacing="14">
+              <TextBlock Classes="part" Text="{Binding ThanksTitle}" />
+              <ItemsControl ItemsSource="{Binding Names}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="10" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="guide:GuideBlock">
+                    <Border CornerRadius="3" Background="{StaticResource Stage}" Padding="14,8"><TextBlock Text="{Binding Text}" FontSize="16" FontWeight="SemiBold" /></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding Thanks}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </DataTemplate>
     <DataTemplate DataType="guide:NoGameYet">
       <Border Classes="card" Padding="24" Margin="0,0,20,0" VerticalAlignment="Top">
         <TextBlock Classes="quiet" Text="Phylum takes this from your own Darkspore. It appears here once the game is found and unpacked, which you can follow on the Singleplayer page." />
