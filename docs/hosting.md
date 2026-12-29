@@ -146,7 +146,7 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 - **Password or phone lost:** `docker compose exec panel phylum-panel forget NAME` removes the account. If it was the only one, open the panel, and there is a new code in its log.
 - `PANEL_PORT` in the file `.env` changes the port.
 
-To change how the panel looks: the page is in `launcher/src/Phylum.Panel.Web` (React, Tailwind CSS and TanStack Query). `npm ci && npm run dev` in there shows each change at once, with the data of a panel that runs on the same computer. The containers' build makes the page by itself, so a host needs none of that.
+To change how the panel looks: the page is in `launcher/src/Phylum.Panel.Web` (React, Tailwind CSS and TanStack Query; its README tells what is where). `npm ci && npm run dev` in there shows each change at once, with the data of a panel that runs on the same computer. The containers' build makes the page by itself, so a host needs none of that.
 
 The panel cannot do more yet. For all else there are these orders:
 
