@@ -4,6 +4,7 @@
 
 #include "castpayment.h"
 #include "conditionregistry.h"
+#include "gambitorder.h"
 #include "objectmanager.h"
 
 #include "utils/functions.h"
@@ -38,12 +39,20 @@ namespace Game {
 
 			case PhaseType::PrioritizedList:
 			default: {
+				GambitOrder order;
+				std::optional<GambitCast> walk;
 				for (const auto& gambit : gambits) {
-					if (auto cast = Try(gambit)) {
-						return cast;
+					auto cast = Try(gambit);
+					if (!cast) {
+						continue;
+					}
+					switch (order.Judge(cast->inReach, cast->ability->ShouldPursue(), Range(*cast))) {
+						case GambitOrder::Verdict::Cast: return cast;
+						case GambitOrder::Verdict::WalkUp: walk = std::move(cast); break;
+						case GambitOrder::Verdict::Skip: break;
 					}
 				}
-				return std::nullopt;
+				return walk;
 			}
 		}
 	}

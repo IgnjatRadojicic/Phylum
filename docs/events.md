@@ -113,6 +113,17 @@ game's 232 definitions only two have more than one phase: the Verdanth boss and 
 What the graph means is in the game's files, but EA's server ran it. **Assumed:** it looks before each choice of an
 ability and never during a cast. Darkspin reads the graph and does not run it.
 
+Within a phase the first gambit that can go is taken (`GambitRunner`). One whose target is out of reach has the enemy walk
+up, but an attack further down the list that reaches already goes before that walk (`GambitOrder`). A video of the
+original shows it: Polaris opens with her seekers from about 25 away, though her push (reach 12) comes first. So the
+Botanical Tunneler burrows towards a hero its nova (reach 8) cannot touch. Two kinds do not go before a walk:
+
+- abilities marked `shouldPursue` (melee attacks and the bosses' poses), which an enemy walks up for itself;
+- abilities without a range, such as the Boomer's `Smash`.
+
+Estimated: the client has no chooser. Whether an enemy walks up at all for an ability that is not marked is open; here it
+does when nothing reaches.
+
 The installer garbles these two definitions, so `scripts/ai_definitions.py` writes them from the game's binary.
 
 ## Map events for using an object (not sent)

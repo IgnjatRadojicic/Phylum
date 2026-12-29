@@ -188,6 +188,7 @@ add_executable(recap_tests
     tests/victimdamage_test.cpp
     tests/statshares_test.cpp
     tests/cooldowntable_test.cpp
+    tests/gambitorder_test.cpp
     tests/thinkclock_test.cpp
     tests/triggervolume_test.cpp
     tests/jumparc_test.cpp
