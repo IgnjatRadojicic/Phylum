@@ -45,7 +45,7 @@
           </ScrollViewer>
         </Panel>
       </Border>
-      <DockPanel Grid.Row="2" DataContext="{Binding Join}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <DockPanel Grid.Row="2" DataContext="{Binding Join}" IsVisible="{Binding $parent[UserControl].((multiplayer:MultiplayerViewModel)DataContext).HasNotice}">
         <Button Classes="plain" DockPanel.Dock="Right" Content="Cancel" Margin="16,0,0,0" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
         <Button Classes="plain" DockPanel.Dock="Right" Content="Close it and join" Margin="16,0,0,0" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
         <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" VerticalAlignment="Center" />

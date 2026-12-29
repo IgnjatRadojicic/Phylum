@@ -10,8 +10,7 @@
   </UserControl.Styles>
   <Panel Classes="page" Margin="48,44">
     <!-- A server's address typed in place of a code has questions of its own -->
-    <multiplayer:StepView DataContext="{Binding Join.Step}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <Panel IsVisible="{Binding Join.Step, Converter={x:Static ObjectConverters.IsNull}}">
+    <Panel>
       <DockPanel IsVisible="{Binding IsHosting}">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,24">
           <Button Classes="plain" DockPanel.Dock="Right" Content="Back" Command="{Binding CloseHostCommand}" />
@@ -31,7 +30,7 @@
           </TextBox>
           <TextBlock Classes="quiet" FontSize="14" Text="Join only people you trust, because during the visit their server decides what happens to your heroes." />
         </StackPanel>
-        <TextBlock Classes="quiet" Classes.problem="{Binding Join.IsProblem}" Text="{Binding Join.Notice}" IsVisible="{Binding Join.Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Classes="quiet" Classes.problem="{Binding Join.IsProblem}" Text="{Binding Join.Notice}" IsVisible="{Binding HasNotice}" />
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Button Classes="plain primary" Content="Join" Command="{Binding Join.JoinCommand}" />
           <Button Classes="plain" Content="Close it and join" Command="{Binding Join.CloseOwnServerAndJoinCommand}" IsVisible="{Binding Join.IsOwnServerInTheWay}" />
@@ -80,7 +79,7 @@
             </ScrollViewer>
           </Panel>
         </Border>
-        <DockPanel Grid.Row="2" Margin="0,0,0,16" DataContext="{Binding Join}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel Grid.Row="2" Margin="0,0,0,16" DataContext="{Binding Join}" IsVisible="{Binding $parent[UserControl].((friends:FriendsViewModel)DataContext).HasNotice}">
           <Button Classes="plain" DockPanel.Dock="Right" Content="Cancel" Margin="16,0,0,0" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
           <Button Classes="plain" DockPanel.Dock="Right" Content="Close it and join" Margin="16,0,0,0" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
           <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" VerticalAlignment="Center" />

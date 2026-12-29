@@ -37,14 +37,21 @@ internal sealed partial class FriendsViewModel : ObservableObject, IPage
         };
         join.PropertyChanged += (_, change) =>
         {
-            if (change.PropertyName == nameof(JoinViewModel.IsIn) && join.IsIn)
+            if (change.PropertyName is nameof(JoinViewModel.Notice) or nameof(JoinViewModel.Target))
             {
-                IsAdding = false;  // The code has done its work
+                OnPropertyChanged(nameof(HasNotice));
+            }
+            if (change.PropertyName == nameof(JoinViewModel.IsIn) && join.IsIn || change.PropertyName == nameof(JoinViewModel.Target) && join.Target.IsServer)
+            {
+                IsAdding = false;  // The code has done its work, or was a server's, which goes on under Multiplayer
             }
         };
     }
 
     public string Title => "Friends";
+
+    /// <summary>What is said about a server stands under Multiplayer.</summary>
+    public bool HasNotice => Join.Notice is not null && !Join.Target.IsServer;
 
     public HostViewModel Host { get; }
 

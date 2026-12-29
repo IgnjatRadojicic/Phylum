@@ -6,33 +6,58 @@ using Phylum.Launcher.Domain.Servers;
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
 /// <summary>The servers that the player has added.</summary>
-internal sealed partial class ServersViewModel(SavedServerService service, JoinViewModel join)
+internal sealed partial class ServersViewModel
 {
+    private readonly SavedServerService _service;
+    private readonly JoinViewModel _join;
+
+    public ServersViewModel(SavedServerService service, JoinViewModel join)
+    {
+        (_service, _join) = (service, join);
+        join.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(JoinViewModel.IsIn) && join.IsIn && join.Target.Address is { } address)
+            {
+                RememberCommand.Execute(address);
+            }
+        };
+    }
+
     public ObservableCollection<SavedServerViewModel> Items { get; } = [];
 
     public async Task LoadAsync()
     {
         Items.Clear();
-        foreach (var server in await service.GetAsync())
+        foreach (var server in await _service.GetAsync())
         {
             Items.Add(RowOf(server));
         }
     }
 
+    /// <summary>We are in there. It may have been with a code, which works no second time.</summary>
     [RelayCommand]
-    private void StartAdd() => join.Step = new AddServerStep(service, Show, join.LeaveStepCommand);
+    private async Task Remember(ServerAddress address)
+    {
+        if ((await _service.AddAsync(address.ToString(), name: null)).Value is { } added)
+        {
+            Items.Add(RowOf(added));
+        }
+    }
+
+    [RelayCommand]
+    private void StartAdd() => _join.Step = new AddServerStep(_service, Show, _join.LeaveStepCommand);
 
     private void Show(SavedServer server)
     {
         Items.Add(RowOf(server));
-        join.Step = null;
+        _join.Step = null;
     }
 
-    private SavedServerViewModel RowOf(SavedServer server) => new(server, join, RemoveAsync);
+    private SavedServerViewModel RowOf(SavedServer server) => new(server, _join, RemoveAsync);
 
     private async Task RemoveAsync(SavedServerViewModel row)
     {
-        await service.RemoveAsync(row.Server);
+        await _service.RemoveAsync(row.Server);
         Items.Remove(row);
     }
 }

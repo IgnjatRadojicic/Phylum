@@ -20,7 +20,8 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     private bool _isOver;
 
     /// <summary>Where we are going, or wanted to go.</summary>
-    private JoinTarget _target = JoinTarget.Of("");
+    [ObservableProperty]
+    public partial JoinTarget Target { get; private set; } = JoinTarget.Of("");
 
     /// <summary>What the player is asked right now. Null while there is nothing.</summary>
     [ObservableProperty]
@@ -57,7 +58,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     [RelayCommand(CanExecute = nameof(CanJoin), IncludeCancelCommand = true)]
     private async Task Join(JoinTarget? to, CancellationToken cancellation)
     {
-        var target = _target = to ?? JoinTarget.Of(Code);
+        var target = Target = to ?? JoinTarget.Of(Code);
         Step = null;
         if ((await profileService.GetAsync(cancellation)).Current is not { } profile)
         {
@@ -200,9 +201,9 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         IsOwnServerInTheWay = false;
         (Notice, IsProblem) = ("Closing your server", false);
         await door.CloseAsync();
-        if (JoinCommand.CanExecute(_target))
+        if (JoinCommand.CanExecute(Target))
         {
-            await JoinCommand.ExecuteAsync(_target);
+            await JoinCommand.ExecuteAsync(Target);
         }
     }
 
@@ -211,7 +212,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         // The last reports can come after the end
         if (!_isOver)
         {
-            (Notice, CanGiveUp) = (_target.IsServer ? DescribeServer(stage, _target.Name) : Describe(stage, _target.Friend?.Name.Value), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
+            (Notice, CanGiveUp) = (Target.IsServer ? DescribeServer(stage, Target.Name) : Describe(stage, Target.Friend?.Name.Value), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
             IsIn |= !CanGiveUp;
             _hasPlayed |= stage is JoinStage.Playing;
         }
@@ -244,15 +245,19 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     {
         JoinError.NotReached => $"{server} does not answer. It may be offline, or its address has changed. Its admin knows more.",
         JoinError.HostSaidNo => $"{server} did not let you in.",
-        JoinError.OldCode => "This code has ended, or somebody has used it. Ask the admin for a new one.",
-        JoinError.Banned => WithWord(word?.Until is { } until ? $"You are banned on {server} until {until.ToLocalTime().ToString("MMMM d, yyyy, HH:mm", CultureInfo.InvariantCulture)}." : $"You are banned on {server}.", word),
-        JoinError.SentAway => WithWord(word?.Until is { } then ? $"{server} has sent you away. You can come back at {then.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}." : $"{server} has sent you away. Your progress is stored there.", word),
+        JoinError.OldCode => "This code has ended, or it was used already. Ask the admin for a new one.",
+        JoinError.Banned => WithWord(word?.Until is { } until ? $"You are banned on {server} until {TimeOf(until)}." : $"You are banned on {server}.", word),
+        JoinError.SentAway => WithWord(word?.Until is { } then ? $"An admin of {server} has sent you away. You can come back after {TimeOf(then)}." : $"An admin of {server} has sent you away. Your progress is stored there.", word),
         JoinError.Full => $"{server} is full. Try again later.",
         JoinError.OtherVersion => $"{server} and your Phylum have different versions. Look for an update under Settings. If there is none, the server is the older one.",
         JoinError.ConnectionLost when !hasPlayed => $"{server} was closed, or the connection broke off.",
         JoinError.ConnectionLost => $"The connection to {server} broke off. Your progress is stored there.",
         _ => Explain(error, hasPlayed),
     };
+
+    /// <summary>The day only if it is another one.</summary>
+    private static string TimeOf(DateTimeOffset time) =>
+        time.ToLocalTime() is var here && here.Date == DateTimeOffset.Now.Date ? here.ToString("HH:mm", CultureInfo.InvariantCulture) : here.ToString("MMMM d, yyyy, HH:mm", CultureInfo.InvariantCulture);
 
     private static string WithWord(string text, HostWord? word) => word?.Text is { Length: > 0 } reason ? $"{text} The admin wrote: \"{reason}\"" : text;
 

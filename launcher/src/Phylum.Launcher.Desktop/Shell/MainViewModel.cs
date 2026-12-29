@@ -51,6 +51,13 @@ internal sealed partial class MainViewModel : ObservableObject
                 friends.Join.JoinCommand.NotifyCanExecuteChanged();
             }
         };
+        friends.Join.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(JoinViewModel.Target) && friends.Join.Target.IsServer && CurrentPage == friends)
+            {
+                CurrentPage = multiplayer;  // They have put a server's code or address into the field for a friend's
+            }
+        };
         friends.Host.Door.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(DoorViewModel.IsOpen) && !friends.Host.Door.IsOpen)
