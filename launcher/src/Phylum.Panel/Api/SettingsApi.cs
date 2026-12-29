@@ -1,9 +1,13 @@
 using System.Security.Claims;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Panel.Accounts;
 using Phylum.Panel.Server;
 using Phylum.Server;
 
 namespace Phylum.Panel.Api;
+
+/// <summary>What a host can change about the game, for the page to make its fields from.</summary>
+internal sealed record RuleView(string Name, string Kind, string Usual, double Least, double Most);
 
 /// <summary>For an admin alone.</summary>
 internal static class SettingsApi
@@ -14,6 +18,7 @@ internal static class SettingsApi
     {
         var settings = app.MapGroup("/api/settings").RequireAuthorization(PanelApp.AdminOnly);
         settings.MapGet("", async (DoorLine door, CancellationToken cancellation) => await door.SettingsAsync(null, cancellation) is { } answer ? Results.Ok(answer) : Off);
+        settings.MapGet("/rules", () => GameRules.All.Select(rule => new RuleView(rule.Name, rule.Kind.ToString(), rule.Usual, rule.Least, rule.Most)));
         settings.MapPut("", async (HostSettings wanted, ClaimsPrincipal who, DoorLine door, DiaryKeeper diary, CancellationToken cancellation) =>
         {
             if (await door.SettingsAsync(null, cancellation) is not { } before || await door.SettingsAsync(wanted, CancellationToken.None) is not { } answer)

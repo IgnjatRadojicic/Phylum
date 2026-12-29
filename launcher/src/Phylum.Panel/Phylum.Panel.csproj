@@ -14,6 +14,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../Phylum.Launcher.Application/Playing/GameRules.cs" Link="Server/GameRules.cs" />
     <Compile Include="../Phylum.Server/DeskTalk.cs" Link="Server/DeskTalk.cs" />
     <Compile Include="../Phylum.Switch/SwitchTalk.cs" Link="Server/SwitchTalk.cs" />
     <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />

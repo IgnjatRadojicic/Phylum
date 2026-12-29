@@ -15,6 +15,9 @@ internal static class DeskTalk
     /// <summary>With nothing behind it, it asks for the settings. With <see cref="HostSettings"/> behind it, it changes them. Only the panel uses it, and only for an admin.</summary>
     public const string Settings = "settings";
 
+    /// <summary>Everybody with an account and everybody who waits, as <see cref="PlayersAnswer"/>. And with a name behind it, what somebody had before.</summary>
+    public const string Players = "players-data", Earlier = "earlier-data";
+
     /// <summary>What an admin or a moderator can tell the server to do. The settings are not among them.</summary>
     public static readonly IReadOnlySet<string> Orders = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -52,9 +55,25 @@ internal sealed record HostChat(int MessagesAtOnce, double SecondsBetween, int L
 /// <param name="Problems">Why nothing was changed.</param>
 internal sealed record SettingsAnswer(HostSettings Settings, bool NeedsRestart, IReadOnlyList<string> Problems);
 
+/// <param name="IsWhitelist">Whether only those who are allowed may join.</param>
+internal sealed record PlayersAnswer(bool IsWhitelist, IReadOnlyList<PlayerView> Players, IReadOnlyList<WaitingView> Waiting);
+
+/// <param name="Fleet">Where they are right now. Null: not here.</param>
+/// <param name="BannedUntil">Null for ever, if they are banned.</param>
+internal sealed record PlayerView(string Name, string? Fleet, bool IsAllowed, DateTime LastSeenAt, bool IsBanned, DateTime? BannedUntil, string? BanReason, DateTime? MutedUntil);
+
+/// <param name="Number">With an @ in front it can take the name's place: two who wait can have the same one.</param>
+/// <param name="KeyStart">Tells those two apart.</param>
+internal sealed record WaitingView(int Number, string Name, DateTime AskedAt, string KeyStart, bool IsKnown);
+
+/// <param name="Number">For the order "restore".</param>
+internal sealed record EarlierView(int Number, DateTime Taken, int Level, int Dna, int Heroes, int LevelsFinished);
+
 [JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(HostSettings))]
 [JsonSerializable(typeof(SettingsAnswer))]
+[JsonSerializable(typeof(PlayersAnswer))]
+[JsonSerializable(typeof(IReadOnlyList<EarlierView>))]
 internal sealed partial class DeskJson : JsonSerializerContext
 {
     /// <summary>To compare them part by part.</summary>

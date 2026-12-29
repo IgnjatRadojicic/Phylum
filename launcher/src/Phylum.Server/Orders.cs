@@ -10,7 +10,7 @@ using Phylum.Server.Accounts;
 namespace Phylum.Server;
 
 /// <summary>What the admin can tell the server to do, and what it answers.</summary>
-internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, TimeProvider clock, ILogger<Orders> logger)
+internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, PlayersData players, TimeProvider clock, ILogger<Orders> logger)
 {
     /// <param name="order">As typed: the order first, then what it needs.</param>
     public async Task<string> DoAsync(IReadOnlyList<string> order, CancellationToken cancellation)
@@ -18,6 +18,14 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         if (order.Count > 0 && order[0] == DeskTalk.Settings)
         {
             return settings.Answer(order.Count > 1 ? order[1] : null);
+        }
+        if (order.Count > 0 && order[0] == DeskTalk.Players)
+        {
+            return await players.PlayersAsync(cancellation);
+        }
+        if (order.Count > 1 && order[0] == DeskTalk.Earlier)
+        {
+            return await players.EarlierAsync(NameIn(order), cancellation);
         }
         if (opened.Now is not { } door)
         {
@@ -192,7 +200,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
     private static string List(IEnumerable<string> lines, string none) => string.Join('\n', lines) is { Length: > 0 } text ? text : none;
 
     private string Describe(Player player) =>
-        $"{player.Name}  ({(player.IsBanned ? "banned, " : options.Entry == EntryKind.Whitelist && !player.IsAllowed ? "not on the list, " : "")}last here {Since(player.LastSeenAt)})";
+        $"{player.Name}  ({(player.Ban is not null ? "banned, " : options.Entry == EntryKind.Whitelist && !player.IsAllowed ? "not on the list, " : "")}last here {Since(player.LastSeenAt)})";
 
     private string Since(DateTime then) => (clock.GetUtcNow().UtcDateTime - then) switch
     {

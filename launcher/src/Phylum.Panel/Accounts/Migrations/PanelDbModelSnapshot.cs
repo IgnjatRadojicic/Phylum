@@ -137,6 +137,22 @@ namespace Phylum.Panel.Accounts.Migrations
                     b.ToTable("Invitations");
                 });
 
+            modelBuilder.Entity("Phylum.Panel.Accounts.PanelOption", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("Options");
+                });
+
             modelBuilder.Entity("Phylum.Panel.Accounts.PanelUser", b =>
                 {
                     b.Property<string>("Id")

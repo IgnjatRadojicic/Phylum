@@ -1,5 +1,6 @@
 using System.Net.Sockets;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Phylum.Server;
 
 namespace Phylum.Panel.Server;
@@ -24,10 +25,22 @@ internal sealed class DoorLine(string place)
     /// <returns>Null if the server is off or does not answer.</returns>
     public async Task<SettingsAnswer?> SettingsAsync(HostSettings? wanted, CancellationToken cancellation)
     {
-        var answer = await AskAsync(wanted is null ? [DeskTalk.Settings] : [DeskTalk.Settings, JsonSerializer.Serialize(wanted, DeskJson.Default.HostSettings)], cancellation);
+        return await AskAsync(wanted is null ? [DeskTalk.Settings] : [DeskTalk.Settings, JsonSerializer.Serialize(wanted, DeskJson.Default.HostSettings)], DeskJson.Default.SettingsAnswer, cancellation);
+    }
+
+    public Task<PlayersAnswer?> PlayersAsync(CancellationToken cancellation) => AskAsync([DeskTalk.Players], DeskJson.Default.PlayersAnswer, cancellation);
+
+    /// <summary>What somebody had before their last visits.</summary>
+    public Task<IReadOnlyList<EarlierView>?> EarlierAsync(string name, CancellationToken cancellation) => AskAsync([DeskTalk.Earlier, OneWord(name)], DeskJson.Default.IReadOnlyListEarlierView, cancellation);
+
+    /// <summary>A name comes from a page's address here, and must not become a second order.</summary>
+    private static string OneWord(string text) => string.Concat(text.Where(letter => !char.IsControl(letter)));
+
+    private async Task<T?> AskAsync<T>(IReadOnlyList<string> order, JsonTypeInfo<T> kind, CancellationToken cancellation) where T : class
+    {
         try
         {
-            return answer is null ? null : JsonSerializer.Deserialize(answer, DeskJson.Default.SettingsAnswer);
+            return await AskAsync(order, cancellation) is { } answer ? JsonSerializer.Deserialize(answer, kind) : null;
         }
         catch (JsonException)
         {

@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Phylum.Panel.Accounts;
+using Phylum.Panel.Server;
 using Phylum.Switch;
 
 namespace Phylum.Panel.Tests;
@@ -62,7 +63,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Nothing_is_shown_or_done_before_both_steps_of_signing_in()
     {
-        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/settings", "/api/users", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart", "/api/server/command", "/api/users/invitations"];
+        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/settings", "/api/settings/rules", "/api/restarts", "/api/players", "/api/users", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart", "/api/server/command", "/api/users/invitations"];
         using var stranger = Browse();
         Assert.Equal("setup", await StageAsync(stranger));
         var secret = await MakeAccountAsync();
@@ -464,6 +465,66 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         Assert.Contains("Guests: 1 to 16", await wrong.Content.ReadAsStringAsync(), StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/settings", _door.Settings, "https://evil.example", HttpMethod.Put));
         Assert.Equal("changed the settings: Name, Guests", (await DiaryAsync())[0]);
+    }
+
+    [Fact]
+    public async Task The_server_restarts_each_day_and_says_so_before()
+    {
+        using var admin = await SignInAsync();
+        var clock = _panel.Services.GetRequiredService<RestartClock>();
+        await clock.LookAsync(default);
+        var time = (_clock.GetUtcNow() + TimeSpan.FromMinutes(30)).ToString("HH:mm", CultureInfo.InvariantCulture);
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(admin, "/api/restarts", new { isOn = true, time = "25:00", zone = "UTC", warns = true }, Ours, HttpMethod.Put));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(admin, "/api/restarts", new { isOn = true, time, zone = "Middle/Earth", warns = true }, Ours, HttpMethod.Put));
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(admin, "/api/restarts", new { isOn = true, time, zone = "UTC", warns = true }, Ours, HttpMethod.Put));
+        var next = (await clock.GetAsync(default)).Next!.Value;
+
+        foreach (var left in new[] { 20, 9.9, 9.5, 4.5, 0.9, 0.5 })
+        {
+            _clock.Ahead += next - TimeSpan.FromMinutes(left) - _clock.GetUtcNow();
+            await clock.LookAsync(default);
+        }
+        Assert.Equal(["say|The server restarts in 10 minutes. You keep your progress.", "say|The server restarts in 5 minutes. You keep your progress.", "say|The server restarts in a minute. You keep your progress."], _door.Asked);
+        Assert.Empty(_docker.Asked);
+        _clock.Ahead += TimeSpan.FromMinutes(1);
+        await clock.LookAsync(default);
+        await clock.LookAsync(default);
+        await UntilAsync(() => Task.FromResult(_docker.Asked.Contains("start door")));
+        Assert.Equal("restarted the server", (await DiaryAsync())[0]);
+        Assert.Equal(next.AddDays(1), (await clock.GetAsync(default)).Next);
+
+        // A computer that slept through it does not do it in the middle of the day
+        _docker.Asked.Clear();
+        _clock.Ahead += TimeSpan.FromHours(30);
+        await clock.LookAsync(default);
+        Assert.Empty(_docker.Asked);
+        Assert.True((await clock.GetAsync(default)).Next > _clock.GetUtcNow());
+    }
+
+    [Theory]
+    [InlineData("2027-01-10T12:00Z", "04:30", "Europe/Belgrade", "2027-01-11T03:30Z")]
+    [InlineData("2027-07-10T12:00Z", "04:30", "Europe/Belgrade", "2027-07-11T02:30Z")]
+    [InlineData("2027-03-27T12:00Z", "02:30", "Europe/Belgrade", "2027-03-28T01:30Z")]  // There is no 02:30 that night
+    [InlineData("2027-01-10T03:29Z", "04:30", "Europe/Belgrade", "2027-01-10T03:30Z")]
+    [InlineData("2027-01-10T03:30Z", "04:30", "Europe/Belgrade", "2027-01-11T03:30Z")]
+    [InlineData("2027-01-10T23:30Z", "09:00", "Asia/Tokyo", "2027-01-11T00:00Z")]
+    public void The_time_is_that_of_the_host(string now, string time, string zone, string next)
+    {
+        Assert.Equal(DateTimeOffset.Parse(next, CultureInfo.InvariantCulture), new RestartPlan(true, time, zone, true).NextAfter(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public async Task The_players_are_shown_to_moderators_too()
+    {
+        using var admin = await SignInAsync();
+        using var moderator = await JoinAsync(await InviteAsync(admin));
+        Assert.Contains("\"fleet\":\"Alpha\"", await TextAsync(moderator, "/api/players"), StringComparison.Ordinal);
+        Assert.Contains("\"dna\":70", await TextAsync(moderator, "/api/players/Silver%20Gecko/earlier"), StringComparison.Ordinal);
+        await TextAsync(moderator, "/api/players/x%0Asettings%09%7B%7D/earlier");
+        Assert.Equal(["earlier-data|Silver Gecko", "earlier-data|xsettings{}"], _door.Asked);  // Never an order of its own
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/restarts"));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/settings/rules"));
+        Assert.Contains("\"name\":\"EnemyHealth\",\"kind\":\"Number\",\"usual\":\"1\",\"least\":0.1", await TextAsync(admin, "/api/settings/rules"), StringComparison.Ordinal);
     }
 
     [Fact]

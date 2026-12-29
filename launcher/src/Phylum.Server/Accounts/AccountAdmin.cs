@@ -28,7 +28,10 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
         await using var db = store.Open();
         var now = Now;
         return await db.Accounts.OrderBy(one => one.NameKey).Take(MostShown)
-            .Select(one => new Player(one.Name, one.IsAllowed, one.LastSeenAt, one.Bans.Any(ban => ban.LiftedAt == null && (ban.Until == null || ban.Until > now)))).ToListAsync(cancellation);
+            .Select(one => new Player(one.Name, one.IsAllowed, one.LastSeenAt, one.MutedUntil > now ? one.MutedUntil : null,
+                // The longest, if there are several. In a database nothing can come first or last
+                one.Bans.Where(ban => ban.LiftedAt == null && (ban.Until == null || ban.Until > now)).OrderBy(ban => ban.Until == null ? 0 : 1).ThenByDescending(ban => ban.Until)
+                    .Select(ban => new Banned(ban.Until, ban.Reason)).FirstOrDefault())).ToListAsync(cancellation);
     }
 
     /// <summary>Puts somebody on the whitelist who has asked, or who is known here.</summary>
@@ -150,7 +153,11 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
 /// <param name="IsKnown">Whether they have an account here, and are only not on the list.</param>
 internal sealed record Waiting(int Number, string Name, DateTime AskedAt, string KeyStart, bool IsKnown);
 
-internal sealed record Player(string Name, bool IsAllowed, DateTime LastSeenAt, bool IsBanned);
+/// <param name="Ban">Null: they are not banned.</param>
+internal sealed record Player(string Name, bool IsAllowed, DateTime LastSeenAt, DateTime? MutedUntil, Banned? Ban);
+
+/// <param name="Until">Null: for ever.</param>
+internal sealed record Banned(DateTime? Until, string Reason);
 
 internal enum AllowResult
 {

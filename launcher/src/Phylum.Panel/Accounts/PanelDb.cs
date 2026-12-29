@@ -61,9 +61,21 @@ internal sealed class DiaryEntry
     public required string What { get; init; }
 }
 
+/// <summary>Something that the panel itself remembers.</summary>
+internal sealed class PanelOption
+{
+    [Key, MaxLength(64)]
+    public required string Name { get; init; }
+
+    [MaxLength(1000)]
+    public required string Value { get; set; }
+}
+
 internal sealed class PanelDb(DbContextOptions<PanelDb> options) : IdentityUserContext<PanelUser>(options)
 {
     public DbSet<DiaryEntry> Diary => Set<DiaryEntry>();
+
+    public DbSet<PanelOption> Options => Set<PanelOption>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
 

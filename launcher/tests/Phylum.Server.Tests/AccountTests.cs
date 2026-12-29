@@ -194,7 +194,7 @@ public sealed class AccountTests : IDisposable
         var refused = Assert.IsType<Admission.Refused>(await ComeAsync("Ana", ana, await InviteAsync()));  // Not with a code either
         Assert.Equal((Refusal.Banned, "insults", _clock.Now.AddDays(7)), (refused.Why, refused.Text, refused.Until));
         Assert.False(await _entry.IsWelcomeAsync(ana, default));
-        Assert.True(Assert.Single(await _admin.PlayersAsync(default)).IsBanned);
+        Assert.NotNull(Assert.Single(await _admin.PlayersAsync(default)).Ban);
         _clock.Now += TimeSpan.FromDays(7.1);
         AssertIn(await ComeAsync("Ana", ana));
 

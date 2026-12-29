@@ -40,7 +40,8 @@ public sealed class ServerTests : IDisposable
     }
 
     private Orders OrdersFor(OpenedDoor opened) =>
-        new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, new SettingsKeeper(_folders, _options, NullLogger<SettingsKeeper>.Instance), TimeProvider.System, NullLogger<Orders>.Instance);
+        new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, new SettingsKeeper(_folders, _options, NullLogger<SettingsKeeper>.Instance),
+            new PlayersData(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, _options), TimeProvider.System, NullLogger<Orders>.Instance);
 
     [Fact]
     public async Task The_panel_has_a_place_of_its_own_to_give_orders_and_change_the_settings()
@@ -132,18 +133,25 @@ public sealed class ServerTests : IDisposable
         await entry.AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default);
 
         Assert.Matches("^@[0-9]+  Silver Gecko 7  \\(just now, key [0-9a-f]{4}\\)$", await Do("waiting"));
+        var before = await LookAsync();
+        Assert.Equal((true, 0, "Silver Gecko 7", false), (before.IsWhitelist, before.Players.Count, before.Waiting[0].Name, before.Waiting[0].IsKnown));
         Assert.Equal("Silver Gecko 7 can join now.", await Do("allow", "silver", "gecko", "7"));
         Assert.Equal("Nobody waits.", await Do("waiting"));
         door.Here.Add(gecko);
         Assert.Equal("Phylum Server  1 of 16: Silver Gecko 7", await Do("fleets"));
+        Assert.Equal(("Silver Gecko 7", "", true, false), await LookAsync() is { Players: [var here], Waiting: [] } ? (here.Name, here.Fleet, here.IsAllowed, here.IsBanned) : default);
 
         Assert.StartsWith("For how long?", await Do("ban", "Silver", "Gecko"), StringComparison.Ordinal);
         Assert.StartsWith("For how long?", await Do("ban", "Silver"), StringComparison.Ordinal);
         Assert.StartsWith("Silver Gecko 7 is banned until ", await Do("ban", "Silver Gecko 7", "3", "insults", "others"), StringComparison.Ordinal);
         Assert.Empty(door.Here);
         Assert.Equal("Silver Gecko 7  (banned, last here just now)", await Do("players"));
+        await Do("ban", "Silver Gecko 7,", "1", "again");
+        Assert.Equal((null, true, "insults others", 3), (await LookAsync()).Players is [var banned] ? (banned.Fleet, banned.IsBanned, banned.BanReason, (int)Math.Round((banned.BannedUntil!.Value - DateTime.UtcNow).TotalDays)) : default);  // The longer one
         Assert.Equal("Silver Gecko 7 is no longer banned.", await Do("unban", "Silver Gecko 7"));
         Assert.Equal("Silver Gecko 7 is banned for ever.", await Do("ban", "Silver Gecko 7", "forever"));
+        await Do("ban", "Silver Gecko 7,", "300");
+        Assert.Equal((true, null), (await LookAsync()).Players is [var gone] ? (gone.IsBanned, gone.BannedUntil) : default);
         Assert.Equal("Nobody is called Nobody here.", await Do("ban", "Nobody", "3"));
         await Do("unban", "Silver Gecko 7");
 
@@ -157,6 +165,7 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("Nobody is called Nobody here.", await Do("mute", "Nobody", "5"));
         var muted = Assert.IsType<Admission.Welcome>(await entry.AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default)).MutedUntil;
         Assert.InRange((muted!.Value - DateTimeOffset.UtcNow).TotalMinutes, 59, 60);
+        Assert.NotNull((await LookAsync()).Players[0].MutedUntil);
         Assert.Equal("Silver Gecko 7 may write again.", await Do("unmute", "Silver", "Gecko", "7"));
         Assert.Equal([(gecko.Key, TimeSpan.FromHours(1)), (gecko.Key, null)], door.Muted);
         await Do("say", "Back", "in", "five", "minutes");
@@ -168,6 +177,8 @@ public sealed class ServerTests : IDisposable
         shelter.Write(save, dna: 40);
         await Backups.KeepAsync(_folders, SaveVault.Earlier, save, "<user><name>x</name><account><level>9</level><dna>70</dna></account></user>"u8.ToArray(), default);
         Assert.Equal("1  just now: level 9, 70 DNA, 0 heroes, 0 levels finished", await Do("earlier", "Silver", "Gecko", "7"));
+        Assert.Equal([(1, 9, 70, 0, 0)], JsonSerializer.Deserialize(await Do(DeskTalk.Earlier, "Silver Gecko 7"), DeskJson.Default.IReadOnlyListEarlierView)!.Select(one => (one.Number, one.Level, one.Dna, one.Heroes, one.LevelsFinished)));
+        Assert.Equal("[]", await Do(DeskTalk.Earlier, "Nobody"));
         Assert.StartsWith("Which one?", await Do("restore", "Silver", "Gecko"), StringComparison.Ordinal);
         Assert.StartsWith("There is no number 2.", await Do("restore", "Silver", "Gecko", "7,", "2"), StringComparison.Ordinal);
         door.Here.Add(gecko);
@@ -179,6 +190,7 @@ public sealed class ServerTests : IDisposable
         Assert.Contains("new recovery code", await Do("newcode", "Silver Gecko 7"), StringComparison.Ordinal);
 
         Task<string> Do(params string[] order) => orders.DoAsync(order, default);
+        async Task<PlayersAnswer> LookAsync() => JsonSerializer.Deserialize(await Do(DeskTalk.Players), DeskJson.Default.PlayersAnswer)!;
     }
 
     [Fact]
