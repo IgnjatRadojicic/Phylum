@@ -63,6 +63,8 @@ services:
       - place-6:/run/phylum/6
       - place-7:/run/phylum/7
       - place-8:/run/phylum/8
+      # The panel's orders and settings come in here. No fleet has it
+      - desk:/run/desk
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     mem_limit: ${DOOR_MEMORY:-1g}
     memswap_limit: ${DOOR_MEMORY:-1g}
@@ -113,7 +115,8 @@ services:
     profiles: [fleets-8]
     volumes: ["place-8:/run/door:ro", "./game-data:/game-data:ro"]
 
-  # The host's page in the browser: http://localhost:42280, on this computer only. It has its own accounts, and none of the door's files.
+  # The host's page in the browser: http://localhost:42280, on this computer only. It has its own accounts, and none of the door's files:
+  # it asks the door through a socket.
   # Neither of these two is stopped with the server: they are what turns it on again
   panel:
     <<: *every
@@ -128,6 +131,7 @@ services:
     volumes:
       - ./panel-data:/var/lib/panel
       - switch:/run/switch:ro
+      - desk:/run/desk:ro
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     mem_limit: 512m
     memswap_limit: 512m
@@ -182,6 +186,7 @@ networks:
     driver_opts: { com.docker.network.bridge.enable_ip_masquerade: "false" }
 
 volumes:
+  desk:
   switch:
   place-1:
   place-2:

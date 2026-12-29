@@ -11,6 +11,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const value = useMemo<AuthContextType>(() => ({
 		stage: emergencyCodes ? 'codes' : session?.stage,
 		name: session?.name ?? null,
+		isAdmin: session?.role === 'Admin',
 		error,
 		emergencyCodes,
 		showEmergencyCodes: setEmergencyCodes,

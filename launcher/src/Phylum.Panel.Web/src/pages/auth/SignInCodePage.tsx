@@ -1,7 +1,7 @@
 import { AuthAPIService } from '../../api_services/auth/AuthAPIService';
+import AuthForm from '../../components/auth/AuthForm';
 import AuthIntro from '../../components/auth/AuthIntro';
 import Button from '../../components/ui/Button';
-import Form from '../../components/ui/Form';
 import FormError from '../../components/ui/FormError';
 import TextButton from '../../components/ui/TextButton';
 import TextField from '../../components/ui/TextField';
@@ -14,13 +14,13 @@ export default function SignInCodePage() {
 	return (
 		<>
 			<AuthIntro title="The code">Open the app on your phone that you set up for this, and type in the six digits it shows for Phylum.</AuthIntro>
-			<Form onSubmit={giveCode}>
+			<AuthForm onSubmit={giveCode}>
 				<TextField label="Code" name="code" isCode autoComplete="one-time-code" maxLength={VALIDATION.SIGN_IN_CODE_MAX} autoFocus
 					hint="Without your phone, one of your emergency codes does it as well. Each works once." />
 				<FormError error={error} />
 				<Button type="submit" variant="primary" disabled={isPending}>Sign in</Button>
 				<TextButton onClick={() => goBack()}>Back to name and password</TextButton>
-			</Form>
+			</AuthForm>
 		</>
 	);
 }

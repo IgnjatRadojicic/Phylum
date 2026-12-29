@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.IO.Compression;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,7 +40,30 @@ public sealed class ServerTests : IDisposable
     }
 
     private Orders OrdersFor(OpenedDoor opened) =>
-        new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, TimeProvider.System, NullLogger<Orders>.Instance);
+        new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, new SettingsKeeper(_folders, _options, NullLogger<SettingsKeeper>.Instance), TimeProvider.System, NullLogger<Orders>.Instance);
+
+    [Fact]
+    public async Task The_panel_has_a_place_of_its_own_to_give_orders_and_change_the_settings()
+    {
+        var place = Path.Combine(_folders.Data, "panel", "desk.sock");
+        Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+        using var desk = new Desk(_folders, OrdersFor(new OpenedDoor()), NullLogger<Desk>.Instance, place);
+        await desk.StartAsync(default);
+        for (var i = 0; !File.Exists(place) && i < 200; ++i)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.Contains("not open yet", await DeskTalk.AskAsync(place, ["who"], default), StringComparison.Ordinal);
+        var now = JsonSerializer.Deserialize((await DeskTalk.AskAsync(place, [DeskTalk.Settings], default))!, DeskJson.Default.SettingsAnswer)!;
+        var words = Enumerable.Range(0, 500).Select(i => $"word{i}").ToList();  // Far longer than an order
+        var after = await DeskTalk.AskAsync(place, [DeskTalk.Settings, JsonSerializer.Serialize(now.Settings with { Chat = now.Settings.Chat with { BlockedWords = words } }, DeskJson.Default.HostSettings)], default);
+        Assert.Equal(words, JsonSerializer.Deserialize(after!, DeskJson.Default.SettingsAnswer)!.Settings.Chat.BlockedWords);
+        Assert.Equal(UnixFileMode.None, File.GetUnixFileMode(place) & (UnixFileMode.OtherRead | UnixFileMode.OtherWrite));
+
+        await desk.StopAsync(default);
+        Assert.Null(await DeskTalk.AskAsync(place, ["who"], default));
+    }
 
     [Fact]
     public async Task Only_its_own_user_can_give_orders_and_they_are_answered()

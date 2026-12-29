@@ -24,5 +24,11 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 // Who is signed in is in a cookie that no script can read, so there is no token to look after here
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal });
 
-export const apiPost = <T = void>(path: string, body: object = {}) =>
-	request<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const send = <T>(method: 'POST' | 'PUT', path: string, body: object) =>
+	request<T>(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+export const apiPost = <T = void>(path: string, body: object = {}) => send<T>('POST', path, body);
+
+export const apiPut = <T = void>(path: string, body: object) => send<T>('PUT', path, body);
+
+export const apiDelete = (path: string): Promise<void> => request(path, { method: 'DELETE' });

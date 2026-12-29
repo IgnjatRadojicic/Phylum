@@ -1,8 +1,11 @@
-export interface SetupForm {
-	setupCode: string;
+export interface NewAccountForm {
 	name: string;
 	password: string;
 	phoneCode: string;
+}
+
+export interface SetupForm extends NewAccountForm {
+	setupCode: string;
 }
 
 export interface SignInForm {

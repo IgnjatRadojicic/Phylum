@@ -1,5 +1,7 @@
 using System.Net;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HostFiltering;
@@ -13,14 +15,17 @@ namespace Phylum.Panel;
 
 /// <param name="Data">The panel's own folder: who may sign in, and the diary.</param>
 /// <param name="Port">Docker opens it on this computer alone, never to the network.</param>
-internal sealed record PanelSettings(string Data, string SwitchPlace, IPAddress Address, int Port);
+internal sealed record PanelSettings(string Data, string SwitchPlace, string DeskPlace, IPAddress Address, int Port);
 
 internal static class PanelApp
 {
+    /// <summary>The name of the rule for what only an admin may do.</summary>
+    public const string AdminOnly = "admin";
+
     /// <summary>Signed in with the password and the phone, not only with the first.</summary>
     private const string Method = "amr", BothSteps = "mfa";
 
-    public static async Task<WebApplication> BuildAsync(PanelSettings settings)
+    public static async Task<WebApplication> BuildAsync(PanelSettings settings, TimeProvider? clock = null)
     {
         Directory.CreateDirectory(settings.Data);
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory, ApplicationName = typeof(PanelApp).Assembly.GetName().Name });
@@ -35,8 +40,8 @@ internal static class PanelApp
         });
 
         var services = builder.Services;
-        services.AddSingleton(TimeProvider.System).AddSingleton(new SwitchLine(settings.SwitchPlace)).AddSingleton<Watch>().AddHostedService(all => all.GetRequiredService<Watch>());
-        services.AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<FirstAccount>();
+        services.AddSingleton(clock ?? TimeProvider.System).AddSingleton(new SwitchLine(settings.SwitchPlace)).AddSingleton(new DoorLine(settings.DeskPlace)).AddSingleton<Watch>().AddHostedService(all => all.GetRequiredService<Watch>());
+        services.AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<Invitations>().AddScoped<NewAccounts>();
         services.AddDbContext<PanelDb>(db => db.UseSqlite($"Data Source={Path.Combine(settings.Data, "panel.db")}"));
         services.AddDataProtection().SetApplicationName("Phylum.Panel").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(settings.Data, "keys")));
 
@@ -48,26 +53,23 @@ internal static class PanelApp
             identity.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.";
             identity.Lockout.MaxFailedAccessAttempts = 5;
             identity.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-        }).AddEntityFrameworkStores<PanelDb>().AddSignInManager().AddDefaultTokenProviders();
+        }).AddEntityFrameworkStores<PanelDb>().AddClaimsPrincipalFactory<PanelUserClaims>().AddSignInManager().AddDefaultTokenProviders();
         services.Configure<PasswordHasherOptions>(hashing => hashing.IterationCount = 600_000);  // What OWASP asks for with SHA-512 and more
-        services.Configure<SecurityStampValidatorOptions>(stamp => stamp.ValidationInterval = TimeSpan.FromMinutes(1));  // So long somebody who was removed is still in
 
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(cookies =>
         {
             cookies.ApplicationCookie!.Configure(cookie =>
             {
                 Harden(cookie.Cookie, "phylum-panel");
+                (cookie.Events.OnSigningIn, cookie.Events.OnValidatePrincipal) = (SessionGuard.BeginAsync, SessionGuard.CheckAsync);
                 // The page asks for data, and a way to another page would be no answer to that
-                cookie.Events.OnRedirectToLogin = cookie.Events.OnRedirectToAccessDenied = context =>
-                {
-                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                    return Task.CompletedTask;
-                };
+                cookie.Events.OnRedirectToLogin = context => Refuse(context, StatusCodes.Status401Unauthorized);
+                cookie.Events.OnRedirectToAccessDenied = context => Refuse(context, StatusCodes.Status403Forbidden);
                 (cookie.ExpireTimeSpan, cookie.SlidingExpiration) = (TimeSpan.FromHours(12), true);
             });
             cookies.TwoFactorUserIdCookie!.Configure(cookie => Harden(cookie.Cookie, "phylum-panel-half"));
         });
-        services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim(Method, BothSteps).Build());
+        services.AddAuthorizationBuilder().SetFallbackPolicy(SignedIn().Build()).AddPolicy(AdminOnly, SignedIn().RequireRole(nameof(PanelRole.Admin)).Build());
         // Otherwise a page elsewhere could have its own name lead to 127.0.0.1, and would then be one of ours for the browser
         services.Configure<HostFilteringOptions>(hosts => (hosts.AllowedHosts, hosts.AllowEmptyHosts) = (["localhost", "127.0.0.1", "[::1]"], false));
 
@@ -105,6 +107,8 @@ internal static class PanelApp
         app.UseAuthorization();
         app.MapAccounts();
         app.MapServer();
+        app.MapSettings();
+        app.MapUsers();
         app.MapFallback("/api/{**rest}", () => Results.NotFound());
         app.MapFallbackToFile("index.html").AllowAnonymous();
 
@@ -116,6 +120,14 @@ internal static class PanelApp
     /// <summary>No "secure": the way from the browser to here does not leave the computer, and there is no certificate for that.</summary>
     private static void Harden(CookieBuilder cookie, string name) =>
         (cookie.Name, cookie.HttpOnly, cookie.SameSite, cookie.SecurePolicy) = (name, true, SameSiteMode.Strict, CookieSecurePolicy.SameAsRequest);
+
+    private static AuthorizationPolicyBuilder SignedIn() => new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim(Method, BothSteps);
+
+    private static Task Refuse(RedirectContext<CookieAuthenticationOptions> context, int status)
+    {
+        context.Response.StatusCode = status;
+        return Task.CompletedTask;
+    }
 
     public static bool IsIn(ClaimsPrincipal who) => who.Identity?.IsAuthenticated == true && who.HasClaim(Method, BothSteps);
 

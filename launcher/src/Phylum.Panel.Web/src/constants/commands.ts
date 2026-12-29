@@ -1,0 +1,24 @@
+export interface Command {
+	name: string;
+	/** What has to follow it. */
+	needs?: string;
+	does: string;
+}
+
+export const COMMANDS: Command[] = [
+	{ name: 'who', does: 'Who is here right now' },
+	{ name: 'fleets', does: 'Who is in which fleet' },
+	{ name: 'players', does: 'Everybody who has an account' },
+	{ name: 'waiting', does: 'Who wants to join and is not on the whitelist' },
+	{ name: 'allow', needs: 'NAME', does: 'Puts somebody on the whitelist' },
+	{ name: 'invite', does: 'A code for one player, good for 24 hours' },
+	{ name: 'address', does: 'What players put in to join' },
+	{ name: 'remove', needs: 'NAME', does: 'Sends somebody home and takes them off the whitelist' },
+	{ name: 'ban', needs: 'NAME, DAYS REASON', does: 'The player reads the reason. "forever" works in place of the days' },
+	{ name: 'unban', needs: 'NAME', does: 'Takes all bans back' },
+	{ name: 'mute', needs: 'NAME, MINUTES', does: 'They write nothing in the chat for so long' },
+	{ name: 'unmute', needs: 'NAME', does: 'They may write again' },
+	{ name: 'earlier', needs: 'NAME', does: 'What somebody had before their last visits, with numbers' },
+	{ name: 'restore', needs: 'NAME, NUMBER', does: 'Gives them back one of those' },
+	{ name: 'newcode', needs: 'NAME', does: 'A new recovery code at their next visit' },
+];

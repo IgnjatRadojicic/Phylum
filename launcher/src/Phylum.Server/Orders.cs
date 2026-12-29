@@ -10,11 +10,15 @@ using Phylum.Server.Accounts;
 namespace Phylum.Server;
 
 /// <summary>What the admin can tell the server to do, and what it answers.</summary>
-internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, TimeProvider clock, ILogger<Orders> logger)
+internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, TimeProvider clock, ILogger<Orders> logger)
 {
     /// <param name="order">As typed: the order first, then what it needs.</param>
     public async Task<string> DoAsync(IReadOnlyList<string> order, CancellationToken cancellation)
     {
+        if (order.Count > 0 && order[0] == DeskTalk.Settings)
+        {
+            return settings.Answer(order.Count > 1 ? order[1] : null);
+        }
         if (opened.Now is not { } door)
         {
             return "The server is not open yet. Try again in a moment.";

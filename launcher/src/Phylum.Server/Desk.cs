@@ -10,15 +10,14 @@ namespace Phylum.Server;
 /// Takes orders from <c>phylum-server invite</c> and the like, through a socket in the data folder. It is a file and not a
 /// port: nobody can reach it over the network, and only the server's own user may open it.
 /// </summary>
-internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogger<Desk> logger) : BackgroundService
+/// <param name="forThePanel">Another place, for the panel's user, who is in the same group. The folder has to be there, and is closed to all others.</param>
+internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogger<Desk> logger, string? forThePanel = null) : BackgroundService
 {
-    private const int LongestOrder = 1000;
+    /// <summary>All settings have to fit into one of the panel's.</summary>
+    private const int LongestOrder = 1000, LongestOfThePanel = 64 * 1024;
 
     /// <summary>The answers that mean that nothing was done.</summary>
     public const string Failed = "The server could not do that. Its log says why.", TooLong = "That is too long.";
-
-    /// <summary>Between the words of an order: a name may have spaces.</summary>
-    private const char Between = '\t';
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
@@ -26,7 +25,7 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        var place = PlaceIn(folders);
+        var place = forThePanel ?? PlaceIn(folders);
         Directory.CreateDirectory(folders.Data);
         File.Delete(place);  // Left by one that was killed
         using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -57,7 +56,7 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
             time.CancelAfter(Patience);
             try
             {
-                await caller.SendAsync(Encoding.UTF8.GetBytes(await orders.DoAsync((await ReadAsync(caller, time.Token)).Split(Between, StringSplitOptions.RemoveEmptyEntries), time.Token) + "\n"), time.Token);
+                await caller.SendAsync(Encoding.UTF8.GetBytes(await orders.DoAsync((await ReadAsync(caller, time.Token)).Split(DeskTalk.Between, StringSplitOptions.RemoveEmptyEntries), time.Token) + "\n"), time.Token);
             }
             catch (Exception fault) when (fault is SocketException or OperationCanceledException)
             {
@@ -87,17 +86,23 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
         }
     }
 
-    private static void Bind(Socket socket, string place)
+    private void Bind(Socket socket, string place)
     {
+        if (forThePanel is not null)
+        {
+            socket.Bind(new UnixDomainSocketEndPoint(place));
+            File.SetUnixFileMode(place, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite);
+            return;
+        }
         // From the first moment for this user alone, not only once the rights are changed. The folder is closed to others as well
         File.SetUnixFileMode(Path.GetDirectoryName(place)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         socket.Bind(new UnixDomainSocketEndPoint(place));
         File.SetUnixFileMode(place, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
-    private static async Task<string> ReadAsync(Socket caller, CancellationToken cancellation)
+    private async Task<string> ReadAsync(Socket caller, CancellationToken cancellation)
     {
-        var order = new byte[LongestOrder];
+        var order = new byte[forThePanel is null ? LongestOrder : LongestOfThePanel];
         var length = 0;
         while (length < order.Length && await caller.ReceiveAsync(order.AsMemory(length), cancellation) is > 0 and var more)
         {
@@ -112,25 +117,13 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
 
     /// <summary>The other end: gives an order to the server that runs with the same data folder.</summary>
     /// <returns>Its answer, or null if none is running, or it belongs to another user.</returns>
-    public static async Task<string?> AskAsync(LauncherFolders folders, IEnumerable<string> order, CancellationToken cancellation)
+    public static async Task<string?> AskAsync(LauncherFolders folders, IReadOnlyList<string> order, CancellationToken cancellation)
     {
-        var words = Encoding.UTF8.GetBytes(string.Join(Between, order.Select(word => word.Replace(Between, ' ').ReplaceLineEndings(" "))) + "\n");
-        if (words.Length > LongestOrder)
+        if (Encoding.UTF8.GetByteCount(string.Join(DeskTalk.Between, order)) >= LongestOrder)
         {
             return TooLong;
         }
-        using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-        try
-        {
-            await socket.ConnectAsync(new UnixDomainSocketEndPoint(PlaceIn(folders)), cancellation);
-        }
-        catch (SocketException)
-        {
-            return null;
-        }
-        await socket.SendAsync(words, cancellation);
-        using var reader = new StreamReader(new NetworkStream(socket));
-        return (await reader.ReadToEndAsync(cancellation)).TrimEnd('\n') is { Length: > 0 } answer ? answer : Failed;
+        return await DeskTalk.AskAsync(PlaceIn(folders), order, cancellation) is { } answer ? answer.Length > 0 ? answer : Failed : null;
     }
 
     [LoggerMessage(LogLevel.Information, "An order was not finished: {Reason}")]

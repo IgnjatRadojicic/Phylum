@@ -6,4 +6,5 @@ export const VALIDATION = {
 	SETUP_CODE_MAX: 20,
 	PHONE_CODE_MAX: 7,
 	SIGN_IN_CODE_MAX: 20,
+	NOTE_MAX: 64,
 } as const;

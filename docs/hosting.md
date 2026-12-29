@@ -142,13 +142,50 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 
 - **Off, on, restart:** for the door and all fleets together. Everybody gets their progress first. A server that you turned off stays off after a restart of the computer.
 - **The logs** of the door and each fleet, as they come.
+- **The console** takes the orders from [Every day](#every-day), without anything in front of them.
+- **The settings:** all of `appsettings.json` but the database. They can be changed while the server is on, and count after a restart. The panel keeps what was there in
+  `data/appsettings.before.json`, and notes that you wrote between the lines are only in that one afterwards.
+- **Users:** makes links for moderators, and removes them. A moderator turns the server on and off, reads the logs and gives orders, but gets neither the settings nor the users.
 - **The diary** shows who did what.
-- **Password or phone lost:** `docker compose exec panel phylum-panel forget NAME` removes the account. If it was the only one, open the panel, and there is a new code in its log.
+- **Signing in** lasts for a day at most, and signing out counts for all browsers at once. Each code from the phone works once.
+- **Password or phone lost:** remove a moderator under Users and send a new link. For yourself, `docker compose exec panel phylum-panel forget NAME` removes the account. Then open the panel, and there is
+  a new code in its log.
 - `PANEL_PORT` in the file `.env` changes the port.
 
 To change how the panel looks: the page is in `launcher/src/Phylum.Panel.Web` (React, Tailwind CSS and TanStack Query; its README tells what is where). `npm ci && npm run dev` in there shows each change at once, with the data of a panel that runs on the same computer. The containers' build makes the page by itself, so a host needs none of that.
 
-The panel cannot do more yet. For all else there are these orders:
+### A moderator
+
+Under Users, make a link and send it to the moderator, best in a message that only they can read. It works once and for 24 hours, and they set up their own password and phone with it.
+
+**They also need a way to the panel,** as it is open to nobody from outside. Do not give them your own SSH access: that is the whole computer. This makes one that leads to the panel and to nothing else:
+
+1. The moderator makes a key with `ssh-keygen -t ed25519` and sends you the file that ends in `.pub`. The other one stays with them.
+2. On the server, with the content of that file in place of `KEY`:
+
+   ```
+   sudo useradd --create-home --shell /usr/sbin/nologin moderator
+   sudo install -d -m 700 -o moderator -g moderator ~moderator/.ssh
+   echo 'KEY' | sudo tee -a ~moderator/.ssh/authorized_keys
+   sudo tee /etc/ssh/sshd_config.d/moderator.conf <<'END'
+   Match User moderator
+       PasswordAuthentication no
+       AllowTcpForwarding local
+       PermitOpen localhost:42280
+       AllowStreamLocalForwarding no
+       AllowAgentForwarding no
+       X11Forwarding no
+       PermitTTY no
+       ForceCommand /usr/sbin/nologin
+   END
+   sudo sshd -t && sudo systemctl reload ssh
+   ```
+
+3. The moderator leaves this running, and opens the link: `ssh -N -L 42280:localhost:42280 moderator@YOUR_SERVER`
+
+When somebody is no longer a moderator, remove them in the panel and take their line out of `authorized_keys`.
+
+For what the panel has no page for yet, there are these orders:
 
 ## Every day
 

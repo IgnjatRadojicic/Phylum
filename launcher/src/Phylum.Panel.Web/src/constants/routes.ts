@@ -1,14 +1,27 @@
 export const ROUTES = {
 	OVERVIEW: '/',
+	CONSOLE: '/console',
+	SETTINGS: '/settings',
+	USERS: '/users',
 	DIARY: '/diary',
 	SETUP: '/setup',
-	EMERGENCY_CODES: '/setup/codes',
+	JOIN: '/join',
+	EMERGENCY_CODES: '/codes',
 	SIGN_IN: '/signin',
 	SIGN_IN_CODE: '/signin/code',
 } as const;
 
+interface NavItem {
+	label: string;
+	to: string;
+	isForAdmins?: boolean;
+}
+
 /** The areas in the bar at the top. */
-export const NAV_ITEMS = [
+export const NAV_ITEMS: NavItem[] = [
 	{ label: 'Overview', to: ROUTES.OVERVIEW },
+	{ label: 'Console', to: ROUTES.CONSOLE },
+	{ label: 'Settings', to: ROUTES.SETTINGS, isForAdmins: true },
+	{ label: 'Users', to: ROUTES.USERS, isForAdmins: true },
 	{ label: 'Diary', to: ROUTES.DIARY },
-] as const;
+];

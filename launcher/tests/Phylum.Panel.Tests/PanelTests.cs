@@ -6,6 +6,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Phylum.Panel.Accounts;
@@ -20,7 +22,9 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory("phylum-panel-").FullName;
     private readonly LogOfATest _log = new();
+    private readonly ClockOfATest _clock = new();
     private DockerOfATest _docker = null!;
+    private DoorOfATest _door = null!;
     private Docker _line = null!;
     private WebApplication _switch = null!, _panel = null!;
     private Uri _place = null!;
@@ -30,9 +34,10 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         var (docker, place) = (Path.Combine(_folder, "docker.sock"), Path.Combine(_folder, "run", "switch.sock"));
         _docker = new DockerOfATest(docker);
         _line = new Docker(docker);
+        _door = new DoorOfATest(Path.Combine(_folder, "desk.sock"));
         _switch = SwitchProgram.Build(place, _line, "ours");
         await _switch.StartAsync();
-        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), place, IPAddress.Loopback, 0));
+        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), place, Path.Combine(_folder, "desk.sock"), IPAddress.Loopback, 0), _clock);
         _panel.Services.GetRequiredService<ILoggerFactory>().AddProvider(_log);
         await _panel.StartAsync();
         _place = new Uri(_panel.Urls.Single());
@@ -43,6 +48,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         await _panel.DisposeAsync();
         await _switch.DisposeAsync();
         await _docker.DisposeAsync();
+        await _door.DisposeAsync();
         Directory.Delete(_folder, recursive: true);
     }
 
@@ -55,7 +61,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Nothing_is_shown_or_done_before_both_steps_of_signing_in()
     {
-        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart"];
+        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/settings", "/api/users", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart", "/api/server/command", "/api/users/invitations"];
         using var stranger = Browse();
         Assert.Equal("setup", await StageAsync(stranger));
         var secret = await MakeAccountAsync();
@@ -93,7 +99,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         var (secret, packed) = await SecretAsync(browser);
         var code = _log.Codes.Single();
         Task<HttpStatusCode> SetUp(string setupCode, string? phoneCode = null, string password = Password, string? sealedSecret = null) =>
-            PostAsync(browser, "/api/setup", new { setupCode, name = "Host", password, packed = sealedSecret ?? packed, phoneCode = phoneCode ?? CodeOf(secret) });
+            PostAsync(browser, "/api/setup", new { setupCode, account = new { name = "Host", password, packed = sealedSecret ?? packed, phoneCode = phoneCode ?? CodeOf(secret) } });
 
         Assert.Equal(HttpStatusCode.BadRequest, await SetUp("ABCD-EFGH-JKLM"));
         Assert.Equal(HttpStatusCode.BadRequest, await SetUp(code, phoneCode: "000000"));
@@ -109,7 +115,9 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, await SetUp(code));
         Assert.Empty(await UsersAsync());
         Assert.Equal(HttpStatusCode.OK, await SetUp(_log.Codes[^1]));
-        Assert.True(Assert.Single(await UsersAsync()).TwoFactorEnabled);
+        var user = Assert.Single(await UsersAsync());
+        Assert.True(user.TwoFactorEnabled);
+        Assert.Equal(PanelRole.Admin, user.Role);
 
         Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(browser, "/api/setup"));
         Assert.Equal(HttpStatusCode.Unauthorized, await SetUp(_log.Codes[^1]));
@@ -242,6 +250,189 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Whoever_is_signed_in_stays_so_for_a_day_at_most()
+    {
+        using var browser = await SignInAsync();
+        for (var hours = 0; hours < 22; hours += 11)
+        {
+            _clock.Ahead += TimeSpan.FromHours(11);
+            Assert.Equal(HttpStatusCode.OK, await GetAsync(browser, "/api/server"));
+            Assert.Equal(HttpStatusCode.OK, await GetAsync(browser, "/api/users"));
+        }
+        _clock.Ahead += TimeSpan.FromHours(3);
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(browser, "/api/server"));
+        Assert.Equal("signin", await StageAsync(browser));
+    }
+
+    [Fact]
+    public async Task Signing_out_counts_for_copies_of_the_cookie_too()
+    {
+        using var browser = await SignInAsync();
+        using var before = await browser.GetAsync(new Uri("/api/me", UriKind.Relative));
+        using var thief = new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = _place };
+        thief.DefaultRequestHeaders.Add("Cookie", _cookies.GetCookieHeader(_place));
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(thief, "/api/server"));
+
+        await PostAsync(browser, "/api/signout", new { });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(thief, "/api/server"));
+    }
+
+    [Fact]
+    public async Task A_code_from_the_phone_works_once()
+    {
+        var secret = await MakeAccountAsync();
+        async Task<HttpStatusCode> SignIn(int ahead)
+        {
+            using var browser = Browse();
+            await PostAsync(browser, "/api/signin", new { name = "Host", password = Password });
+            return await PostAsync(browser, "/api/signin/code", new { code = CodeOf(secret, ahead) });
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, await SignIn(0));
+        Assert.Equal(HttpStatusCode.BadRequest, await SignIn(0));
+        Assert.Equal(HttpStatusCode.BadRequest, await SignIn(-1));  // Nor an older one that is still good for Identity
+        Assert.Equal(HttpStatusCode.NoContent, await SignIn(1));
+    }
+
+    [Fact]
+    public async Task A_moderator_runs_the_server_and_nothing_else()
+    {
+        using var admin = await SignInAsync();
+        using var moderator = await JoinAsync(await InviteAsync(admin));
+
+        Assert.Equal("Moderator", await RoleAsync(moderator));
+        Assert.Equal("Admin", await RoleAsync(admin));
+        foreach (var place in new[] { "/api/server", "/api/server/hour", "/api/server/log/door", "/api/diary" })
+        {
+            Assert.Equal(HttpStatusCode.OK, await GetAsync(moderator, place));
+        }
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(moderator, "/api/server/command", new { command = "who" }));
+        Assert.Equal(HttpStatusCode.Accepted, await PostAsync(moderator, "/api/server/Restart", new { }));
+
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/settings"));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/users"));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(moderator, "/api/users/invitations", new { note = "a friend" }));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(moderator, "/api/users/Host", null, Ours, HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(moderator, "/api/users/invitations/1", null, Ours, HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(moderator, "/api/settings", _door.Settings with { Name = "Theirs" }, Ours, HttpMethod.Put));
+        Assert.Equal("Mine", _door.Settings.Name);
+        Assert.Equal(2, (await UsersAsync()).Count);
+
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(admin, "/api/users/Host", null, Ours, HttpMethod.Delete));  // Then nobody could look after it
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(admin, "/api/users/Mod", null, Ours, HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.Unauthorized, await GetAsync(moderator, "/api/server"));  // At once
+        Assert.Equal("removed the account Mod", (await DiaryAsync())[0]);
+    }
+
+    [Fact]
+    public async Task A_link_makes_one_account_and_only_for_a_day()
+    {
+        using var admin = await SignInAsync();
+        using var stranger = Browse();
+        Assert.Equal(HttpStatusCode.Gone, await PostAsync(stranger, "/api/join/phone", new { code = "" }));
+        Assert.Equal(HttpStatusCode.Gone, await PostAsync(stranger, "/api/join/phone", new { code = new string('A', 32) }));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(admin, "/api/users/invitations", new { note = " " }));
+
+        var code = await InviteAsync(admin);
+        await using (var scope = _panel.Services.CreateAsyncScope())
+        {
+            Assert.DoesNotContain(code, JsonSerializer.Serialize(await scope.ServiceProvider.GetRequiredService<PanelDb>().Invitations.ToListAsync()), StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain(code, string.Join(' ', await DiaryAsync()), StringComparison.Ordinal);
+
+        // What goes wrong does not use it up
+        var (secret, packed) = await SecretAsync(stranger, code);
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(stranger, "/api/join", new { code, account = new { name = "Mod", password = Password, packed, phoneCode = "000000" } }));
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(stranger, "/api/join", new { code, account = new { name = "host", password = Password, packed, phoneCode = CodeOf(secret) } }));  // Taken
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(stranger, "/api/join", new { code }));
+        Assert.Single(await UsersAsync());
+
+        Task<HttpStatusCode> Join(string name) => PostAsync(stranger, "/api/join", new { code, account = new { name, password = Password, packed, phoneCode = CodeOf(secret) } });
+
+        // Two at once
+        var both = await Task.WhenAll(Join("Mod"), Join("Mod Two"));
+        Assert.Equal((1, 1), (both.Count(status => status == HttpStatusCode.OK), both.Count(status => status == HttpStatusCode.Gone)));
+        Assert.Equal(PanelRole.Moderator, (await UsersAsync()).Single(user => user.UserName != "Host").Role);
+        Assert.True((await UsersAsync()).All(user => user.TwoFactorEnabled));
+
+        var late = await InviteAsync(admin);
+        _clock.Ahead += TimeSpan.FromHours(11);
+        Assert.Equal(HttpStatusCode.OK, await GetAsync(admin, "/api/users"));
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(stranger, "/api/join/phone", new { code = late }));
+        _clock.Ahead += TimeSpan.FromHours(14);
+        Assert.Equal(HttpStatusCode.Gone, await PostAsync(stranger, "/api/join/phone", new { code = late }));
+    }
+
+    [Fact]
+    public async Task A_link_can_be_taken_back()
+    {
+        using var admin = await SignInAsync();
+        var code = await InviteAsync(admin);
+        using var stranger = Browse();
+        var (secret, packed) = await SecretAsync(stranger, code);
+        using var users = JsonDocument.Parse(await TextAsync(admin, "/api/users"));
+        var id = users.RootElement.GetProperty("invitations")[0].GetProperty("id").GetInt64();
+
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(admin, $"/api/users/invitations/{id}", null, Ours, HttpMethod.Delete));
+
+        Assert.Equal(HttpStatusCode.Gone, await PostAsync(stranger, "/api/join", new { code, account = new { name = "Mod", password = Password, packed, phoneCode = CodeOf(secret) } }));
+        Assert.Equal(HttpStatusCode.NotFound, await PostAsync(admin, $"/api/users/invitations/{id}", null, Ours, HttpMethod.Delete));
+    }
+
+    [Fact]
+    public async Task Commands_go_to_the_door_but_never_the_settings()
+    {
+        using var browser = await SignInAsync();
+        using var done = await SendAsync(browser, "/api/server/command", new { command = "  ban Silver\tGecko,  7 insults\nothers " }, Ours);
+        Assert.Contains("done: ban", await done.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal("ban|Silver|Gecko,|7|insults|others", Assert.Single(_door.Asked));
+        Assert.Equal("gave the command: ban Silver Gecko, 7 insults others", (await DiaryAsync())[0]);
+
+        var before = _door.Settings;
+        foreach (var command in new[] { "settings", "settings {}", "\tsettings\t{}", "Settings", "", " ", "format the disk", "who \u0001", "who " + new string('x', 400), null })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/server/command", new { command }));
+        }
+        Assert.Single(_door.Asked);
+        Assert.Same(before, _door.Settings);
+
+        await _door.DisposeAsync();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await PostAsync(browser, "/api/server/command", new { command = "who" }));
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await GetAsync(browser, "/api/settings"));
+    }
+
+    [Fact]
+    public async Task An_admin_changes_the_settings_and_it_is_written_down()
+    {
+        using var browser = await SignInAsync();
+        using var changed = await SendAsync(browser, "/api/settings", _door.Settings with { Name = "New", Guests = 8 }, Ours, HttpMethod.Put);
+        using var answer = JsonDocument.Parse(await changed.Content.ReadAsStringAsync());
+
+        Assert.True(answer.RootElement.GetProperty("needsRestart").GetBoolean());
+        Assert.Equal(("New", 8), (_door.Settings.Name, _door.Settings.Guests));
+        Assert.Equal("changed the settings: Name, Guests", (await DiaryAsync())[0]);
+
+        using var wrong = await SendAsync(browser, "/api/settings", _door.Settings with { Guests = 99 }, Ours, HttpMethod.Put);
+        Assert.Contains("Guests: 1 to 16", await wrong.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/settings", _door.Settings, "https://evil.example", HttpMethod.Put));
+        Assert.Equal("changed the settings: Name, Guests", (await DiaryAsync())[0]);
+    }
+
+    [Fact]
+    public async Task The_account_from_before_there_were_moderators_is_an_admin()
+    {
+        var file = Path.Combine(_folder, "old.db");
+        await using var db = new PanelDb(new DbContextOptionsBuilder<PanelDb>().UseSqlite($"Data Source={file};Pooling=False").Options);
+        await db.GetService<IMigrator>().MigrateAsync("First");
+        await db.Database.ExecuteSqlAsync($"INSERT INTO AspNetUsers (Id, UserName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount) VALUES ('1', 'Host', 0, 0, 1, 1, 0)");
+
+        await db.Database.MigrateAsync();
+
+        Assert.Equal(PanelRole.Admin, (await db.Users.SingleAsync()).Role);
+    }
+
+    [Fact]
     public async Task An_emergency_code_works_once()
     {
         var codes = new List<string>();
@@ -256,7 +447,35 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         Assert.Equal("signed in with an emergency code", (await DiaryAsync())[0]);
     }
 
-    private HttpClient Browse() => new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() }) { BaseAddress = _place };
+    /// <summary>Those of the last browser.</summary>
+    private CookieContainer _cookies = new();
+
+    private HttpClient Browse() => new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = _cookies = new CookieContainer() }) { BaseAddress = _place };
+
+    /// <returns>The code in the link.</returns>
+    private async Task<string> InviteAsync(HttpClient admin)
+    {
+        using var answer = await SendAsync(admin, "/api/users/invitations", new { note = "a friend" }, Ours);
+        return JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString()!;
+    }
+
+    /// <returns>The new moderator, signed in.</returns>
+    private async Task<HttpClient> JoinAsync(string code)
+    {
+        var browser = Browse();
+        var (secret, packed) = await SecretAsync(browser, code);
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(browser, "/api/join", new { code, account = new { name = "Mod", password = Password, packed, phoneCode = CodeOf(secret) } }));
+        Assert.Equal("signin", await StageAsync(browser));  // The link alone lets nobody in
+        await PostAsync(browser, "/api/signin", new { name = "Mod", password = Password });
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(browser, "/api/signin/code", new { code = CodeOf(secret) }));
+        return browser;
+    }
+
+    private static async Task<string?> RoleAsync(HttpClient browser)
+    {
+        using var me = JsonDocument.Parse(await TextAsync(browser, "/api/me"));
+        return me.RootElement.GetProperty("role").GetString();
+    }
 
     private async Task<HttpClient> SignInAsync()
     {
@@ -272,15 +491,17 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     {
         using var browser = Browse();
         var (secret, packed) = await SecretAsync(browser);
-        using var answer = await SendAsync(browser, "/api/setup", new { setupCode = _log.Codes[^1], name = "Host", password = Password, packed, phoneCode = CodeOf(secret) }, Ours);
+        using var answer = await SendAsync(browser, "/api/setup", new { setupCode = _log.Codes[^1], account = new { name = "Host", password = Password, packed, phoneCode = CodeOf(secret) } }, Ours);
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
         emergencyCodes?.AddRange((await answer.Content.ReadFromJsonAsync<string[]>())!);
         return secret;
     }
 
-    private static async Task<(string Secret, string Packed)> SecretAsync(HttpClient browser)
+    /// <param name="code">From a link. Null: for the first account.</param>
+    private async Task<(string Secret, string Packed)> SecretAsync(HttpClient browser, string? code = null)
     {
-        using var phone = JsonDocument.Parse(await TextAsync(browser, "/api/setup"));
+        using var answer = code is null ? await browser.GetAsync(new Uri("/api/setup", UriKind.Relative)) : await SendAsync(browser, "/api/join/phone", new { code }, Ours);
+        using var phone = JsonDocument.Parse(await answer.Content.ReadAsStringAsync());
         return (phone.RootElement.GetProperty("secret").GetString()!.Replace(" ", "", StringComparison.Ordinal), phone.RootElement.GetProperty("packed").GetString()!);
     }
 
@@ -289,15 +510,15 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
 
     private Task<HttpStatusCode> PostAsync(HttpClient browser, string place, object form) => PostAsync(browser, place, form, Ours);
 
-    private static async Task<HttpStatusCode> PostAsync(HttpClient browser, string place, object form, string? from)
+    private static async Task<HttpStatusCode> PostAsync(HttpClient browser, string place, object? form, string? from, HttpMethod? method = null)
     {
-        using var answer = await SendAsync(browser, place, form, from);
+        using var answer = await SendAsync(browser, place, form, from, method);
         return answer.StatusCode;
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient browser, string place, object form, string? from)
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient browser, string place, object? form, string? from, HttpMethod? method = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, place) { Content = JsonContent.Create(form) };
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, place) { Content = form is null ? null : JsonContent.Create(form) };
         if (from is not null)
         {
             request.Headers.Add("Origin", from);
@@ -350,18 +571,27 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         return await scope.ServiceProvider.GetRequiredService<PanelDb>().Diary.OrderByDescending(entry => entry.Id).Select(entry => entry.What).ToListAsync();
     }
 
+    /// <param name="ahead">So many half minutes from now.</param>
     /// <summary>What an app on a phone makes of it (RFC 6238).</summary>
-    private static string CodeOf(string secret)
+    private static string CodeOf(string secret, int ahead = 0)
     {
         var bits = string.Concat(secret.Select(letter => Convert.ToString("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".IndexOf(letter, StringComparison.Ordinal), 2).PadLeft(5, '0')));
         var key = bits.Chunk(8).Where(part => part.Length == 8).Select(part => Convert.ToByte(new string(part), 2)).ToArray();
         var time = new byte[8];
-        BinaryPrimitives.WriteInt64BigEndian(time, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+        BinaryPrimitives.WriteInt64BigEndian(time, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30 + ahead);
 #pragma warning disable CA5350  // The standard for these codes
         var hash = HMACSHA1.HashData(key, time);
 #pragma warning restore CA5350
         var number = BinaryPrimitives.ReadInt32BigEndian(hash.AsSpan(hash[^1] & 15)) & int.MaxValue;
         return (number % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Goes as the real one does, and can be turned forward.</summary>
+    private sealed class ClockOfATest : TimeProvider
+    {
+        public TimeSpan Ahead { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
     }
 
     /// <summary>Reads the setup codes as the host does.</summary>

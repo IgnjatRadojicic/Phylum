@@ -7,6 +7,8 @@ export interface AuthContextType {
 	/** Undefined until the panel has answered for the first time. */
 	stage: AuthStage | undefined;
 	name: string | null;
+	/** Only for what the page shows. What somebody may do, the panel checks with each request. */
+	isAdmin: boolean;
 	error: Error | null;
 	emergencyCodes: string[] | null;
 	showEmergencyCodes: (codes: string[]) => void;

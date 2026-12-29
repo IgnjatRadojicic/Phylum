@@ -9,7 +9,7 @@ interface TextFieldProps extends Omit<ComponentProps<'input'>, 'className'> {
 
 export default function TextField({ label, hint, isCode = false, ...rest }: TextFieldProps) {
 	return (
-		<label className="grid gap-1.5 text-sm font-semibold">
+		<label className="grid content-start gap-1.5 text-sm font-semibold">
 			{label}
 			<input required {...rest} className={`h-[42px] w-full rounded border border-edge bg-button px-3.5 font-normal ${isCode ? 'font-mono text-lg tracking-[4px]' : 'text-[15px]'}`} />
 			{hint && <small className="text-sm font-normal text-quiet">{hint}</small>}

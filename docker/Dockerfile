@@ -44,7 +44,7 @@ RUN groupadd -g 10000 phylum \
     && useradd -u 10001 -g phylum -M -d /nonexistent -s /usr/sbin/nologin door \
     && useradd -u 10003 -g phylum -M -d /nonexistent -s /usr/sbin/nologin panel \
     && useradd -u 10002 -g phylum -M -d /nonexistent -s /usr/sbin/nologin fleet \
-    && install -d -o door -g phylum -m 750 /run/door
+    && install -d -o door -g phylum -m 750 /run/door /run/desk
 ENV DOTNET_EnableDiagnostics=0
 
 FROM base AS door
@@ -52,7 +52,7 @@ COPY --from=programs /out/door /opt/phylum
 COPY docker/prepare.sh /opt/phylum/prepare.sh
 RUN ln -s /opt/phylum/phylum-server /usr/local/bin/phylum-server
 RUN install -d -o door -g phylum -m 750 /run/phylum /run/phylum/1 /run/phylum/2 /run/phylum/3 /run/phylum/4 /run/phylum/5 /run/phylum/6 /run/phylum/7 /run/phylum/8
-ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_FLEETS=/run/phylum
+ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_FLEETS=/run/phylum PHYLUM_DESK=/run/desk/desk.sock
 USER door:phylum
 ENTRYPOINT ["phylum-server"]
 CMD ["run"]

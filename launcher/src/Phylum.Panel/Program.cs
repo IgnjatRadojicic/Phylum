@@ -1,13 +1,13 @@
 using System.Globalization;
 using System.Net;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Phylum.Panel;
 using Phylum.Panel.Accounts;
 
 var settings = new PanelSettings(
     Path.GetFullPath(Setting("PHYLUM_PANEL_DATA", "/var/lib/panel")),
     Setting("PHYLUM_SWITCH", "/run/switch/switch.sock"),
+    Setting("PHYLUM_DESK", "/run/desk/desk.sock"),
     IPAddress.Parse(Setting("PHYLUM_PANEL_ADDRESS", "127.0.0.1")),
     int.Parse(Setting("PHYLUM_PANEL_PORT", "42280"), CultureInfo.InvariantCulture));
 
@@ -18,7 +18,7 @@ switch (args)
         await using var app = await PanelApp.BuildAsync(settings);
         await using (var scope = app.Services.CreateAsyncScope())
         {
-            if (!await scope.ServiceProvider.GetRequiredService<PanelDb>().Users.AnyAsync())
+            if (await scope.ServiceProvider.GetRequiredService<NewAccounts>().IsAdminMissingAsync(CancellationToken.None))
             {
                 app.Services.GetRequiredService<SetupCode>().Show();
             }
@@ -37,7 +37,7 @@ switch (args)
             return 1;
         }
         await scope.ServiceProvider.GetRequiredService<DiaryKeeper>().WriteAsync("The computer's owner", $"removed the account {name}");
-        Console.WriteLine($"{name} can no longer sign in. If that was the only account, open the panel: it writes a new code for the first one into its log.");
+        Console.WriteLine($"{name} can no longer sign in. If that was the admin, open the panel: it writes a new code for the first one into its log.");
         return 0;
     }
     default:

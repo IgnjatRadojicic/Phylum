@@ -2,14 +2,21 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Phylum.Panel.Accounts;
 using Phylum.Panel.Server;
+using Phylum.Server;
 using Phylum.Switch;
 
 namespace Phylum.Panel.Api;
 
+internal sealed record CommandForm(string? Command);
+
+internal sealed record CommandAnswer(string Answer);
+
 /// <summary>What somebody who is signed in sees and does. Nothing here is open to others: that is the rule for all that does not say otherwise.</summary>
 internal static class ServerApi
 {
-    private const int MostEntries = 200;
+    private const int MostEntries = 200, LongestCommand = 280;
+
+    private static readonly char[] Spaces = [' ', '\t', '\r', '\n'];
 
     public static void MapServer(this WebApplication app)
     {
@@ -31,6 +38,27 @@ internal static class ServerApi
                 return Results.Accepted();
             });
         }
+        server.MapPost("/command", CommandAsync);
         app.MapGet("/api/diary", (PanelDb db, CancellationToken cancellation) => db.Diary.AsNoTracking().OrderByDescending(entry => entry.Id).Take(MostEntries).ToListAsync(cancellation));
+    }
+
+    private static async Task<IResult> CommandAsync(CommandForm form, ClaimsPrincipal who, DoorLine door, DiaryKeeper diary, CancellationToken cancellation)
+    {
+        var words = (form.Command ?? "").Split(Spaces, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0 || !DeskTalk.Orders.Contains(words[0]))
+        {
+            return Results.BadRequest(new Trouble("There is no such command."));
+        }
+        var command = string.Join(' ', words);
+        if (command.Length > LongestCommand || command.Any(char.IsControl))
+        {
+            return Results.BadRequest(new Trouble($"A command has {LongestCommand} letters at most."));
+        }
+        if (await door.OrderAsync(words, cancellation) is not { } answer)
+        {
+            return Results.Json(new Trouble("The server is off, or it does not answer."), statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+        await diary.WriteAsync(who.Identity!.Name!, $"gave the command: {command}");  // Not the answer: it can be a code to join with
+        return Results.Ok(new CommandAnswer(answer));
     }
 }

@@ -51,7 +51,7 @@ switch (args)
         return await SetUpAsync(game);
     case ["restore-backup", var file]:
         return await RestoreAsync(file);
-    case ["address" or "invite" or "who" or "fleets" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "mute" or "unmute" or "newcode" or "earlier" or "restore", ..]:
+    case [var order, ..] when DeskTalk.Orders.Contains(order):
         if (await Desk.AskAsync(folders, args, stop.Token) is { } answer)
         {
             var isDone = answer is not (Desk.Failed or Desk.TooLong);
@@ -80,10 +80,9 @@ async Task<int> RunAsync()
     List<string> problems;
     try
     {
-        var file = Path.Combine(folders.Data, "appsettings.json");
+        var file = SettingsKeeper.PlaceIn(folders);
         builder.Configuration.AddJsonFile(file, optional: true);  // How much is logged
-        // From the file alone: the builder also has every environment variable, and one called NAME or PORT would count
-        options = new ConfigurationBuilder().AddJsonFile(file, optional: true).Build().Get<ServerOptions>() ?? new ServerOptions();
+        options = SettingsKeeper.Load(File.Exists(file) ? await File.ReadAllTextAsync(file) : null);
         problems = [.. options.Problems()];
     }
     catch (Exception fault) when (fault is InvalidDataException or InvalidOperationException)
@@ -114,6 +113,7 @@ async Task<int> RunAsync()
         .AddSingleton<AccountAdmin>()
         .AddSingleton<NewcomerLimit>()
         .AddSingleton<IEntry, AccountEntry>()
+        .AddSingleton<SettingsKeeper>()
         .AddSingleton<Orders>()
         .AddSingleton<OpenedDoor>()
         .AddSingleton<Pulse>()
@@ -128,6 +128,11 @@ async Task<int> RunAsync()
         .AddSingleton(new FleetNames([.. options.FleetNames]))
         .AddSingleton(services => ActivatorUtilities.CreateInstance<FleetHarbour>(services, harbour))
         .AddSingleton<IGameServer>(services => services.GetRequiredService<FleetHarbour>());
+    if (Environment.GetEnvironmentVariable("PHYLUM_DESK") is { Length: > 0 } desk)
+    {
+        // Not AddHostedService: that one takes only one of each kind
+        builder.Services.AddSingleton<IHostedService>(services => ActivatorUtilities.CreateInstance<Desk>(services, Path.GetFullPath(desk)));
+    }
     using var host = builder.Build();
     try
     {
