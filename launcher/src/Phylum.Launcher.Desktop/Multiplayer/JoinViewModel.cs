@@ -1,19 +1,30 @@
+using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
+using Phylum.Launcher.Desktop.Services;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
-/// <summary>Plays on a friend's server, with the code they sent.</summary>
-internal sealed partial class JoinViewModel(JoinService service, ProfileService profileService, RestoreService restores, ProfilesViewModel profiles, DoorViewModel door, PlayViewModel play, SetupViewModel setup, InUse inUse, TimeProvider clock) : ObservableObject
+/// <summary>Plays on a friend's server with the code they sent, or on a server with accounts.</summary>
+internal sealed partial class JoinViewModel(JoinService service, ProfileService profileService, RestoreService restores, ProfilesViewModel profiles, DoorViewModel door, PlayViewModel play, SetupViewModel setup, InUse inUse, IClipboardWriter clipboard, TimeProvider clock) : ObservableObject
 {
     private bool _hasPlayed;
     private bool _isOver;
+
+    /// <summary>Where we are going, or wanted to go.</summary>
+    private JoinTarget _target = JoinTarget.Of("");
+
+    /// <summary>What the player is asked right now. Null while there is nothing.</summary>
+    [ObservableProperty]
+    public partial JoinStep? Step { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(JoinCommand))]
@@ -38,9 +49,12 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     public partial LossViewModel? Loss { get; private set; }
 
     /// <summary>Until the game is closed and the progress is back here.</summary>
+    /// <param name="to">Null: what is in the field for a friend's code.</param>
     [RelayCommand(CanExecute = nameof(CanJoin), IncludeCancelCommand = true)]
-    private async Task Join(CancellationToken cancellation)
+    private async Task Join(JoinTarget? to, CancellationToken cancellation)
     {
+        var target = _target = to ?? JoinTarget.Of(Code);
+        Step = null;
         if ((await profileService.GetAsync(cancellation)).Current is not { } profile)
         {
             return;
@@ -53,8 +67,8 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         {
             IsProblem = true;
             Notice = isPlaying
-                ? "Your own game is running. Close it, then join your friend."
-                : "Your own server is open. You can visit a friend once it is closed. Whoever is on it goes home.";
+                ? "Your own game is running. Close it, then try again."
+                : "Your own server is open. You can join another one once it is closed. Your friends on it are sent home.";
             return;
         }
         Loss = null;
@@ -64,9 +78,17 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         {
             var stages = new Progress<JoinStage>(Show);
             // Not on this thread: every packet of the game would wait for whatever the window does
-            var error = await Task.Run(() => service.JoinAsync(profile, Code, stages, cancellation: cancellation), CancellationToken.None);
+            HostWord? word = null;
+            var wishes = target.IsServer ? WishesFor(target, said => word = said) : null;
+            var error = await Task.Run(() => service.JoinAsync(profile, target.Code, stages, wishes, cancellation), CancellationToken.None);
             _isOver = true;
             IsProblem = error is not null;
+            if (target.IsServer)
+            {
+                Notice = error is { } why ? ExplainServer(why, target.Name, _hasPlayed, word) : $"Back from {target.Name}. Your progress stays on that server.";
+                AskAfter(error, target, target.As ?? profile.Name);
+                return;  // Our own progress was not touched
+            }
             Notice = error is { } reason ? Explain(reason, _hasPlayed) : "Back from your friend. Your progress is saved here.";
             if (error is null or JoinError.OldCode or JoinError.WrongCode or JoinError.HostSaidNo)
             {
@@ -94,15 +116,85 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         await profiles.RefreshAsync();
     }
 
+    /// <summary>From a row of the list, before joining.</summary>
+    public void AskForRecoveryCode(JoinTarget target, string? problem = null) => Step = new LostAccountStep(target, problem, Go, LeaveStepCommand);
+
+    /// <summary>What the player can do about it.</summary>
+    private void AskAfter(JoinError? error, JoinTarget target, ProfileName name)
+    {
+        switch (error)
+        {
+            case JoinError.NameTaken:
+                Step = new NameStep(target, name, Go, LeaveStepCommand);
+                break;
+            case JoinError.ServerChanged:
+                Step = new NewKeyStep(target, Go, LeaveStepCommand);
+                break;
+            case JoinError.WrongRecoveryCode:
+                AskForRecoveryCode(target, Notice);
+                break;
+            default:
+                return;
+        }
+        (Notice, IsProblem) = (null, false);  // The step says it
+    }
+
+    private void Go(JoinTarget target)
+    {
+        if (JoinCommand.CanExecute(target))
+        {
+            JoinCommand.Execute(target);
+        }
+    }
+
+    [RelayCommand]
+    private void LeaveStep() => Step = null;
+
+    /// <summary>These are asked from other threads.</summary>
+    private JoinWishes WishesFor(JoinTarget target, Action<HostWord> hear) => new()
+    {
+        Name = target.As,
+        Recovery = target.Recovery,
+        TrustsNewKey = target.TrustsNewKey,
+        HostSays = hear,
+        ChooseFleet = (menu, cancellation) => Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            using var step = new FleetStep(menu, target.Name, JoinCancelCommand);
+            await AskAsync(step, step.Chosen, cancellation);
+            return await step.Chosen;
+        }),
+        ShowRecoveryCode = (code, cancellation) => Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var step = new RecoveryCodeStep(target.Name, code, isBack: target.Recovery is not null, clipboard, JoinCancelCommand);
+            return AskAsync(step, step.Written, cancellation);
+        }),
+    };
+
+    private async Task AskAsync(JoinStep step, Task answer, CancellationToken cancellation)
+    {
+        (Step, CanGiveUp) = (step, true);
+        try
+        {
+            await answer.WaitAsync(cancellation);
+        }
+        finally
+        {
+            if (Step == step)
+            {
+                Step = null;
+            }
+        }
+    }
+
     [RelayCommand]
     private async Task CloseOwnServerAndJoin()
     {
         IsOwnServerInTheWay = false;
         (Notice, IsProblem) = ("Closing your server", false);
         await door.CloseAsync();
-        if (JoinCommand.CanExecute(null))
+        if (JoinCommand.CanExecute(_target))
         {
-            await JoinCommand.ExecuteAsync(null);
+            await JoinCommand.ExecuteAsync(_target);
         }
     }
 
@@ -111,12 +203,12 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         // The last reports can come after the end
         if (!_isOver)
         {
-            (Notice, CanGiveUp) = (Describe(stage), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
+            (Notice, CanGiveUp) = (_target.IsServer ? DescribeServer(stage, _target.Name) : Describe(stage), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
             _hasPlayed |= stage is JoinStage.Playing;
         }
     }
 
-    private bool CanJoin() => !string.IsNullOrWhiteSpace(Code) && setup.State == SetupState.Ready;
+    private bool CanJoin(JoinTarget? to) => (to is not null || !string.IsNullOrWhiteSpace(Code)) && setup.State == SetupState.Ready;
 
     private static string Describe(JoinStage stage) => stage switch
     {
@@ -129,14 +221,40 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null),
     };
 
+    private static string DescribeServer(JoinStage stage, string server) => stage switch
+    {
+        JoinStage.Connecting => $"Looking for {server}",
+        JoinStage.WaitingForHost or JoinStage.SendingHeroes => $"Signing in on {server}",
+        JoinStage.Playing => $"The game is running on {server}",
+        JoinStage.Saving => $"Leaving {server}",
+        _ => Describe(stage),
+    };
+
+    /// <summary>Where it is not the same as with a friend.</summary>
+    private static string ExplainServer(JoinError error, string server, bool hasPlayed, HostWord? word) => error switch
+    {
+        JoinError.NotReached => $"{server} does not answer. It may be offline, or its address has changed. Its admin knows more.",
+        JoinError.HostSaidNo => $"{server} did not let you in.",
+        JoinError.Banned => string.Join(' ', ((string?[])
+        [
+            word?.Until is { } until ? $"You are banned on {server} until {until.ToLocalTime().ToString("MMMM d, yyyy, HH:mm", CultureInfo.InvariantCulture)}." : $"You are banned on {server}.",
+            word?.Text is { Length: > 0 } text ? $"The admin wrote: \"{text}\"" : null,
+        ]).OfType<string>()),
+        JoinError.Full => $"{server} is full. Try again later.",
+        JoinError.OtherVersion => $"{server} and your Phylum have different versions. Look for an update under Settings. If there is none, the server is the older one.",
+        JoinError.ConnectionLost when !hasPlayed => $"{server} was closed, or the connection broke off.",
+        JoinError.ConnectionLost => $"The connection to {server} broke off. Your progress is stored there.",
+        _ => Explain(error, hasPlayed),
+    };
+
     private static string Explain(JoinError error, bool hasPlayed) => error switch
     {
         JoinError.WrongCode => "This is not a whole code. Copy it again, from the first letter to the last.",
         JoinError.OldCode => "This code has ended or is used. Ask your friend for a new one.",
         JoinError.NotReached => "Your friend's server does not answer. Is it still open? Their launcher shows if the router is in the way.",
         JoinError.HostSaidNo => "Your friend did not let you in.",
-        JoinError.ServerChanged => "This server is not the one that you visited before. Ask its admin whether it was set up anew. If not, somebody poses as it.",
-        JoinError.NotOnList => "This server lets in only players on its list. Its admin can see now that you want to join. Try again later.",
+        JoinError.ServerChanged => "This server has another key than at your first visit. Ask its admin whether it was set up anew.",
+        JoinError.NotOnList => "This server only lets in players on its list. Its admin can now see that you want to join, so try again later.",
         JoinError.Banned => "You are banned on this server.",
         JoinError.NameTaken => "Another player has your name on this server. Choose another one.",
         JoinError.TooManyNew => "Too many new players came from your internet address lately. Try again tomorrow.",

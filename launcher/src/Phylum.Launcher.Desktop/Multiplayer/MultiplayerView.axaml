@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
+             xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer" xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
              x:Class="Phylum.Launcher.Desktop.Multiplayer.MultiplayerView" x:DataType="multiplayer:MultiplayerViewModel">
   <UserControl.Styles>
     <Style Selector="TextBox">
@@ -15,49 +15,64 @@
       </DockPanel>
       <multiplayer:HostView DataContext="{Binding Host}" />
     </DockPanel>
-    <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding !IsHosting}">
+    <multiplayer:StepView DataContext="{Binding Join.Step}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+      <Grid.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="!IsHosting" />
+          <Binding Path="Join.Step" Converter="{x:Static ObjectConverters.IsNull}" />
+        </MultiBinding>
+      </Grid.IsVisible>
       <DockPanel Margin="0,0,0,24">
-        <TextBlock Classes="title" Text="Multiplayer" />
+        <Button Classes="plain" DockPanel.Dock="Right" Content="Add server" Command="{Binding Servers.StartAddCommand}" />
+        <TextBlock Classes="title" Text="Multiplayer" VerticalAlignment="Center" />
       </DockPanel>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" IsEnabled="False">
-        <TextBox PlaceholderText="Search servers" AutomationProperties.Name="Search servers" />
-        <Button Grid.Column="1" Classes="plain" Content="Refresh" />
-        <Button Grid.Column="2" Classes="plain" Content="Add server" />
-      </Grid>
-      <Border Grid.Row="2" Background="{StaticResource Side}" CornerRadius="4" Margin="0,16">
+      <Border Grid.Row="1" Background="{StaticResource Side}" CornerRadius="4" Margin="0,0,0,16">
         <Panel>
-          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="20" IsVisible="{Binding !Servers.Count}">
-            <TextBlock Classes="strong" Text="Coming Soon" HorizontalAlignment="Center" />
-            <TextBlock Classes="quiet" TextAlignment="Center" MaxWidth="420"
-                       Text="Servers will be listed here. Choose one and sign in to play there, with its own heroes and progress." />
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="20" IsVisible="{Binding !Servers.Items.Count}">
+            <TextBlock Classes="strong" Text="No servers yet" HorizontalAlignment="Center" />
+            <TextBlock Classes="quiet" TextAlignment="Center" MaxWidth="440"
+                       Text="Add a server with the address that its admin gives you. You have your own heroes and progress on each server." />
           </StackPanel>
           <ScrollViewer>
-            <ItemsControl ItemsSource="{Binding Servers}">
+            <ItemsControl ItemsSource="{Binding Servers.Items}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="multiplayer:ServerRowViewModel">
-                  <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,16"><multiplayer:ServerRowView /></Border>
+                <DataTemplate x:DataType="multiplayer:SavedServerViewModel">
+                  <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,16">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
+                      <controls:Badge Width="56" Height="56" Caption="{Binding Name}" VerticalAlignment="Center" />
+                      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="quiet" Text="{Binding Address}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Spacing="20" Margin="0,2,0,0">
+                          <Button Classes="link" Content="I have lost my account" Command="{Binding LostAccountCommand}" />
+                          <Button Classes="link" Content="Remove" Command="{Binding RemoveCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="plain" Content="Join" VerticalAlignment="Center" Command="{Binding Join.JoinCommand}" CommandParameter="{Binding Target}" />
+                    </Grid>
+                  </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
         </Panel>
       </Border>
+      <DockPanel Grid.Row="2" Margin="0,0,0,16" DataContext="{Binding Join}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <Button Classes="plain" DockPanel.Dock="Right" Content="Cancel" Margin="16,0,0,0" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
+        <Button Classes="plain" DockPanel.Dock="Right" Content="Close it and join" Margin="16,0,0,0" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
+        <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" VerticalAlignment="Center" />
+      </DockPanel>
       <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="24">
         <StackPanel Spacing="8" DataContext="{Binding Join}">
           <TextBlock Classes="strong" FontSize="17" Text="Join a friend" />
           <TextBlock Classes="quiet" FontSize="14" Text="Join only people you trust: during the visit, their server decides what happens to your heroes." />
-          <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}"
-                     IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <Button Classes="plain" Content="Close it and join" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
           <Grid ColumnDefinitions="220,Auto" ColumnSpacing="12" HorizontalAlignment="Left">
             <TextBox Text="{Binding Code}" PlaceholderText="Code from your friend" AutomationProperties.Name="Code from your friend"
                      IsEnabled="{Binding !JoinCommand.IsRunning}">
               <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding JoinCommand}" /></TextBox.KeyBindings>
             </TextBox>
-            <Panel Grid.Column="1">
-              <Button Classes="plain primary" Content="Join" Command="{Binding JoinCommand}" IsVisible="{Binding !CanGiveUp}" />
-              <Button Classes="plain" Content="Cancel" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
-            </Panel>
+            <Button Grid.Column="1" Classes="plain primary" Content="Join" Command="{Binding JoinCommand}" />
           </Grid>
         </StackPanel>
         <Button Grid.Column="1" Classes="plain" Content="Your server" VerticalAlignment="Bottom" Command="{Binding OpenHostCommand}" />

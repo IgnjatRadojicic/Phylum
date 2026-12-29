@@ -92,6 +92,7 @@ internal sealed partial class MainViewModel : ObservableObject
         var checking = Updates.CheckCommand.CanExecute(null) ? Updates.CheckCommand.ExecuteAsync(null) : Task.CompletedTask;
         await Settings.LoadAsync();
         await _profiles.LoadAsync();
+        await Multiplayer.Servers.LoadAsync();
         await _profiles.LoadPicturesAsync();
         await _setup.RunAsync();
         await checking;
