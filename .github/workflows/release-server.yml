@@ -1,0 +1,90 @@
+name: Release the server for hosts
+
+# Builds the four containers of a public server, puts them on ghcr.io, and adds the small file that hosts download to the draft of the same
+# version. Started by hand, after "Release Phylum" has made that draft: players and servers have to be of the same code.
+#
+# The first time, GitHub keeps the four packages private. Make each public once, on its page under "Package settings", or no host can get them.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the draft, such as 0.2.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write  # For the draft release
+      packages: write
+      id-token: write  # These two for the proof of where it comes from
+      attestations: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      COMPOSE_PROFILES: fleets-1
+    steps:
+      - uses: actions/checkout@v5
+      - name: Find the draft, which has to be of this commit
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::A version is three numbers, such as 0.2.0"; exit 1; }
+          draft="$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"')" \
+            || { echo "::error::There is no draft of $VERSION. Run \"Release Phylum\" first."; exit 1; }
+          [ "$draft" = "true $GITHUB_SHA" ] || { echo "::error::$VERSION is published already, or was built from another commit ($draft)."; exit 1; }
+      - name: Reuse the server's libraries  # One comes from the Internet Archive, which is not always there
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/cpm
+          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
+          restore-keys: cpm-${{ runner.os }}-
+      - name: Build
+        run: |
+          mkdir -p /tmp/cpm
+          LIBRARIES=/tmp/cpm docker compose -f docker/compose.yaml build
+      - name: Put them on ghcr.io
+        id: images
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          place="ghcr.io/$(tr '[:upper:]' '[:lower:]' <<< "$GITHUB_REPOSITORY_OWNER")"
+          names=()
+          for part in door fleet panel switch; do
+            docker tag "phylum-$part:$VERSION" "$place/phylum-$part:$VERSION"
+            docker push --quiet "$place/phylum-$part:$VERSION"
+            name="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$place/phylum-$part:$VERSION" | grep "^$place/phylum-$part@sha256:")"
+            names+=("$part=$name")
+            echo "$part=${name#*@}" >> "$GITHUB_OUTPUT"
+          done
+          echo "place=$place" >> "$GITHUB_OUTPUT"
+          docker/package.sh "$VERSION" release "${names[@]}"
+      - name: Try the file as a host would  # As far as it goes without the game
+        run: |
+          mkdir try
+          tar -C try -xzf "release/phylum-server-$VERSION.tar.gz"
+          cd try/phylum-server
+          docker compose pull --quiet
+          docker compose run --rm --no-deps --entrypoint phylum-server door help
+      # Anybody can check them: gh attestation verify FILE --repo IgnjatRadojicic/Phylum
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*.tar.gz
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.images.outputs.place }}/phylum-door
+          subject-digest: ${{ steps.images.outputs.door }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.images.outputs.place }}/phylum-fleet
+          subject-digest: ${{ steps.images.outputs.fleet }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.images.outputs.place }}/phylum-panel
+          subject-digest: ${{ steps.images.outputs.panel }}
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.images.outputs.place }}/phylum-switch
+          subject-digest: ${{ steps.images.outputs.switch }}
+      - name: Add the file to the draft
+        run: gh release upload "v$VERSION" "release/phylum-server-$VERSION.tar.gz" --repo "$GITHUB_REPOSITORY"

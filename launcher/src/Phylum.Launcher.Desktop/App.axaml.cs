@@ -69,6 +69,7 @@ internal sealed partial class App(OnlyOne only) : Avalonia.Application
         .AddSingleton(TimeProvider.System)
         .AddSingleton<ISetupStep, FindGameStep>()
         .AddSingleton<SetupService>()
+        .AddSingleton<HostFilesService>()
         .AddSingleton<IFilePicker, WindowFilePicker>()
         .AddSingleton<ILinkOpener, WindowLinkOpener>()
         .AddSingleton<IIconMaker, IconMaker>()

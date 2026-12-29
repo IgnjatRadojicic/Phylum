@@ -46,6 +46,7 @@ RUN groupadd -g 10000 phylum \
     && useradd -u 10002 -g phylum -M -d /nonexistent -s /usr/sbin/nologin fleet \
     && install -d -o door -g phylum -m 750 /run/door /run/desk
 ENV DOTNET_EnableDiagnostics=0
+LABEL org.opencontainers.image.source=https://github.com/IgnjatRadojicic/Phylum org.opencontainers.image.licenses=GPL-3.0-only
 
 FROM base AS door
 COPY --from=programs /out/door /opt/phylum

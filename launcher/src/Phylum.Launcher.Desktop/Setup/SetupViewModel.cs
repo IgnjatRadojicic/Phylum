@@ -130,6 +130,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
             SetupStage.FindGame => "Looking for Darkspore",
             SetupStage.UnpackGame => $"Unpacking the game, {progress.Fraction:0%}",
             SetupStage.PrepareLevels => $"Preparing the levels, {progress.Fraction:0%}",
+            SetupStage.PackForHost => $"Packing the files for your server, {progress.Fraction:0%}",
             _ => throw new ArgumentOutOfRangeException(nameof(progress), progress, null),
         };
     }

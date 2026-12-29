@@ -26,105 +26,89 @@ With more than one fleet, players choose in the launcher where they want to go.
 
 ## Setting it up
 
-1. Get the containers. They are not published yet, so build them once. That takes 5 to 15 minutes and 4 GB of memory, so better on your own Linux computer than on a small server:
+**The file below is not on Releases yet.** Until it is, build the server [from the source](#from-the-source).
+
+1. On the server, download `phylum-server-….tar.gz` from [Releases](https://github.com/IgnjatRadojicic/Phylum/releases) and unpack it:
 
    ```
-   git clone https://github.com/IgnjatRadojicic/Phylum.git
-   cd Phylum/docker
-   docker compose build
+   tar -xzf phylum-server-*.tar.gz
+   cd phylum-server
+   ./setup.sh
    ```
 
-   If the server is another computer, it needs only the finished containers, `compose.yaml` and `Caddyfile`:
+   It asks for the name, the address, who may join and the number of fleets, and downloads the programs. `compose.yaml` names each of them by its fingerprint, so you get exactly
+   those of this version.
+
+2. The server needs parts of Darkspore. If the game is on this computer, `setup.sh` asks for its folder. If it is on another one, such as your own with Windows, open Phylum there, click "Friends",
+   "Your server" and "Prepare server files", and copy the file that it makes into the folder `phylum-server`:
 
    ```
-   docker save phylum-door phylum-fleet phylum-panel phylum-switch | gzip | ssh YOUR_SERVER "docker load && mkdir -p phylum"
-   scp compose.yaml Caddyfile YOUR_SERVER:phylum/
+   scp phylum-game-data.tar.gz YOUR_SERVER:phylum-server/
    ```
 
-2. Read what the server needs out of the game, once. Do this where Darkspore is installed. The game itself is not needed on the server:
+   Then run `./setup.sh` again. Your answers are kept. Do not give this file to others: it comes from the game.
 
-   ```
-   docker compose run --rm -v "$HOME/.steam/steam/steamapps/common/Darkspore:/game:ro" setup
-   ```
+3. `setup.sh` starts the server, and tells you the address for your players and the way to [the panel](#the-panel). The server starts again by itself after a restart of the computer.
 
-   It fills the folder `game-data`. If the server is another computer, copy that folder there, beside its `compose.yaml`:
-
-   ```
-   sudo tar -C . -cz game-data | ssh YOUR_SERVER "sudo tar -C phylum -xz"
-   ```
-
-   Do not give `game-data` to others. It comes from the game.
-
-3. On the server, in the folder with `compose.yaml`, write the settings into `data/appsettings.json`. The address is the only one that you need:
-
-   ```
-   mkdir -p data
-   echo '{ "Name": "My Server", "Address": "play.example.com" }' | sudo tee data/appsettings.json
-   ```
-
-   | Setting | Means | Usually |
-   |---|---|---|
-   | `Name` | What players see | `Phylum Server` |
-   | `Entry` | `Whitelist`: only players you allow, or who bring a code. `Public`: everybody with the address | `Whitelist` |
-   | `Guests` | So many in each fleet, 16 at most | 16 |
-   | `FleetNames` | What players see in the list, such as `["Alpha", "Omega"]`. The others are called "Fleet 3" and so on | |
-   | `Address` | The server's address or domain, for the codes | |
-   | `Database` | `Sqlite`: one file, nothing to set up. Or `PostgreSql` | `Sqlite` |
-   | `Connection` | Only for PostgreSQL: `Host=localhost;Database=phylum;Username=phylum;Password=…` | |
-   | `HeroEditsPerHour` | How often a player may edit heroes. Each time stores two pictures. 0 is no limit | 30 |
-   | `PicturesMegabytes` | Room for the pictures of all heroes that players have changed. When it is used up, newly changed heroes get their original look | 5000 |
-   | `WatchJumps` | The log tells when somebody's hero is suddenly far away. That is a changed game or a very bad line, so nothing is done about it | `true` |
-   | `LiveLog` | `true` writes down everything that happens in a level, for looking into a fault. Several megabytes an hour for each level | `false` |
-   | `Chat` | The chat's limits, see below | |
-   | `BackupEvery` | How often everything is packed into `backups` | `1.00:00:00`, a day |
-   | `BackupsKept` | So many of them stay | 14 |
-
-   Only this file counts, never an environment variable.
-
-   All of `Chat`, each with what it usually is:
-
-   ```
-   "Chat": {
-     "MessagesAtOnce": 5,           so many quickly, 0 is no limit
-     "SecondsBetween": 2,           then one each so many seconds
-     "LongestMessage": 250,         in letters, 512 at most
-     "SecondsUntilSameAgain": 20,   the very same words again
-     "MuteAfterRefused": 10,        so many refused in a minute mute a player by itself, 0 is never
-     "MuteMinutes": 5,              for so long
-     "Lobby": true,                 whether everybody on the server can talk to each other
-     "BlockedWords": [],            whole words, in any case
-     "InvitesAtOnce": 5,
-     "SecondsBetweenInvites": 10
-   }
-   ```
-
-   The notes behind the lines do not belong into the file. Parties and matches can always talk among themselves, with the same limits. A change counts from the next start.
-
-   `Rules` and `FleetRules` change the game itself. [gamerules.md](gamerules.md) lists all of them, and the panel has a page for them.
-
-   What concerns the containers goes into a file `.env` beside `compose.yaml`, one per line:
-
-   | Setting | Means | Usually |
-   |---|---|---|
-   | `COMPOSE_PROFILES` | How many fleets there can be, up to `fleets-8`. For three: `fleets-3`. All of them run at first, and the panel can let fewer run | one fleet |
-   | `FLEET_MEMORY`, `FLEET_CPUS` | The most that one fleet may take. 0 processors is no limit, and then all fleets share them evenly | `1536m`, 0 |
-   | `DOOR_MEMORY`, `DOOR_CPUS` | The same for the door, which goes first when all want to work | `1g`, 0 |
-
-4. Start, in the same folder:
-
-   ```
-   docker compose up -d
-   docker compose logs -f
-   ```
-
-   It starts again by itself after a restart of the computer. After a change of the settings, `docker compose up -d --force-recreate door` is enough: everybody is sent home
-   first, with their progress.
+To see for yourself that a file was built by GitHub from this code: `gh attestation verify phylum-server-0.2.0.tar.gz --repo IgnjatRadojicic/Phylum`.
 
 **About your firewall:** Docker opens the port itself, past `ufw`. So `ufw` neither has to allow 42200 nor can it close it. To close it, stop the server. A firewall of your provider,
 outside the computer, works as always: open UDP 42200 there.
 
 **At a cloud provider,** programs on the computer can ask the provider about it at `169.254.169.254`. The fleets cannot, and the door does not need to either. This keeps it away until the next restart
 of the computer: `sudo iptables -I DOCKER-USER -d 169.254.0.0/16 -j DROP`.
+
+## The settings
+
+The panel can change nearly all of them. By hand they are in `data/appsettings.json`, and count after `docker compose up -d --force-recreate door`, which sends everybody home first, with their progress.
+
+| Setting | Means | Usually |
+|---|---|---|
+| `Name` | What players see | `Phylum Server` |
+| `Entry` | `Whitelist`: only players you allow, or who bring a code. `Public`: everybody with the address | `Whitelist` |
+| `Guests` | So many in each fleet, 16 at most | 16 |
+| `FleetNames` | What players see in the list, such as `["Alpha", "Omega"]`. The others are called "Fleet 3" and so on | |
+| `Address` | The server's address or domain, for the codes | |
+| `Database` | `Sqlite`: one file, nothing to set up. Or `PostgreSql` | `Sqlite` |
+| `Connection` | Only for PostgreSQL: `Host=localhost;Database=phylum;Username=phylum;Password=…` | |
+| `HeroEditsPerHour` | How often a player may edit heroes. Each time stores two pictures. 0 is no limit | 30 |
+| `PicturesMegabytes` | Room for the pictures of all heroes that players have changed. When it is used up, newly changed heroes get their original look | 5000 |
+| `WatchJumps` | The log tells when somebody's hero is suddenly far away. That is a changed game or a very bad line, so nothing is done about it | `true` |
+| `LiveLog` | `true` writes down everything that happens in a level, for looking into a fault. Several megabytes an hour for each level | `false` |
+| `Chat` | The chat's limits, see below | |
+| `BackupEvery` | How often everything is packed into `backups` | `1.00:00:00`, a day |
+| `BackupsKept` | So many of them stay | 14 |
+
+Only this file counts, never an environment variable.
+
+All of `Chat`, each with what it usually is:
+
+```
+"Chat": {
+  "MessagesAtOnce": 5,           so many quickly, 0 is no limit
+  "SecondsBetween": 2,           then one each so many seconds
+  "LongestMessage": 250,         in letters, 512 at most
+  "SecondsUntilSameAgain": 20,   the very same words again
+  "MuteAfterRefused": 10,        so many refused in a minute mute a player by itself, 0 is never
+  "MuteMinutes": 5,              for so long
+  "Lobby": true,                 whether everybody on the server can talk to each other
+  "BlockedWords": [],            whole words, in any case
+  "InvitesAtOnce": 5,
+  "SecondsBetweenInvites": 10
+}
+```
+
+The notes behind the lines do not belong into the file. Parties and matches can always talk among themselves, with the same limits. A change counts from the next start.
+
+`Rules` and `FleetRules` change the game itself. [gamerules.md](gamerules.md) lists all of them, and the panel has a page for them.
+
+What concerns the containers goes into a file `.env` beside `compose.yaml`, one per line:
+
+| Setting | Means | Usually |
+|---|---|---|
+| `COMPOSE_PROFILES` | How many fleets there can be, up to `fleets-8`. For three: `fleets-3`. All of them run at first, and the panel can let fewer run | one fleet |
+| `FLEET_MEMORY`, `FLEET_CPUS` | The most that one fleet may take. 0 processors is no limit, and then all fleets share them evenly | `1536m`, 0 |
+| `DOOR_MEMORY`, `DOOR_CPUS` | The same for the door, which goes first when all want to work | `1g`, 0 |
 
 ## The panel
 
@@ -267,5 +251,19 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
   docker compose run --rm --no-deps door restore-backup phylum-20270103-040000.zip
   docker compose up -d
   ```
-- **A new version:** build or load the new containers as in step 1, then `docker compose up -d`. Everybody is sent home first, with their progress. Players need the same version of Phylum.
+- **A new version:** download the new file, unpack it over the folder and run `./setup.sh` again. Everybody is sent home first, and settings and progress stay. Players need the same version of Phylum.
 - **Another computer:** take the newest backup along, and `backups/pictures`, and go back to it there. With the server's key in it, players' launchers know the server again.
+
+## From the source
+
+To try something of your own, build the containers yourself. That takes 5 to 15 minutes and 4 GB of memory, so better on your own Linux computer than on a small server:
+
+```
+git clone https://github.com/IgnjatRadojicic/Phylum.git
+cd Phylum/docker
+docker compose build
+docker compose run --rm -v "$HOME/.steam/steam/steamapps/common/Darkspore:/game:ro" setup
+docker compose up -d
+```
+
+`docker/package.sh` makes the same small file as on Releases out of them.
