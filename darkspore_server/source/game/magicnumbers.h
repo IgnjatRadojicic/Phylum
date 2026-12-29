@@ -27,6 +27,14 @@ namespace Game {
 		float energyDefensePerMind = 6.f;
 		float manaPerMind = 1.f;
 
+		// How much of LifeSteal and ManaSteal counts, by the kind of attack
+		float leechForAoE = 0.5f;
+		float leechForAbilities = 1.f;
+		float leechForBasics = 1.f;
+
+		// What an attack of this kind counts for stealing: an area attack only half.
+		float LeechShare(bool isArea, bool isBasic) const;
+
 		// Reads the <magicnumbers> root of the game's file.
 		static MagicNumbers FromXml(const pugi::xml_node& root);
 

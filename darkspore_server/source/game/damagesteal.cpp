@@ -4,18 +4,21 @@
 
 #include "combatevent.h"
 #include "instance.h"
+#include "magicnumbers.h"
 #include "object.h"
 
 // Game
 namespace Game {
 	DamageSteal::DamageSteal(Instance& game) : mGame(game) {}
 
-	void DamageSteal::Apply(Object& attacker, const AttributesPtr& snapshot, float damage) {
+	void DamageSteal::Apply(Object& attacker, const AttributesPtr& snapshot, float damage, Descriptors descriptors) {
 		if (damage <= 0 || attacker.GetHealth() <= 0) {
 			return;
 		}
+		const auto kind = utils::enum_wrapper { descriptors };
+		const float counts = MagicNumbers::Game().LeechShare(kind.test(Descriptors::IsAoE), kind.test(Descriptors::IsBasic));
 		const auto share = [&](AttributeType attribute) {
-			return snapshot ? snapshot->GetValue(attribute) : attacker.GetAttributeValue(attribute);
+			return counts * (snapshot ? snapshot->GetValue(attribute) : attacker.GetAttributeValue(attribute));
 		};
 
 		if (const float health = damage * share(AttributeType::LifeSteal); health > 0) {

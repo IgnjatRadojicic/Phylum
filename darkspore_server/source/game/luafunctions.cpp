@@ -1126,7 +1126,7 @@ namespace LuaFunction {
 					game.ReportDodge(hit.victim, hit.attacker);
 				}
 				if (attacker) {
-					Game::DamageSteal(game).Apply(*attacker, attributes, result.damage);
+					Game::DamageSteal(game).Apply(*attacker, attributes, result.damage, descriptors);
 				}
 				return std::make_tuple(result.landed, result.damage, result.critical);
 			}

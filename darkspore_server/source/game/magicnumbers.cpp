@@ -24,7 +24,14 @@ namespace Game {
 		read("CritRatingPerPointofDexterity", numbers.critRatingPerDexterity);
 		read("EnergyDefensePerPointofMind", numbers.energyDefensePerMind);
 		read("ManaPerPointofMind", numbers.manaPerMind);
+		read("LeechEffectivenessForAoE", numbers.leechForAoE);
+		read("LeechEffectivenessForAbilities", numbers.leechForAbilities);
+		read("LeechEffectivenessForBasics", numbers.leechForBasics);
 		return numbers;
+	}
+
+	float MagicNumbers::LeechShare(bool isArea, bool isBasic) const {
+		return (isArea ? leechForAoE : 1.f) * (isBasic ? leechForBasics : leechForAbilities);
 	}
 
 	const MagicNumbers& MagicNumbers::Game() {
