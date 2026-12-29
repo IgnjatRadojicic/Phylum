@@ -233,15 +233,33 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         // Our friend gives up as well, and tries again
         using (var impatient = new CancellationTokenSource())
         {
-            var first = VisitAsync(invitation, _friend, _home, impatient.Token);
-            await WaitUntilAsync(() => _asked.Count == 4);
+            var (first, _) = await KnockUntilAskedAsync(4, () => VisitAsync(invitation, _friend, _home, impatient.Token));
             await impatient.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         }
-        var second = VisitAsync(invitation);
-        await WaitUntilAsync(() => _asked.Count == 5);
+        var (second, _) = await KnockUntilAskedAsync(5, () => VisitAsync(invitation));
         answer.SetResult(HostAnswer.LetIn);
         await using var visit = (await second).Value!;
+    }
+
+    /// <summary>The door takes a moment to notice that those before have hung up. Until then there is no room for one more question.</summary>
+    /// <returns>The visit that the host is asked about, and how often it took.</returns>
+    private async Task<(Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> Visit, int Times)> KnockUntilAskedAsync(int asked, Func<Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>>> visit)
+    {
+        for (var times = 1; ; ++times)
+        {
+            var going = visit();
+            while (_asked.Count < asked && !going.IsCompleted)
+            {
+                await Task.Delay(20, _stop.Token);
+            }
+            if (_asked.Count >= asked)
+            {
+                return (going, times);
+            }
+            await going;
+            await Task.Delay(50, _stop.Token);
+        }
     }
 
     [Fact]
@@ -869,7 +887,14 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         Assert.Equal(before, _server.Released.Count);
 
         // And nobody gets to send anything large once they are in
-        await wire.SendAsync(MessageKind.Save, new byte[100_000], _stop.Token);
+        try
+        {
+            await wire.SendAsync(MessageKind.Save, new byte[100_000], _stop.Token);
+        }
+        catch (IOException)
+        {
+            // The host had seen enough before all of it was on its way
+        }
         await WaitUntilAsync(() => door.Visitors.Count == 0);
         wire.Dispose();
         await stream.DisposeAsync();
