@@ -86,7 +86,13 @@ internal sealed partial class FleetSession : IServerSession
     public async Task MuteAsync(SaveKey save, TimeSpan? length) =>
         await DoAsync(new FleetOrder(0, FleetAct.Mute, Save: save.Value, Seconds: length?.TotalSeconds), Patience, CancellationToken.None);
 
-    public async Task SayAsync(string text) => await DoAsync(new FleetOrder(0, FleetAct.Say, Name: text), Patience, CancellationToken.None);
+    public async Task SayAsync(string text)
+    {
+        if (!await DoAsync(new FleetOrder(0, FleetAct.Say, Name: text), Patience, CancellationToken.None))
+        {
+            throw new IOException($"The fleet \"{Name}\" did not answer.");
+        }
+    }
 
     /// <returns>Whether the game server let go of them. Then their progress is here, and no longer there.</returns>
     public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)

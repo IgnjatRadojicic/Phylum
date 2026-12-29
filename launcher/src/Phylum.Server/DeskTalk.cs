@@ -15,7 +15,7 @@ internal static class DeskTalk
     /// <summary>With nothing behind it, it asks for the settings. With <see cref="HostSettings"/> behind it, it changes them. Only the panel uses it, and only for an admin.</summary>
     public const string Settings = "settings";
 
-    /// <summary>Everybody with an account and everybody who waits, as <see cref="PlayersAnswer"/>. And with a name behind it, what somebody had before.</summary>
+    /// <summary>Those with an account and those who wait, as <see cref="PlayersAnswer"/>, with a part of a name behind it or without. And what somebody had before, with the name behind it.</summary>
     public const string Players = "players-data", Earlier = "earlier-data";
 
     /// <summary>What an admin or a moderator can tell the server to do. The settings are not among them.</summary>
@@ -55,8 +55,9 @@ internal sealed record HostChat(int MessagesAtOnce, double SecondsBetween, int L
 /// <param name="Problems">Why nothing was changed.</param>
 internal sealed record SettingsAnswer(HostSettings Settings, bool NeedsRestart, IReadOnlyList<string> Problems);
 
+/// <param name="Total">How many have an account. In the list are not more than fit on a page, those who are here first.</param>
 /// <param name="IsWhitelist">Whether only those who are allowed may join.</param>
-internal sealed record PlayersAnswer(bool IsWhitelist, IReadOnlyList<PlayerView> Players, IReadOnlyList<WaitingView> Waiting);
+internal sealed record PlayersAnswer(bool IsWhitelist, int Total, int Here, IReadOnlyList<PlayerView> Players, IReadOnlyList<WaitingView> Waiting);
 
 /// <param name="Fleet">Where they are right now. Null: not here.</param>
 /// <param name="BannedUntil">Null for ever, if they are banned.</param>

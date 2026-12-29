@@ -23,15 +23,24 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
             .Select(one => new Waiting(one.Id, one.Name, one.AskedAt, one.Key.Substring(0, 4), db.Accounts.Any(account => account.Key == one.Key))).ToListAsync(cancellation);
     }
 
-    public async Task<IReadOnlyList<Player>> PlayersAsync(CancellationToken cancellation)
+    /// <param name="search">A part of the name. Null: all.</param>
+    /// <param name="first">Those come before all others, whatever is looked for: a server can have more players than fit on a page.</param>
+    public async Task<IReadOnlyList<Player>> PlayersAsync(CancellationToken cancellation, string? search = null, IReadOnlyCollection<string>? first = null)
     {
         await using var db = store.Open();
         var now = Now;
-        return await db.Accounts.OrderBy(one => one.NameKey).Take(MostShown)
+        var (part, here) = (search?.Trim().ToUpperInvariant() ?? "", (first ?? []).Select(name => name.ToUpperInvariant()).ToList());
+        return await db.Accounts.Where(one => part == "" || one.NameKey.Contains(part)).OrderBy(one => here.Contains(one.NameKey) ? 0 : 1).ThenBy(one => one.NameKey).Take(MostShown)
             .Select(one => new Player(one.Name, one.IsAllowed, one.LastSeenAt, one.MutedUntil > now ? one.MutedUntil : null,
                 // The longest, if there are several. In a database nothing can come first or last
                 one.Bans.Where(ban => ban.LiftedAt == null && (ban.Until == null || ban.Until > now)).OrderBy(ban => ban.Until == null ? 0 : 1).ThenByDescending(ban => ban.Until)
                     .Select(ban => new Banned(ban.Until, ban.Reason)).FirstOrDefault())).ToListAsync(cancellation);
+    }
+
+    public async Task<int> CountPlayersAsync(CancellationToken cancellation)
+    {
+        await using var db = store.Open();
+        return await db.Accounts.CountAsync(cancellation);
     }
 
     /// <summary>Puts somebody on the whitelist who has asked, or who is known here.</summary>

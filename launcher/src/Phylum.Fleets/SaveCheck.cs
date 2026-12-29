@@ -17,9 +17,9 @@ internal sealed class SaveCheck(TimeProvider clock)
     /// <param name="AtOnce">So much more is never questioned. 0: only <paramref name="Most"/> counts.</param>
     /// <param name="PerMinute">So much of <paramref name="AtOnce"/> comes back each minute.</param>
     /// <param name="Given">So much a new account can have where the host gives everything away. 0: <paramref name="Most"/>.</param>
-    /// <param name="Rules">The rules that make it more, if the host has raised them.</param>
+    /// <param name="Factor">How much more of it there is with the host's rules.</param>
     /// <param name="IsOnlyTold">More than <paramref name="AtOnce"/> can be right, but the host should know.</param>
-    private sealed record Limit(string What, Func<XElement, long> Of, long Most, long AtOnce = 0, long PerMinute = 0, bool IsOnlyTold = false, long Given = 0, params string[] Rules);
+    private sealed record Limit(string What, Func<XElement, long> Of, long Most, long AtOnce = 0, long PerMinute = 0, bool IsOnlyTold = false, long Given = 0, Func<IReadOnlyDictionary<string, string>, double>? Factor = null, bool HasGift = false);
 
     /// <summary>
     /// Early levels give about 200 DNA and 40 experience a minute, the last ones perhaps 5,000 DNA. Selling a whole bag at the end of the game
@@ -27,10 +27,10 @@ internal sealed class SaveCheck(TimeProvider clock)
     /// </summary>
     private static readonly Limit[] Limits =
     [
-        new("DNA", user => Account(user, "dna"), 1_000_000_000, 250_000, 20_000, Rules: ["Dna", "PvpDna"]),
-        new("experience", user => Account(user, "xp"), 2_410_500, 100_000, 5_000, Rules: ["Experience"]),
+        new("DNA", user => Account(user, "dna"), 1_000_000_000, 250_000, 20_000, Factor: DnaOf, HasGift: true),
+        new("experience", user => Account(user, "xp"), 2_410_500, 100_000, 5_000, Factor: rules => FightsOf(rules) * AtLeastOne(rules, "Experience")),
         new("finished levels", user => Account(user, "chain_progression"), CampaignProgress.LevelCount, 5, 1, IsOnlyTold: true),
-        new("items", user => Items(user).Count(), 5_000, 500, 50, Rules: ["ItemChance"]),
+        new("items", user => Items(user).Count(), 5_000, 500, 50, Factor: ItemsOf),
         new("level", user => Account(user, "level"), 100),
         new("item level", user => Items(user).Select(item => Number(item.Element("level"))).DefaultIfEmpty().Max(), 400),
         new("heroes", user => user.Elements("creatures").Elements("creature").Count(), 150),
@@ -40,6 +40,22 @@ internal sealed class SaveCheck(TimeProvider clock)
         new("planets in a row", user => Account(user, "unlock_fuel_tanks"), 5),
         new("squads", user => Account(user, "unlock_pve_decks"), 3),
     ];
+
+    /// <summary>How much more there is to defeat, and to win from it. Rather too much: an honest player must never run into a limit.</summary>
+    private static double FightsOf(IReadOnlyDictionary<string, string> rules)
+    {
+        const double fewestWaves = 3, elitesWorth = 6;  // An ordinary enemy is worth 6, and an elite 30 more
+        var isRich = GameRules.NumberOf(rules, "Elites") > 1 || GameRules.NumberOf(rules, "EliteFirstLevel") > 0;
+        return AtLeastOne(rules, "GroupSize") * AtLeastOne(rules, "Wanderers") * AtLeastOne(rules, "HordeStrength") * (1 + Math.Max(0, GameRules.NumberOf(rules, "HordeWaves")) / fewestWaves) * (isRich ? elitesWorth : 1);
+    }
+
+    private static double ItemsOf(IReadOnlyDictionary<string, string> rules) => FightsOf(rules) * AtLeastOne(rules, "ItemChance");
+
+    /// <summary>What drops, what a match pays, and what more and better items sell for.</summary>
+    private static double DnaOf(IReadOnlyDictionary<string, string> rules) =>
+        FightsOf(rules) * Math.Max(AtLeastOne(rules, "Dna"), AtLeastOne(rules, "PvpDna")) + ItemsOf(rules) * AtLeastOne(rules, "ItemRarity") * AtLeastOne(rules, "RunRewards") - 1;
+
+    private static double AtLeastOne(IReadOnlyDictionary<string, string> rules, string name) => Math.Max(1, GameRules.NumberOf(rules, name));
 
     /// <summary>What each player may still win at once, as a share of the limit, and since when. A share, as the limits of two fleets can differ. Forgotten when the door ends, and then they have all of it again.</summary>
     private readonly ConcurrentDictionary<SaveKey, (double[] Left, DateTimeOffset At)> _left = [];
@@ -76,8 +92,8 @@ internal sealed class SaveCheck(TimeProvider clock)
                 continue;
             }
             // Whoever wins five times as much may bring five times as much
-            var factor = limit.Rules.Select(rule => GameRules.NumberOf(rules, rule)).Append(1).Max();
-            var (most, won) = (limit.AtOnce * factor, value - old - (limit.Rules.Contains("Dna") ? gift : 0));
+            var factor = limit.Factor?.Invoke(rules) ?? 1;
+            var (most, won) = (limit.AtOnce * factor, value - old - (limit.HasGift ? gift : 0));
             // What is spent counts back: somebody may sell a bag, buy it back, and sell it again
             var rest = Math.Min(most, had[i] * most + Math.Min(most, minutes * limit.PerMinute * factor) - won);
             if (rest < 0 && !limit.IsOnlyTold)

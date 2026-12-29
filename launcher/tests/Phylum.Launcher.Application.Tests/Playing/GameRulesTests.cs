@@ -15,6 +15,13 @@ public sealed class GameRulesTests
     }
 
     [Fact]
+    public void A_text_is_as_long_as_the_game_server_counts_it()
+    {
+        Assert.Empty(GameRules.Problems(new Dictionary<string, string> { ["Welcome"] = new('ж', 100) }, "Rules"));
+        Assert.NotEmpty(GameRules.Problems(new Dictionary<string, string> { ["Welcome"] = new('ж', 101) }, "Rules"));
+    }
+
+    [Fact]
     public void A_fleet_can_want_what_is_usual_where_the_server_does_not()
     {
         var own = GameRules.Clean(new Dictionary<string, string> { ["Dna"] = "1", ["Orbs"] = "3" }, keepUsual: true);

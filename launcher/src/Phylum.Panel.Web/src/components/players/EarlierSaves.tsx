@@ -4,7 +4,8 @@ import TextButton from '../ui/TextButton';
 
 interface EarlierSavesProps {
 	name: string;
-	onRestore: (number: number) => void;
+	/** By its time. The numbers move as soon as something new is kept. */
+	onRestore: (taken: string) => void;
 	isPending: boolean;
 }
 
@@ -16,10 +17,10 @@ export default function EarlierSaves({ name, onRestore, isPending }: EarlierSave
 			{saves?.length === 0 && <p className="text-sm text-quiet">Nothing is kept from before.</p>}
 			<ul className="divide-y divide-line">
 				{saves?.map(save => (
-					<li key={save.number} className="flex items-center gap-4 py-2 text-sm">
+					<li key={save.taken} className="flex items-center gap-4 py-2 text-sm">
 						<span className="w-40">{formatDateTime(save.taken)}</span>
 						<span className="flex-1 text-quiet">Level {save.level}, {save.dna.toLocaleString('en')} DNA, {save.heroes} heroes, {save.levelsFinished} levels finished</span>
-						<TextButton disabled={isPending} onClick={() => onRestore(save.number)}>Give back</TextButton>
+						<TextButton disabled={isPending} onClick={() => onRestore(save.taken)}>Give back</TextButton>
 					</li>
 				))}
 			</ul>

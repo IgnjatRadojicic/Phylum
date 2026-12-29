@@ -23,6 +23,9 @@ export interface WaitingDto {
 export interface PlayersDto {
 	/** Only those who are allowed may join. */
 	isWhitelist: boolean;
+	/** How many have an account. The list has no more than fit on a page, those who are here first. */
+	total: number;
+	here: number;
 	players: PlayerDto[];
 	waiting: WaitingDto[];
 }

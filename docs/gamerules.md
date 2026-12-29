@@ -39,7 +39,7 @@ A fleet with a value of its own takes that one in place of the server's, and doe
 | `SkipTutorial` | false | | New players begin on the ship, with what the tutorial is worth |
 | `StartDna` | 0 | 0, 1000000 | |
 | `EverythingUnlocked` | false | | New players have all heroes, level 100 and 10 million DNA |
-| `Welcome` | | 200 letters | Everybody reads it once when they arrive |
+| `Welcome` | | 200 letters, fewer with letters that are not English | Everybody reads it once when they arrive |
 
 Some hordes have a number of waves or a strength of their own in the level, such as those of the tutorial. Those stay as they are.
 

@@ -68,10 +68,13 @@ internal static class AccountApi
         context.IsFromWeb() ? Results.Unauthorized() : Tell(await accounts.MakeFirstAsync(form.SetupCode, form.Account ?? new(null, null, null, null), cancellation), Results.Unauthorized());
 
     private static async Task<IResult> InvitedSecretAsync(CodeForm form, HttpContext context, GuessLimit limit, Invitations invitations, PhoneCode phone, CancellationToken cancellation) =>
-        context.IsFromWeb() && !limit.MayTry(context.Connection.RemoteIpAddress, null) ? TooOften : await invitations.FindAsync(form.Code, cancellation) is null ? UsedUp : Results.Ok(NewSecret(phone));
+        await invitations.FindAsync(form.Code, cancellation) is null ? NoInvitation(context, limit) : Results.Ok(NewSecret(phone));
 
     private static async Task<IResult> JoinAsync(JoinForm form, HttpContext context, GuessLimit limit, NewAccounts accounts, CancellationToken cancellation) =>
-        context.IsFromWeb() && !limit.MayTry(context.Connection.RemoteIpAddress, null) ? TooOften : Tell(await accounts.AcceptAsync(form.Code, form.Account ?? new(null, null, null, null), cancellation), UsedUp);
+        await accounts.AcceptAsync(form.Code, form.Account ?? new(null, null, null, null), cancellation) is { } result ? Tell(result, UsedUp) : NoInvitation(context, limit);
+
+    /// <summary>Only whoever has no good link is counted. Else a crowd could keep out those who have one.</summary>
+    private static IResult NoInvitation(HttpContext context, GuessLimit limit) => context.IsFromWeb() && !limit.MayTry(context.Connection.RemoteIpAddress, null) ? TooOften : UsedUp;
 
     private static IResult TooOften => Results.Json(new Trouble("Too many tries. Wait a quarter of an hour."), statusCode: StatusCodes.Status429TooManyRequests);
 
@@ -91,10 +94,11 @@ internal static class AccountApi
     };
 
     /// <summary>The first step. It leads to nothing but the second.</summary>
-    private static async Task<IResult> SignInAsync(SignInForm form, HttpContext context, GuessLimit limit, SignInManager<PanelUser> signIn)
+    private static async Task<IResult> SignInAsync(SignInForm form, HttpContext context, GuessLimit limit, KnownBrowser browsers, SignInManager<PanelUser> signIn, CancellationToken cancellation)
     {
         var isFromWeb = context.IsFromWeb();
-        if (isFromWeb && !limit.MayTry(context.Connection.RemoteIpAddress, form.Name ?? ""))
+        var known = isFromWeb ? browsers.Find(context, form.Name ?? "") : null;
+        if (isFromWeb && !limit.MayTry(context.Connection.RemoteIpAddress, form.Name ?? "", known))
         {
             return TooOften;
         }
@@ -104,19 +108,23 @@ internal static class AccountApi
             // Takes as long as a wrong password, so nobody learns which names there are
             signIn.UserManager.PasswordHasher.HashPassword(new PanelUser(), form.Password ?? "");
         }
-        else if ((await signIn.PasswordSignInAsync(user, form.Password ?? "", isPersistent: false, lockoutOnFailure: !isFromWeb)).RequiresTwoFactor)
+        else if ((await signIn.PasswordSignInAsync(user, form.Password ?? "", isPersistent: false, lockoutOnFailure: false)).RequiresTwoFactor)
         {
             if (isFromWeb)
             {
-                limit.WasRight(context.Connection.RemoteIpAddress, form.Name ?? "");
+                limit.WasRight(context.Connection.RemoteIpAddress, form.Name ?? "", known);
             }
             return Results.NoContent();
         }
-        return Results.BadRequest(new Trouble(isFromWeb ? "That is not right. After a few wrong tries you have to wait." : "That is not right. After five wrong tries, an account is closed for five minutes."));
+        if (!isFromWeb)
+        {
+            await Task.Delay(limit.WaitAfterWrong(form.Name ?? ""), cancellation);
+        }
+        return Results.BadRequest(new Trouble(isFromWeb ? "That is not right. After a few wrong tries you have to wait." : "That is not right."));
     }
 
     /// <summary>The second step. Only for whoever has just given the right password.</summary>
-    private static async Task<IResult> GiveCodeAsync(CodeForm form, SignInManager<PanelUser> signIn, TimeProvider clock, DiaryKeeper diary)
+    private static async Task<IResult> GiveCodeAsync(CodeForm form, HttpContext context, KnownBrowser browsers, SignInManager<PanelUser> signIn, TimeProvider clock, DiaryKeeper diary)
     {
         if (await signIn.GetTwoFactorAuthenticationUserAsync() is not { } user)
         {
@@ -141,7 +149,15 @@ internal static class AccountApi
             : await signIn.TwoFactorRecoveryCodeSignInAsync(Emergency(typed));
         if (!done.Succeeded)
         {
+            if (!isFromPhone && !done.IsLockedOut)
+            {
+                await signIn.UserManager.AccessFailedAsync(user);  // Identity counts only those from the phone
+            }
             return Results.BadRequest(new Trouble("That code is not right, or it is too old. After five wrong ones, the account is closed for five minutes."));
+        }
+        if (context.IsFromWeb())
+        {
+            browsers.Remember(context, user.UserName!);
         }
         user.LastSignInAt = clock.GetUtcNow().UtcDateTime;
         await signIn.UserManager.UpdateAsync(user);

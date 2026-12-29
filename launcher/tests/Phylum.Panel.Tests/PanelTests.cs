@@ -130,24 +130,30 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task Guessing_closes_the_account_for_a_while()
+    public async Task Guessing_gets_slower_and_never_keeps_the_owner_out()
     {
-        await MakeAccountAsync();
+        var secret = await MakeAccountAsync();
         using var browser = Browse();
-        for (var i = 0; i < 5; ++i)
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 3; ++i)
         {
             Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signin", new { name = "Host", password = "wrong wrong wrong" }));
         }
-
-        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signin", new { name = "Host", password = Password }));  // Nor does the right one help now
-        await using var scope = _panel.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<PanelDb>().Users.ExecuteUpdateAsync(set => set.SetProperty(user => user.LockoutEnd, (DateTimeOffset?)null));
-        for (var i = 0; i < 5; ++i)  // The phone's codes neither, though the password is right each time
+        watch.Restart();
+        for (var i = 0; i < 2; ++i)
         {
-            Assert.Equal(HttpStatusCode.NoContent, await PostAsync(browser, "/api/signin", new { name = "Host", password = Password }));
-            Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signin/code", new { code = "000000" }));
+            await PostAsync(browser, "/api/signin", new { name = "Host", password = "wrong wrong wrong" });
         }
-        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signin", new { name = "Host", password = Password }));
+        Assert.True(watch.Elapsed > TimeSpan.FromSeconds(3), $"{watch.Elapsed}");
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(browser, "/api/signin", new { name = "Host", password = Password }));  // Whoever knows it does not wait
+
+        // With the password somebody is much further, so there the account closes, and for the emergency codes too
+        for (var i = 0; i < 5; ++i)
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signin/code", new { code = i % 2 == 0 ? "000000" : "AAAAA-AAAAA" }));
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(browser, "/api/signin/code", new { code = CodeOf(secret) }));
+        Assert.NotNull(Assert.Single(await UsersAsync()).LockoutEnd);
     }
 
     [Fact]
@@ -351,6 +357,10 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(stranger, "/api/join", new { code, account = new { name = "Mod", password = Password, packed, phoneCode = "000000" } }));
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(stranger, "/api/join", new { code, account = new { name = "host", password = Password, packed, phoneCode = CodeOf(secret) } }));  // Taken
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(stranger, "/api/join", new { code }));
+        foreach (var name in new[] { "(daily restart)", new string('x', 33) })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(stranger, "/api/join", new { code, account = new { name, password = Password, packed, phoneCode = CodeOf(secret) } }));
+        }
         Assert.Single(await UsersAsync());
 
         Task<HttpStatusCode> Join(string name) => PostAsync(stranger, "/api/join", new { code, account = new { name, password = Password, packed, phoneCode = CodeOf(secret) } });
@@ -487,6 +497,16 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.NoContent, await PostAsync(host, "/api/signin", new { name = "Host", password = Password }, "https://" + Domain));
         Assert.Equal(HttpStatusCode.NoContent, await PostAsync(host, "/api/signin/code", new { code = CodeOf(secret) }, "https://" + Domain));
+        // The same browser again, out of the middle of a crowd from its own home
+        for (var i = 0; i < 9; ++i)
+        {
+            using var crowd = FromWeb("198.51.100.3");
+            await PostAsync(crowd, "/api/signin", new { name = "Host", password = "wrong wrong wrong" }, "https://" + Domain);
+        }
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(host, "/api/signin", new { name = "host", password = Password }, "https://" + Domain));
+        using var admin = await SignInAsync(secret);
+        var code = await InviteAsync(admin);
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(guesser, "/api/join/phone", new { code }, "https://" + Domain));  // Whoever has a good link is let through
         _clock.Ahead += TimeSpan.FromMinutes(16);
         Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(guesser, "/api/signin", new { name = "Host", password = "wrong wrong wrong" }, "https://" + Domain));
     }
@@ -502,6 +522,11 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
             {
                 tries += limit.MayTry(new IPAddress([10, (byte)minute, (byte)(i / 200), (byte)i]), "Host") ? 1 : 0;
             }
+        }
+        using (var regular = FromWeb("192.0.2.9"))
+        {
+            // And a crowd that uses up all tries does not keep out a browser that somebody has signed in with before
+            Assert.True(limit.MayTry(IPAddress.Parse("192.0.2.9"), "Host", "the host's own"));
         }
         Assert.Equal(100, tries);  // In an hour, for one account
         Assert.True(limit.MayTry(IPAddress.Parse("10.99.0.1"), "Somebody else"));
@@ -559,12 +584,12 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.OK, await PostAsync(admin, "/api/restarts", new { isOn = true, time, zone = "UTC", warns = true }, Ours, HttpMethod.Put));
         var next = (await clock.GetAsync(default)).Next!.Value;
 
-        foreach (var left in new[] { 20, 9.9, 9.5, 4.5, 0.9, 0.5 })
+        foreach (var left in new[] { 20, 9.9, 9.5, 2.7, 0.9, 0.5 })
         {
             _clock.Ahead += next - TimeSpan.FromMinutes(left) - _clock.GetUtcNow();
             await clock.LookAsync(default);
         }
-        Assert.Equal(["say|The server restarts in 10 minutes. You keep your progress.", "say|The server restarts in 5 minutes. You keep your progress.", "say|The server restarts in a minute. You keep your progress."], _door.Asked);
+        Assert.Equal(["say|The server restarts in 10 minutes. You keep your progress.", "say|The server restarts in 3 minutes. You keep your progress.", "say|The server restarts in a minute. You keep your progress."], _door.Asked);
         Assert.Empty(_docker.Asked);
         _clock.Ahead += TimeSpan.FromMinutes(1);
         await clock.LookAsync(default);
@@ -674,12 +699,12 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         return me.RootElement.GetProperty("role").GetString();
     }
 
-    private async Task<HttpClient> SignInAsync()
+    private async Task<HttpClient> SignInAsync(string? known = null)
     {
-        var secret = await MakeAccountAsync();
+        var secret = known ?? await MakeAccountAsync();
         var browser = Browse();
         await PostAsync(browser, "/api/signin", new { name = "Host", password = Password });
-        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(browser, "/api/signin/code", new { code = CodeOf(secret) }));
+        Assert.Equal(HttpStatusCode.NoContent, await PostAsync(browser, "/api/signin/code", new { code = CodeOf(secret, known is null ? 0 : 1) }));
         return browser;
     }
 

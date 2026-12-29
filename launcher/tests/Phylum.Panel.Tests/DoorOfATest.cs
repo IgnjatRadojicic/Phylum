@@ -49,7 +49,7 @@ internal sealed class DoorOfATest : IAsyncDisposable
                 }
                 else if (order[0] == DeskTalk.Players)
                 {
-                    answer = JsonSerializer.Serialize(new PlayersAnswer(true, [new PlayerView("Silver Gecko", "Alpha", true, DateTime.UtcNow, false, null, null, null)], []), DeskJson.Default.PlayersAnswer);
+                    answer = JsonSerializer.Serialize(new PlayersAnswer(true, 1, 1, [new PlayerView("Silver Gecko", "Alpha", true, DateTime.UtcNow, false, null, null, null)], []), DeskJson.Default.PlayersAnswer);
                 }
                 else if (order[0] == DeskTalk.Earlier)
                 {

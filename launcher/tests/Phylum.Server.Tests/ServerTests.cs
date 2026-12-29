@@ -170,6 +170,8 @@ public sealed class ServerTests : IDisposable
         Assert.Equal([(gecko.Key, TimeSpan.FromHours(1)), (gecko.Key, null)], door.Muted);
         await Do("say", "Back", "in", "five", "minutes");
         Assert.Equal("Back in five minutes", Assert.Single(door.Said));
+        door.Missed = ["Omega"];
+        Assert.Equal("Not everybody can read it: Omega did not answer.", await Do("say", "Again"));
 
         Assert.Equal("There is nothing of Silver Gecko 7 from before.", await Do("earlier", "Silver Gecko 7"));
         var save = Assert.IsType<Admission.Welcome>(await entry.AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default)).Account;
@@ -179,6 +181,9 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("1  just now: level 9, 70 DNA, 0 heroes, 0 levels finished", await Do("earlier", "Silver", "Gecko", "7"));
         Assert.Equal([(1, 9, 70, 0, 0)], JsonSerializer.Deserialize(await Do(DeskTalk.Earlier, "Silver Gecko 7"), DeskJson.Default.IReadOnlyListEarlierView)!.Select(one => (one.Number, one.Level, one.Dna, one.Heroes, one.LevelsFinished)));
         Assert.Equal("[]", await Do(DeskTalk.Earlier, "Nobody"));
+        Assert.Equal((1, 0), await LookAsync("GECKO 7") is var found ? (found.Players.Count, (await LookAsync("nobody")).Players.Count) : default);
+        Assert.Equal((1, 1), await LookAsync("nobody") is var total ? (total.Total, 1) : default);
+        Assert.StartsWith("There is no such save any more.", await Do("restore", "Silver", "Gecko", "7,", "2026-12-29T01:02:03.456Z"), StringComparison.Ordinal);
         Assert.StartsWith("Which one?", await Do("restore", "Silver", "Gecko"), StringComparison.Ordinal);
         Assert.StartsWith("There is no number 2.", await Do("restore", "Silver", "Gecko", "7,", "2"), StringComparison.Ordinal);
         door.Here.Add(gecko);
@@ -187,10 +192,13 @@ public sealed class ServerTests : IDisposable
         Assert.StartsWith("Silver Gecko 7 has again what they had just now: level 9, 70 DNA", await Do("restore", "Silver", "Gecko", "7", "1"), StringComparison.Ordinal);
         Assert.Equal("70", shelter.Read(save));
         Assert.StartsWith("1  just now: level 3, 40 DNA", await Do("earlier", "Silver Gecko 7"), StringComparison.Ordinal);
+        var first = JsonDocument.Parse(await Do(DeskTalk.Earlier, "Silver Gecko 7")).RootElement[0].GetProperty("Taken").GetString()!;  // As the page gets it
+        Assert.Contains("level 3, 40 DNA", await Do("restore", "Silver Gecko 7,", first), StringComparison.Ordinal);
+        Assert.Equal("40", shelter.Read(save));
         Assert.Contains("new recovery code", await Do("newcode", "Silver Gecko 7"), StringComparison.Ordinal);
 
         Task<string> Do(params string[] order) => orders.DoAsync(order, default);
-        async Task<PlayersAnswer> LookAsync() => JsonSerializer.Deserialize(await Do(DeskTalk.Players), DeskJson.Default.PlayersAnswer)!;
+        async Task<PlayersAnswer> LookAsync(string? search = null) => JsonSerializer.Deserialize(await (search is null ? Do(DeskTalk.Players) : Do(DeskTalk.Players, search)), DeskJson.Default.PlayersAnswer)!;
     }
 
     [Fact]

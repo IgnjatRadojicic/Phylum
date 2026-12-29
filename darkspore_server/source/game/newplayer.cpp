@@ -94,7 +94,7 @@ namespace Game {
 		account.newPlayerProgress = tutorialDone;
 		account.xp = std::max(account.xp, tutorialExperience);
 		account.level = PlayerLevels::Of(account.xp);
-		account.dna = std::max(account.dna, tutorialDNA + GameRules::Get().startDna);
+		account.dna = std::max(account.dna, tutorialDNA);
 
 		SporeNet::Part claws(electroClaws);
 		claws.SetLevel(electroClawsLevel);

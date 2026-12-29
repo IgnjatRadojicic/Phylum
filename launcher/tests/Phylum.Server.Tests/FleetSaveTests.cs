@@ -584,6 +584,11 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         Assert.NotNull(check.Look(_ana, Save(dna: 2_000_000), Save(dna: 0)).Absurd);
         Assert.Null(check.Look(_ana, Save(dna: 2_000_000), Save(dna: 0), generous).Absurd);
         Assert.NotNull(check.Look(_ana, Save(dna: 3_000_000), Save(dna: 0), generous).Absurd);
+        foreach (var rule in new[] { "GroupSize", "Wanderers", "HordeWaves", "Elites", "ItemChance", "RunRewards" })  // More to win in another way
+        {
+            Assert.Null(check.Look(SaveKey.NewAccount(), Save(dna: 400_000), Save(dna: 0), new Dictionary<string, string> { [rule] = "3" }).Absurd);
+        }
+        Assert.NotNull(check.Look(SaveKey.NewAccount(), Save(dna: 400_000), Save(dna: 0), new Dictionary<string, string> { ["EnemyHealth"] = "3" }).Absurd);
 
         // What was won in one fleet counts in the other, each by its own measure
         check.Look(_ana, Save(dna: 2_000_000), Save(dna: 0), generous).Take();

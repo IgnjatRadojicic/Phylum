@@ -9,7 +9,7 @@ internal static class PlayersApi
 
     public static void MapPlayers(this WebApplication app)
     {
-        app.MapGet("/api/players", async (DoorLine door, CancellationToken cancellation) => await door.PlayersAsync(cancellation) is { } answer ? Results.Ok(answer) : Off);
+        app.MapGet("/api/players", async (string? search, DoorLine door, CancellationToken cancellation) => await door.PlayersAsync(search is { Length: > 64 } ? search[..64] : search, cancellation) is { } answer ? Results.Ok(answer) : Off);
         app.MapGet("/api/players/{name}/earlier", async (string name, DoorLine door, CancellationToken cancellation) => await door.EarlierAsync(name, cancellation) is { } earlier ? Results.Ok(earlier) : Off);
     }
 }

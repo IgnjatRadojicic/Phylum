@@ -11,7 +11,7 @@ internal sealed record NewAccountResult(IReadOnlyList<string>? EmergencyCodes, s
 /// <summary>Makes accounts: the first one with the code from the log, all others with a link. All in one step: there is never one with a password alone.</summary>
 internal sealed class NewAccounts(UserManager<PanelUser> users, IUserStore<PanelUser> store, PanelDb db, SetupCode setup, Invitations invitations, PhoneCode phone, DiaryKeeper diary)
 {
-    private const int MostEmergencyCodes = 10;
+    private const int MostEmergencyCodes = 10, LongestName = 32;
 
     private static readonly SemaphoreSlim OneAtATime = new(1);
 
@@ -71,6 +71,10 @@ internal sealed class NewAccounts(UserManager<PanelUser> users, IUserStore<Panel
     /// <param name="use">Uses up what the account is made with. False: somebody else was quicker.</param>
     private async Task<NewAccountResult?> MakeAsync(PanelRole role, NewAccountForm form, string secret, string words, Func<Task<bool>> use)
     {
+        if (form.Name?.Trim().Length > LongestName)
+        {
+            return new(null, $"The name has {LongestName} letters at most.");
+        }
         await using var all = await db.Database.BeginTransactionAsync();  // Without the phone's code, none of it counts
         var user = new PanelUser { UserName = form.Name?.Trim() ?? "", Role = role };
         var made = await users.CreateAsync(user, form.Password ?? "");

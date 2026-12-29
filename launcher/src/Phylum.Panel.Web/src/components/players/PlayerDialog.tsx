@@ -30,7 +30,7 @@ export default function PlayerDialog({ player, isWhitelist, onClose }: PlayerDia
 				</div>
 				{!player.isBanned && <BanForm onBan={(length, reason) => run(`ban ${name}, ${length} ${reason}`)} isPending={isPending} />}
 				{!player.mutedUntil && <MuteForm onMute={minutes => run(`mute ${name}, ${minutes}`)} isPending={isPending} />}
-				<EarlierSaves name={name} onRestore={number => run(`restore ${name}, ${number}`)} isPending={isPending} />
+				<EarlierSaves name={name} onRestore={taken => run(`restore ${name}, ${taken}`)} isPending={isPending} />
 				{(error ?? data) && <p role="status" className={error ? 'text-warning' : 'whitespace-pre-wrap'}>{error?.message ?? data?.answer}</p>}
 				<div className="flex justify-end"><Button onClick={onClose}>Close</Button></div>
 			</div>

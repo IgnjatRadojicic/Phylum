@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text;
 
 namespace Phylum.Launcher.Application.Playing;
 
@@ -13,7 +14,7 @@ public enum GameRuleKind
 }
 
 /// <param name="Usual">As EA had it, or as we have found it.</param>
-/// <param name="Least">Of a text, its length.</param>
+/// <param name="Most">Of a text, its length in bytes: so the game server counts.</param>
 public sealed record GameRule(string Name, GameRuleKind Kind, string Usual, double Least = 0, double Most = 0);
 
 /// <summary>
@@ -54,7 +55,7 @@ public static class GameRules
                 yield return rule.Kind switch
                 {
                     GameRuleKind.Switch => $"{where}: {rule.Name} is true or false.",
-                    GameRuleKind.Text => $"{where}: {rule.Name} has {rule.Most} letters at most, in one line.",
+                    GameRuleKind.Text => $"{where}: {rule.Name} is one line of {rule.Most} letters at most. Letters that are not English count twice or more.",
                     _ => string.Create(CultureInfo.InvariantCulture, $"{where}: {rule.Name} goes from {rule.Least} to {rule.Most}{(rule.Kind == GameRuleKind.Whole ? ", in whole numbers" : "")}."),
                 };
             }
@@ -97,7 +98,7 @@ public static class GameRules
         clean = rule.Kind switch
         {
             GameRuleKind.Switch => bool.TryParse(value, out var isOn) ? isOn ? On : Off : null,
-            GameRuleKind.Text => value.Trim() is var text && text.Length <= rule.Most && !text.Any(char.IsControl) ? text : null,
+            GameRuleKind.Text => value.Trim() is var text && Encoding.UTF8.GetByteCount(text) <= rule.Most && !text.Any(char.IsControl) ? text : null,
             // Never in the way of the computer's language: "1,5" would be 15, or 1
             _ => double.TryParse(value, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) && number >= rule.Least && number <= rule.Most
                 && (rule.Kind != GameRuleKind.Whole || number == Math.Floor(number)) ? number.ToString("0.####", CultureInfo.InvariantCulture) : null,

@@ -400,6 +400,9 @@ namespace SporeNet {
 			utils::xml_add_text_node(docUser, "password", mPassword);
 
 			if (auto docAccount = docUser.append_child("account")) {
+				// The door takes no save with more (SaveCheck.cs), and nobody can spend it
+				constexpr uint32_t mostDna = 1'000'000'000;
+				mAccount.dna = std::min(mAccount.dna, mostDna);
 				mAccount.Write(docAccount);
 			}
 

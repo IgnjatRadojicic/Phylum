@@ -8,7 +8,7 @@ namespace Phylum.Panel.Server;
 /// <summary>Restarts the server when the host's plan says so, and tells the players before. Whether somebody has the page open does not matter.</summary>
 internal sealed partial class RestartClock(IServiceScopeFactory scopes, SwitchLine line, DoorLine door, TimeProvider clock, ILogger<RestartClock> logger) : BackgroundService
 {
-    private const string OptionName = "RestartPlan", Who = "The clock";
+    private const string OptionName = "RestartPlan", Who = "(daily restart)";  // Nobody can be called that: names have no brackets
 
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(5);
 
@@ -93,8 +93,8 @@ internal sealed partial class RestartClock(IServiceScopeFactory scopes, SwitchLi
                 _warned = due;
                 if (plan.Warns)
                 {
-                    var left = WarnBefore[due - 1];
-                    await door.OrderAsync(["say", left == 1 ? "The server restarts in a minute. You keep your progress." : $"The server restarts in {left} minutes. You keep your progress."], cancellation);
+                    var left = (int)Math.Ceiling(minutes);  // Not the number above: the plan may have been made only now
+                    await door.OrderAsync(["say", left <= 1 ? "The server restarts in a minute. You keep your progress." : $"The server restarts in {left} minutes. You keep your progress."], cancellation);
                 }
             }
         }

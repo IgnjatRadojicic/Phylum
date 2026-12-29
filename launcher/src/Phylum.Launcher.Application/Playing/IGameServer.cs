@@ -43,6 +43,7 @@ public interface IServerSession : IAsyncDisposable
 
     /// <summary>Something that the host says to everybody, in the chat.</summary>
     /// <param name="text">One line, not longer than <see cref="Announcement.Longest"/> bytes.</param>
+    /// <exception cref="IOException">The server did not take it.</exception>
     Task SayAsync(string text);
 
     /// <summary>The player goes to another computer: the server ends their level, saves them and forgets them, so that it reads their save anew.</summary>

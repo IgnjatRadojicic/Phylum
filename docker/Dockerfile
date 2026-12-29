@@ -37,7 +37,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
     && dotnet publish src/Phylum.Panel -c Release -r linux-x64 --self-contained -p:DebugType=none -o /out/panel
 
 FROM ubuntu:24.04 AS base
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libnuma1 libssl3t64 libstdc++6 tzdata \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libnuma1 libssl3t64 libstdc++6 tzdata tzdata-legacy \
     && rm -rf /var/lib/apt/lists/*
 # Two users: should somebody get out of a fleet, the files of the door are still not theirs. They share the folder with the door's socket
 RUN groupadd -g 10000 phylum \

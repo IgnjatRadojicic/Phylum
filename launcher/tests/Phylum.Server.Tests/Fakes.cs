@@ -156,10 +156,12 @@ internal sealed class FakeDoor(RunningFleets fleets) : IOpenDoor
 
     public List<string> Said { get; } = [];
 
-    public Task SayAsync(string text)
+    public IReadOnlyList<string> Missed { get; set; } = [];
+
+    public Task<IReadOnlyList<string>> SayAsync(string text)
     {
         Said.Add(text);
-        return Task.CompletedTask;
+        return Task.FromResult(Missed);
     }
 
     public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length)

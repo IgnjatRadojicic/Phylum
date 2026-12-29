@@ -34,11 +34,11 @@ With more than one fleet, players choose in the launcher where they want to go.
    docker compose build
    ```
 
-   If the server is another computer, it needs only the finished containers and `compose.yaml`:
+   If the server is another computer, it needs only the finished containers, `compose.yaml` and `Caddyfile`:
 
    ```
    docker save phylum-door phylum-fleet phylum-panel phylum-switch | gzip | ssh YOUR_SERVER "docker load && mkdir -p phylum"
-   scp compose.yaml YOUR_SERVER:phylum/
+   scp compose.yaml Caddyfile YOUR_SERVER:phylum/
    ```
 
 2. Read what the server needs out of the game, once. Do this where Darkspore is installed. The game itself is not needed on the server:
@@ -208,7 +208,7 @@ Under Users, make a link and send it to the moderator, best in a message that on
 
 3. The moderator leaves this running, and opens the link: `ssh -N -L 42280:localhost:42280 moderator@YOUR_SERVER`
 
-When somebody is no longer a moderator, remove them in the panel and take their line out of `authorized_keys`.
+When somebody is no longer a moderator, take their line out of `authorized_keys` first, and then remove them in the panel.
 
 For what the panel has no page for yet, there are these orders:
 

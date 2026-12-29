@@ -11,7 +11,7 @@
 #include <type_traits>
 
 namespace {
-	// A chat message of the game has no more.
+	// In bytes. A chat message of the game has no more.
 	constexpr size_t longestWelcome = 200;
 
 	// Not std::stof: that one reads "1,5" where the computer's language writes it so, and "1.5" as 1.
@@ -80,7 +80,10 @@ namespace Game {
 		Take(value("StartDna"), rules.startDna, 0u, 1'000'000u);
 		Take(value("EverythingUnlocked"), rules.everythingUnlocked);
 
-		rules.welcome = utils::OneLine(value("Welcome"), longestWelcome);
+		// The launcher has looked at it already. One that was written by hand and is too long is left out rather than cut in the middle of a letter
+		if (const auto welcome = value("Welcome"); welcome.size() <= longestWelcome) {
+			rules.welcome = utils::OneLine(welcome, longestWelcome);
+		}
 		return rules;
 	}
 

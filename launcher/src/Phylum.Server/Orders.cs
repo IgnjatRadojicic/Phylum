@@ -21,7 +21,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         }
         if (order.Count > 0 && order[0] == DeskTalk.Players)
         {
-            return await players.PlayersAsync(cancellation);
+            return await players.PlayersAsync(order.Count > 1 ? NameIn(order) : null, cancellation);
         }
         if (order.Count > 1 && order[0] == DeskTalk.Earlier)
         {
@@ -52,7 +52,8 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["say", _, ..] => await SayAsync(door, NameIn(order)),
             ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
             ["earlier", _, ..] => await EarlierAsync(NameIn(order), cancellation),
-            ["restore", _, .. , var number] when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), which, cancellation),
+            ["restore", _, .. , var time] when time.Contains('T', StringComparison.Ordinal) && DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var taken) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), all => all.Select(one => one.Taken).ToList().IndexOf(taken) + 1, cancellation),
+            ["restore", _, .. , var number] when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), _ => which, cancellation),
             ["restore", ..] => "Which one? \"earlier\" shows them with their numbers. Such as: restore Silver Gecko, 2.",
             _ => "There is no such order.",
         };
@@ -154,14 +155,14 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
 
     private static async Task<string> SayAsync(IOpenDoor door, string text)
     {
-        await door.SayAsync(text);
-        return "Everybody who is here can read it in the chat.";
+        return await door.SayAsync(text) is { Count: > 0 } missed ? $"Not everybody can read it: {string.Join(", ", missed)} did not answer." : "Everybody who is here can read it in the chat.";
     }
 
     private async Task<string> EarlierAsync(string name, CancellationToken cancellation) => await accounts.SaveOfAsync(name, cancellation) is { } save
         ? List((await vault.EarlierAsync(save, cancellation)).Select((one, i) => $"{i + 1}  {Tell(one)}"), $"There is nothing of {name} from before.") : Unknown(name);
 
-    private async Task<string> RestoreAsync(IOpenDoor door, string name, int number, CancellationToken cancellation)
+    /// <param name="choose">Which of them, beginning with 1. The panel names the time: a number means another one as soon as something new is kept.</param>
+    private async Task<string> RestoreAsync(IOpenDoor door, string name, Func<IReadOnlyList<(DateTimeOffset Taken, SaveContents Contents)>, int> choose, CancellationToken cancellation)
     {
         if (await accounts.SaveOfAsync(name, cancellation) is not { } save)
         {
@@ -172,9 +173,10 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             return $"{name} is here. Send them home first: remove {name}";
         }
         var all = await vault.EarlierAsync(save, cancellation);
+        var number = choose(all);
         if (number < 1 || number > all.Count)
         {
-            return $"There is no number {number}. \"earlier {name}\" shows them.";
+            return $"There is no {(number < 1 ? "such save any more" : $"number {number}")}. \"earlier {name}\" shows them.";
         }
         if (!await vault.RestoreAsync(save, all[number - 1].Taken, cancellation))
         {

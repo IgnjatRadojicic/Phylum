@@ -7,7 +7,9 @@ export const QUERY_KEYS = {
 	SETTINGS: ['settings'],
 	RULES: ['rules'],
 	RESTART: ['restart'],
-	PLAYERS: ['players', 'all'],
+	/** All about players: it is the beginning of the two below. */
+	PLAYERS: ['players'],
+	PLAYER_LIST: (search: string) => ['players', 'list', search],
 	EARLIER_SAVES: (name: string) => ['players', 'earlier', name],
 	USERS: ['users'],
 	DIARY: ['diary'],

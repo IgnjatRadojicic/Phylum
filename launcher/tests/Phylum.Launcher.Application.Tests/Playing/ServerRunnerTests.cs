@@ -166,7 +166,7 @@ public sealed class ServerRunnerTests : IDisposable
 
         public Task SendHomeAsync(IServerSession server) => Task.CompletedTask;
 
-        public Task SayAsync(string text) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> SayAsync(string text) => Task.FromResult<IReadOnlyList<string>>([]);
 
         public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length) => Task.CompletedTask;
 

@@ -82,7 +82,7 @@ namespace Game {
 		if (isSpecial && mIsSpecialReplaceable && Roll() < DirectorTuning::EliteReplaceSpecialChance * mChanges.factor) {
 			return Outcome::EliteMinionInstead;
 		}
-		return Roll() < (isSpecial ? mSpecial : mMinion).toSpawn * mChanges.factor + mExtraChance ? Outcome::Elite : Outcome::Common;
+		return Roll() < (isSpecial ? mSpecial : mMinion).toSpawn * mChanges.factor + mExtraChance * mChanges.factor ? Outcome::Elite : Outcome::Common;
 	}
 
 	std::vector<uint32_t> EliteDraw::DrawAffixes(bool isSpecial, std::span<const uint32_t> affixes) {

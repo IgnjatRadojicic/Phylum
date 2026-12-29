@@ -51,6 +51,8 @@ TEST_CASE("What the host has chosen is read, and brought back into its limits") 
 	CHECK(rules.startDna == 5000);
 	CHECK(rules.pvpCountdown == 6.f); // The client's film of it takes 5.17
 	CHECK(rules.welcome.find('\n') == std::string::npos);
+	CHECK(Read({ { "Welcome", std::string(200, 'x') } }).welcome.size() == 200);
+	CHECK(Read({ { "Welcome", std::string(201, 'x') } }).welcome.empty());
 }
 
 TEST_CASE("What is no number changes nothing") {
@@ -109,7 +111,7 @@ TEST_CASE("Elites from the level the host says, more often and with more traits"
 	const std::vector<uint32_t> traits { 1, 2, 3, 4, 5 };
 	CHECK(always.DrawAffixes(false, traits).size() == 3);
 	CHECK(always.DrawAffixes(false, std::span(traits).first(2)).size() == 2); // There are no more
-	EliteDraw never(tuning, 13, random, 0.f, { .factor = 0.f });
+	EliteDraw never(tuning, 13, random, 1.f, { .factor = 0.f }); // Not even with what the stars add
 	for (int i = 0; i < 200; ++i) {
 		CHECK(never.Draw(i % 2 == 0) == EliteDraw::Outcome::Common);
 	}

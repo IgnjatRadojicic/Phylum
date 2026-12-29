@@ -125,7 +125,22 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
-    public Task SayAsync(string text) => Task.WhenAll(_fleets.Now.Select(fleet => fleet.Session.SayAsync(text)));
+    public async Task<IReadOnlyList<string>> SayAsync(string text)
+    {
+        var missed = await Task.WhenAll(_fleets.Now.Select(async fleet =>
+        {
+            try
+            {
+                await fleet.Session.SayAsync(text);
+                return null;
+            }
+            catch (IOException)
+            {
+                return fleet.Name;
+            }
+        }));
+        return [.. missed.OfType<string>()];
+    }
 
     public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length)
     {

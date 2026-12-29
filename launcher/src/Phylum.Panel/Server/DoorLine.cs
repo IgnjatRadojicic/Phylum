@@ -28,7 +28,7 @@ internal sealed class DoorLine(string place)
         return await AskAsync(wanted is null ? [DeskTalk.Settings] : [DeskTalk.Settings, JsonSerializer.Serialize(wanted, DeskJson.Default.HostSettings)], DeskJson.Default.SettingsAnswer, cancellation);
     }
 
-    public Task<PlayersAnswer?> PlayersAsync(CancellationToken cancellation) => AskAsync([DeskTalk.Players], DeskJson.Default.PlayersAnswer, cancellation);
+    public Task<PlayersAnswer?> PlayersAsync(string? search, CancellationToken cancellation) => AskAsync(string.IsNullOrWhiteSpace(search) ? [DeskTalk.Players] : [DeskTalk.Players, OneWord(search)], DeskJson.Default.PlayersAnswer, cancellation);
 
     /// <summary>What somebody had before their last visits.</summary>
     public Task<IReadOnlyList<EarlierView>?> EarlierAsync(string name, CancellationToken cancellation) => AskAsync([DeskTalk.Earlier, OneWord(name)], DeskJson.Default.IReadOnlyListEarlierView, cancellation);

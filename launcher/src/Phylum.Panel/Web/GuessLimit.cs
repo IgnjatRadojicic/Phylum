@@ -4,16 +4,16 @@ using System.Net.Sockets;
 namespace Phylum.Panel.Web;
 
 /// <summary>
-/// How often somebody on the internet may be wrong. On the server's own computer an account closes after five wrong passwords. Out there everybody
+/// How often somebody on the internet may be wrong. Were the account to close after a few wrong passwords, everybody
 /// could keep the host out that way, just by knowing the name. So here it is the caller who has to wait, and an account only after so many that
-/// it cannot be one person.
+/// it cannot be one person. On the server's own computer, where a moderator with SSH comes from as well, nobody is refused: only it goes slower and slower.
 /// </summary>
 internal sealed class GuessLimit(TimeProvider clock)
 {
     private static readonly TimeSpan CallersWait = TimeSpan.FromMinutes(15), AccountsWait = TimeSpan.FromHours(1);
 
     /// <summary>All callers together. Each password that is looked at costs the processor a third of a second.</summary>
-    private const int MostOfACaller = 8, MostOfAnAccount = 100, MostInAMinute = 60, MostRemembered = 20_000;
+    private const int FreeOnes = 3, MostOfACaller = 8, MostOfAnAccount = 100, MostInAMinute = 60, MostRemembered = 20_000;
 
     private readonly Lock _gate = new();
     private readonly Dictionary<string, (int Wrong, DateTimeOffset Until)> _seen = [];
@@ -21,11 +21,22 @@ internal sealed class GuessLimit(TimeProvider clock)
 
     /// <summary>Asks before anything is looked at, so that whoever has to wait costs nothing. Counts as wrong until <see cref="WasRight"/>.</summary>
     /// <param name="account">What they call themselves. Null for a link.</param>
-    public bool MayTry(IPAddress? caller, string? account)
+    /// <param name="known">Which browser it is, if somebody has signed in there before (<see cref="KnownBrowser"/>).</param>
+    public bool MayTry(IPAddress? caller, string? account, string? known = null)
     {
         var now = clock.GetUtcNow();
         lock (_gate)
         {
+            if (known is not null)
+            {
+                var browser = "with " + known;
+                if (WrongOf(browser, now) >= MostOfACaller)
+                {
+                    return false;
+                }
+                Count(browser, now, CallersWait);
+                return true;
+            }
             if (now >= _minute.Until)
             {
                 _minute = (0, now + TimeSpan.FromMinutes(1));
@@ -45,15 +56,31 @@ internal sealed class GuessLimit(TimeProvider clock)
         }
     }
 
-    public void WasRight(IPAddress? caller, string? account)
+    public void WasRight(IPAddress? caller, string? account, string? known = null)
     {
         lock (_gate)
         {
+            if (known is not null)
+            {
+                _seen.Remove("with " + known);
+                return;
+            }
             _seen.Remove(KeyOf(caller));
             if (KeyOf(account) is { } name && _seen.TryGetValue(name, out var seen))
             {
                 _seen[name] = (seen.Wrong - 1, seen.Until);  // Not all of them: somebody else may be at it right now
             }
+        }
+    }
+
+    /// <summary>For the way in on the server's own computer: how long the answer to a wrong password takes.</summary>
+    public TimeSpan WaitAfterWrong(string account)
+    {
+        lock (_gate)
+        {
+            var (key, now) = ("here " + KeyOf(account), clock.GetUtcNow());
+            Count(key, now, CallersWait);
+            return TimeSpan.FromSeconds(Math.Clamp(WrongOf(key, now) - FreeOnes, 0, 5));
         }
     }
 
