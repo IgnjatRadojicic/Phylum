@@ -100,6 +100,8 @@ With more than one fleet, players choose in the launcher where they want to go.
 
    The notes behind the lines do not belong into the file. Parties and matches can always talk among themselves, with the same limits. A change counts from the next start.
 
+   `Rules` and `FleetRules` change the game itself. [gamerules.md](gamerules.md) lists all of them, and the panel has a page for them.
+
    What concerns the containers goes into a file `.env` beside `compose.yaml`, one per line:
 
    | Setting | Means | Usually |
@@ -143,9 +145,12 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 - **Off, on, restart:** for the door and all fleets together. Everybody gets their progress first. A server that you turned off stays off after a restart of the computer.
 - **The logs** of the door and each fleet, as they come.
 - **The console** takes the orders from [Every day](#every-day), without anything in front of them.
+- **The players:** who is where, who waits to join, and for each of them the whitelist, bans, muting and what they had before.
+- **The game rules:** rewards, enemies, elites, hordes, orbs, PvP and new players, for all fleets or for one.
+- **The daily restart** is under Settings, at a time of your own clock. Players are told in the chat 10, 5 and 1 minute before. A server that is off stays off.
 - **The settings:** all of `appsettings.json` but the database. They can be changed while the server is on, and count after a restart. The panel keeps what was there in
   `data/appsettings.before.json`, and notes that you wrote between the lines are only in that one afterwards.
-- **Users:** makes links for moderators, and removes them. A moderator turns the server on and off, reads the logs and gives orders, but gets neither the settings nor the users.
+- **Users:** makes links for moderators, and removes them. A moderator turns the server on and off, reads the logs and gives orders, but gets neither the settings, the game rules nor the users.
 - **The diary** shows who did what.
 - **Signing in** lasts for a day at most, and signing out counts for all browsers at once. Each code from the phone works once.
 - **Password or phone lost:** remove a moderator under Users and send a new link. For yourself, `docker compose exec panel phylum-panel forget NAME` removes the account. Then open the panel, and there is
@@ -209,6 +214,7 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
 | `mute NAME, MINUTES` | They write nothing in the chat for so long, also after coming back. `unmute NAME` ends it |
 | `earlier NAME` | What somebody had before their last visits, with numbers |
 | `restore NAME, NUMBER` | Gives them back one of those. What they have now is kept, so you can undo it |
+| `say TEXT` | Everybody who is here reads it in the chat |
 | `newcode NAME` | Gives somebody a new recovery code at their next visit, if they lost the old one but not their key |
 
 - **The name of your server:** point a DNS record (type A) of your domain at the server and write the name into `Address`. No port is needed if it is 42200. Players' launchers

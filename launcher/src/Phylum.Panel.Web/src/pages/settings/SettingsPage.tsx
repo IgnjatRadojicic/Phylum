@@ -2,6 +2,7 @@ import PageTitle from '../../components/layout/PageTitle';
 import ChatSettings from '../../components/settings/ChatSettings';
 import GeneralSettings from '../../components/settings/GeneralSettings';
 import RestartNotice from '../../components/settings/RestartNotice';
+import RestartPlan from '../../components/settings/RestartPlan';
 import StorageSettings from '../../components/settings/StorageSettings';
 import Button from '../../components/ui/Button';
 import Form from '../../components/ui/Form';
@@ -16,8 +17,9 @@ export default function SettingsPage() {
 			<PageTitle title="Settings" subtitle="How many fleets run, and how much memory they get, is in the file .env beside compose.yaml." />
 			<Notice message={error?.message ?? answer?.problems.join(' ')} />
 			{answer?.needsRestart && <RestartNotice />}
+			<RestartPlan />
 			{answer && (
-				<Form<SettingsForm> onSubmit={form => save(toSettings(form))} className="grid gap-4">
+				<Form<SettingsForm> onSubmit={form => save(toSettings(form, answer.settings))} className="grid gap-4">
 					<GeneralSettings settings={answer.settings} />
 					<ChatSettings chat={answer.settings.chat} />
 					<StorageSettings settings={answer.settings} />

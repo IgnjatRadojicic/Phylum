@@ -3,6 +3,7 @@ export const POLL_INTERVAL = {
 	STATUS: 3000,
 	LOG: 2000,
 	USAGE: 15000,
+	PLAYERS: 5000,
 	WHILE_UNREACHABLE: 3000,
 } as const;
 

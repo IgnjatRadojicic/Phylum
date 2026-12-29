@@ -1,3 +1,5 @@
+import type { RuleValues } from '../rules/RuleDto';
+
 export type EntryKind = 'Whitelist' | 'Public';
 
 export interface ChatSettingsDto {
@@ -26,6 +28,9 @@ export interface SettingsDto {
 	backupEveryHours: number;
 	backupsKept: number;
 	chat: ChatSettingsDto;
+	rules: RuleValues;
+	/** By the number of the fleet. */
+	fleetRules: Record<string, RuleValues>;
 }
 
 export interface SettingsAnswerDto {

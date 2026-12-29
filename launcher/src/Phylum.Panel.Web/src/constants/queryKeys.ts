@@ -5,6 +5,10 @@ export const QUERY_KEYS = {
 	SERVER_USAGE: ['server', 'usage'],
 	SERVER_LOG: (service: string) => ['server', 'log', service],
 	SETTINGS: ['settings'],
+	RULES: ['rules'],
+	RESTART: ['restart'],
+	PLAYERS: ['players', 'all'],
+	EARLIER_SAVES: (name: string) => ['players', 'earlier', name],
 	USERS: ['users'],
 	DIARY: ['diary'],
 } as const;

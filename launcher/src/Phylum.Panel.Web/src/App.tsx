@@ -13,6 +13,8 @@ import ConsolePage from './pages/console/ConsolePage';
 import DiaryPage from './pages/diary/DiaryPage';
 import NotFoundPage from './pages/not_found/NotFoundPage';
 import OverviewPage from './pages/overview/OverviewPage';
+import PlayersPage from './pages/players/PlayersPage';
+import RulesPage from './pages/rules/RulesPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import UsersPage from './pages/users/UsersPage';
 
@@ -30,8 +32,10 @@ export default function App() {
 			<Route element={<ProtectedRoute stage="in" />}>
 				<Route element={<AppLayout />}>
 					<Route path={ROUTES.OVERVIEW} element={<OverviewPage />} />
+					<Route path={ROUTES.PLAYERS} element={<PlayersPage />} />
 					<Route path={ROUTES.CONSOLE} element={<ConsolePage />} />
 					<Route element={<AdminRoute />}>
+						<Route path={ROUTES.RULES} element={<RulesPage />} />
 						<Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
 						<Route path={ROUTES.USERS} element={<UsersPage />} />
 					</Route>

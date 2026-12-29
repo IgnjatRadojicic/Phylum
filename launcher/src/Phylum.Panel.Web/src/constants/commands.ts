@@ -18,6 +18,7 @@ export const COMMANDS: Command[] = [
 	{ name: 'unban', needs: 'NAME', does: 'Takes all bans back' },
 	{ name: 'mute', needs: 'NAME, MINUTES', does: 'They write nothing in the chat for so long' },
 	{ name: 'unmute', needs: 'NAME', does: 'They may write again' },
+	{ name: 'say', needs: 'TEXT', does: 'Everybody who is here reads it in the chat' },
 	{ name: 'earlier', needs: 'NAME', does: 'What somebody had before their last visits, with numbers' },
 	{ name: 'restore', needs: 'NAME, NUMBER', does: 'Gives them back one of those' },
 	{ name: 'newcode', needs: 'NAME', does: 'A new recovery code at their next visit' },

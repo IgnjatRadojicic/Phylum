@@ -1,6 +1,8 @@
 export const ROUTES = {
 	OVERVIEW: '/',
 	CONSOLE: '/console',
+	PLAYERS: '/players',
+	RULES: '/rules',
 	SETTINGS: '/settings',
 	USERS: '/users',
 	DIARY: '/diary',
@@ -20,7 +22,9 @@ interface NavItem {
 /** The areas in the bar at the top. */
 export const NAV_ITEMS: NavItem[] = [
 	{ label: 'Overview', to: ROUTES.OVERVIEW },
+	{ label: 'Players', to: ROUTES.PLAYERS },
 	{ label: 'Console', to: ROUTES.CONSOLE },
+	{ label: 'Game rules', to: ROUTES.RULES, isForAdmins: true },
 	{ label: 'Settings', to: ROUTES.SETTINGS, isForAdmins: true },
 	{ label: 'Users', to: ROUTES.USERS, isForAdmins: true },
 	{ label: 'Diary', to: ROUTES.DIARY },

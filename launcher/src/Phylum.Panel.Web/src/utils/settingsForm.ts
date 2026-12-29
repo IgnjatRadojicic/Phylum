@@ -29,7 +29,9 @@ const toList = (text: string) => text.split(',').map(part => part.trim()).filter
 
 export const fromList = (list: string[]) => list.join(', ');
 
-export const toSettings = (form: SettingsForm): SettingsDto => ({
+/** What the form does not have stays as it is. */
+export const toSettings = (form: SettingsForm, now: SettingsDto): SettingsDto => ({
+	...now,
 	name: form.name.trim(),
 	address: form.address.trim() || null,
 	entry: form.entry,
