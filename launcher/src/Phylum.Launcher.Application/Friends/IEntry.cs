@@ -83,6 +83,9 @@ public enum Refusal
     NotOnList,
     Banned,
 
+    /// <summary>An admin has sent them away for a while.</summary>
+    SentAway,
+
     /// <summary>Somebody else has this name here.</summary>
     NameTaken,
 

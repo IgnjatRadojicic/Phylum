@@ -21,6 +21,9 @@ internal sealed class DoorOfATest : IAsyncDisposable
     /// <summary>The words of each order, with a "|" between them.</summary>
     public List<string> Asked { get; } = [];
 
+    /// <summary>Who gave the last one.</summary>
+    public string Asker { get; private set; } = "";
+
     public HostSettings Settings { get; set; } = new("Mine", null, "Whitelist", 16, [], 30, 5000, true, false, 24, 14, new HostChat(5, 2, 250, 20, 10, 5, true, [], 5, 10),
         new Dictionary<string, string>(), new Dictionary<string, IReadOnlyDictionary<string, string>>());
 
@@ -30,6 +33,8 @@ internal sealed class DoorOfATest : IAsyncDisposable
         await _serving;
     }
 
+    private static PlayerView Gecko { get; } = new("Silver Gecko", "Alpha", true, DateTime.UtcNow, false, null, null, null, null, 7, 60, 120);
+
     private async Task ServeAsync()
     {
         try
@@ -38,7 +43,9 @@ internal sealed class DoorOfATest : IAsyncDisposable
             {
                 using var caller = await _socket.AcceptAsync();
                 using var reader = new StreamReader(new NetworkStream(caller));
-                var order = (await reader.ReadLineAsync())!.Split(DeskTalk.Between);
+                var words = (await reader.ReadLineAsync())!.Split(DeskTalk.Between);
+                Assert.Equal(DeskTalk.As, words[0]);  // The door takes nothing without it
+                (Asker, var order) = ($"{words[1]} {words[2]}", words[3..]);
                 var answer = $"done: {order[0]}";
                 if (order[0] == DeskTalk.Settings)
                 {
@@ -49,7 +56,12 @@ internal sealed class DoorOfATest : IAsyncDisposable
                 }
                 else if (order[0] == DeskTalk.Players)
                 {
-                    answer = JsonSerializer.Serialize(new PlayersAnswer(true, 1, 1, [new PlayerView("Silver Gecko", "Alpha", true, DateTime.UtcNow, false, null, null, null)], []), DeskJson.Default.PlayersAnswer);
+                    Asked.Add(string.Join('|', order));
+                    answer = JsonSerializer.Serialize(new PlayersAnswer(true, new PlayerCounts(1, 1, 0, 0, 0, 0), 1, [Gecko], []), DeskJson.Default.PlayersAnswer);
+                }
+                else if (order[0] == DeskTalk.Player)
+                {
+                    answer = order[1] != Gecko.Name ? "null" : JsonSerializer.Serialize(new PlayerPage(true, Gecko, DateTime.UtcNow, null, [new HistoryView(DateTime.UtcNow, "Note", "Mia", "nice", null)], null), DeskJson.Default.PlayerPage);
                 }
                 else if (order[0] == DeskTalk.Earlier)
                 {

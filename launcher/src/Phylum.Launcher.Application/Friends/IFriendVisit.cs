@@ -70,6 +70,9 @@ public interface IVisit : IAsyncDisposable
     /// <summary>The player has written it down. Without this, the server makes another one at the next visit.</summary>
     Task ConfirmRecoveryCodeAsync();
 
+    /// <summary>Why the host has sent us away. Null: they have not, or did not say.</summary>
+    string? LastWord { get; }
+
     /// <summary>After our game is closed: gets the last progress and says goodbye.</summary>
     /// <returns>Whether the progress is here.</returns>
     Task<bool> LeaveAsync();
@@ -103,6 +106,9 @@ public enum JoinError
 
     /// <summary>The host's words come with it (<see cref="JoinRequest.HostSays"/>).</summary>
     Banned,
+
+    /// <summary>The host has sent us away. We can come back, at once or after a while. Their words come with it, as above.</summary>
+    SentAway,
 
     /// <summary>Somebody else has our name there. Choose another with <see cref="JoinRequest.Name"/>.</summary>
     NameTaken,

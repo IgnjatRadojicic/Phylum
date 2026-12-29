@@ -15,13 +15,19 @@ internal static class DeskTalk
     /// <summary>With nothing behind it, it asks for the settings. With <see cref="HostSettings"/> behind it, it changes them. Only the panel uses it, and only for an admin.</summary>
     public const string Settings = "settings";
 
-    /// <summary>Those with an account and those who wait, as <see cref="PlayersAnswer"/>, with a part of a name behind it or without. And what somebody had before, with the name behind it.</summary>
-    public const string Players = "players-data", Earlier = "earlier-data";
+    /// <summary>
+    /// Those with an account and those who wait, as <see cref="PlayersAnswer"/>, with a <see cref="PlayersQuestion"/> behind it. All about one player, as
+    /// <see cref="PlayerPage"/>, with the name behind it. And what they had before, the same way.
+    /// </summary>
+    public const string Players = "players-data", Player = "player-data", Earlier = "earlier-data";
+
+    /// <summary>In front of each order of the panel, with <see cref="Admin"/> or <see cref="Moderator"/> and a name: the door writes down who did what, and does not do everything for everybody.</summary>
+    public const string As = "as", Admin = "admin", Moderator = "moderator";
 
     /// <summary>What an admin or a moderator can tell the server to do. The settings are not among them.</summary>
     public static readonly IReadOnlySet<string> Orders = new HashSet<string>(StringComparer.Ordinal)
     {
-        "address", "invite", "who", "fleets", "players", "waiting", "allow", "remove", "ban", "unban", "mute", "unmute", "newcode", "earlier", "restore", "say",
+        "address", "invite", "who", "fleets", "players", "waiting", "allow", "remove", "kick", "note", "ban", "unban", "mute", "unmute", "newcode", "earlier", "restore", "say",
     };
 
     /// <returns>The answer, empty if there was none, or null if no server is running there.</returns>
@@ -42,6 +48,13 @@ internal static class DeskTalk
     }
 }
 
+/// <summary>Who gives an order.</summary>
+internal sealed record Giver(string Name, bool IsAdmin)
+{
+    /// <summary>Whoever can open a shell on the server.</summary>
+    public static readonly Giver Console = new("Console", IsAdmin: true);
+}
+
 /// <summary>What the panel can change in appsettings.json. The names are those in the file. The database is not here: its password stays at the door.</summary>
 internal sealed record HostSettings(string Name, string? Address, string Entry, int Guests, IReadOnlyList<string> FleetNames, int HeroEditsPerHour, int PicturesMegabytes,
     bool WatchJumps, bool LiveLog, double BackupEveryHours, int BackupsKept, HostChat Chat,
@@ -55,13 +68,62 @@ internal sealed record HostChat(int MessagesAtOnce, double SecondsBetween, int L
 /// <param name="Problems">Why nothing was changed.</param>
 internal sealed record SettingsAnswer(HostSettings Settings, bool NeedsRestart, IReadOnlyList<string> Problems);
 
-/// <param name="Total">How many have an account. In the list are not more than fit on a page, those who are here first.</param>
+internal enum PlayerFilter
+{
+    All,
+    Here,
+    Banned,
+    Muted,
+
+    /// <summary>Sent home in the last days.</summary>
+    Kicked,
+}
+
+internal enum PlayerSort
+{
+    LastSeen,
+    Name,
+    Level,
+
+    /// <summary>In levels.</summary>
+    Played,
+
+    /// <summary>Here at all.</summary>
+    Online,
+}
+
+/// <param name="Search">A part of the name. Null: all.</param>
+/// <param name="Page">Beginning with 0.</param>
+internal sealed record PlayersQuestion(string? Search, PlayerFilter Filter, PlayerSort Sort, bool IsDescending, int Page)
+{
+    public static readonly PlayersQuestion Usual = new(null, PlayerFilter.All, PlayerSort.LastSeen, IsDescending: true, 0);
+}
+
 /// <param name="IsWhitelist">Whether only those who are allowed may join.</param>
-internal sealed record PlayersAnswer(bool IsWhitelist, int Total, int Here, IReadOnlyList<PlayerView> Players, IReadOnlyList<WaitingView> Waiting);
+/// <param name="Found">How many fit the question. In the list is one page of them.</param>
+internal sealed record PlayersAnswer(bool IsWhitelist, PlayerCounts Counts, int Found, IReadOnlyList<PlayerView> Players, IReadOnlyList<WaitingView> Waiting);
+
+/// <param name="Kicked">Lately.</param>
+internal sealed record PlayerCounts(int All, int Here, int Waiting, int Banned, int Muted, int Kicked);
 
 /// <param name="Fleet">Where they are right now. Null: not here.</param>
 /// <param name="BannedUntil">Null for ever, if they are banned.</param>
-internal sealed record PlayerView(string Name, string? Fleet, bool IsAllowed, DateTime LastSeenAt, bool IsBanned, DateTime? BannedUntil, string? BanReason, DateTime? MutedUntil);
+/// <param name="AwayUntil">They were sent home, and cannot come back before. Null: they can.</param>
+/// <param name="Level">Null: they have no save yet.</param>
+internal sealed record PlayerView(string Name, string? Fleet, bool IsAllowed, DateTime LastSeenAt, bool IsBanned, DateTime? BannedUntil, string? BanReason, DateTime? MutedUntil, DateTime? AwayUntil, int? Level, long PlayedSeconds, long OnlineSeconds);
+
+/// <param name="IsWhitelist">Whether only those who are allowed may join.</param>
+/// <param name="Visits">Null: whoever asks may not see them.</param>
+internal sealed record PlayerPage(bool IsWhitelist, PlayerView Player, DateTime CreatedAt, PlayerNumbers? Numbers, IReadOnlyList<HistoryView> History, IReadOnlyList<VisitView>? Visits);
+
+internal sealed record PlayerNumbers(int Level, long Experience, long Dna, int Heroes, int LevelsFinished, long Seconds, long Deaths, long Minions, long Lieutenants, long Bosses,
+    long DamageDealt, long DamageTaken, long Healing, long PvpSeconds, long Wins, long Losses, long PlayerKills, long PvpDeaths);
+
+/// <param name="Until">How long it holds. Null: for ever, or it does not end.</param>
+internal sealed record HistoryView(DateTime At, string Kind, string By, string? Text, DateTime? Until);
+
+/// <param name="Until">When they were last seen, if they are still here.</param>
+internal sealed record VisitView(string Fleet, DateTime From, DateTime Until);
 
 /// <param name="Number">With an @ in front it can take the name's place: two who wait can have the same one.</param>
 /// <param name="KeyStart">Tells those two apart.</param>
@@ -73,7 +135,9 @@ internal sealed record EarlierView(int Number, DateTime Taken, int Level, int Dn
 [JsonSourceGenerationOptions(RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(HostSettings))]
 [JsonSerializable(typeof(SettingsAnswer))]
+[JsonSerializable(typeof(PlayersQuestion))]
 [JsonSerializable(typeof(PlayersAnswer))]
+[JsonSerializable(typeof(PlayerPage))]
 [JsonSerializable(typeof(IReadOnlyList<EarlierView>))]
 internal sealed partial class DeskJson : JsonSerializerContext
 {

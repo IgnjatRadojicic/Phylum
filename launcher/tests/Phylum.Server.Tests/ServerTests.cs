@@ -41,7 +41,7 @@ public sealed class ServerTests : IDisposable
 
     private Orders OrdersFor(OpenedDoor opened) =>
         new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, new SettingsKeeper(_folders, _options, NullLogger<SettingsKeeper>.Instance),
-            new PlayersData(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, _options), TimeProvider.System, NullLogger<Orders>.Instance);
+            new PlayersData(opened, new AccountAdmin(_accounts, TimeProvider.System), new PlayerBook(_accounts, _options, TimeProvider.System), new Shelter(_folders).Vault, _options), TimeProvider.System, NullLogger<Orders>.Instance);
 
     [Fact]
     public async Task The_panel_has_a_place_of_its_own_to_give_orders_and_change_the_settings()
@@ -55,15 +55,21 @@ public sealed class ServerTests : IDisposable
             await Task.Delay(10);
         }
 
-        Assert.Contains("not open yet", await DeskTalk.AskAsync(place, ["who"], default), StringComparison.Ordinal);
-        var now = JsonSerializer.Deserialize((await DeskTalk.AskAsync(place, [DeskTalk.Settings], default))!, DeskJson.Default.SettingsAnswer)!;
+        string[] host = [DeskTalk.As, DeskTalk.Admin, "The Host"];
+        Assert.Contains("not open yet", await DeskTalk.AskAsync(place, [.. host, "who"], default), StringComparison.Ordinal);
+        // Without a name nobody could tell later who it was, and a moderator has no business with the settings
+        foreach (string[] order in new string[][] { ["who"], [DeskTalk.Settings], [DeskTalk.As, "king", "Ana", "who"], [DeskTalk.As, DeskTalk.Moderator, "Ana", DeskTalk.Settings] })
+        {
+            Assert.Equal(Orders.None, await DeskTalk.AskAsync(place, order, default));
+        }
+        var now = JsonSerializer.Deserialize((await DeskTalk.AskAsync(place, [.. host, DeskTalk.Settings], default))!, DeskJson.Default.SettingsAnswer)!;
         var words = Enumerable.Range(0, 500).Select(i => $"word{i}").ToList();  // Far longer than an order
-        var after = await DeskTalk.AskAsync(place, [DeskTalk.Settings, JsonSerializer.Serialize(now.Settings with { Chat = now.Settings.Chat with { BlockedWords = words } }, DeskJson.Default.HostSettings)], default);
+        var after = await DeskTalk.AskAsync(place, [.. host, DeskTalk.Settings, JsonSerializer.Serialize(now.Settings with { Chat = now.Settings.Chat with { BlockedWords = words } }, DeskJson.Default.HostSettings)], default);
         Assert.Equal(words, JsonSerializer.Deserialize(after!, DeskJson.Default.SettingsAnswer)!.Settings.Chat.BlockedWords);
         Assert.Equal(UnixFileMode.None, File.GetUnixFileMode(place) & (UnixFileMode.OtherRead | UnixFileMode.OtherWrite));
 
         await desk.StopAsync(default);
-        Assert.Null(await DeskTalk.AskAsync(place, ["who"], default));
+        Assert.Null(await DeskTalk.AskAsync(place, [.. host, "who"], default));
     }
 
     [Fact]
@@ -90,7 +96,9 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("203.0.113.7", await Desk.AskAsync(_folders, ["address"], default));
         Assert.StartsWith("phylum://203.0.113.7/", await Desk.AskAsync(_folders, ["address", "full"], default), StringComparison.Ordinal);
         Assert.Equal("Nobody is called No One here.", await Desk.AskAsync(_folders, ["remove", "No", "One"], default));
-        Assert.Equal("silver gecko is being sent home, and can come back. To keep somebody away, use \"ban\".", await Desk.AskAsync(_folders, ["remove", "silver", "gecko"], default));
+        await new AccountEntry(_accounts, new ServerOptions { Entry = EntryKind.Public }, new NewcomerLimit(TimeProvider.System), TimeProvider.System)
+            .AskAsync(new Caller(door.Here[0], ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default);
+        Assert.Equal("silver gecko is off the list.", await Desk.AskAsync(_folders, ["remove", "silver", "gecko"], default));
         Assert.Equal("Nobody is here.", await Desk.AskAsync(_folders, ["who"], default));
         Assert.Equal("There is no such order.", await Desk.AskAsync(_folders, ["format", "the", "disk"], default));
 
@@ -110,6 +118,9 @@ public sealed class ServerTests : IDisposable
         ProfileName.TryCreate("Silver Gecko", out var name);
         door.Here.Add(new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), name!, null));
         using var shown = opened.Show(door);
+
+        await new AccountEntry(_accounts, new ServerOptions { Entry = EntryKind.Public }, new NewcomerLimit(TimeProvider.System), TimeProvider.System)
+            .AskAsync(new Caller(door.Here[0], ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default);
 
         var removing = Desk.AskAsync(_folders, ["remove", "Silver", "Gecko"], default);
         await Task.Delay(200);
@@ -181,8 +192,7 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("1  just now: level 9, 70 DNA, 0 heroes, 0 levels finished", await Do("earlier", "Silver", "Gecko", "7"));
         Assert.Equal([(1, 9, 70, 0, 0)], JsonSerializer.Deserialize(await Do(DeskTalk.Earlier, "Silver Gecko 7"), DeskJson.Default.IReadOnlyListEarlierView)!.Select(one => (one.Number, one.Level, one.Dna, one.Heroes, one.LevelsFinished)));
         Assert.Equal("[]", await Do(DeskTalk.Earlier, "Nobody"));
-        Assert.Equal((1, 0), await LookAsync("GECKO 7") is var found ? (found.Players.Count, (await LookAsync("nobody")).Players.Count) : default);
-        Assert.Equal((1, 1), await LookAsync("nobody") is var total ? (total.Total, 1) : default);
+        Assert.Equal((1, 0, 1), await LookAsync("GECKO 7") is var found && await LookAsync("nobody") is var none ? (found.Found, none.Found, none.Counts.All) : default);
         Assert.StartsWith("There is no such save any more.", await Do("restore", "Silver", "Gecko", "7,", "2026-12-29T01:02:03.456Z"), StringComparison.Ordinal);
         Assert.StartsWith("Which one?", await Do("restore", "Silver", "Gecko"), StringComparison.Ordinal);
         Assert.StartsWith("There is no number 2.", await Do("restore", "Silver", "Gecko", "7,", "2"), StringComparison.Ordinal);
@@ -197,8 +207,56 @@ public sealed class ServerTests : IDisposable
         Assert.Equal("40", shelter.Read(save));
         Assert.Contains("new recovery code", await Do("newcode", "Silver Gecko 7"), StringComparison.Ordinal);
 
-        Task<string> Do(params string[] order) => orders.DoAsync(order, default);
-        async Task<PlayersAnswer> LookAsync(string? search = null) => JsonSerializer.Deserialize(await (search is null ? Do(DeskTalk.Players) : Do(DeskTalk.Players, search)), DeskJson.Default.PlayersAnswer)!;
+        Task<string> Do(params string[] order) => orders.DoAsync(order, Giver.Console, default);
+        async Task<PlayersAnswer> LookAsync(string? search = null) => JsonSerializer.Deserialize(await (search is null ? Do(DeskTalk.Players) : Do(DeskTalk.Players, JsonSerializer.Serialize(PlayersQuestion.Usual with { Search = search }, DeskJson.Default.PlayersQuestion))), DeskJson.Default.PlayersAnswer)!;
+    }
+
+    [Fact]
+    public async Task A_moderator_can_do_less_than_an_admin_and_has_to_say_why()
+    {
+        await _accounts.PrepareAsync(default);
+        var opened = new OpenedDoor();
+        var orders = OrdersFor(opened);
+        var door = new FakeDoor(RunningFleets.Of(new FakeGame(FakeGames.Usual)));
+        using var shown = opened.Show(door);
+        ProfileName.TryCreate("Silver Gecko", out var name);
+        var gecko = new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), name!, null);
+        await new AccountEntry(_accounts, new ServerOptions { Entry = EntryKind.Public }, new NewcomerLimit(TimeProvider.System), TimeProvider.System).AskAsync(new Caller(gecko, ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default);
+        var (mia, host) = (new Giver("Mia", IsAdmin: false), new Giver("The Host", IsAdmin: true));
+
+        Assert.Equal("Silver Gecko is not here.", await Do(mia, "kick Silver Gecko, 0 spam"));
+        door.Here.Add(gecko);
+        Assert.StartsWith("After how many minutes", await Do(mia, "kick Silver Gecko, 30 spam"), StringComparison.Ordinal);
+        Assert.StartsWith("Write down why", await Do(mia, "kick Silver Gecko, 10"), StringComparison.Ordinal);
+        Assert.Single(door.Here);
+        Assert.Equal("Silver Gecko is being sent home, and can come back in 10 minutes.", await Do(mia, "kick Silver Gecko, 10 spam 5 times"));
+        Assert.Equal(["spam 5 times"], door.Reasons);
+        Assert.Empty(door.Here);
+
+        Assert.StartsWith("A moderator can ban for 30 days", await Do(mia, "ban Silver Gecko, forever cheats"), StringComparison.Ordinal);
+        Assert.StartsWith("A moderator can ban for 30 days", await Do(mia, "ban Silver Gecko, 31 cheats"), StringComparison.Ordinal);
+        Assert.StartsWith("Write down why", await Do(mia, "ban Silver Gecko, 30"), StringComparison.Ordinal);
+        Assert.StartsWith("Silver Gecko is banned until", await Do(mia, "ban Silver Gecko, 30 cheats"), StringComparison.Ordinal);
+        Assert.Equal("Silver Gecko is no longer banned.", await Do(mia, "unban Silver Gecko"));
+        await Do(host, "ban Silver Gecko, forever");
+        Assert.Contains("Only an admin", await Do(mia, "unban Silver Gecko"), StringComparison.Ordinal);
+        Assert.Equal("Silver Gecko is no longer banned.", await Do(host, "unban Silver Gecko"));
+
+        Assert.StartsWith("Put a comma", await Do(mia, "note Silver Gecko asked for help"), StringComparison.Ordinal);
+        Assert.StartsWith("Put a comma", await Do(mia, "note Silver Gecko,"), StringComparison.Ordinal);
+        Assert.StartsWith("Written down", await Do(mia, "note Silver Gecko, asked for help"), StringComparison.Ordinal);
+        Assert.Equal("Nobody is called Nobody here.", await Do(mia, "note Nobody, x"));
+        Assert.Equal(Orders.None, await orders.DoAsync([DeskTalk.Settings], mia, default));
+
+        var page = await PageAsync(mia);
+        Assert.Equal(["Note: asked for help", "Unbanned: ", "Banned: ", "Unbanned: ", "Banned: cheats", "Kicked: spam 5 times"], page.History.Select(one => $"{one.Kind}: {one.Text}"));
+        Assert.Equal(["Mia", "The Host", "The Host", "Mia", "Mia", "Mia"], page.History.Select(one => one.By));
+        Assert.Null(page.Visits);
+        Assert.NotNull((await PageAsync(host)).Visits);
+        Assert.Equal("null", await orders.DoAsync([DeskTalk.Player, "Nobody"], host, default));
+
+        Task<string> Do(Giver by, string order) => orders.DoAsync(order.Split(' '), by, default);
+        async Task<PlayerPage> PageAsync(Giver by) => JsonSerializer.Deserialize(await orders.DoAsync([DeskTalk.Player, "silver gecko"], by, default), DeskJson.Default.PlayerPage)!;
     }
 
     [Fact]

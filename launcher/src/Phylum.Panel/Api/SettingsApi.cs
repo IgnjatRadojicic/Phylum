@@ -17,11 +17,12 @@ internal static class SettingsApi
     public static void MapSettings(this WebApplication app)
     {
         var settings = app.MapGroup("/api/settings").RequireAuthorization(PanelApp.AdminOnly);
-        settings.MapGet("", async (DoorLine door, CancellationToken cancellation) => await door.SettingsAsync(null, cancellation) is { } answer ? Results.Ok(answer) : Off);
+        settings.MapGet("", async (ClaimsPrincipal who, DoorLine door, CancellationToken cancellation) => await door.SettingsAsync(null, PanelApp.GiverOf(who), cancellation) is { } answer ? Results.Ok(answer) : Off);
         settings.MapGet("/rules", () => GameRules.All.Select(rule => new RuleView(rule.Name, rule.Kind.ToString(), rule.Usual, rule.Least, rule.Most)));
         settings.MapPut("", async (HostSettings wanted, ClaimsPrincipal who, DoorLine door, DiaryKeeper diary, CancellationToken cancellation) =>
         {
-            if (await door.SettingsAsync(null, cancellation) is not { } before || await door.SettingsAsync(wanted, CancellationToken.None) is not { } answer)
+            var by = PanelApp.GiverOf(who);
+            if (await door.SettingsAsync(null, by, cancellation) is not { } before || await door.SettingsAsync(wanted, by, CancellationToken.None) is not { } answer)
             {
                 return Off;
             }

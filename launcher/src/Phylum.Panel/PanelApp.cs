@@ -10,6 +10,7 @@ using Phylum.Panel.Accounts;
 using Phylum.Panel.Api;
 using Phylum.Panel.Server;
 using Phylum.Panel.Web;
+using Phylum.Server;
 
 namespace Phylum.Panel;
 
@@ -152,6 +153,9 @@ internal static class PanelApp
         context.Response.StatusCode = status;
         return Task.CompletedTask;
     }
+
+    /// <summary>As the door knows them, which writes down who did what.</summary>
+    public static Giver GiverOf(ClaimsPrincipal who) => new(who.Identity!.Name!, who.IsInRole(nameof(PanelRole.Admin)));
 
     public static bool IsIn(ClaimsPrincipal who) => who.Identity?.IsAuthenticated == true && who.HasClaim(Method, BothSteps);
 

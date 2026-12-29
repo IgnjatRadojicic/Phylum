@@ -67,6 +67,11 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         var error = await Task.WhenAny(playing, Task.Delay(Timeout.Infinite, cancellation)) == playing ? await playing : null;
         progress.Report(JoinStage.Saving);
         var isSaved = await visit.LeaveAsync();
+        if (visit.LastWord is { } word)
+        {
+            request.HostSays?.Invoke(new HostWord(word, Until: null));
+            return JoinError.SentAway;
+        }
         return error is { } reason ? Of(reason) : isSaved ? null : JoinError.ConnectionLost;
     }
 

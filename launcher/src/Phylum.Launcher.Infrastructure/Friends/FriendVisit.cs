@@ -82,6 +82,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 {
                     AnswerKind.NotOnList => JoinError.NotOnList,
                     AnswerKind.Banned => JoinError.Banned,
+                    AnswerKind.SentAway => JoinError.SentAway,
                     AnswerKind.NameTaken => JoinError.NameTaken,
                     AnswerKind.TooManyNew => JoinError.TooManyNew,
                     AnswerKind.TooManyNewHere => JoinError.TooManyNewThere,
@@ -256,7 +257,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     }
 
     /// <summary>A stranger wrote it. One line, not too long, and nothing in it that hides or turns the text beside it.</summary>
-    private static string PlainText(string? text, int most = 200) => string.Concat((text ?? "").Where(c => char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsSymbol(c) || c == ' ').Take(most));
+    internal static string PlainText(string? text, int most = 200) => string.Concat((text ?? "").Where(c => char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsSymbol(c) || c == ' ').Take(most));
 
     /// <summary>A code has places in it, and so has the list of friends. An address may have a name, which can lead elsewhere tomorrow.</summary>
     private async Task<IReadOnlyList<IPEndPoint>> PlacesAsync(JoinRequest request, CancellationToken cancellation)

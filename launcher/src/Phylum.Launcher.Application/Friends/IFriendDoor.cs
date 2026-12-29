@@ -60,7 +60,8 @@ public interface IOpenDoor : IAsyncDisposable
     /// Sends somebody away, or no longer lets them back in if they are gone. That holds at once, and only a new code changes it. Done
     /// when they have their progress, which can take a while.
     /// </summary>
-    Task RemoveAsync(KeyFingerprint visitor);
+    /// <param name="why">They read it once their game is closed.</param>
+    Task RemoveAsync(KeyFingerprint visitor, string? why = null);
 }
 
 public enum RouterAnswer

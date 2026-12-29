@@ -1,7 +1,7 @@
-import type { EarlierSaveDto, PlayersDto } from '../../models/players/PlayersDto';
+import type { EarlierSaveDto, PlayerPageDto, PlayersDto, PlayersQuestion } from '../../models/players/PlayersDto';
 
 export interface IPlayersAPIService {
-	/** @param search A part of the name, or empty. */
-	getPlayers(search: string, signal?: AbortSignal): Promise<PlayersDto>;
+	getPlayers(question: PlayersQuestion, signal?: AbortSignal): Promise<PlayersDto>;
+	getPlayer(name: string, signal?: AbortSignal): Promise<PlayerPageDto>;
 	getEarlierSaves(name: string, signal?: AbortSignal): Promise<EarlierSaveDto[]>;
 }

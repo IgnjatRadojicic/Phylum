@@ -56,7 +56,11 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
             time.CancelAfter(Patience);
             try
             {
-                await caller.SendAsync(Encoding.UTF8.GetBytes(await orders.DoAsync((await ReadAsync(caller, time.Token)).Split(DeskTalk.Between, StringSplitOptions.RemoveEmptyEntries), time.Token) + "\n"), time.Token);
+                var order = (await ReadAsync(caller, time.Token)).Split(DeskTalk.Between, StringSplitOptions.RemoveEmptyEntries);
+                var answer = forThePanel is null ? await orders.DoAsync(order, Giver.Console, time.Token)
+                    : order is [DeskTalk.As, DeskTalk.Admin or DeskTalk.Moderator, var name, .. var rest] ? await orders.DoAsync(rest, new Giver(name, order[1] == DeskTalk.Admin), time.Token)
+                    : Orders.None;
+                await caller.SendAsync(Encoding.UTF8.GetBytes(answer + "\n"), time.Token);
             }
             catch (Exception fault) when (fault is SocketException or OperationCanceledException)
             {

@@ -11,6 +11,10 @@ internal abstract class AccountsDb(DbContextOptions options) : DbContext(options
 
     public DbSet<Ban> Bans => Set<Ban>();
 
+    public DbSet<HistoryEntry> History => Set<HistoryEntry>();
+
+    public DbSet<Visit> Visits => Set<Visit>();
+
     public DbSet<Invite> Invites => Set<Invite>();
 
     public DbSet<Request> Requests => Set<Request>();

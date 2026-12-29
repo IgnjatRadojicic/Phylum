@@ -17,5 +17,5 @@ export default function WaitingTable({ waiting, onAllow }: WaitingTableProps) {
 		{ header: 'Known', render: one => one.isKnown ? 'Has an account here' : 'New' },
 		{ header: '', render: one => <div className="text-right"><TextButton onClick={() => onAllow(one.number)}>Allow</TextButton></div> },
 	];
-	return <DataTable columns={columns} rows={waiting} rowKey={one => one.number} />;
+	return <DataTable columns={columns} rows={waiting} rowKey={one => one.number} empty="Nobody waits." />;
 }

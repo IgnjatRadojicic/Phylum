@@ -240,17 +240,16 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     {
         JoinError.NotReached => $"{server} does not answer. It may be offline, or its address has changed. Its admin knows more.",
         JoinError.HostSaidNo => $"{server} did not let you in.",
-        JoinError.Banned => string.Join(' ', ((string?[])
-        [
-            word?.Until is { } until ? $"You are banned on {server} until {until.ToLocalTime().ToString("MMMM d, yyyy, HH:mm", CultureInfo.InvariantCulture)}." : $"You are banned on {server}.",
-            word?.Text is { Length: > 0 } text ? $"The admin wrote: \"{text}\"" : null,
-        ]).OfType<string>()),
+        JoinError.Banned => WithWord(word?.Until is { } until ? $"You are banned on {server} until {until.ToLocalTime().ToString("MMMM d, yyyy, HH:mm", CultureInfo.InvariantCulture)}." : $"You are banned on {server}.", word),
+        JoinError.SentAway => WithWord(word?.Until is { } then ? $"{server} has sent you away. You can come back at {then.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}." : $"{server} has sent you away. Your progress is stored there.", word),
         JoinError.Full => $"{server} is full. Try again later.",
         JoinError.OtherVersion => $"{server} and your Phylum have different versions. Look for an update under Settings. If there is none, the server is the older one.",
         JoinError.ConnectionLost when !hasPlayed => $"{server} was closed, or the connection broke off.",
         JoinError.ConnectionLost => $"The connection to {server} broke off. Your progress is stored there.",
         _ => Explain(error, hasPlayed),
     };
+
+    private static string WithWord(string text, HostWord? word) => word?.Text is { Length: > 0 } reason ? $"{text} The admin wrote: \"{reason}\"" : text;
 
     private static string Explain(JoinError error, bool hasPlayed) => error switch
     {
@@ -261,6 +260,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.ServerChanged => "This server has another key than at your first visit. Ask its admin whether it was set up anew.",
         JoinError.NotOnList => "This server only lets in players on its list. Its admin can now see that you want to join, so try again later.",
         JoinError.Banned => "You are banned on this server.",
+        JoinError.SentAway => "You were sent away from this server.",
         JoinError.NameTaken => "Another player has your name on this server. Choose another one.",
         JoinError.TooManyNew => "Too many new players came from your internet address lately. Try again tomorrow.",
         JoinError.TooManyNewThere => "Too many new players are joining this server right now. Try again in an hour.",

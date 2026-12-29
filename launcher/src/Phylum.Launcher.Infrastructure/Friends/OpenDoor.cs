@@ -153,7 +153,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
-    public async Task RemoveAsync(KeyFingerprint visitor)
+    public async Task RemoveAsync(KeyFingerprint visitor, string? why)
     {
         _entry.Forget(visitor);
         Stay? stay;
@@ -167,7 +167,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
         if (stay is not null)
         {
-            await stay.EndAsync();
+            await stay.EndAsync(why);
         }
     }
 
@@ -523,6 +523,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         Refusal.Full => AnswerKind.Full,
         Refusal.NotOnList => AnswerKind.NotOnList,
         Refusal.Banned => AnswerKind.Banned,
+        Refusal.SentAway => AnswerKind.SentAway,
         Refusal.NameTaken => AnswerKind.NameTaken,
         Refusal.TooManyNew => AnswerKind.TooManyNew,
         Refusal.TooManyNewHere => AnswerKind.TooManyNewHere,

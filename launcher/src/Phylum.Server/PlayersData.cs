@@ -7,18 +7,24 @@ using Phylum.Server.Accounts;
 namespace Phylum.Server;
 
 /// <summary>What the orders "players", "waiting" and "earlier" say, but for the panel's pages in place of a person.</summary>
-internal sealed class PlayersData(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerOptions options)
+internal sealed class PlayersData(OpenedDoor opened, AccountAdmin accounts, PlayerBook book, SaveVault vault, ServerOptions options)
 {
+    /// <summary>Who is here and in which fleet, by the name in capitals.</summary>
+    private Dictionary<string, string> Here => (opened.Now?.Fleets ?? []).SelectMany(fleet => fleet.Players.Select(player => (Key: player.ToUpperInvariant(), fleet.Name))).DistinctBy(one => one.Key).ToDictionary(one => one.Key, one => one.Name);
+
+    /// <param name="question">A <see cref="PlayersQuestion"/> as JSON.</param>
     /// <returns>A <see cref="PlayersAnswer"/> as JSON.</returns>
-    public async Task<string> PlayersAsync(string? search, CancellationToken cancellation)
+    public async Task<string> PlayersAsync(string? question, CancellationToken cancellation)
     {
-        var here = (opened.Now?.Fleets ?? []).SelectMany(fleet => fleet.Players.Select(player => (player, Fleet: fleet.Name))).DistinctBy(one => one.player, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(one => one.player, one => one.Fleet, StringComparer.OrdinalIgnoreCase);
-        var players = (await accounts.PlayersAsync(cancellation, search, here.Keys)).Select(one =>
-            new PlayerView(one.Name, here.GetValueOrDefault(one.Name), one.IsAllowed, one.LastSeenAt, one.Ban is not null, one.Ban?.Until, one.Ban?.Reason, one.MutedUntil));
-        var waiting = (await accounts.WaitingAsync(cancellation)).Select(one => new WaitingView(one.Number, one.Name, one.AskedAt, one.KeyStart, one.IsKnown));
-        return JsonSerializer.Serialize(new PlayersAnswer(options.Entry == EntryKind.Whitelist, await accounts.CountPlayersAsync(cancellation), here.Count, [.. players], [.. waiting]), DeskJson.Default.PlayersAnswer);
+        var asked = question is null ? null : JsonSerializer.Deserialize(question, DeskJson.Default.PlayersQuestion);
+        var waiting = (await accounts.WaitingAsync(cancellation)).Select(one => new WaitingView(one.Number, one.Name, one.AskedAt, one.KeyStart, one.IsKnown)).ToList();
+        var (counts, found, players) = await book.FindAsync(asked ?? PlayersQuestion.Usual, Here, waiting.Count, cancellation);
+        return JsonSerializer.Serialize(new PlayersAnswer(options.Entry == EntryKind.Whitelist, counts, found, players, waiting), DeskJson.Default.PlayersAnswer);
     }
+
+    /// <returns>A <see cref="PlayerPage"/> as JSON, or "null" if nobody has this name here.</returns>
+    public async Task<string> PlayerAsync(string name, Giver by, CancellationToken cancellation) =>
+        await book.ReadAsync(name, Here, by.IsAdmin, cancellation) is { } page ? JsonSerializer.Serialize(page, DeskJson.Default.PlayerPage) : "null";
 
     /// <returns>A list of <see cref="EarlierView"/> as JSON.</returns>
     public async Task<string> EarlierAsync(string name, CancellationToken cancellation)

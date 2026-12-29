@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Phylum.Fleets;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Server.Accounts;
@@ -38,7 +39,18 @@ internal sealed class Account
     /// <summary>Until when they write nothing in the chat. Null: they may.</summary>
     public DateTime? MutedUntil { get; set; }
 
+    /// <summary>Until when they may not come back, after they were sent home. Null: they may.</summary>
+    public DateTime? AwayUntil { get; set; }
+
+    /// <summary>Here in all, on the ship as well. The single visits are deleted after a while.</summary>
+    public long OnlineSeconds { get; set; }
+
     public List<Ban> Bans { get; } = [];
+
+    public List<HistoryEntry> History { get; } = [];
+
+    /// <summary>Null until they have a save.</summary>
+    public Numbers? Numbers { get; set; }
 
     public static string KeyOf(ProfileName name) => name.Value.ToUpperInvariant();
 }
@@ -63,6 +75,114 @@ internal sealed class Ban
 
     /// <summary>When an admin took it back.</summary>
     public DateTime? LiftedAt { get; set; }
+}
+
+internal enum HistoryKind
+{
+    Kicked,
+    Muted,
+    Unmuted,
+    Banned,
+    Unbanned,
+    Allowed,
+    TakenOff,
+    Restored,
+    NewCode,
+
+    /// <summary>Somebody wrote something down about them.</summary>
+    Note,
+}
+
+/// <summary>What was done about a player, and by whom. Nothing here is changed any more.</summary>
+internal sealed class HistoryEntry
+{
+    public const int LongestText = 200, LongestName = 64;
+
+    public long Id { get; init; }
+
+    public int AccountId { get; init; }
+
+    public required DateTime At { get; init; }
+
+    public required HistoryKind Kind { get; init; }
+
+    /// <summary>Who did it, as they are called in the panel.</summary>
+    public required string By { get; init; }
+
+    /// <summary>The reason, or the note.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>How long it holds. Null: for ever, or it does not end.</summary>
+    public DateTime? Until { get; init; }
+}
+
+/// <summary>From when until when somebody was here.</summary>
+internal sealed class Visit
+{
+    public long Id { get; init; }
+
+    public int AccountId { get; init; }
+
+    public required string Fleet { get; init; }
+
+    public required DateTime From { get; init; }
+
+    /// <summary>When they were last seen, as long as they are here.</summary>
+    public required DateTime Until { get; set; }
+}
+
+/// <summary>A copy of what is in somebody's save, to sort and to show it.</summary>
+internal sealed class Numbers
+{
+    public int AccountId { get; init; }
+
+    public DateTime TakenAt { get; private set; }
+
+    public int Level { get; private set; }
+
+    public long Experience { get; private set; }
+
+    public long Dna { get; private set; }
+
+    public int Heroes { get; private set; }
+
+    public int LevelsFinished { get; private set; }
+
+    public long Seconds { get; private set; }
+
+    public long Deaths { get; private set; }
+
+    public long Minions { get; private set; }
+
+    public long Lieutenants { get; private set; }
+
+    public long Bosses { get; private set; }
+
+    public long DamageDealt { get; private set; }
+
+    public long DamageTaken { get; private set; }
+
+    public long Healing { get; private set; }
+
+    public long PvpSeconds { get; private set; }
+
+    public long Wins { get; private set; }
+
+    public long Losses { get; private set; }
+
+    public long PlayerKills { get; private set; }
+
+    public long PvpDeaths { get; private set; }
+
+    public void Take(SaveNumbers from, DateTime now)
+    {
+        (TakenAt, Level, Experience, Dna, Heroes, LevelsFinished) = (now, from.Level, from.Experience, from.Dna, from.Heroes, from.LevelsFinished);
+        (Seconds, Deaths, Minions, Lieutenants, Bosses) = (from.Seconds, from.Deaths, from.Minions, from.Lieutenants, from.Bosses);
+        (DamageDealt, DamageTaken, Healing) = (from.DamageDealt, from.DamageTaken, from.Healing);
+        (PvpSeconds, Wins, Losses, PlayerKills, PvpDeaths) = (from.PvpSeconds, from.Wins, from.Losses, from.PlayerKills, from.PvpDeaths);
+    }
+
+    public PlayerNumbers ToView() => new(Level, Experience, Dna, Heroes, LevelsFinished, Seconds, Deaths, Minions, Lieutenants, Bosses, DamageDealt, DamageTaken, Healing, PvpSeconds, Wins, Losses, PlayerKills, PvpDeaths);
 }
 
 /// <summary>A code that lets one player onto the whitelist. Only its hash: whoever reads the database cannot use it.</summary>
@@ -122,6 +242,38 @@ internal sealed class AccountTable : IEntityTypeConfiguration<Account>
 internal sealed class BanTable : IEntityTypeConfiguration<Ban>
 {
     public void Configure(EntityTypeBuilder<Ban> table) => table.Property(one => one.Reason).HasMaxLength(Ban.LongestReason);
+}
+
+internal sealed class HistoryTable : IEntityTypeConfiguration<HistoryEntry>
+{
+    public void Configure(EntityTypeBuilder<HistoryEntry> table)
+    {
+        table.ToTable("History");
+        table.Property(one => one.Kind).HasConversion<string>().HasMaxLength(20);
+        table.Property(one => one.By).HasMaxLength(HistoryEntry.LongestName);
+        table.Property(one => one.Text).HasMaxLength(HistoryEntry.LongestText);
+        table.HasOne<Account>().WithMany(one => one.History).HasForeignKey(one => one.AccountId);
+        table.HasIndex(one => new { one.Kind, one.At });
+    }
+}
+
+internal sealed class VisitTable : IEntityTypeConfiguration<Visit>
+{
+    public void Configure(EntityTypeBuilder<Visit> table)
+    {
+        table.Property(one => one.Fleet).HasMaxLength(64);
+        table.HasOne<Account>().WithMany().HasForeignKey(one => one.AccountId);
+        table.HasIndex(one => one.Until);
+    }
+}
+
+internal sealed class NumbersTable : IEntityTypeConfiguration<Numbers>
+{
+    public void Configure(EntityTypeBuilder<Numbers> table)
+    {
+        table.HasKey(one => one.AccountId);
+        table.HasOne<Account>().WithOne(one => one.Numbers).HasForeignKey<Numbers>(one => one.AccountId);
+    }
 }
 
 internal sealed class InviteTable : IEntityTypeConfiguration<Invite>

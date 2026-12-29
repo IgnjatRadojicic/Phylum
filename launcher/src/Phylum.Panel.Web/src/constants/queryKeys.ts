@@ -1,3 +1,5 @@
+import type { PlayersQuestion } from '../models/players/PlayersDto';
+
 export const QUERY_KEYS = {
 	SESSION: ['session'],
 	PHONE_SECRET: (origin: string) => ['phone-secret', origin],
@@ -7,9 +9,10 @@ export const QUERY_KEYS = {
 	SETTINGS: ['settings'],
 	RULES: ['rules'],
 	RESTART: ['restart'],
-	/** All about players: it is the beginning of the two below. */
+	/** All about players: it is the beginning of the three below. */
 	PLAYERS: ['players'],
-	PLAYER_LIST: (search: string) => ['players', 'list', search],
+	PLAYER_LIST: (question: PlayersQuestion) => ['players', 'list', question],
+	PLAYER: (name: string) => ['players', 'one', name],
 	EARLIER_SAVES: (name: string) => ['players', 'earlier', name],
 	USERS: ['users'],
 	DIARY: ['diary'],

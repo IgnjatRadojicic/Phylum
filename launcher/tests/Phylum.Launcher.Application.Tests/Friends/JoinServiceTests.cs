@@ -72,6 +72,18 @@ public sealed class JoinServiceTests
         Assert.Equal("play.example.com", _visits.Last.Address!.ToString());
     }
 
+    [Fact]
+    public async Task Whoever_was_sent_away_hears_why_after_the_game()
+    {
+        _visits.LastWord = "spam";
+        HostWord? word = null;
+
+        Assert.Equal(JoinError.SentAway, await JoinAsync("play.example.com", new JoinWishes { HostSays = said => word = said }));
+
+        Assert.Equal(new HostWord("spam", null), word);
+        Assert.Equal(1, _client.Runs);
+    }
+
     private Task<JoinError?> JoinAsync(CancellationToken cancellation = default) =>
         JoinAsync(Invitation.Create([new IPEndPoint(IPAddress.Loopback, 42200)], KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1)).ToCode(), null, cancellation);
 
@@ -95,6 +107,8 @@ public sealed class JoinServiceTests
         public RecoveryCode? Recovery { get; set; }
 
         public bool HasConfirmed { get; set; }
+
+        public string? LastWord { get; set; }
 
         public Action WhenStarted { get; set; } = () => { };
 
@@ -128,6 +142,8 @@ public sealed class JoinServiceTests
         }
 
         public Task<SignInTicket> NewTicketAsync() => Task.FromResult(SignInTicket.New());
+
+        public string? LastWord => visits.LastWord;
 
         public Task<bool> LeaveAsync() => Task.FromResult(true);
 

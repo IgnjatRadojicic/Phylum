@@ -28,9 +28,11 @@ const string Help = """
     phylum-server waiting         who wants to join and is not on the whitelist
     phylum-server allow NAME      puts somebody on the whitelist. @3 is number 3 of those who wait
     phylum-server remove NAME     sends somebody home, and takes them off the whitelist
+    phylum-server kick NAME, MINUTES REASON    sends somebody home, who can come back after 0, 10 or 60 minutes
+    phylum-server note NAME, TEXT    only admins and moderators read it, on the player's page
     phylum-server ban NAME, DAYS REASON    "forever" works in place of the days
     phylum-server unban NAME
-    phylum-server mute NAME, MINUTES    they write nothing in the chat for so long
+    phylum-server mute NAME, MINUTES REASON    they write nothing in the chat for so long
     phylum-server unmute NAME
     phylum-server say TEXT        everybody reads it in the chat
     phylum-server newcode NAME    gives somebody a new recovery code at their next visit
@@ -112,6 +114,7 @@ async Task<int> RunAsync()
         .AddSingleton<ServerIdentity>()
         .AddSingleton<AccountStore>()
         .AddSingleton<AccountAdmin>()
+        .AddSingleton<PlayerBook>()
         .AddSingleton<NewcomerLimit>()
         .AddSingleton<IEntry, AccountEntry>()
         .AddSingleton<SettingsKeeper>()
@@ -123,7 +126,9 @@ async Task<int> RunAsync()
         .AddSingleton(new PictureRoom(options.PicturesMegabytes * 1024L * 1024L))
         .AddSingleton<SaveVault>()
         .Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(110))  // Everybody gets their progress, then the game server saves
+        .AddHostedService<NumbersKeeper>()  // Before the door, as the last one started is the first one stopped
         .AddHostedService<GameHost>()
+        .AddHostedService<VisitKeeper>()
         .AddHostedService<Desk>()
         .AddHostedService<BackupKeeper>()
         .AddHostedService<PictureKeeper>()

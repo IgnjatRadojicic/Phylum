@@ -13,15 +13,23 @@ namespace Phylum.Server;
 internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, PlayersData players, TimeProvider clock, ILogger<Orders> logger)
 {
     /// <param name="order">As typed: the order first, then what it needs.</param>
-    public async Task<string> DoAsync(IReadOnlyList<string> order, CancellationToken cancellation)
+    public async Task<string> DoAsync(IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
     {
         if (order.Count > 0 && order[0] == DeskTalk.Settings)
         {
+            if (!by.IsAdmin)
+            {
+                return None;  // The panel does not let it come this far. But whoever breaks into it as a moderator would find another way
+            }
             return settings.Answer(order.Count > 1 ? order[1] : null);
         }
         if (order.Count > 0 && order[0] == DeskTalk.Players)
         {
             return await players.PlayersAsync(order.Count > 1 ? NameIn(order) : null, cancellation);
+        }
+        if (order.Count > 1 && order[0] == DeskTalk.Player)
+        {
+            return await players.PlayerAsync(NameIn(order), by, cancellation);
         }
         if (order.Count > 1 && order[0] == DeskTalk.Earlier)
         {
@@ -42,20 +50,22 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["waiting"] => List((await accounts.WaitingAsync(cancellation)).Select(one =>
                 $"{AccountAdmin.NumberSign}{one.Number}  {one.Name}  ({Since(one.AskedAt)}, key {one.KeyStart}{(one.IsKnown ? ", has an account here" : "")})"), "Nobody waits."),
             ["players"] => List((await accounts.PlayersAsync(cancellation)).Select(Describe), "Nobody has played here yet."),
-            ["allow", _, ..] => await AllowAsync(NameIn(order), cancellation),
-            ["remove", _, ..] => await RemoveAsync(door, NameIn(order), cancellation),
-            ["ban", _, ..] => await BanAsync(door, order, cancellation),
-            ["unban", _, ..] => await accounts.UnbanAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} is no longer banned.",
-            ["mute", _, .. , var minutes] when IsMinutes(minutes) => await MuteAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), TimeSpan.FromMinutes(int.Parse(minutes, CultureInfo.InvariantCulture)), cancellation),
-            ["mute", ..] => "For how many minutes? Such as: mute Silver Gecko, 60.",
-            ["unmute", _, ..] => await MuteAsync(door, NameIn(order), null, cancellation),
+            ["allow", _, ..] => await AllowAsync(NameIn(order), by, cancellation),
+            ["remove", _, ..] => await RemoveAsync(door, NameIn(order), by, cancellation),
+            ["kick", _, ..] => await KickAsync(door, order, by, cancellation),
+            ["ban", _, ..] => await BanAsync(door, order, by, cancellation),
+            ["unban", _, ..] => await UnbanAsync(NameIn(order), by, cancellation),
+            ["mute", _, ..] => await SplitAsync(order, IsMinutes, "For how many minutes? Such as: mute Silver Gecko, 60 insults others.", cancellation) is var said && said.Problem is { } problem ? problem
+                : await MuteAsync(door, said.Name, TimeSpan.FromMinutes(int.Parse(said.Length, CultureInfo.InvariantCulture)), said.Reason, by, cancellation),
+            ["unmute", _, ..] => await MuteAsync(door, NameIn(order), null, "", by, cancellation),
+            ["note", _, ..] => await NoteAsync(order, by, cancellation),
             ["say", _, ..] => await SayAsync(door, NameIn(order)),
-            ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
+            ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), by, cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
             ["earlier", _, ..] => await EarlierAsync(NameIn(order), cancellation),
-            ["restore", _, .. , var time] when time.Contains('T', StringComparison.Ordinal) && DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var taken) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), all => all.Select(one => one.Taken).ToList().IndexOf(taken) + 1, cancellation),
-            ["restore", _, .. , var number] when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), _ => which, cancellation),
+            ["restore", _, .. , var time] when time.Contains('T', StringComparison.Ordinal) && DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var taken) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), all => all.Select(one => one.Taken).ToList().IndexOf(taken) + 1, by, cancellation),
+            ["restore", _, .. , var number] when int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var which) => await RestoreAsync(door, NameIn([.. order.SkipLast(1)]).TrimEnd(','), _ => which, by, cancellation),
             ["restore", ..] => "Which one? \"earlier\" shows them with their numbers. Such as: restore Silver Gecko, 2.",
-            _ => "There is no such order.",
+            _ => None,
         };
     }
 
@@ -64,12 +74,12 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ? address.ToString()
             : "The server does not know its own address. Write it into the settings as \"Address\".";
 
-    private async Task<string> AllowAsync(string who, CancellationToken cancellation)
+    private async Task<string> AllowAsync(string who, Giver by, CancellationToken cancellation)
     {
-        var done = await accounts.AllowAsync(who, cancellation);
+        var done = await accounts.AllowAsync(who, by, cancellation);
         if (done.Result == AllowResult.Done)
         {
-            LogAllowed(done.Name);
+            LogAllowed(done.Name, by.Name);
         }
         return done.Result switch
         {
@@ -79,26 +89,103 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         };
     }
 
-    private async Task<string> RemoveAsync(IOpenDoor door, string name, CancellationToken cancellation)
+    private async Task<string> RemoveAsync(IOpenDoor door, string name, Giver by, CancellationToken cancellation)
     {
-        // On a public server that would change nothing: they are let in all the same
-        var key = options.Entry == EntryKind.Whitelist ? await accounts.TakeOffAsync(name, cancellation) : null;
-        var here = door.Visitors.FirstOrDefault(visitor => string.Equals(visitor.Name.Value, name, StringComparison.OrdinalIgnoreCase));
-        if ((key ?? here?.Key) is not { } gone)
+        if (options.Entry != EntryKind.Whitelist)
         {
-            return options.Entry == EntryKind.Whitelist ? Unknown(name) : $"{name} is not here.";
+            return $"This server has no whitelist. To send somebody home: kick {name}, 0 REASON. To keep them away, use \"ban\".";
         }
-        SendHome(door, gone, name);
-        return key is not null ? $"{name} is off the list." : $"{name} is being sent home, and can come back. To keep somebody away, use \"ban\".";
+        if (await accounts.TakeOffAsync(name, by, cancellation) is not { } gone)
+        {
+            return Unknown(name);
+        }
+        SendHome(door, gone, name, "");
+        return $"{name} is off the list.";
     }
 
-    /// <summary>The name, then for how many days or "forever", then the reason. A comma after the name makes it clear where that ends.</summary>
-    private async Task<string> BanAsync(IOpenDoor door, IReadOnlyList<string> order, CancellationToken cancellation)
+    private async Task<string> KickAsync(IOpenDoor door, IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
     {
-        var lengths = Enumerable.Range(2, order.Count - 2).Where(i => IsLength(order[i])).ToList();
+        var said = await SplitAsync(order, word => KickLengths.Contains(word), "After how many minutes may they come back: 0, 10 or 60? Such as: kick Silver Gecko, 10 insults others.", cancellation);
+        if (said.Problem is { } problem)
+        {
+            return problem;
+        }
+        var (name, reason, length) = (said.Name, said.Reason, TimeSpan.FromMinutes(int.Parse(said.Length, CultureInfo.InvariantCulture)));
+        if (reason.Length == 0 && !by.IsAdmin)
+        {
+            return NoReason;
+        }
+        if (!door.Visitors.Any(visitor => string.Equals(visitor.Name.Value, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            return $"{name} is not here.";
+        }
+        if (await accounts.KickAsync(name, length, reason, by, cancellation) is not { } key)
+        {
+            return Unknown(name);
+        }
+        LogKicked(name, by.Name);
+        SendHome(door, key, name, reason);
+        return length == TimeSpan.Zero ? $"{name} is being sent home, and can come back at once." : $"{name} is being sent home, and can come back in {length.TotalMinutes:0} minutes.";
+    }
+
+    private async Task<string> BanAsync(IOpenDoor door, IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
+    {
+        var said = await SplitAsync(order, IsLength, "For how long? Such as: ban Silver Gecko, 7 insults others. Or \"forever\" in place of the days.", cancellation);
+        if (said.Problem is { } problem)
+        {
+            return problem;
+        }
+        var (name, reason) = (said.Name, said.Reason);
+        TimeSpan? length = said.Length == Forever ? null : TimeSpan.FromDays(int.Parse(said.Length, CultureInfo.InvariantCulture));
+        if (!by.IsAdmin && (length is null || length > LongestOfModerators))
+        {
+            return $"A moderator can ban for {LongestOfModerators.TotalDays:0} days at most. An admin can do it for longer.";
+        }
+        if (reason.Length == 0 && !by.IsAdmin)
+        {
+            return NoReason;
+        }
+        if (await accounts.BanAsync(name, length, reason, by, cancellation) is not { } key)
+        {
+            return Unknown(name);
+        }
+        LogBanned(name, by.Name);
+        SendHome(door, key, name, reason);
+        return length is null ? $"{name} is banned for ever." : $"{name} is banned until {(clock.GetUtcNow() + length.Value).UtcDateTime:yyyy-MM-dd HH:mm} UTC.";
+    }
+
+    private async Task<string> UnbanAsync(string name, Giver by, CancellationToken cancellation)
+    {
+        // Else a moderator could take back what only an admin may give
+        if (!by.IsAdmin && await accounts.IsBannedForLongerAsync(name, LongestOfModerators, cancellation))
+        {
+            return $"{name} was banned by an admin for longer than {LongestOfModerators.TotalDays:0} days. Only an admin can take that back.";
+        }
+        return await accounts.UnbanAsync(name, by, cancellation) is null ? Unknown(name) : $"{name} is no longer banned.";
+    }
+
+    private async Task<string> NoteAsync(IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
+    {
+        // A note has no number in it that would show where the name ends, so here the comma has to be there
+        var end = Enumerable.Range(1, order.Count - 1).FirstOrDefault(i => order[i].EndsWith(','), -1);
+        if (end < 0 || end == order.Count - 1)
+        {
+            return "Put a comma after the name, and what you want to write down behind it. Such as: note Silver Gecko, asked for help twice.";
+        }
+        var (name, text) = (NameBefore(order, end + 1), string.Join(' ', order.Skip(end + 1)));
+        return await accounts.NoteAsync(name, HistoryKind.Note, text, by, cancellation) is null ? Unknown(name) : $"Written down about {name}. Only admins and moderators can read it.";
+    }
+
+    /// <summary>
+    /// The name, then a number (or another word) that says for how long, then the reason. A comma after the name makes it clear where that ends.
+    /// </summary>
+    /// <param name="help">What to say if there is no such number.</param>
+    private async Task<(string? Problem, string Name, string Length, string Reason)> SplitAsync(IReadOnlyList<string> order, Func<string, bool> isLength, string help, CancellationToken cancellation)
+    {
+        var lengths = Enumerable.Range(2, order.Count - 2).Where(i => isLength(order[i])).ToList();
         if (lengths.Count == 0)
         {
-            return "For how long? Such as: ban Silver Gecko, 7 insults others. Or \"forever\" in place of the days.";
+            return (help, "", "", "");
         }
         var place = lengths.FirstOrDefault(i => order[i - 1].EndsWith(','), -1);
         if (place < 0)
@@ -107,33 +194,25 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             // A name can have a number in it. "Ana 7" may be somebody who wants "Ana" to be banned in their place
             foreach (var other in lengths.Skip(1))
             {
-                if (await accounts.IsKnownAsync(NameBefore(other), cancellation))
+                if (await accounts.IsKnownAsync(NameBefore(order, other), cancellation))
                 {
-                    return $"Do you mean {NameBefore(place)} or {NameBefore(other)}? Put a comma after the name, such as: ban {NameBefore(other)}, {order[other]}";
+                    return ($"Do you mean {NameBefore(order, place)} or {NameBefore(order, other)}? Put a comma after the name, such as: {order[0]} {NameBefore(order, other)}, {order[other]}", "", "", "");
                 }
             }
         }
-        var name = NameBefore(place);
-        TimeSpan? length = order[place] == Forever ? null : TimeSpan.FromDays(int.Parse(order[place], CultureInfo.InvariantCulture));
-        if (await accounts.BanAsync(name, length, string.Join(' ', order.Skip(place + 1)), cancellation) is not { } key)
-        {
-            return Unknown(name);
-        }
-        LogBanned(name);
-        SendHome(door, key, name);
-        return length is null ? $"{name} is banned for ever." : $"{name} is banned until {(clock.GetUtcNow() + length.Value).UtcDateTime:yyyy-MM-dd HH:mm} UTC.";
-
-        string NameBefore(int end) => string.Join(' ', order.Take(end).Skip(1)).TrimEnd(',');
+        return (null, NameBefore(order, place), order[place], string.Join(' ', order.Skip(place + 1)));
     }
 
-    /// <summary>They have a moment to leave properly, which can take half a minute. Nobody has to wait for that.</summary>
-    private void SendHome(IOpenDoor door, KeyFingerprint key, string name) => _ = SendHomeAsync(door, key, name);
+    private static string NameBefore(IReadOnlyList<string> order, int end) => string.Join(' ', order.Take(end).Skip(1)).TrimEnd(',');
 
-    private async Task SendHomeAsync(IOpenDoor door, KeyFingerprint key, string name)
+    /// <summary>They have a moment to leave properly, which can take half a minute. Nobody has to wait for that.</summary>
+    private void SendHome(IOpenDoor door, KeyFingerprint key, string name, string why) => _ = SendHomeAsync(door, key, name, why);
+
+    private async Task SendHomeAsync(IOpenDoor door, KeyFingerprint key, string name, string why)
     {
         try
         {
-            await door.RemoveAsync(key);
+            await door.RemoveAsync(key, why.Length > 0 ? why : null);
         }
 #pragma warning disable CA1031  // Nobody waits for this one, so it has to tell itself
         catch (Exception fault)
@@ -143,9 +222,9 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
 #pragma warning restore CA1031
     }
 
-    private async Task<string> MuteAsync(IOpenDoor door, string name, TimeSpan? length, CancellationToken cancellation)
+    private async Task<string> MuteAsync(IOpenDoor door, string name, TimeSpan? length, string reason, Giver by, CancellationToken cancellation)
     {
-        if (await accounts.MuteAsync(name, length, cancellation) is not { } key)
+        if (await accounts.MuteAsync(name, length, reason, by, cancellation) is not { } key)
         {
             return Unknown(name);
         }
@@ -162,7 +241,7 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         ? List((await vault.EarlierAsync(save, cancellation)).Select((one, i) => $"{i + 1}  {Tell(one)}"), $"There is nothing of {name} from before.") : Unknown(name);
 
     /// <param name="choose">Which of them, beginning with 1. The panel names the time: a number means another one as soon as something new is kept.</param>
-    private async Task<string> RestoreAsync(IOpenDoor door, string name, Func<IReadOnlyList<(DateTimeOffset Taken, SaveContents Contents)>, int> choose, CancellationToken cancellation)
+    private async Task<string> RestoreAsync(IOpenDoor door, string name, Func<IReadOnlyList<(DateTimeOffset Taken, SaveContents Contents)>, int> choose, Giver by, CancellationToken cancellation)
     {
         if (await accounts.SaveOfAsync(name, cancellation) is not { } save)
         {
@@ -182,14 +261,23 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         {
             return "That did not work. Try again in a moment.";
         }
-        LogRestored(name, all[number - 1].Taken);
+        await accounts.NoteAsync(name, HistoryKind.Restored, string.Create(CultureInfo.InvariantCulture, $"What they had on {all[number - 1].Taken.UtcDateTime:yyyy-MM-dd HH:mm} UTC"), by, cancellation);
+        LogRestored(name, all[number - 1].Taken, by.Name);
         return $"{name} has again what they had {Tell(all[number - 1])}. What they had until now is number 1 of \"earlier\".";
     }
 
     private string Tell((DateTimeOffset Taken, SaveContents Contents) one) => string.Create(CultureInfo.InvariantCulture,
         $"{Since(one.Taken.UtcDateTime)}: level {one.Contents.Level}, {one.Contents.Dna} DNA, {one.Contents.Heroes} heroes, {one.Contents.Progress.LevelsDone} levels finished");
 
-    private const string Forever = "forever";
+    /// <summary>What is said to somebody who may not give this order as well.</summary>
+    public const string None = "There is no such order.";
+
+    private const string Forever = "forever", NoReason = "Write down why, behind the number. The player reads it.";
+
+    /// <summary>In minutes.</summary>
+    private static readonly string[] KickLengths = ["0", "10", "60"];
+
+    private static readonly TimeSpan LongestOfModerators = TimeSpan.FromDays(30);
 
     private static bool IsLength(string word) => word == Forever || int.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var days) && days is > 0 and <= 36500;
 
@@ -212,14 +300,17 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         var time => $"{(int)time.TotalDays} days ago",
     };
 
-    [LoggerMessage(LogLevel.Information, "{Name} was put on the whitelist by the admin")]
-    private partial void LogAllowed(string name);
+    [LoggerMessage(LogLevel.Information, "{Name} was put on the whitelist by {By}")]
+    private partial void LogAllowed(string name, string by);
 
-    [LoggerMessage(LogLevel.Warning, "{Name} got back the progress of {Taken}, by the admin")]
-    private partial void LogRestored(string name, DateTimeOffset taken);
+    [LoggerMessage(LogLevel.Warning, "{Name} got back the progress of {Taken}, by {By}")]
+    private partial void LogRestored(string name, DateTimeOffset taken, string by);
 
-    [LoggerMessage(LogLevel.Information, "{Name} was banned by the admin")]
-    private partial void LogBanned(string name);
+    [LoggerMessage(LogLevel.Information, "{Name} was banned by {By}")]
+    private partial void LogBanned(string name, string by);
+
+    [LoggerMessage(LogLevel.Information, "{Name} was sent home by {By}")]
+    private partial void LogKicked(string name, string by);
 
     [LoggerMessage(LogLevel.Error, "{Name} could not be sent home properly")]
     private partial void LogNotRemoved(Exception fault, string name);

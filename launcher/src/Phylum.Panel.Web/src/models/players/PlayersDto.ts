@@ -9,6 +9,14 @@ export interface PlayerDto {
 	bannedUntil: string | null;
 	banReason: string | null;
 	mutedUntil: string | null;
+	/** They were sent home, and cannot come back before. */
+	awayUntil: string | null;
+	/** Null: they have no save yet. */
+	level: number | null;
+	/** In levels. */
+	playedSeconds: number;
+	/** Here at all. */
+	onlineSeconds: number;
 }
 
 export interface WaitingDto {
@@ -20,14 +28,77 @@ export interface WaitingDto {
 	isKnown: boolean;
 }
 
+export type PlayerFilter = 'All' | 'Here' | 'Banned' | 'Muted' | 'Kicked';
+
+export type PlayerSort = 'LastSeen' | 'Name' | 'Level' | 'Played' | 'Online';
+
+/** Which players the server should look for. It can have far more than fit on a page. */
+export interface PlayersQuestion {
+	/** A part of the name, or empty. */
+	search: string;
+	filter: PlayerFilter;
+	sort: PlayerSort;
+	isDescending: boolean;
+	/** Beginning with 0. */
+	page: number;
+}
+
 export interface PlayersDto {
 	/** Only those who are allowed may join. */
 	isWhitelist: boolean;
-	/** How many have an account. The list has no more than fit on a page, those who are here first. */
-	total: number;
-	here: number;
+	counts: { all: number; here: number; waiting: number; banned: number; muted: number; kicked: number };
+	/** How many fit the question. The list has one page of them. */
+	found: number;
 	players: PlayerDto[];
 	waiting: WaitingDto[];
+}
+
+export interface PlayerNumbersDto {
+	level: number;
+	experience: number;
+	dna: number;
+	heroes: number;
+	levelsFinished: number;
+	seconds: number;
+	deaths: number;
+	minions: number;
+	lieutenants: number;
+	bosses: number;
+	damageDealt: number;
+	damageTaken: number;
+	healing: number;
+	pvpSeconds: number;
+	wins: number;
+	losses: number;
+	playerKills: number;
+	pvpDeaths: number;
+}
+
+export type HistoryKind = 'Kicked' | 'Muted' | 'Unmuted' | 'Banned' | 'Unbanned' | 'Allowed' | 'TakenOff' | 'Restored' | 'NewCode' | 'Note';
+
+export interface HistoryDto {
+	at: string;
+	kind: HistoryKind;
+	by: string;
+	text: string | null;
+	until: string | null;
+}
+
+export interface VisitDto {
+	fleet: string;
+	from: string;
+	/** When they were last seen, if they are still here. */
+	until: string;
+}
+
+export interface PlayerPageDto {
+	isWhitelist: boolean;
+	player: PlayerDto;
+	createdAt: string;
+	numbers: PlayerNumbersDto | null;
+	history: HistoryDto[];
+	/** Null: only admins see them. */
+	visits: VisitDto[] | null;
 }
 
 /** What somebody had before one of their last visits. */

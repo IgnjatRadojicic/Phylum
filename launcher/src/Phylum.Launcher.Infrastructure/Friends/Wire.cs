@@ -30,7 +30,7 @@ internal enum MessageKind : byte
     /// <summary>The friend: my game is closed.</summary>
     Leaving = 7,
 
-    /// <summary>The host: that was all, goodbye.</summary>
+    /// <summary>The host: that was all, goodbye. If they have sent the player away, with the reason.</summary>
     Bye = 8,
 
     /// <summary>How one changed hero looks. Before the save that names it, and only if the other side does not have it.</summary>
@@ -61,6 +61,7 @@ internal enum AnswerKind
     // As in Refusal
     NotOnList,
     Banned,
+    SentAway,
     NameTaken,
     TooManyNew,
     TooManyNewHere,

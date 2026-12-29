@@ -184,6 +184,17 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Whoever_is_sent_away_can_read_why()
+    {
+        await using var visit = (await VisitAsync(await _door.InviteAsync())).Value!;
+
+        await _door.RemoveAsync(KeyFingerprint.Of(_friend.Key.PublicKey.Span), "spam\n\u202Etxt");
+
+        Assert.True(await visit.LeaveAsync());
+        Assert.Equal("spamtxt", visit.LastWord);
+    }
+
+    [Fact]
     public async Task Giving_up_is_no_refusal_and_a_leaked_code_brings_three_questions_at_once_at_most()
     {
         var answer = new TaskCompletionSource<HostAnswer>();

@@ -35,6 +35,9 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     private readonly SemaphoreSlim _numbering = new(1);
     private HashSet<string>? _numbers;
 
+    /// <summary>A save has taken the old one's place, with what is in it. Called from any thread.</summary>
+    public event Action<SaveKey, SaveNumbers>? Stored;
+
     public void Dispose()
     {
         _numbering.Dispose();
@@ -154,6 +157,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
             _looks.Leave(null, isStored ? wanted.Except(LooksOf(user)) : wanted);
         }
         _looks.Leave(save, before is null ? [] : LooksOf(before));
+        Stored?.Invoke(save, SaveNumbers.Of(user));
     }
 
     private static List<HeroLookId> LooksOf(XElement user) => [.. ServerSave.ChangedHeroes(user).Select(hero => new HeroLookId(hero.Id, hero.Version)).Distinct()];

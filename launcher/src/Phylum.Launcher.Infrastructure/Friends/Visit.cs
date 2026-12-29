@@ -98,6 +98,8 @@ internal sealed partial class Visit : IVisit
         }
     }
 
+    public string? LastWord { get; private set; }
+
     public async Task<bool> LeaveAsync()
     {
         try
@@ -179,6 +181,7 @@ internal sealed partial class Visit : IVisit
                         }
                         break;
                     case MessageKind.Bye:
+                        LastWord = content.Length > 0 ? FriendVisit.PlainText(Encoding.UTF8.GetString(content)) : null;
                         _goodbye.TrySetResult(true);
                         return;
                     default:

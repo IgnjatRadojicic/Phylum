@@ -30,6 +30,9 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AwayUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -56,6 +59,9 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<long>("OnlineSeconds")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("RecoveryHash")
                         .HasMaxLength(64)
@@ -126,6 +132,46 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                     b.ToTable("Bans");
                 });
 
+            modelBuilder.Entity("Phylum.Server.Accounts.HistoryEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("Until")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Kind", "At");
+
+                    b.ToTable("History", (string)null);
+                });
+
             modelBuilder.Entity("Phylum.Server.Accounts.Invite", b =>
                 {
                     b.Property<int>("Id")
@@ -159,6 +205,73 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                     b.HasIndex("UsedById");
 
                     b.ToTable("Invites");
+                });
+
+            modelBuilder.Entity("Phylum.Server.Accounts.Numbers", b =>
+                {
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Bosses")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("DamageDealt")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("DamageTaken")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Deaths")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Dna")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Experience")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Healing")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Heroes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LevelsFinished")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Lieutenants")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Losses")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Minions")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PlayerKills")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PvpDeaths")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("PvpSeconds")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Seconds")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("TakenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Wins")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("Numbers");
                 });
 
             modelBuilder.Entity("Phylum.Server.Accounts.Request", b =>
@@ -197,6 +310,37 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                     b.ToTable("Requests");
                 });
 
+            modelBuilder.Entity("Phylum.Server.Accounts.Visit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Fleet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("From")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("Until")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Until");
+
+                    b.ToTable("Visits");
+                });
+
             modelBuilder.Entity("Phylum.Server.Accounts.Ban", b =>
                 {
                     b.HasOne("Phylum.Server.Accounts.Account", "Account")
@@ -206,6 +350,15 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                         .IsRequired();
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("Phylum.Server.Accounts.HistoryEntry", b =>
+                {
+                    b.HasOne("Phylum.Server.Accounts.Account", null)
+                        .WithMany("History")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Phylum.Server.Accounts.Invite", b =>
@@ -218,9 +371,31 @@ namespace Phylum.Server.Accounts.Migrations.Postgres
                     b.Navigation("UsedBy");
                 });
 
+            modelBuilder.Entity("Phylum.Server.Accounts.Numbers", b =>
+                {
+                    b.HasOne("Phylum.Server.Accounts.Account", null)
+                        .WithOne("Numbers")
+                        .HasForeignKey("Phylum.Server.Accounts.Numbers", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Phylum.Server.Accounts.Visit", b =>
+                {
+                    b.HasOne("Phylum.Server.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Phylum.Server.Accounts.Account", b =>
                 {
                     b.Navigation("Bans");
+
+                    b.Navigation("History");
+
+                    b.Navigation("Numbers");
                 });
 #pragma warning restore 612, 618
         }

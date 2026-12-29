@@ -18,8 +18,8 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
     {
         await using var db = store.Open();
         var text = AccountKey.Of(key);
-        var needsList = options.Entry == EntryKind.Whitelist;
-        return await db.Accounts.Where(one => one.Key == text && (one.IsAllowed || !needsList)).AnyAsync(cancellation)
+        var (needsList, now) = (options.Entry == EntryKind.Whitelist, Now);
+        return await db.Accounts.Where(one => one.Key == text && (one.IsAllowed || !needsList) && (one.AwayUntil == null || one.AwayUntil <= now)).AnyAsync(cancellation)
             && await db.Bans.InForce(Now).Where(ban => ban.Account.Key == text).FirstOrDefaultAsync(cancellation) is null;
     }
 
@@ -50,6 +50,11 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
                 .FirstOrDefaultAsync(cancellation) is { } ban)
         {
             return new Admission.Refused(Refusal.Banned, ban.Reason, ban.Until is { } until ? new DateTimeOffset(until) : null);
+        }
+        if (account?.AwayUntil is { } away && away > Now)
+        {
+            var why = await db.History.Where(one => one.AccountId == account.Id && one.Kind == HistoryKind.Kicked).OrderByDescending(one => one.At).ThenByDescending(one => one.Id).Select(one => one.Text).FirstOrDefaultAsync(cancellation);
+            return new Admission.Refused(Refusal.SentAway, why, new DateTimeOffset(away));
         }
         if (isRedeeming)
         {

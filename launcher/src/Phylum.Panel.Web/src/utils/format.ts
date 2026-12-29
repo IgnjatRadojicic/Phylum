@@ -16,6 +16,14 @@ export function formatDuration(from: string, until: number) {
 	return minutes < 2880 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${Math.floor(minutes / 1440)} days`;
 }
 
+/** For sums, where hours can be compared better than days. */
+export function formatHours(seconds: number) {
+	const minutes = Math.floor(seconds / 60);
+	return minutes < 60 ? `${minutes} min` : `${formatNumber(Math.floor(minutes / 60))} h ${minutes % 60} min`;
+}
+
+export const formatNumber = (number: number) => number.toLocaleString('en');
+
 export const toMegabytes = (bytes: number) => Math.round(bytes / BYTES_PER_MB);
 
 /** "fleet-2" is "Fleet 2" for people. */

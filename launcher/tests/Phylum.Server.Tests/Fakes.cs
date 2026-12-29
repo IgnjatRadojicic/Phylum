@@ -173,8 +173,11 @@ internal sealed class FakeDoor(RunningFleets fleets) : IOpenDoor
         return Task.CompletedTask;
     }
 
-    public async Task RemoveAsync(KeyFingerprint visitor)
+    public List<string?> Reasons { get; } = [];
+
+    public async Task RemoveAsync(KeyFingerprint visitor, string? why)
     {
+        Reasons.Add(why);
         await Task.Delay(GoodbyeTakes);
         Here.RemoveAll(one => one.Key == visitor);
         Gone.RemoveAll(one => one.Key == visitor);

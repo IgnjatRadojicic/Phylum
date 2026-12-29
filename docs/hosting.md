@@ -145,12 +145,16 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 - **Off, on, restart:** for the door and all fleets together. Everybody gets their progress first. A server that you turned off stays off after a restart of the computer.
 - **The logs** of the door and each fleet, as they come.
 - **The console** takes the orders from [Every day](#every-day), without anything in front of them.
-- **The players:** who is where, who waits to join, and for each of them the whitelist, bans, muting and what they had before.
+- **The players:** who is here, who waits to join, who is banned, muted or was kicked lately, sorted as you like. Each has a page with their level, time played and other numbers, notes, what was
+  done about them and by whom, and what they had before. Kicking, muting, banning and the whitelist are there as well.
+  - A kick is not a ban: you choose whether they may come back at once, after 10 minutes or after an hour. They stay on the whitelist.
+  - When somebody was online is shown to admins only, and deleted after 90 days. In a backup it stays for as long as you keep that one.
 - **The game rules:** rewards, enemies, elites, hordes, orbs, PvP and new players, for all fleets or for one.
 - **The daily restart** is under Settings, at a time of your own clock. Players are told in the chat 10, 5 and 1 minute before. A server that is off stays off.
 - **The settings:** all of `appsettings.json` but the database. They can be changed while the server is on, and count after a restart. The panel keeps what was there in
   `data/appsettings.before.json`, and notes that you wrote between the lines are only in that one afterwards.
 - **Users:** makes links for moderators, and removes them. A moderator turns the server on and off, reads the logs and gives orders, but gets neither the settings, the game rules nor the users.
+  They have to give a reason for each kick and ban, can ban for 30 days at most, and cannot lift a longer ban of yours.
 - **The diary** shows who did what.
 - **Signing in** lasts for a day at most, and signing out counts for all browsers at once. Each code from the phone works once.
 - **Password or phone lost:** remove a moderator under Users and send a new link. For yourself, `docker compose exec panel phylum-panel forget NAME` removes the account. Then open the panel, and there is
@@ -226,10 +230,12 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
 | `who` | Who is here right now |
 | `fleets` | Who is in which fleet |
 | `players` | Everybody who has an account |
-| `remove NAME` | Sends somebody home and takes them off the whitelist. On a public server they can come back |
+| `remove NAME` | Sends somebody home and takes them off the whitelist |
+| `kick NAME, MINUTES REASON` | Sends somebody home, such as `kick Silver Gecko, 10 insults others`. They can come back after 0, 10 or 60 minutes and read the reason |
 | `ban NAME, DAYS REASON` | Such as `ban Silver Gecko, 7 insults others`. The player gets to read the reason. `forever` works in place of the days. The comma shows where the name ends: some have numbers in them |
-| `unban NAME` | Takes all bans back |
-| `mute NAME, MINUTES` | They write nothing in the chat for so long, also after coming back. `unmute NAME` ends it |
+| `unban NAME` | Takes all bans back. Whoever was kicked can come back at once |
+| `mute NAME, MINUTES REASON` | They write nothing in the chat for so long, also after coming back. The reason is only for you. `unmute NAME` ends it |
+| `note NAME, TEXT` | Writes something down on the player's page in the panel. Players cannot read it |
 | `earlier NAME` | What somebody had before their last visits, with numbers |
 | `restore NAME, NUMBER` | Gives them back one of those. What they have now is kept, so you can undo it |
 | `say TEXT` | Everybody who is here reads it in the chat |

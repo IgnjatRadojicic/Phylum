@@ -10,7 +10,7 @@ using Phylum.Server.Accounts;
 namespace Phylum.Server.Tests;
 
 /// <summary>Against SQLite, and against PostgreSQL as well if PHYLUM_TEST_POSTGRES says how to reach one. Its database is emptied by each test.</summary>
-public sealed class AccountTests : IDisposable
+public sealed partial class AccountTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("phylum-accounts-").FullName;
     private readonly HandClock _clock = new();
@@ -124,14 +124,14 @@ public sealed class AccountTests : IDisposable
         Assert.Equal("Ana", Assert.Single(await _admin.WaitingAsync(default)).Name);
         Assert.False(await _entry.IsWelcomeAsync(ana, default));
 
-        Assert.Equal(new Allowed(AllowResult.Done, "Ana"), await _admin.AllowAsync("ana", default));
+        Assert.Equal(new Allowed(AllowResult.Done, "Ana"), await _admin.AllowAsync("ana", Giver.Console, default));
 
         Assert.Empty(await _admin.WaitingAsync(default));
         Assert.True(await _entry.IsWelcomeAsync(ana, default));
         AssertIn(await ComeAsync("Ana", ana));
         AssertRefused(Refusal.NotOnList, await ComeAsync("Ana", NewKey()));  // Her name alone opens nothing
 
-        Assert.Equal(ana, await _admin.TakeOffAsync("Ana", default));
+        Assert.Equal(ana, await _admin.TakeOffAsync("Ana", Giver.Console, default));
         Assert.False(await _entry.IsWelcomeAsync(ana, default));
         AssertRefused(Refusal.NotOnList, await ComeAsync("Ana", ana));
     }
@@ -142,17 +142,17 @@ public sealed class AccountTests : IDisposable
         await OpenAsync(database, EntryKind.Whitelist);
         var (ana, liar) = (NewKey(), NewKey());
         AssertIn(await ComeAsync("Ana", ana, await InviteAsync()));
-        await _admin.TakeOffAsync("Ana", default);
+        await _admin.TakeOffAsync("Ana", Giver.Console, default);
         AssertRefused(Refusal.NotOnList, await ComeAsync("Ana", liar, from: "198.51.100.1"));
 
         // "Ana" may mean her or the one who waits
-        Assert.Equal(AllowResult.SeveralHaveThisName, (await _admin.AllowAsync("Ana", default)).Result);
+        Assert.Equal(AllowResult.SeveralHaveThisName, (await _admin.AllowAsync("Ana", Giver.Console, default)).Result);
         Assert.False(await _entry.IsWelcomeAsync(liar, default));
 
         // By the number it is clear, and the name stays hers
         var number = Assert.Single(await _admin.WaitingAsync(default)).Number;
-        Assert.Equal(new Allowed(AllowResult.Done, "Ana-2"), await _admin.AllowAsync($"@{number}", default));
-        Assert.Equal(AllowResult.Unknown, (await _admin.AllowAsync("Nobody", default)).Result);
+        Assert.Equal(new Allowed(AllowResult.Done, "Ana-2"), await _admin.AllowAsync($"@{number}", Giver.Console, default));
+        Assert.Equal(AllowResult.Unknown, (await _admin.AllowAsync("Nobody", Giver.Console, default)).Result);
     }
 
     [Theory, MemberData(nameof(Databases))]
@@ -189,7 +189,7 @@ public sealed class AccountTests : IDisposable
         var ana = NewKey();
         AssertIn(await ComeAsync("Ana", ana));
 
-        Assert.Equal(ana, await _admin.BanAsync("ana", TimeSpan.FromDays(7), "insults", default));
+        Assert.Equal(ana, await _admin.BanAsync("ana", TimeSpan.FromDays(7), "insults", Giver.Console, default));
 
         var refused = Assert.IsType<Admission.Refused>(await ComeAsync("Ana", ana, await InviteAsync()));  // Not with a code either
         Assert.Equal((Refusal.Banned, "insults", _clock.Now.AddDays(7)), (refused.Why, refused.Text, refused.Until));
@@ -198,13 +198,13 @@ public sealed class AccountTests : IDisposable
         _clock.Now += TimeSpan.FromDays(7.1);
         AssertIn(await ComeAsync("Ana", ana));
 
-        await _admin.BanAsync("Ana", TimeSpan.FromDays(1), "short", default);
-        await _admin.BanAsync("Ana", null, "for good", default);
+        await _admin.BanAsync("Ana", TimeSpan.FromDays(1), "short", Giver.Console, default);
+        await _admin.BanAsync("Ana", null, "for good", Giver.Console, default);
         refused = Assert.IsType<Admission.Refused>(await ComeAsync("Ana", ana));
         Assert.Equal(("for good", null), (refused.Text, refused.Until));  // The longer one counts
-        await _admin.UnbanAsync("Ana", default);
+        await _admin.UnbanAsync("Ana", Giver.Console, default);
         AssertIn(await ComeAsync("Ana", ana));
-        Assert.Null(await _admin.BanAsync("Nobody", null, "", default));
+        Assert.Null(await _admin.BanAsync("Nobody", null, "", Giver.Console, default));
     }
 
     private async Task<RecoveryCode> GetCodeAsync(KeyFingerprint key)
@@ -258,7 +258,7 @@ public sealed class AccountTests : IDisposable
 
         Assert.Null(await _entry.NewRecoveryCodeAsync(ana, default));  // Else a thief of the key could make hers useless
         AssertRefused(Refusal.WrongRecoveryCode, await ComeAsync("Ana", NewKey(), recovery: lost));
-        Assert.Equal(ana, await _admin.RenewRecoveryCodeAsync("Ana", default));
+        Assert.Equal(ana, await _admin.RenewRecoveryCodeAsync("Ana", Giver.Console, default));
         Assert.True(AssertIn(await ComeAsync("Ana", ana)).NeedsRecoveryCode);
         AssertRefused(Refusal.WrongRecoveryCode, await ComeAsync("Ana", NewKey(), recovery: code));
     }
@@ -269,13 +269,13 @@ public sealed class AccountTests : IDisposable
         await OpenAsync(database, EntryKind.Whitelist);
         var bo = NewKey();
         AssertIn(await ComeAsync("Bo", bo, await InviteAsync()));
-        await _admin.TakeOffAsync("Bo", default);
+        await _admin.TakeOffAsync("Bo", Giver.Console, default);
 
         AssertRefused(Refusal.NotOnList, await ComeAsync("Ana", bo));
 
         var waiting = Assert.Single(await _admin.WaitingAsync(default));
         Assert.Equal(("Bo", true, AccountKey.Of(bo)[..4]), (waiting.Name, waiting.IsKnown, waiting.KeyStart));
-        Assert.Equal(AllowResult.Unknown, (await _admin.AllowAsync("Ana", default)).Result);
+        Assert.Equal(AllowResult.Unknown, (await _admin.AllowAsync("Ana", Giver.Console, default)).Result);
     }
 
     [Theory, MemberData(nameof(Databases))]
@@ -285,7 +285,7 @@ public sealed class AccountTests : IDisposable
         var (bo, second) = (NewKey(), await InviteAsync());
         AssertIn(await ComeAsync("Bo", bo, await InviteAsync()));
         AssertIn(await ComeAsync("Bo", bo, second));
-        await _admin.TakeOffAsync("Bo", default);
+        await _admin.TakeOffAsync("Bo", Giver.Console, default);
 
         AssertRefused(Refusal.OldCode, await ComeAsync("Bo", bo, second));
     }
@@ -310,7 +310,7 @@ public sealed class AccountTests : IDisposable
         var ana = NewKey();
         AssertIn(await ComeAsync("Ana", ana));
         var code = await GetCodeAsync(ana);
-        await _admin.BanAsync("Ana", null, "cheats", default);
+        await _admin.BanAsync("Ana", null, "cheats", Giver.Console, default);
 
         AssertRefused(Refusal.Banned, await ComeAsync("Ana", NewKey(), recovery: code));
     }

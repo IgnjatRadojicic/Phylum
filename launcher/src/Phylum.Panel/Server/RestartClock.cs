@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Phylum.Panel.Accounts;
+using Phylum.Server;
 using Phylum.Switch;
 
 namespace Phylum.Panel.Server;
@@ -94,7 +95,7 @@ internal sealed partial class RestartClock(IServiceScopeFactory scopes, SwitchLi
                 if (plan.Warns)
                 {
                     var left = (int)Math.Ceiling(minutes);  // Not the number above: the plan may have been made only now
-                    await door.OrderAsync(["say", left <= 1 ? "The server restarts in a minute. You keep your progress." : $"The server restarts in {left} minutes. You keep your progress."], cancellation);
+                    await door.OrderAsync(["say", left <= 1 ? "The server restarts in a minute. You keep your progress." : $"The server restarts in {left} minutes. You keep your progress."], new Giver(Who, IsAdmin: false), cancellation);
                 }
             }
         }

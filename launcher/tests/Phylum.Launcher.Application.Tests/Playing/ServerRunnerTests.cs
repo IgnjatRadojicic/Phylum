@@ -172,7 +172,7 @@ public sealed class ServerRunnerTests : IDisposable
 
         public bool HasCode => false;
 
-        public Task RemoveAsync(KeyFingerprint visitor) => Task.CompletedTask;
+        public Task RemoveAsync(KeyFingerprint visitor, string? why) => Task.CompletedTask;
 
         public ValueTask DisposeAsync()
         {

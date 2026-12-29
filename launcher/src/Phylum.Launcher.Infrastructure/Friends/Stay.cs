@@ -38,6 +38,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
 
     private readonly SaveKey _account = welcome.Account;
     private int _recoveryCodes;
+    private string? _why;
     private byte[] _lastSent = [], _lastKept = [];
 
     public Visitor Visitor => visitor;
@@ -52,8 +53,10 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
     public void Dispose() => _hasEnded.TrySetResult();
 
     /// <summary>Sends them home with their progress, and waits until they are gone.</summary>
-    public async Task EndAsync()
+    /// <param name="why">Only if the host sends them away.</param>
+    public async Task EndAsync(string? why = null)
     {
+        _why ??= why;
         _shouldEnd.TrySetResult();
         if (await Task.WhenAny(_hasEnded.Task, Task.Delay(Longest)) != _hasEnded.Task)
         {
@@ -226,7 +229,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
             LogNotReleased(visitor.Name.Value);
             return;  // Without a goodbye: that would tell them that nothing is missing
         }
-        await wire.SendAsync(MessageKind.Bye, ReadOnlyMemory<byte>.Empty, cancellation);
+        await wire.SendAsync(MessageKind.Bye, Encoding.UTF8.GetBytes(_why ?? ""), cancellation);
         await Task.WhenAny(link.Closed, Task.Delay(TimeSpan.FromSeconds(2), cancellation));  // They hang up once they have read it
     }
 

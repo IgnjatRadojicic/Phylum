@@ -23,29 +23,21 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
             .Select(one => new Waiting(one.Id, one.Name, one.AskedAt, one.Key.Substring(0, 4), db.Accounts.Any(account => account.Key == one.Key))).ToListAsync(cancellation);
     }
 
-    /// <param name="search">A part of the name. Null: all.</param>
-    /// <param name="first">Those come before all others, whatever is looked for: a server can have more players than fit on a page.</param>
-    public async Task<IReadOnlyList<Player>> PlayersAsync(CancellationToken cancellation, string? search = null, IReadOnlyCollection<string>? first = null)
+    /// <summary>For whoever has only the console. The panel asks the <see cref="PlayerBook"/>.</summary>
+    public async Task<IReadOnlyList<Player>> PlayersAsync(CancellationToken cancellation)
     {
         await using var db = store.Open();
         var now = Now;
-        var (part, here) = (search?.Trim().ToUpperInvariant() ?? "", (first ?? []).Select(name => name.ToUpperInvariant()).ToList());
-        return await db.Accounts.Where(one => part == "" || one.NameKey.Contains(part)).OrderBy(one => here.Contains(one.NameKey) ? 0 : 1).ThenBy(one => one.NameKey).Take(MostShown)
+        return await db.Accounts.OrderBy(one => one.NameKey).Take(MostShown)
             .Select(one => new Player(one.Name, one.IsAllowed, one.LastSeenAt, one.MutedUntil > now ? one.MutedUntil : null,
                 // The longest, if there are several. In a database nothing can come first or last
                 one.Bans.Where(ban => ban.LiftedAt == null && (ban.Until == null || ban.Until > now)).OrderBy(ban => ban.Until == null ? 0 : 1).ThenByDescending(ban => ban.Until)
                     .Select(ban => new Banned(ban.Until, ban.Reason)).FirstOrDefault())).ToListAsync(cancellation);
     }
 
-    public async Task<int> CountPlayersAsync(CancellationToken cancellation)
-    {
-        await using var db = store.Open();
-        return await db.Accounts.CountAsync(cancellation);
-    }
-
     /// <summary>Puts somebody on the whitelist who has asked, or who is known here.</summary>
     /// <param name="who">Their name, or their number in the list of those who wait, such as "@3": two of them can have the same name. No name has an @.</param>
-    public async Task<Allowed> AllowAsync(string who, CancellationToken cancellation)
+    public async Task<Allowed> AllowAsync(string who, Giver by, CancellationToken cancellation)
     {
         using var change = await store.ChangeAsync(cancellation);
         await using var db = store.Open();
@@ -69,6 +61,7 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
                 return new Allowed(AllowResult.Unknown, who);
             }
             known.IsAllowed = true;
+            known.History.Add(EntryOf(HistoryKind.Allowed, by));
             await db.SaveChangesAsync(cancellation);
             return new Allowed(AllowResult.Done, known.Name);
         }
@@ -82,6 +75,7 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
             db.Accounts.Add(account = AccountKey.NewAccount(await FreeNameAsync(db, wanted, cancellation), request.Key, Now));
         }
         account.IsAllowed = true;
+        account.History.Add(EntryOf(HistoryKind.Allowed, by));
         db.Requests.Remove(request);
         await db.SaveChangesAsync(cancellation);
         return new Allowed(AllowResult.Done, account.Name);
@@ -89,17 +83,47 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
 
     /// <summary>Takes somebody off the whitelist. Their account and what they have won stay.</summary>
     /// <returns>Null if nobody has this name here.</returns>
-    public Task<KeyFingerprint?> TakeOffAsync(string name, CancellationToken cancellation) => ChangeAsync(name, (_, account) => account.IsAllowed = false, cancellation);
+    public Task<KeyFingerprint?> TakeOffAsync(string name, Giver by, CancellationToken cancellation) => ChangeAsync(name, (_, account) =>
+    {
+        account.IsAllowed = false;
+        account.History.Add(EntryOf(HistoryKind.TakenOff, by));
+    }, cancellation);
+
+    /// <summary>They are about to be sent home. The list and their progress stay as they are.</summary>
+    /// <param name="length">For so long they cannot come back. None: they can at once.</param>
+    /// <inheritdoc cref="TakeOffAsync"/>
+    public Task<KeyFingerprint?> KickAsync(string name, TimeSpan length, string reason, Giver by, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
+    {
+        account.AwayUntil = length > TimeSpan.Zero ? now + length : null;
+        account.History.Add(EntryOf(HistoryKind.Kicked, by, reason, account.AwayUntil));
+    }, cancellation);
+
+    /// <inheritdoc cref="TakeOffAsync"/>
+    public Task<KeyFingerprint?> NoteAsync(string name, HistoryKind kind, string? text, Giver by, CancellationToken cancellation) =>
+        ChangeAsync(name, (_, account) => account.History.Add(EntryOf(kind, by, text)), cancellation);
 
     /// <param name="length">Null: for ever.</param>
     /// <inheritdoc cref="TakeOffAsync"/>
-    public Task<KeyFingerprint?> BanAsync(string name, TimeSpan? length, string reason, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
-        account.Bans.Add(new Ban { From = now, Until = now + length, Reason = reason.Length <= Ban.LongestReason ? reason : reason[..Ban.LongestReason] }), cancellation);
-
-    /// <summary>Takes all bans back.</summary>
-    /// <inheritdoc cref="TakeOffAsync"/>
-    public Task<KeyFingerprint?> UnbanAsync(string name, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
+    public Task<KeyFingerprint?> BanAsync(string name, TimeSpan? length, string reason, Giver by, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
     {
+        account.Bans.Add(new Ban { From = now, Until = now + length, Reason = Cut(reason, Ban.LongestReason) });
+        account.History.Add(EntryOf(HistoryKind.Banned, by, reason, now + length));
+    }, cancellation);
+
+    /// <summary>Whether somebody is banned for longer than this, counted from when it was given.</summary>
+    public async Task<bool> IsBannedForLongerAsync(string name, TimeSpan length, CancellationToken cancellation)
+    {
+        await using var db = store.Open();
+        var upper = name.ToUpperInvariant();
+        return (await db.Bans.InForce(Now).Where(ban => ban.Account.NameKey == upper).Select(ban => new { ban.From, ban.Until }).ToListAsync(cancellation)).Any(ban => ban.Until is null || ban.Until - ban.From > length);
+    }
+
+    /// <summary>Takes all bans back, and lets them come back at once if they were sent home for a while.</summary>
+    /// <inheritdoc cref="TakeOffAsync"/>
+    public Task<KeyFingerprint?> UnbanAsync(string name, Giver by, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
+    {
+        account.AwayUntil = null;
+        account.History.Add(EntryOf(HistoryKind.Unbanned, by));
         foreach (var ban in account.Bans.Where(ban => ban.LiftedAt is null))
         {
             ban.LiftedAt = now;
@@ -108,12 +132,19 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
 
     /// <param name="length">Null: they may write again.</param>
     /// <inheritdoc cref="TakeOffAsync"/>
-    public Task<KeyFingerprint?> MuteAsync(string name, TimeSpan? length, CancellationToken cancellation) => ChangeAsync(name, (now, account) => account.MutedUntil = now + length, cancellation);
+    public Task<KeyFingerprint?> MuteAsync(string name, TimeSpan? length, string reason, Giver by, CancellationToken cancellation) => ChangeAsync(name, (now, account) =>
+    {
+        account.MutedUntil = now + length;
+        account.History.Add(EntryOf(length is null ? HistoryKind.Unmuted : HistoryKind.Muted, by, reason, account.MutedUntil));
+    }, cancellation);
 
     /// <summary>For a player who has their key but lost the recovery code: they get a new one at their next visit.</summary>
     /// <inheritdoc cref="TakeOffAsync"/>
-    public Task<KeyFingerprint?> RenewRecoveryCodeAsync(string name, CancellationToken cancellation) =>
-        ChangeAsync(name, (_, account) => (account.RecoveryHash, account.SentRecoveryHash) = (null, null), cancellation);
+    public Task<KeyFingerprint?> RenewRecoveryCodeAsync(string name, Giver by, CancellationToken cancellation) => ChangeAsync(name, (_, account) =>
+    {
+        (account.RecoveryHash, account.SentRecoveryHash) = (null, null);
+        account.History.Add(EntryOf(HistoryKind.NewCode, by));
+    }, cancellation);
 
     /// <summary>Under which name their progress is stored.</summary>
     public async Task<SaveKey?> SaveOfAsync(string name, CancellationToken cancellation)
@@ -129,6 +160,11 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
         var upper = name.ToUpperInvariant();
         return await db.Accounts.AnyAsync(one => one.NameKey == upper, cancellation);
     }
+
+    private HistoryEntry EntryOf(HistoryKind kind, Giver by, string? text = null, DateTime? until = null) =>
+        new() { At = Now, Kind = kind, By = Cut(by.Name, HistoryEntry.LongestName), Text = string.IsNullOrWhiteSpace(text) ? null : Cut(text, HistoryEntry.LongestText), Until = until };
+
+    private static string Cut(string text, int most) => text.Length <= most ? text : text[..most];
 
     private async Task<KeyFingerprint?> ChangeAsync(string name, Action<DateTime, Account> what, CancellationToken cancellation)
     {

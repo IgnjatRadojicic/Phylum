@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Phylum.Panel.Accounts;
 using Phylum.Panel.Server;
 using Phylum.Panel.Web;
+using Phylum.Server;
 using Phylum.Switch;
 
 namespace Phylum.Panel.Tests;
@@ -623,7 +624,15 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     {
         using var admin = await SignInAsync();
         using var moderator = await JoinAsync(await InviteAsync(admin));
-        Assert.Contains("\"fleet\":\"Alpha\"", await TextAsync(moderator, "/api/players"), StringComparison.Ordinal);
+        Assert.Contains("\"fleet\":\"Alpha\"", await TextAsync(moderator, "/api/players?search=si%09%22x&filter=Banned&sort=Level&descending=false&page=2"), StringComparison.Ordinal);
+        Assert.Equal(new PlayersQuestion("si\t\"x", PlayerFilter.Banned, PlayerSort.Level, false, 2), JsonSerializer.Deserialize(Assert.Single(_door.Asked).Split('|')[1], DeskJson.Default.PlayersQuestion));
+        _door.Asked.Clear();
+        Assert.Equal(HttpStatusCode.BadRequest, await GetAsync(moderator, "/api/players?filter=Everybody"));
+        Assert.Contains("\"by\":\"Mia\"", await TextAsync(moderator, "/api/players/Silver%20Gecko"), StringComparison.Ordinal);
+        Assert.StartsWith("moderator ", _door.Asker, StringComparison.Ordinal);  // The door decides by that what they may see
+        Assert.Equal(HttpStatusCode.NotFound, await GetAsync(moderator, "/api/players/Nobody"));
+        await TextAsync(admin, "/api/players/Silver%20Gecko");
+        Assert.StartsWith("admin ", _door.Asker, StringComparison.Ordinal);
         Assert.Contains("\"dna\":70", await TextAsync(moderator, "/api/players/Silver%20Gecko/earlier"), StringComparison.Ordinal);
         await TextAsync(moderator, "/api/players/x%0Asettings%09%7B%7D/earlier");
         Assert.Equal(["earlier-data|Silver Gecko", "earlier-data|xsettings{}"], _door.Asked);  // Never an order of its own

@@ -23,6 +23,9 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("AwayUntil")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -49,6 +52,9 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
+
+                    b.Property<long>("OnlineSeconds")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("RecoveryHash")
                         .HasMaxLength(64)
@@ -117,6 +123,44 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                     b.ToTable("Bans");
                 });
 
+            modelBuilder.Entity("Phylum.Server.Accounts.HistoryEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("Until")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Kind", "At");
+
+                    b.ToTable("History", (string)null);
+                });
+
             modelBuilder.Entity("Phylum.Server.Accounts.Invite", b =>
                 {
                     b.Property<int>("Id")
@@ -148,6 +192,73 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                     b.HasIndex("UsedById");
 
                     b.ToTable("Invites");
+                });
+
+            modelBuilder.Entity("Phylum.Server.Accounts.Numbers", b =>
+                {
+                    b.Property<int>("AccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Bosses")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("DamageDealt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("DamageTaken")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Deaths")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Dna")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Experience")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Healing")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Heroes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LevelsFinished")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Lieutenants")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Losses")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Minions")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("PlayerKills")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("PvpDeaths")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("PvpSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Seconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("TakenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Wins")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("AccountId");
+
+                    b.ToTable("Numbers");
                 });
 
             modelBuilder.Entity("Phylum.Server.Accounts.Request", b =>
@@ -184,6 +295,35 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                     b.ToTable("Requests");
                 });
 
+            modelBuilder.Entity("Phylum.Server.Accounts.Visit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Fleet")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("From")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Until")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Until");
+
+                    b.ToTable("Visits");
+                });
+
             modelBuilder.Entity("Phylum.Server.Accounts.Ban", b =>
                 {
                     b.HasOne("Phylum.Server.Accounts.Account", "Account")
@@ -193,6 +333,15 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                         .IsRequired();
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("Phylum.Server.Accounts.HistoryEntry", b =>
+                {
+                    b.HasOne("Phylum.Server.Accounts.Account", null)
+                        .WithMany("History")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Phylum.Server.Accounts.Invite", b =>
@@ -205,9 +354,31 @@ namespace Phylum.Server.Accounts.Migrations.Sqlite
                     b.Navigation("UsedBy");
                 });
 
+            modelBuilder.Entity("Phylum.Server.Accounts.Numbers", b =>
+                {
+                    b.HasOne("Phylum.Server.Accounts.Account", null)
+                        .WithOne("Numbers")
+                        .HasForeignKey("Phylum.Server.Accounts.Numbers", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Phylum.Server.Accounts.Visit", b =>
+                {
+                    b.HasOne("Phylum.Server.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Phylum.Server.Accounts.Account", b =>
                 {
                     b.Navigation("Bans");
+
+                    b.Navigation("History");
+
+                    b.Navigation("Numbers");
                 });
 #pragma warning restore 612, 618
         }

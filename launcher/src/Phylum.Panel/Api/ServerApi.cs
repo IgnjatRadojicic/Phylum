@@ -54,7 +54,7 @@ internal static class ServerApi
         {
             return Results.BadRequest(new Trouble($"A command has {LongestCommand} letters at most."));
         }
-        if (await door.OrderAsync(words, cancellation) is not { } answer)
+        if (await door.OrderAsync(words, PanelApp.GiverOf(who), cancellation) is not { } answer)
         {
             return Results.Json(new Trouble("The server is off, or it does not answer."), statusCode: StatusCodes.Status503ServiceUnavailable);
         }

@@ -2,6 +2,7 @@ export const ROUTES = {
 	OVERVIEW: '/',
 	CONSOLE: '/console',
 	PLAYERS: '/players',
+	PLAYER: '/players/:name',
 	RULES: '/rules',
 	SETTINGS: '/settings',
 	USERS: '/users',
@@ -12,6 +13,8 @@ export const ROUTES = {
 	SIGN_IN: '/signin',
 	SIGN_IN_CODE: '/signin/code',
 } as const;
+
+export const toPlayer = (name: string) => `${ROUTES.PLAYERS}/${encodeURIComponent(name)}`;
 
 interface NavItem {
 	label: string;
