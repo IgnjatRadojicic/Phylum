@@ -36,7 +36,16 @@ internal sealed partial class Desk(LauncherFolders folders, Orders orders, ILogg
         {
             while (true)
             {
-                var caller = await socket.AcceptAsync(stop);
+                Socket caller;
+                try
+                {
+                    caller = await socket.AcceptAsync(stop);
+                }
+                catch (SocketException)
+                {
+                    await Task.Delay(100, stop);  // Such as too many open files. It may pass, and must not end the server
+                    continue;
+                }
                 callers.RemoveAll(call => call.IsCompleted);
                 callers.Add(ServeAsync(caller, stop));  // One who takes long must not keep the next from giving orders
             }

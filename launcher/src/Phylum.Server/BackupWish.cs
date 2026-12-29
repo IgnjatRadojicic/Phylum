@@ -43,6 +43,8 @@ internal sealed class BackupWish(LauncherFolders folders, TimeProvider clock)
 
     /// <summary>Only while nothing else uses the data. If it does not work, the server starts with what it had.</summary>
     /// <param name="keep">Makes a backup of how it is now, without deleting the one with this name to make room for it.</param>
+    /// <exception cref="IOException">The data is neither the old nor the new, and the server must not start.</exception>
+    /// <exception cref="InvalidDataException">As above.</exception>
     /// <returns>What to write into the log, or null if nobody has wished for anything.</returns>
     public async Task<string?> FulfilAsync(Func<string, CancellationToken, Task<string>> keep, CancellationToken cancellation)
     {
@@ -62,6 +64,8 @@ internal sealed class BackupWish(LauncherFolders folders, TimeProvider clock)
         {
             return "Somebody wanted to go back to a backup, but that was too long ago. Nothing has changed.";
         }
+        // Until there is something better to say: the program may be ended by force on the way
+        await TellAsync(new RestoreView(name, clock.GetUtcNow().UtcDateTime, "It was cut off before anything had changed.", null), cancellation);
         string? problem = null, aside = null, notKept = null;
         try
         {
@@ -78,7 +82,7 @@ internal sealed class BackupWish(LauncherFolders folders, TimeProvider clock)
         {
             aside = Path.GetFileName(await BackupReader.RestoreAsync(folders, name, clock, cancellation));
         }
-        catch (Exception fault) when (IsOfTheDisk(fault))
+        catch (Exception fault) when (IsOfTheDisk(fault) && !BackupReader.IsUnfinished(folders))
         {
             problem = fault.Message;
         }

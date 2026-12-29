@@ -398,7 +398,7 @@ public sealed class ServerTests : IDisposable
     {
         // As it lies there after a power cut: so many parts are put aside already, and then so many of the backup have come
         string[] parts = ["profiles.json", "accounts.db"];
-        string aside = Path.Combine(_folders.Data, "before-restore-1"), coming = aside + ".tmp";
+        string aside = Path.Combine(_folders.Data, "before-restore-20270101-000000"), coming = aside + ".tmp";
         foreach (var folder in (string[])[_folders.Data, aside, coming])
         {
             Directory.CreateDirectory(folder);
@@ -408,7 +408,7 @@ public sealed class ServerTests : IDisposable
             await File.WriteAllTextAsync(Path.Combine(i < moved ? aside : _folders.Data, parts[i]), "ours");
             await File.WriteAllTextAsync(Path.Combine(i < moved - parts.Length ? _folders.Data : coming, parts[i]), "the backup's");
         }
-        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "restore-unfinished"), "before-restore-1");
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "restore-unfinished"), "before-restore-20270101-000000\nprofiles.json\naccounts.db");
 
         var told = await new BackupWish(_folders, TimeProvider.System).FulfilAsync((_, _) => throw new InvalidOperationException(), default);
 
@@ -416,6 +416,87 @@ public sealed class ServerTests : IDisposable
         Assert.All(parts, part => Assert.Equal("ours", File.ReadAllText(Path.Combine(_folders.Data, part))));
         Assert.False(Directory.Exists(aside) || Directory.Exists(coming));
         Assert.False(BackupReader.UndoHalf(_folders));
+    }
+
+    [Fact]
+    public async Task Going_back_on_a_new_computer_that_was_cut_off_leaves_nothing_of_it()
+    {
+        // There was nothing before, and the backup's key has come already. With it but without accounts, everybody would begin anew
+        var coming = Path.Combine(_folders.Data, "before-restore-20270101-000000.tmp");
+        Directory.CreateDirectory(coming);
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "profiles.json"), "the backup's");
+        await File.WriteAllTextAsync(Path.Combine(coming, "accounts.db"), "the backup's");
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "restore-unfinished"), "before-restore-20270101-000000");
+
+        Assert.True(BackupReader.UndoHalf(_folders));
+
+        Assert.Empty(Directory.GetFileSystemEntries(_folders.Data));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\n")]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("backups")]
+    [InlineData("/")]
+    [InlineData("before-restore-20270101-000000")]  // There is no such folder
+    public async Task A_damaged_mark_deletes_nothing_and_no_server_starts(string mark)
+    {
+        Directory.CreateDirectory(Path.Combine(_folders.Data, "backups"));
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "profiles.json"), "ours");
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "backups", "one.zip"), "ours");
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "restore-unfinished"), mark);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => new BackupWish(_folders, TimeProvider.System).FulfilAsync((_, _) => throw new InvalidOperationException(), default));
+
+        Assert.Equal(["one.zip", "profiles.json", "restore-unfinished"], Directory.GetFiles(_folders.Data, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task If_the_pictures_cannot_be_put_back_nothing_has_changed()
+    {
+        Directory.CreateDirectory(_folders.HeroPictures);
+        await _accounts.PrepareAsync(default);
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "profiles.json"), "of the backup");
+        await File.WriteAllTextAsync(Path.Combine(_folders.HeroPictures, "4_3_large.png"), "picture");
+        var pack = await _backups.KeepAsync(default);
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "profiles.json"), "of now");
+        File.Delete(Path.Combine(_folders.HeroPictures, "4_3_large.png"));
+        File.SetUnixFileMode(_folders.HeroPictures, UnixFileMode.UserRead | UnixFileMode.UserExecute);  // As if the disk were full
+        var wish = new BackupWish(_folders, TimeProvider.System);
+        await wish.LeaveAsync(pack, default);
+
+        Assert.Contains("nothing has changed", await wish.FulfilAsync((_, _) => Task.FromResult(""), default), StringComparison.Ordinal);
+
+        File.SetUnixFileMode(_folders.HeroPictures, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Assert.Equal("of now", await File.ReadAllTextAsync(Path.Combine(_folders.Data, "profiles.json")));
+        Assert.Empty(Directory.GetDirectories(_folders.Data, "before-restore-*"));
+        await wish.LeaveAsync(pack, default);
+        await wish.FulfilAsync((_, _) => Task.FromResult(""), default);
+        Assert.Equal("of the backup", await File.ReadAllTextAsync(Path.Combine(_folders.Data, "profiles.json")));
+        Assert.Equal("picture", await File.ReadAllTextAsync(Path.Combine(_folders.HeroPictures, "4_3_large.png")));
+    }
+
+    [Fact]
+    public async Task A_damaged_older_backup_does_not_end_the_server()
+    {
+        await _accounts.PrepareAsync(default);
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "profiles.json"), "{}");
+        Directory.CreateDirectory(_folders.HeroPictures);
+        await File.WriteAllTextAsync(Path.Combine(_folders.HeroPictures, "4_3_large.png"), "picture");
+        var clock = new Clock();
+        using var keeper = new BackupKeeper(_folders, _options, _accounts, clock, NullLogger<BackupKeeper>.Instance);
+        var first = Path.Combine(_folders.Data, "backups", await keeper.KeepAsync(default));
+        var bytes = await File.ReadAllBytesAsync(first);
+        bytes.AsSpan(0, 60).Clear();  // Its list of what is in it, at the end, is whole. The first thing in it is not
+        await File.WriteAllBytesAsync(first, bytes);
+        File.Delete(Path.Combine(_folders.HeroPictures, "4_3_large.png"));
+        clock.Now = clock.Now.AddDays(1);
+
+        await keeper.KeepAsync(default);
+
+        Assert.True(File.Exists(Path.Combine(_folders.Data, "backups", "pictures", "4_3_large.png")));  // It may need that one
     }
 
     [Fact]

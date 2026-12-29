@@ -89,6 +89,10 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
             IsProblem = error is not null;
             if (target.IsServer)
             {
+                if (target.Code == Code)
+                {
+                    Code = "";  // A server's code is for one visit, and an address belongs into the other list
+                }
                 Notice = error is { } why ? ExplainServer(why, target.Name, _hasPlayed, word) : $"Back from {target.Name}. Your progress stays on that server.";
                 AskAfter(error, target, target.As ?? profile.Name);
                 return;  // Our own progress was not touched
@@ -240,6 +244,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     {
         JoinError.NotReached => $"{server} does not answer. It may be offline, or its address has changed. Its admin knows more.",
         JoinError.HostSaidNo => $"{server} did not let you in.",
+        JoinError.OldCode => "This code has ended, or somebody has used it. Ask the admin for a new one.",
         JoinError.Banned => WithWord(word?.Until is { } until ? $"You are banned on {server} until {until.ToLocalTime().ToString("MMMM d, yyyy, HH:mm", CultureInfo.InvariantCulture)}." : $"You are banned on {server}.", word),
         JoinError.SentAway => WithWord(word?.Until is { } then ? $"{server} has sent you away. You can come back at {then.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}." : $"{server} has sent you away. Your progress is stored there.", word),
         JoinError.Full => $"{server} is full. Try again later.",

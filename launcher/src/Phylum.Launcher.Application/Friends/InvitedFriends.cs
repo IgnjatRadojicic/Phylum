@@ -77,7 +77,7 @@ public sealed class InvitedFriends(Profile host, Func<Visitor, CancellationToken
                 }
                 return new Admission.Refused(Refusal.No);
             }
-            // Asked again: the host may have taken them off the list before they said yes, and then means only this one time
+            // Asked again: the host may have taken them off the list before they said yes, and then they are a guest like any other, until the door closes
             isFriend = answer == HostAnswer.AddFriend || await friends.IsFriendAsync(host.Id, key, cancellation);
             lock (_gate)
             {

@@ -22,7 +22,7 @@ export default function JoinPage() {
 	if (account.error && !account.phoneSecret) return <AuthIntro title="This link does not work">{account.error.message}</AuthIntro>;
 	return (
 		<>
-			<AuthIntro title="Become a moderator">You can start and stop the server, read its logs and give it commands. The link works once, so finish this in one go.</AuthIntro>
+			<AuthIntro title="Become a moderator">You can start and stop the server, look after the players and give commands. The link works once, so finish this in one go.</AuthIntro>
 			<AuthForm onSubmit={createAccount}><NewAccountFields {...account} /></AuthForm>
 		</>
 	);

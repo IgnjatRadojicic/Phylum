@@ -29,7 +29,7 @@ With more than one fleet, players choose in the launcher where they want to go.
 1. Get the containers. They are not published yet, so build them once. That takes 5 to 15 minutes and 4 GB of memory, so better on your own Linux computer than on a small server:
 
    ```
-   git clone --branch servers https://github.com/IgnjatRadojicic/Phylum.git
+   git clone https://github.com/IgnjatRadojicic/Phylum.git
    cd Phylum/docker
    docker compose build
    ```
@@ -147,7 +147,7 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 - **The console** takes the orders from [Every day](#every-day), without anything in front of them.
 - **The players:** who is here, who waits to join, who is banned, muted or was kicked lately, sorted as you like. Each has a page with their level, time played and other numbers, notes, what was
   done about them and by whom, and what they had before. Kicking, muting, banning and the whitelist are there as well.
-  - A kick is not a ban: you choose whether they may come back at once, after 10 minutes or after an hour. They stay on the whitelist.
+  - A kick is not a ban: you choose whether they may come back at once, after 10 minutes or after an hour. They stay on the whitelist. A second kick never shortens the first.
   - When somebody was online is shown to admins only, and deleted after 90 days. In a backup it stays for as long as you keep that one, and in a folder `before-restore-…` until you delete it.
     Moderators see who is here now, and when somebody was here last.
 - **The game rules:** rewards, enemies, elites, hordes, orbs, PvP and new players, for all fleets or for one.

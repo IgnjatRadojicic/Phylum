@@ -17,7 +17,7 @@ export default function InviteModerator() {
 		<Panel>
 			<PanelTitle>New moderator</PanelTitle>
 			<div className="grid gap-4 p-4">
-				<p className="text-quiet">Moderators start and stop the server, read its logs and give it commands. They cannot see or change the settings, and not who may sign in.</p>
+				<p className="text-quiet">Moderators start and stop the server, look after the players and give commands. They cannot see the logs, the settings or the backups, and not who may sign in.</p>
 				<Form onSubmit={invite} className="flex flex-wrap items-end gap-3">
 					<div className="min-w-60 flex-1"><TextField label="Whom is it for?" name="note" maxLength={VALIDATION.NOTE_MAX} autoComplete="off" /></div>
 					<Button type="submit" variant="primary" disabled={isPending}>Make a link</Button>

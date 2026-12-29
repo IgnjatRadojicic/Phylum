@@ -12,6 +12,8 @@ namespace Phylum.Panel.Api;
 /// </summary>
 internal static class BackupsApi
 {
+    private const string MayStillHappen = "The server does not answer, and may still go back to this backup when it starts within the next 15 minutes. Look here again when it is on";
+
     private static IResult Off => Results.Json(new Trouble("The backups can only be seen while the server is on"), statusCode: StatusCodes.Status503ServiceUnavailable);
 
     public static void MapBackups(this WebApplication app)
@@ -34,21 +36,28 @@ internal static class BackupsApi
     private static async Task<IResult> GoBackAsync(string name, ClaimsPrincipal who, DoorLine door, SwitchLine line, ServerActs server, DiaryKeeper diary)
     {
         var by = PanelApp.GiverOf(who);
-        if (await line.StatusAsync(CancellationToken.None) is not { Doing: null })
+        var status = await line.StatusAsync(CancellationToken.None);
+        if (status is null || status.Doing is not null)
         {
             return Results.Conflict(new Trouble("The switch is still busy with the last order. Nothing has changed, so try again in a minute"));
         }
         // To its end, whoever closes the browser: half of it would be a wish without a restart
+        if (!status.Services.Any(one => one is { Name: "door", IsRunning: true }))
+        {
+            return Off;
+        }
         if (await door.BackupsAsync([DeskTalk.BackupRestore, name], by, CancellationToken.None) is null)
         {
-            return Results.Conflict(new Trouble("That did not work: the server is off, it is just making a backup, or it cannot go back to this one"));
+            // Perhaps it has only answered too late. Then the wish is there, and the next restart would surprise everybody
+            return Results.Conflict(new Trouble(await door.BackupsAsync([DeskTalk.BackupRestore], by, CancellationToken.None) is not null
+                ? "That did not work, and nothing has changed: the server is just making a backup, or it cannot go back to this one" : MayStillHappen));
         }
         if (!await server.DoAsync(SwitchAct.Restart, CancellationToken.None))
         {
             // Somebody was quicker by a moment. The door has to forget it, or a restart next week would do it. But it may be closing already
             return Results.Conflict(new Trouble(await door.BackupsAsync([DeskTalk.BackupRestore], by, CancellationToken.None) is not null
                 ? "The switch is still busy with the last order. Nothing has changed, so try again in a minute"
-                : "The server is restarting for another reason, and may go back to this backup with it. Look here again when it is on"));
+                : MayStillHappen));
         }
         await diary.WriteAsync(by.Name, $"went back to the backup {name}");
         return Results.Accepted();

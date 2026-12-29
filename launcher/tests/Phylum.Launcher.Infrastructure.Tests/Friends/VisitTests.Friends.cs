@@ -207,7 +207,7 @@ public sealed partial class VisitTests
     }
 
     [Fact]
-    public async Task Whoever_is_taken_off_the_list_while_the_host_is_asked_comes_in_only_this_once()
+    public async Task Whoever_is_taken_off_the_list_while_the_host_is_asked_comes_in_as_a_guest()
     {
         var host = await BecomeFriendsAsync();
         await _door.DisposeAsync();

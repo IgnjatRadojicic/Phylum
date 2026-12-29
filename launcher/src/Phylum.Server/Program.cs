@@ -143,9 +143,17 @@ async Task<int> RunAsync()
         builder.Services.AddSingleton<IHostedService>(services => ActivatorUtilities.CreateInstance<Desk>(services, Path.GetFullPath(desk)));
     }
     using var host = builder.Build();
-    if (await host.Services.GetRequiredService<BackupWish>().FulfilAsync(async (spare, token) => await host.Services.GetRequiredService<BackupKeeper>().KeepAsync(token, spare), stop.Token) is { } outcome)
+    try
     {
-        Console.WriteLine(outcome);
+        if (await host.Services.GetRequiredService<BackupWish>().FulfilAsync(async (spare, token) => await host.Services.GetRequiredService<BackupKeeper>().KeepAsync(token, spare), stop.Token) is { } outcome)
+        {
+            Console.WriteLine(outcome);
+        }
+    }
+    catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine($"The server does not start, so that nothing is lost. {fault.Message}");
+        return 1;
     }
     try
     {
@@ -171,7 +179,7 @@ async Task<int> RestoreAsync(string file)
     }
     try
     {
-        if (BackupReader.UndoHalf(folders))
+        if (BackupReader.UndoHalf(folders))  // Nothing of it is used before that
         {
             Console.WriteLine("The last time was cut off in the middle. Everything was put back as it was before that.");
         }
@@ -181,7 +189,7 @@ async Task<int> RestoreAsync(string file)
     }
     catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or InvalidDataException)
     {
-        Console.Error.WriteLine($"Nothing has changed: {fault.Message}");
+        Console.Error.WriteLine(BackupReader.IsUnfinished(folders) ? $"It was cut off in the middle, so do not start the server. {fault.Message}" : $"Nothing has changed: {fault.Message}");
         return 1;
     }
 }

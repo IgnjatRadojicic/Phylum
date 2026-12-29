@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Globalization;
 using System.IO.Compression;
 using System.Xml;
@@ -93,12 +92,9 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        foreach (var half in Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.tmp") : [])
-        {
-            File.Delete(half);  // Of one that was killed while it packed
-        }
         try
         {
+            ClearUnfinished();
             await Task.Delay(AfterStart, clock, stop);
             while (true)
             {
@@ -112,11 +108,13 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
                 {
                     LogKept(await KeepAsync(stop));
                 }
-                catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or DbException)
+#pragma warning disable CA1031  // Such as a full disk, or one of the older packs that is damaged. The game goes on all the same
+                catch (Exception fault) when (!stop.IsCancellationRequested)
                 {
-                    LogFailed(fault);  // Such as a full disk. The game goes on, and the next hour may be better
+                    LogFailed(fault);  // The next hour may be better
                     await Task.Delay(TimeSpan.FromHours(1), clock, stop);
                 }
+#pragma warning restore CA1031
             }
         }
         catch (OperationCanceledException)
@@ -223,15 +221,19 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
         return names;
     }
 
-    private static async Task<ZipArchive?> TryOpenAsync(string path, CancellationToken cancellation)
+    /// <summary>Of one that was killed while it packed.</summary>
+    private void ClearUnfinished()
     {
         try
         {
-            return await ZipFile.OpenReadAsync(path, cancellation);
+            foreach (var half in Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.tmp") : [])
+            {
+                File.Delete(half);
+            }
         }
-        catch (InvalidDataException)
+        catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
         {
-            return null;
+            LogFailed(fault);
         }
     }
 
@@ -245,15 +247,18 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
         var needed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in Kept())
         {
-            await using var pack = await TryOpenAsync(path, cancellation);
-            if (pack is null)
+            try
+            {
+                await using var pack = await ZipFile.OpenReadAsync(path, cancellation);
+                if (pack.GetEntry(PictureList) is { } entry)  // The packs from before have the pictures in them
+                {
+                    using var list = new StreamReader(await entry.OpenAsync(cancellation));
+                    needed.UnionWith((await list.ReadToEndAsync(cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                }
+            }
+            catch (InvalidDataException)
             {
                 return;
-            }
-            if (pack.GetEntry(PictureList) is { } entry)  // The packs from before have the pictures in them
-            {
-                using var list = new StreamReader(await entry.OpenAsync(cancellation));
-                needed.UnionWith((await list.ReadToEndAsync(cancellation)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             }
         }
         foreach (var path in Directory.EnumerateFiles(Pictures).Where(path => !needed.Contains(Path.GetFileName(path))))
