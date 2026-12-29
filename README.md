@@ -128,6 +128,7 @@ For the project Phylum comes from, see the [ReCap repository](https://github.com
  * Splitwirez, for being our main consultant regarding the way Darkspore used to work, our designer, and the developer of the Resurrection Capsule Hub
  * r0ptr, for fixing the CMake build process, allowing us to continue the project after a huge hiatus, and for helping with coding in general
  * VitorMM (vitor251093), JeanxPereira and benjaminhottell, for their work on the upstream server
+ * mysteryretsym, for moderating the ReCap Discord server for many years
  * All the members from our Discord server that helped testing and developing the server!
 
 ## Special Thanks
