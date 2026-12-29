@@ -1,0 +1,79 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Phylum.Launcher.Infrastructure;
+using Phylum.Launcher.Infrastructure.Files;
+
+namespace Phylum.Server;
+
+/// <summary>
+/// Going back to a backup needs a server that is off, and the panel can only ask one that is on. So it leaves a wish here and restarts the
+/// server, which does it at its start, before anything of the data is open.
+/// </summary>
+internal sealed class BackupWish(LauncherFolders folders, TimeProvider clock)
+{
+    /// <summary>A restart takes three minutes at most. An older wish is one that was forgotten, and must not surprise anybody weeks later.</summary>
+    private static readonly TimeSpan Holds = TimeSpan.FromMinutes(15);
+
+    private string Wish => Path.Combine(folders.Data, "restore-next");
+
+    private string Outcome => Path.Combine(folders.Data, "restore-last.json");
+
+    public Task LeaveAsync(string name, CancellationToken cancellation) => SafeFile.WriteAsync(Wish, System.Text.Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{clock.GetUtcNow():O}\n{name}")), cancellation);
+
+    public void TakeBack() => File.Delete(Wish);
+
+    /// <summary>How the last one went. Null: there was none.</summary>
+    public async Task<RestoreView?> LastAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            return File.Exists(Outcome) ? JsonSerializer.Deserialize(await File.ReadAllBytesAsync(Outcome, cancellation), DeskJson.Default.RestoreView) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Only while nothing else uses the data. If it does not work, the server starts with what it had.</summary>
+    /// <param name="keep">Makes a backup of how it is now, without deleting the one with this name to make room for it.</param>
+    /// <returns>What to write into the log, or null if nobody has wished for anything.</returns>
+    public async Task<string?> FulfilAsync(Func<string, CancellationToken, Task<string>> keep, CancellationToken cancellation)
+    {
+        if (!File.Exists(Wish))
+        {
+            return null;
+        }
+        var lines = await File.ReadAllLinesAsync(Wish, cancellation);
+        File.Delete(Wish);  // First of all: if it goes wrong in a way that ends the program, the next start must not do it again
+        if (lines is not [var time, var name] || !DateTimeOffset.TryParse(time, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at) || clock.GetUtcNow() - at > Holds)
+        {
+            return "Somebody wanted to go back to a backup, but that was too long ago. Nothing has changed.";
+        }
+        try
+        {
+            await keep(name, cancellation);  // So that this can be undone in the same way
+        }
+        catch (Exception fault) when (IsOfTheDisk(fault))
+        {
+            // What is there may be damaged, and that may be why they want to go back. It is put aside all the same
+        }
+        // The backup above has opened the database, and .NET keeps such connections for later. They would go on with the file that is put aside now,
+        // and the server would run with the accounts that it should have left behind
+        SqliteConnection.ClearAllPools();
+        string? problem = null;
+        try
+        {
+            await BackupReader.RestoreAsync(folders, name, clock, cancellation);
+        }
+        catch (Exception fault) when (IsOfTheDisk(fault))
+        {
+            problem = fault.Message;
+        }
+        await SafeFile.WriteAsync(Outcome, JsonSerializer.SerializeToUtf8Bytes(new RestoreView(name, clock.GetUtcNow().UtcDateTime, problem), DeskJson.Default.RestoreView), cancellation);
+        return problem is null ? $"The server is back to how it was in {name}." : $"Going back to {name} did not work, and nothing has changed: {problem}";
+    }
+
+    private static bool IsOfTheDisk(Exception fault) => fault is IOException or UnauthorizedAccessException or InvalidDataException or System.Data.Common.DbException;
+}

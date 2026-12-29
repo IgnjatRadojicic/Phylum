@@ -9,6 +9,7 @@ import JoinPage from './pages/auth/JoinPage';
 import SetupPage from './pages/auth/SetupPage';
 import SignInCodePage from './pages/auth/SignInCodePage';
 import SignInPage from './pages/auth/SignInPage';
+import BackupsPage from './pages/backups/BackupsPage';
 import ConsolePage from './pages/console/ConsolePage';
 import DiaryPage from './pages/diary/DiaryPage';
 import NotFoundPage from './pages/not_found/NotFoundPage';
@@ -39,6 +40,7 @@ export default function App() {
 					<Route element={<AdminRoute />}>
 						<Route path={ROUTES.RULES} element={<RulesPage />} />
 						<Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
+						<Route path={ROUTES.BACKUPS} element={<BackupsPage />} />
 						<Route path={ROUTES.USERS} element={<UsersPage />} />
 					</Route>
 					<Route path={ROUTES.DIARY} element={<DiaryPage />} />

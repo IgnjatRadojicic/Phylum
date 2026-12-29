@@ -59,6 +59,11 @@ internal sealed class DoorOfATest : IAsyncDisposable
                     Asked.Add(string.Join('|', order));
                     answer = JsonSerializer.Serialize(new PlayersAnswer(true, new PlayerCounts(1, 1, 0, 0, 0, 0), 1, [Gecko], []), DeskJson.Default.PlayersAnswer);
                 }
+                else if (order[0] is DeskTalk.Backups or DeskTalk.BackupNow or DeskTalk.BackupRestore)
+                {
+                    Asked.Add(string.Join('|', order));
+                    answer = order is [_, "wrong.zip"] ? "There is no such order." : JsonSerializer.Serialize(new BackupsAnswer(false, true, 24, 14, [new BackupView("one.zip", DateTime.UtcNow, 5, 2)], null), DeskJson.Default.BackupsAnswer);
+                }
                 else if (order[0] == DeskTalk.Player)
                 {
                     answer = order[1] != Gecko.Name ? "null" : JsonSerializer.Serialize(new PlayerPage(true, Gecko, DateTime.UtcNow, null, [new HistoryView(DateTime.UtcNow, "Note", "Mia", "nice", null)], null), DeskJson.Default.PlayerPage);

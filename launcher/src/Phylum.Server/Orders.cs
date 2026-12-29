@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Phylum.Launcher.Application.Friends;
 using Phylum.Launcher.Application.Profiles;
@@ -10,7 +11,7 @@ using Phylum.Server.Accounts;
 namespace Phylum.Server;
 
 /// <summary>What the admin can tell the server to do, and what it answers.</summary>
-internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, PlayersData players, TimeProvider clock, ILogger<Orders> logger)
+internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, PlayersData players, BackupKeeper backups, BackupWish wish, TimeProvider clock, ILogger<Orders> logger)
 {
     /// <param name="order">As typed: the order first, then what it needs.</param>
     public async Task<string> DoAsync(IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
@@ -34,6 +35,10 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         if (order.Count > 1 && order[0] == DeskTalk.Earlier)
         {
             return await players.EarlierAsync(NameIn(order), cancellation);
+        }
+        if (order.Count > 0 && order[0] is DeskTalk.Backups or DeskTalk.BackupNow or DeskTalk.BackupRestore)
+        {
+            return by.IsAdmin ? await BackupAsync(order, by, cancellation) : None;
         }
         if (opened.Now is not { } door)
         {
@@ -67,6 +72,31 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
             ["restore", ..] => "Which one? \"earlier\" shows them with their numbers. Such as: restore Silver Gecko, 2.",
             _ => None,
         };
+    }
+
+    /// <returns>Always a <see cref="BackupsAnswer"/> as JSON, or why not.</returns>
+    private async Task<string> BackupAsync(IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
+    {
+        var (packs, canGoBack) = (backups.Packs(), options.Database == DatabaseKind.Sqlite);
+        switch (order)
+        {
+            case [DeskTalk.BackupNow] when !backups.IsBusy:
+                LogBackup(by.Name);
+                backups.KeepSoon();
+                break;
+            case [DeskTalk.BackupRestore, var name]:
+                if (!canGoBack || !packs.Any(one => one.Name == name && one.Players is not null))  // Only one from the list: the name becomes a path
+                {
+                    return None;
+                }
+                LogWish(name, by.Name);
+                await wish.LeaveAsync(name, cancellation);
+                break;
+            case [DeskTalk.BackupRestore]:
+                wish.TakeBack();
+                break;
+        }
+        return JsonSerializer.Serialize(new BackupsAnswer(backups.IsBusy, canGoBack, options.BackupEvery.TotalHours, options.BackupsKept, packs, await wish.LastAsync(cancellation)), DeskJson.Default.BackupsAnswer);
     }
 
     private string Address(IOpenDoor door, KeyFingerprint? key) =>
@@ -311,6 +341,12 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
 
     [LoggerMessage(LogLevel.Information, "{Name} was sent home by {By}")]
     private partial void LogKicked(string name, string by);
+
+    [LoggerMessage(LogLevel.Information, "{By} wants a backup now")]
+    private partial void LogBackup(string by);
+
+    [LoggerMessage(LogLevel.Warning, "{By} wants the server to go back to {Name} at its next start")]
+    private partial void LogWish(string name, string by);
 
     [LoggerMessage(LogLevel.Error, "{Name} could not be sent home properly")]
     private partial void LogNotRemoved(Exception fault, string name);

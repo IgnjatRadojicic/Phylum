@@ -51,7 +51,7 @@ internal static class PanelApp
         var services = builder.Services;
         services.AddSingleton(clock ?? TimeProvider.System).AddSingleton(new SwitchLine(settings.SwitchPlace)).AddSingleton(new DoorLine(settings.DeskPlace)).AddSingleton<Watch>().AddHostedService(all => all.GetRequiredService<Watch>())
             .AddSingleton<RestartClock>().AddHostedService(all => all.GetRequiredService<RestartClock>());
-        services.AddSingleton(settings).AddSingleton<GuessLimit>().AddSingleton<KnownBrowser>().AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<Invitations>().AddScoped<NewAccounts>();
+        services.AddSingleton(settings).AddSingleton<GuessLimit>().AddSingleton<KnownBrowser>().AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<ServerActs>().AddScoped<Invitations>().AddScoped<NewAccounts>();
         services.AddDbContext<PanelDb>(db => db.UseSqlite($"Data Source={Path.Combine(settings.Data, "panel.db")}"));
         services.AddDataProtection().SetApplicationName("Phylum.Panel").PersistKeysToFileSystem(new DirectoryInfo(settings.Keys));
 
@@ -117,6 +117,8 @@ internal static class PanelApp
         app.MapPlayers();
         app.MapSettings();
         app.MapRestarts();
+        app.MapFleets();
+        app.MapBackups();
         app.MapUsers();
         app.MapFallback("/api/{**rest}", () => Results.NotFound());
         app.MapFallbackToFile("index.html").AllowAnonymous();

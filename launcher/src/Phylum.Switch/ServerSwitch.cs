@@ -31,8 +31,9 @@ internal sealed partial class ServerSwitch(Docker docker, string project, ILogge
         }
     }
 
+    /// <param name="fleets">So many of them are to run, those with the lowest numbers. Null: all that there are.</param>
     /// <returns>False if it is still busy with the last one.</returns>
-    public bool TryDo(SwitchAct act)
+    public bool TryDo(SwitchAct act, int? fleets)
     {
         lock (_gate)
         {
@@ -41,7 +42,7 @@ internal sealed partial class ServerSwitch(Docker docker, string project, ILogge
                 return false;
             }
             (_doing, _problem) = (act, null);
-            _acting = DoAsync(act);
+            _acting = DoAsync(act, fleets);
             return true;
         }
     }
@@ -118,7 +119,7 @@ internal sealed partial class ServerSwitch(Docker docker, string project, ILogge
         }));
     }
 
-    private async Task DoAsync(SwitchAct act)
+    private async Task DoAsync(SwitchAct act, int? count)
     {
         await Task.Yield();
         string? problem = null;
@@ -126,7 +127,7 @@ internal sealed partial class ServerSwitch(Docker docker, string project, ILogge
         {
             LogDoing(act);
             var all = (await docker.ListAsync(project, CancellationToken.None)).Where(one => IsOurs(one.Service)).ToList();
-            var (door, fleets) = (all.Where(one => one.Service == Door), all.Where(one => one.Service != Door).ToList());
+            var (door, fleets) = (all.Where(one => one.Service == Door), all.Where(one => one.Service != Door).OrderBy(one => one.Service, StringComparer.Ordinal).ToList());
             if (act is SwitchAct.Stop or SwitchAct.Restart)
             {
                 // The door first: it sends everybody home, and only then has it all of their progress
@@ -135,7 +136,7 @@ internal sealed partial class ServerSwitch(Docker docker, string project, ILogge
             }
             if (act is SwitchAct.Start or SwitchAct.Restart)
             {
-                await Task.WhenAll(fleets.Select(one => docker.StartAsync(one.Id, CancellationToken.None)));
+                await Task.WhenAll(fleets.Take(count ?? fleets.Count).Select(one => docker.StartAsync(one.Id, CancellationToken.None)));
                 await Task.WhenAll(door.Select(one => docker.StartAsync(one.Id, CancellationToken.None)));
             }
             _now = new SwitchStatus(await LookAsync(CancellationToken.None));

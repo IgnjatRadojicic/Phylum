@@ -21,6 +21,9 @@ internal static class DeskTalk
     /// </summary>
     public const string Players = "players-data", Player = "player-data", Earlier = "earlier-data";
 
+    /// <summary>The backups as <see cref="BackupsAnswer"/>; one more; and back to the one whose name is behind it at the next start, or with nothing behind it after all not. Only for an admin.</summary>
+    public const string Backups = "backups-data", BackupNow = "backup-now", BackupRestore = "backup-restore";
+
     /// <summary>In front of each order of the panel, with <see cref="Admin"/> or <see cref="Moderator"/> and a name: the door writes down who did what, and does not do everything for everybody.</summary>
     public const string As = "as", Admin = "admin", Moderator = "moderator";
 
@@ -129,6 +132,17 @@ internal sealed record VisitView(string Fleet, DateTime From, DateTime Until);
 /// <param name="KeyStart">Tells those two apart.</param>
 internal sealed record WaitingView(int Number, string Name, DateTime AskedAt, string KeyStart, bool IsKnown);
 
+/// <param name="IsBusy">Whether one is being made right now.</param>
+/// <param name="CanGoBack">Not if the accounts are in a database of their own: the progress alone would not fit them.</param>
+/// <param name="Last">How it went when somebody last went back to one.</param>
+internal sealed record BackupsAnswer(bool IsBusy, bool CanGoBack, double EveryHours, int Kept, IReadOnlyList<BackupView> Packs, RestoreView? Last);
+
+/// <param name="Players">Whose progress is in it. Null: it is damaged.</param>
+internal sealed record BackupView(string Name, DateTime At, long Bytes, int? Players);
+
+/// <param name="Problem">Null: it worked.</param>
+internal sealed record RestoreView(string Name, DateTime At, string? Problem);
+
 /// <param name="Number">For the order "restore".</param>
 internal sealed record EarlierView(int Number, DateTime Taken, int Level, int Dna, int Heroes, int LevelsFinished);
 
@@ -138,6 +152,8 @@ internal sealed record EarlierView(int Number, DateTime Taken, int Level, int Dn
 [JsonSerializable(typeof(PlayersQuestion))]
 [JsonSerializable(typeof(PlayersAnswer))]
 [JsonSerializable(typeof(PlayerPage))]
+[JsonSerializable(typeof(BackupsAnswer))]
+[JsonSerializable(typeof(RestoreView))]
 [JsonSerializable(typeof(IReadOnlyList<EarlierView>))]
 internal sealed partial class DeskJson : JsonSerializerContext
 {

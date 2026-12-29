@@ -1,5 +1,6 @@
 import PageTitle from '../../components/layout/PageTitle';
 import ChatSettings from '../../components/settings/ChatSettings';
+import FleetCount from '../../components/settings/FleetCount';
 import GeneralSettings from '../../components/settings/GeneralSettings';
 import RestartNotice from '../../components/settings/RestartNotice';
 import RestartPlan from '../../components/settings/RestartPlan';
@@ -14,9 +15,10 @@ export default function SettingsPage() {
 	const { answer, error, save, isSaving, isSaved } = useSettings();
 	return (
 		<>
-			<PageTitle title="Settings" subtitle="How many fleets run, and how much memory they get, is in the file .env beside compose.yaml." />
+			<PageTitle title="Settings" subtitle="How much memory the door and the fleets get is in the file .env beside compose.yaml." />
 			<Notice message={error?.message ?? answer?.problems.join(' ')} />
 			{answer?.needsRestart && <RestartNotice />}
+			<FleetCount />
 			<RestartPlan />
 			{answer && (
 				<Form<SettingsForm> onSubmit={form => save(toSettings(form, answer.settings))} className="grid gap-4">

@@ -130,7 +130,9 @@ async Task<int> RunAsync()
         .AddHostedService<GameHost>()
         .AddHostedService<VisitKeeper>()
         .AddHostedService<Desk>()
-        .AddHostedService<BackupKeeper>()
+        .AddSingleton<BackupKeeper>()
+        .AddHostedService(services => services.GetRequiredService<BackupKeeper>())
+        .AddSingleton<BackupWish>()
         .AddHostedService<PictureKeeper>()
         .AddSingleton(new FleetNames([.. options.FleetNames]))
         .AddSingleton(services => ActivatorUtilities.CreateInstance<FleetHarbour>(services, harbour))
@@ -141,6 +143,10 @@ async Task<int> RunAsync()
         builder.Services.AddSingleton<IHostedService>(services => ActivatorUtilities.CreateInstance<Desk>(services, Path.GetFullPath(desk)));
     }
     using var host = builder.Build();
+    if (await host.Services.GetRequiredService<BackupWish>().FulfilAsync(async (spare, token) => await host.Services.GetRequiredService<BackupKeeper>().KeepAsync(token, spare), stop.Token) is { } outcome)
+    {
+        Console.WriteLine(outcome);
+    }
     try
     {
         await host.Services.GetRequiredService<AccountStore>().PrepareAsync(stop.Token);

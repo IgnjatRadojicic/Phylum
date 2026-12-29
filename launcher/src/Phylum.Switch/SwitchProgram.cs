@@ -26,7 +26,7 @@ internal static class SwitchProgram
             await server.LogAsync(service, after, cancellation) is { } part ? Results.Ok(part) : Results.NotFound());
         foreach (var act in Enum.GetValues<SwitchAct>())
         {
-            app.MapPost($"/{act}", (ServerSwitch server) => server.TryDo(act) ? Results.Accepted() : Results.Conflict());
+            app.MapPost($"/{act}", (int? fleets, ServerSwitch server) => fleets < 1 ? Results.BadRequest() : server.TryDo(act, fleets) ? Results.Accepted() : Results.Conflict());
         }
         return app;
     }

@@ -28,9 +28,9 @@ internal static class ServerApi
         server.MapGet("/hour", (Watch watch) => watch.LastHour);
         foreach (var (act, words) in new[] { (SwitchAct.Start, "started the server"), (SwitchAct.Stop, "stopped the server"), (SwitchAct.Restart, "restarted the server") })
         {
-            server.MapPost($"/{act}", async (ClaimsPrincipal who, SwitchLine line, DiaryKeeper diary) =>
+            server.MapPost($"/{act}", async (ClaimsPrincipal who, ServerActs server, DiaryKeeper diary, CancellationToken cancellation) =>
             {
-                if (!await line.DoAsync(act))
+                if (!await server.DoAsync(act, cancellation))
                 {
                     return Results.Conflict(new Trouble("That did not work: the switch is still busy with the last order, or it does not answer."));
                 }

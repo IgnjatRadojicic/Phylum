@@ -14,6 +14,8 @@ export const QUERY_KEYS = {
 	PLAYER_LIST: (question: PlayersQuestion) => ['players', 'list', question],
 	PLAYER: (name: string) => ['players', 'one', name],
 	EARLIER_SAVES: (name: string) => ['players', 'earlier', name],
+	BACKUPS: ['backups'],
+	FLEETS: ['fleets'],
 	USERS: ['users'],
 	DIARY: ['diary'],
 } as const;

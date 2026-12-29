@@ -106,7 +106,7 @@ With more than one fleet, players choose in the launcher where they want to go.
 
    | Setting | Means | Usually |
    |---|---|---|
-   | `COMPOSE_PROFILES` | How many fleets run, up to `fleets-8`. For three: `fleets-3` | one fleet |
+   | `COMPOSE_PROFILES` | How many fleets there can be, up to `fleets-8`. For three: `fleets-3`. All of them run at first, and the panel can let fewer run | one fleet |
    | `FLEET_MEMORY`, `FLEET_CPUS` | The most that one fleet may take. 0 processors is no limit, and then all fleets share them evenly | `1536m`, 0 |
    | `DOOR_MEMORY`, `DOOR_CPUS` | The same for the door, which goes first when all want to work | `1g`, 0 |
 
@@ -153,6 +153,10 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
 - **The daily restart** is under Settings, at a time of your own clock. Players are told in the chat 10, 5 and 1 minute before. A server that is off stays off.
 - **The settings:** all of `appsettings.json` but the database. They can be changed while the server is on, and count after a restart. The panel keeps what was there in
   `data/appsettings.before.json`, and notes that you wrote between the lines are only in that one afterwards.
+- **The number of fleets** is under Settings, up to as many as `COMPOSE_PROFILES` in `.env` allows. It counts after a restart, and stays so when the computer restarts. `docker compose up -d` starts all of them
+  again, until the next restart from the panel.
+- **The backups:** makes one now, and goes back to an earlier one. The server restarts for that, and makes a backup of how it was first, so that you can undo it. This needs a server that is on: if it
+  does not start at all, go back [by hand](#every-day). Backups cannot be downloaded in the panel, because the server's own key is in them.
 - **Users:** makes links for moderators, and removes them. A moderator turns the server on and off, reads the logs and gives orders, but gets neither the settings, the game rules nor the users.
   They have to give a reason for each kick and ban, can ban for 30 days at most, and cannot lift a longer ban of yours.
 - **The diary** shows who did what.
@@ -255,7 +259,7 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
   broken into could do that.
 - **The disk is full:** the door tries again each second and tells it in the log. Make room before you stop it, or the last progress is lost.
 - **Backups** are in `data/backups` and hold the accounts, all progress and the server's key, so keep them private. With PostgreSQL the accounts are not in them: use `pg_dump` as well. They are on the same disk: copy them elsewhere now and then.
-  To go back to one, use its name from that folder. What was there until then is put into a folder `before-restore-…`, so you can undo it. Do not unpack it by hand:
+  The panel can go back to one. By hand, use its name from that folder. What was there until then is put into a folder `before-restore-…`, so you can undo it. Do not unpack it by hand:
 
   ```
   docker compose stop door

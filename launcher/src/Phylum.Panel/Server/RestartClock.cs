@@ -137,8 +137,8 @@ internal sealed partial class RestartClock(IServiceScopeFactory scopes, SwitchLi
         {
             return;
         }
-        var isDone = await line.DoAsync(SwitchAct.Restart);
         await using var scope = scopes.CreateAsyncScope();
+        var isDone = await scope.ServiceProvider.GetRequiredService<ServerActs>().DoAsync(SwitchAct.Restart, cancellation);
         await scope.ServiceProvider.GetRequiredService<DiaryKeeper>().WriteAsync(Who, isDone ? "restarted the server" : "wanted to restart the server, but the switch was busy");
     }
 

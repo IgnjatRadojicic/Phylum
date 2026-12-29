@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using Phylum.Switch;
@@ -59,12 +60,13 @@ internal sealed class SwitchLine : IDisposable
         }
     }
 
+    /// <param name="fleets">How many of them are to run. Null: all.</param>
     /// <returns>False if it is still busy, or does not answer.</returns>
-    public async Task<bool> DoAsync(SwitchAct act)
+    public async Task<bool> DoAsync(SwitchAct act, int? fleets)
     {
         try
         {
-            using var answer = await _http.PostAsync(new Uri($"/{act}", UriKind.Relative), content: null);
+            using var answer = await _http.PostAsync(new Uri(fleets is { } count ? string.Create(CultureInfo.InvariantCulture, $"/{act}?fleets={count}") : $"/{act}", UriKind.Relative), content: null);
             return answer.StatusCode == HttpStatusCode.Accepted;
         }
         catch (Exception fault) when (fault is HttpRequestException or OperationCanceledException)

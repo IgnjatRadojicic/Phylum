@@ -67,7 +67,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Nothing_is_shown_or_done_before_both_steps_of_signing_in()
     {
-        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/settings", "/api/settings/rules", "/api/restarts", "/api/players", "/api/users", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart", "/api/server/command", "/api/users/invitations"];
+        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/settings", "/api/settings/rules", "/api/restarts", "/api/fleets", "/api/backups", "/api/players", "/api/users", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart", "/api/server/command", "/api/users/invitations"];
         using var stranger = Browse();
         Assert.Equal("setup", await StageAsync(stranger));
         var secret = await MakeAccountAsync();
@@ -617,6 +617,57 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     public void The_time_is_that_of_the_host(string now, string time, string zone, string next)
     {
         Assert.Equal(DateTimeOffset.Parse(next, CultureInfo.InvariantCulture), new RestartPlan(true, time, zone, true).NextAfter(DateTimeOffset.Parse(now, CultureInfo.InvariantCulture)));
+    }
+
+    [Fact]
+    public async Task An_admin_says_how_many_fleets_run_and_it_counts_from_the_next_restart()
+    {
+        using var admin = await SignInAsync();
+        Assert.Equal("{\"prepared\":2,\"running\":2,\"wanted\":2,\"memoryEach\":1000}", await TextAsync(admin, "/api/fleets"));
+        foreach (var wrong in (int[])[0, 3, -1])
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, await PostAsync(admin, "/api/fleets", new { count = wrong }, Ours, HttpMethod.Put));
+        }
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(admin, "/api/fleets", new { count = 1 }, Ours, HttpMethod.Put));
+        Assert.Contains("\"running\":2,\"wanted\":1", await TextAsync(admin, "/api/fleets"), StringComparison.Ordinal);
+        Assert.Empty(_docker.Asked);  // Nobody loses their game by that
+        Assert.Equal("set the number of fleets to 1", (await DiaryAsync())[0]);
+
+        Assert.Equal(HttpStatusCode.Accepted, await PostAsync(admin, "/api/server/Restart", new { }));
+        await UntilAsync(() => Task.FromResult(_docker.Asked.Contains("start door")));
+        Assert.Contains("start fleet-1", _docker.Asked);
+        Assert.DoesNotContain("start fleet-2", _docker.Asked);
+
+        using var moderator = await JoinAsync(await InviteAsync(admin));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/fleets"));
+
+    }
+
+    [Fact]
+    public async Task Going_back_to_a_backup_restarts_the_server_or_changes_nothing()
+    {
+        using var admin = await SignInAsync();
+        using var moderator = await JoinAsync(await InviteAsync(admin));
+        Assert.Equal(HttpStatusCode.Forbidden, await GetAsync(moderator, "/api/backups"));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(moderator, "/api/backups", new { }));
+        Assert.Equal(HttpStatusCode.Forbidden, await PostAsync(moderator, "/api/backups/one.zip/restore", new { }));
+        Assert.Empty(_door.Asked);
+
+        Assert.Contains("\"name\":\"one.zip\"", await TextAsync(admin, "/api/backups"), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, await PostAsync(admin, "/api/backups", new { }));
+        Assert.Equal(HttpStatusCode.Conflict, await PostAsync(admin, "/api/backups/wrong.zip/restore", new { }));
+        Assert.Empty(_docker.Asked);
+        _door.Asked.Clear();
+        var release = new TaskCompletionSource();
+        _docker.Slow = release.Task;
+        Assert.Equal(HttpStatusCode.Accepted, await PostAsync(admin, "/api/server/Restart", new { }));
+
+        // The switch is busy, so the door has to forget it again
+        Assert.Equal(HttpStatusCode.Conflict, await PostAsync(admin, "/api/backups/one.zip/restore", new { }));
+        Assert.Equal(["backup-restore|one.zip", "backup-restore"], _door.Asked);
+        release.SetResult();
+        await UntilAsync(async () => await PostAsync(admin, "/api/backups/one.zip/restore", new { }) == HttpStatusCode.Accepted);
+        Assert.Equal("went back to the backup one.zip", (await DiaryAsync())[0]);
     }
 
     [Fact]

@@ -5,6 +5,7 @@ export const ROUTES = {
 	PLAYER: '/players/:name',
 	RULES: '/rules',
 	SETTINGS: '/settings',
+	BACKUPS: '/backups',
 	USERS: '/users',
 	DIARY: '/diary',
 	SETUP: '/setup',
@@ -29,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
 	{ label: 'Console', to: ROUTES.CONSOLE },
 	{ label: 'Game rules', to: ROUTES.RULES, isForAdmins: true },
 	{ label: 'Settings', to: ROUTES.SETTINGS, isForAdmins: true },
+	{ label: 'Backups', to: ROUTES.BACKUPS, isForAdmins: true },
 	{ label: 'Users', to: ROUTES.USERS, isForAdmins: true },
 	{ label: 'Diary', to: ROUTES.DIARY },
 ];

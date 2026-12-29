@@ -26,6 +26,8 @@ export const formatNumber = (number: number) => number.toLocaleString('en');
 
 export const toMegabytes = (bytes: number) => Math.round(bytes / BYTES_PER_MB);
 
+export const formatSize = (bytes: number) => bytes < BYTES_PER_MB ? `${Math.ceil(bytes / 1024)} KB` : `${formatNumber(toMegabytes(bytes))} MB`;
+
 /** "fleet-2" is "Fleet 2" for people. */
 export const formatService = (service: string) => service === DOOR ? 'Door' : service.replace('fleet-', 'Fleet ');
 

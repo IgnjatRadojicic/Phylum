@@ -24,16 +24,19 @@ public sealed class ServerTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("phylum-server-").FullName;
 
     private readonly AccountStore _accounts;
+    private readonly BackupKeeper _backups;
     private readonly ServerOptions _options = new();
 
     public ServerTests()
     {
         _folders = new LauncherFolders(Path.Combine(_root, "data"), Path.Combine(_root, "data", "server"), Path.Combine(_root, "programs"));
         _accounts = new AccountStore(_folders, new ServerOptions());
+        _backups = new BackupKeeper(_folders, _options, _accounts, TimeProvider.System, NullLogger<BackupKeeper>.Instance);
     }
 
     public void Dispose()
     {
+        _backups.Dispose();
         _accounts.Dispose();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         Directory.Delete(_root, recursive: true);
@@ -41,7 +44,8 @@ public sealed class ServerTests : IDisposable
 
     private Orders OrdersFor(OpenedDoor opened) =>
         new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, new SettingsKeeper(_folders, _options, NullLogger<SettingsKeeper>.Instance),
-            new PlayersData(opened, new AccountAdmin(_accounts, TimeProvider.System), new PlayerBook(_accounts, _options, TimeProvider.System), new Shelter(_folders).Vault, _options), TimeProvider.System, NullLogger<Orders>.Instance);
+            new PlayersData(opened, new AccountAdmin(_accounts, TimeProvider.System), new PlayerBook(_accounts, _options, TimeProvider.System), new Shelter(_folders).Vault, _options),
+            _backups, new BackupWish(_folders, TimeProvider.System), TimeProvider.System, NullLogger<Orders>.Instance);
 
     [Fact]
     public async Task The_panel_has_a_place_of_its_own_to_give_orders_and_change_the_settings()
@@ -306,6 +310,75 @@ public sealed class ServerTests : IDisposable
         Assert.NotNull(await Desk.AskAsync(_folders, ["who"], default).WaitAsync(TimeSpan.FromSeconds(10)));
 
         await desk.StopAsync(default);
+    }
+
+    [Fact]
+    public async Task An_admin_can_go_back_to_a_backup_at_the_next_start_and_undo_it()
+    {
+        Directory.CreateDirectory(_folders.Saves);
+        var (save, orders) = (Path.Combine(_folders.Saves, "one.xml"), OrdersFor(new OpenedDoor()));
+        var (host, mia) = (new Giver("The Host", IsAdmin: true), new Giver("Mia", IsAdmin: false));
+        await _accounts.PrepareAsync(default);
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "profiles.json"), "{}");
+        await File.WriteAllTextAsync(save, "<user><name>Before</name></user>");
+        foreach (var order in (string[])[DeskTalk.Backups, DeskTalk.BackupNow, DeskTalk.BackupRestore])
+        {
+            Assert.Equal(Orders.None, await orders.DoAsync([order], mia, default));
+        }
+        await AskAsync(DeskTalk.BackupNow);
+        for (var i = 0; i < 500 && (await AskAsync(DeskTalk.Backups)).Packs.Count == 0; ++i)
+        {
+            await Task.Delay(10);
+        }
+        var pack = Assert.Single((await AskAsync(DeskTalk.Backups)).Packs);
+        Assert.Equal((1, true), (pack.Players, pack.Bytes > 0));
+        await File.WriteAllTextAsync(save, "<user><name>After</name></user>");
+        await new AccountEntry(_accounts, new ServerOptions { Entry = EntryKind.Public }, new NewcomerLimit(TimeProvider.System), TimeProvider.System)
+            .AskAsync(new Caller(new Visitor(KeyFingerprint.Of(ProfileKey.New().PublicKey.Span), ProfileName.TryCreate("Ana", out var ana) ? ana : null!, null), ReadOnlyMemory<byte>.Empty, null, System.Net.IPAddress.Loopback), default);
+        Assert.Equal(1, await CountAsync());
+
+        foreach (var wrong in (string[])["nobody.zip", "../accounts.db", "/etc/passwd"])
+        {
+            Assert.Equal(Orders.None, await orders.DoAsync([DeskTalk.BackupRestore, wrong], host, default));
+        }
+        var clock = new Clock { Now = DateTimeOffset.UtcNow.AddMinutes(1) };
+        Assert.Null(await StartAsync());  // Nobody has wished for anything
+        await AskAsync(DeskTalk.BackupRestore, pack.Name);
+        await AskAsync(DeskTalk.BackupRestore);  // After all not
+        Assert.Null(await StartAsync());
+        await AskAsync(DeskTalk.BackupRestore, pack.Name);
+
+        Assert.Contains("is back to how it was", await StartAsync(), StringComparison.Ordinal);
+        Assert.Contains("Before", await File.ReadAllTextAsync(save), StringComparison.Ordinal);
+        Assert.Equal(0, await CountAsync());
+        Assert.Null(await StartAsync());  // Once
+        var after = await AskAsync(DeskTalk.Backups);
+        Assert.Equal((pack.Name, null, 2), (after.Last!.Name, after.Last.Problem, after.Packs.Count));
+
+        await AskAsync(DeskTalk.BackupRestore, after.Packs[0].Name);
+        await StartAsync();
+        Assert.Contains("After", await File.ReadAllTextAsync(save), StringComparison.Ordinal);
+
+        pack = (await AskAsync(DeskTalk.Backups)).Packs[0];  // Only one is kept, and the first had to go by now
+        await AskAsync(DeskTalk.BackupRestore, pack.Name);
+        clock.Now = DateTimeOffset.UtcNow.AddMinutes(20);
+        Assert.Contains("too long ago", await StartAsync(), StringComparison.Ordinal);
+        Assert.Contains("After", await File.ReadAllTextAsync(save), StringComparison.Ordinal);
+        await AskAsync(DeskTalk.BackupRestore, pack.Name);
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "backups", pack.Name), "no pack");
+        clock.Now = DateTimeOffset.UtcNow.AddMinutes(2);
+        Assert.Contains("nothing has changed", await StartAsync(), StringComparison.Ordinal);
+        Assert.NotNull((await AskAsync(DeskTalk.Backups)).Last!.Problem);
+        Assert.Contains("After", await File.ReadAllTextAsync(save), StringComparison.Ordinal);
+
+        async Task<string?> StartAsync()
+        {
+            using var keeper = new BackupKeeper(_folders, new ServerOptions { BackupsKept = 1 }, _accounts, clock, NullLogger<BackupKeeper>.Instance);
+            clock.Now = clock.Now.AddSeconds(5);
+            return await new BackupWish(_folders, clock).FulfilAsync((spare, cancellation) => keeper.KeepAsync(cancellation, spare), default);
+        }
+        async Task<int> CountAsync() => (await new AccountAdmin(_accounts, TimeProvider.System).PlayersAsync(default)).Count;
+        async Task<BackupsAnswer> AskAsync(params string[] order) => JsonSerializer.Deserialize(await orders.DoAsync(order, host, default), DeskJson.Default.BackupsAnswer)!;
     }
 
     [Fact]

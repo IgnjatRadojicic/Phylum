@@ -24,6 +24,49 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
     /// <summary>In each pack: which pictures belong to it.</summary>
     internal const string PictureList = "pictures.txt";
 
+    private readonly SemaphoreSlim _oneAtATime = new(1);
+
+    /// <summary>Whether one is being made right now.</summary>
+    public bool IsBusy => _oneAtATime.CurrentCount == 0;
+
+    public override void Dispose()
+    {
+        _oneAtATime.Dispose();
+        base.Dispose();
+    }
+
+    /// <summary>One more, now. It can take minutes, so nobody waits for it: <see cref="Packs"/> has it when it is done.</summary>
+    public void KeepSoon() => _ = Task.Run(async () =>
+    {
+        try
+        {
+            LogKept(await KeepAsync(CancellationToken.None));
+        }
+#pragma warning disable CA1031  // Nobody waits for this one, so it has to tell itself
+        catch (Exception fault)
+        {
+            LogFailed(fault);
+        }
+#pragma warning restore CA1031
+    });
+
+    /// <summary>The newest first.</summary>
+    public IReadOnlyList<BackupView> Packs() => [.. Kept().Reverse().Select(path => new BackupView(Path.GetFileName(path), TimeOf(path)!.Value.UtcDateTime, new FileInfo(path).Length, PlayersIn(path)))];
+
+    /// <summary>Null if the pack is damaged.</summary>
+    private static int? PlayersIn(string path)
+    {
+        try
+        {
+            using var pack = ZipFile.OpenRead(path);
+            return pack.Entries.Count(entry => entry.Name.EndsWith(".xml", StringComparison.Ordinal));
+        }
+        catch (Exception fault) when (fault is IOException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
     private string Folder => FolderIn(folders);
 
     internal static string FolderIn(LauncherFolders folders) => Path.Combine(folders.Data, "backups");
@@ -63,8 +106,22 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
         }
     }
 
+    /// <param name="spare">The name of one that must stay, even if it is the oldest.</param>
     /// <returns>The new file's name.</returns>
-    internal async Task<string> KeepAsync(CancellationToken cancellation)
+    internal async Task<string> KeepAsync(CancellationToken cancellation, string? spare = null)
+    {
+        await _oneAtATime.WaitAsync(cancellation);
+        try
+        {
+            return await PackAsync(spare, cancellation);
+        }
+        finally
+        {
+            _oneAtATime.Release();
+        }
+    }
+
+    private async Task<string> PackAsync(string? spare, CancellationToken cancellation)
     {
         Directory.CreateDirectory(Folder);
         var name = Start + clock.GetUtcNow().ToString(TimeFormat, CultureInfo.InvariantCulture) + Ending;
@@ -107,7 +164,7 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
         {
             File.Delete(unfinished);
         }
-        foreach (var old in Kept().SkipLast(options.BackupsKept))
+        foreach (var old in Kept().SkipLast(options.BackupsKept).Where(path => Path.GetFileName(path) != spare))
         {
             File.Delete(old);
         }
