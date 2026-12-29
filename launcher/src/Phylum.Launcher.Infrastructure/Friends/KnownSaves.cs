@@ -16,6 +16,9 @@ internal sealed class KnownSaves(LauncherFolders folders)
     /// <summary>Stands for having no progress yet.</summary>
     public static byte[] HashOf(byte[]? save) => SHA256.HashData(save ?? []);
 
+    /// <summary>Whether they were ever here.</summary>
+    public bool Knows(KeyFingerprint friend) => File.Exists(PathOf(friend));
+
     public async Task<bool> ContainsAsync(KeyFingerprint friend, byte[]? hash, CancellationToken cancellation) =>
         hash is { Length: SHA256.HashSizeInBytes } && (await ReadAsync(friend, cancellation)).Any(known => known.AsSpan().SequenceEqual(hash));
 

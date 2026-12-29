@@ -37,7 +37,9 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     [ObservableProperty]
     public partial bool IsProblem { get; private set; }
 
+    /// <summary>Empty once it has ended.</summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyCodeCommand))]
     public partial string Code { get; private set; } = "";
 
     [ObservableProperty]
@@ -159,7 +161,14 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         EndUse();
     }
 
+    /// <summary>The one before stops working.</summary>
     [RelayCommand]
+    private void ReplaceCode()
+    {
+        NewCode();
+        CodeHint = "This is a new code. The old one no longer works, but friends who were in already can come back without a code.";
+    }
+
     private void NewCode()
     {
         if (_server is { } server)
@@ -167,16 +176,18 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
             var invitation = server.Door.Invite();
             Code = invitation.ToCode();
             ReachHint = Explain(invitation.Places, server.Door.Router);
-            CodeHint = $"For one friend, until {invitation.Expires.ToLocalTime():HH:mm}. Send it only to your friend, in a private message: whoever has it can ask to join, and can see your internet address even after it has ended.";
+            CodeHint = "It works for all your friends until you close your server, and you are asked before anybody comes in. Send it only to friends, because it shows your internet address.";
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasCode))]
     private async Task CopyCode()
     {
         await clipboard.CopyAsync(Code);
-        CodeHint = "Copied. Now send it to your friend in a private message.";
+        CodeHint = "Copied. Now send it to your friends in a private message. One code works for all of them.";
     }
+
+    private bool HasCode => Code.Length > 0;
 
     /// <summary>From the click on open until the last goodbye: ending the launcher then would leave the server behind.</summary>
     public bool IsNeeded => IsOpen || OpenCommand.IsRunning;
@@ -191,7 +202,6 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         {
             var asked = new QuestionViewModel(visitor, profiles.ImageOf(visitor.Picture));
             Questions.Add(asked);
-            NewCode();  // Theirs is used up, whatever the answer is
             return asked;
         });
         try
@@ -211,6 +221,11 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         if (_server is not { } server)
         {
             return;
+        }
+        if (HasCode && !server.Door.HasCode)
+        {
+            Code = "";
+            CodeHint = "You refused three players in a row, so the code has ended. It may have got into the wrong hands. Click \"Replace code\" for a new one.";
         }
         Visitors.Clear();
         foreach (var visitor in server.Door.Visitors)

@@ -13,11 +13,11 @@
     <ScrollViewer>
       <StackPanel Spacing="24" Margin="0,0,20,0">
         <StackPanel Spacing="8">
-          <TextBlock Classes="strong" FontSize="17" Text="Code for a friend" />
+          <TextBlock Classes="strong" FontSize="17" Text="Code for your friends" />
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-            <TextBox Text="{Binding Code, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Code for a friend" />
+            <TextBox Text="{Binding Code, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Code for your friends" />
             <Button Grid.Column="1" Classes="plain" Content="Copy" Command="{Binding CopyCodeCommand}" />
-            <Button Grid.Column="2" Classes="plain" Content="New code" Command="{Binding NewCodeCommand}" />
+            <Button Grid.Column="2" Classes="plain" Content="Replace code" Command="{Binding ReplaceCodeCommand}" />
           </Grid>
           <TextBlock Classes="quiet" Text="{Binding CodeHint}" />
           <TextBlock Classes="quiet" Text="{Binding ReachHint}" />

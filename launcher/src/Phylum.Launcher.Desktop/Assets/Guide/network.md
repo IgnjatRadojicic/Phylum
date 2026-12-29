@@ -7,7 +7,7 @@ Your game never talks to the internet directly. It talks to Phylum on your own c
 ## Opening a server
 
 1. Click "Open to friends", then "Open server".
-2. Copy the code and send it to one friend in a private message. For a second friend, make a new code.
+2. Copy the code and send it to your friends in a private message. One code works for all of them.
 3. Phylum asks you before it lets your friend in.
 
 ## Joining
@@ -22,7 +22,7 @@ Your heroes come along to your friend's server. Your progress is sent back to yo
 
 The connection between you and your friend is encrypted, which means that others on the way cannot read it. Phylum also checks that it has reached the right computer, because the code contains a fingerprint of your friend's key.
 
-A code works for one person and for 24 hours at most. It contains the internet address of the host, so do not post it in public.
+A code works until you close your server. It contains your internet address, so do not post it in public. If it got into the wrong hands, click "Replace code", and the old one stops working at once. Friends who were in before can still come back.
 
 A guest reaches the game server and nothing else on the host's computer. The other way around, the host's server decides what happens to your heroes while you visit. For this reason Phylum keeps a copy of your progress from before each visit, and you find it under "Profiles", "Restore".
 

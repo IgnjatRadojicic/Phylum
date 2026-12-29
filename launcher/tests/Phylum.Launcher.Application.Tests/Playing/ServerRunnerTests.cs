@@ -148,6 +148,8 @@ public sealed class ServerRunnerTests : IDisposable
 
         public Invitation Invite() => throw new NotSupportedException();
 
+        public bool HasCode => false;
+
         public Task RemoveAsync(KeyFingerprint visitor) => Task.CompletedTask;
 
         public ValueTask DisposeAsync()

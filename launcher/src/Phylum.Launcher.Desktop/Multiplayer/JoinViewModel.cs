@@ -132,7 +132,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     private static string Explain(JoinError error, bool hasPlayed) => error switch
     {
         JoinError.WrongCode => "This is not a whole code. Copy it again, from the first letter to the last.",
-        JoinError.OldCode => "This code has ended or is used. Ask your friend for a new one.",
+        JoinError.OldCode => "This code no longer works. Ask your friend for the new one.",
         JoinError.NotReached => "Your friend's server does not answer. Is it still open? Their launcher shows if the router is in the way.",
         JoinError.HostSaidNo => "Your friend did not let you in.",
         JoinError.Full => "Your friend's server is full.",

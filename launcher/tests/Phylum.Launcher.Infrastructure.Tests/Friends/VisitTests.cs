@@ -47,15 +47,17 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, (visitor, _) =>
+    private async Task<IOpenDoor> OpenAsync(Func<Visitor, CancellationToken, Task<bool>>? ask = null) => (await new FriendDoor(_host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, ask ?? ((visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
-    }, _stop.Token)).Value!;
+    }), _stop.Token)).Value!;
 
-    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) =>
-        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
-            .StartAsync(_friend, invitation, new Progress<JoinStage>(), _stop.Token);
+    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) => VisitAsync(invitation, _friend, _home);
+
+    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation, Profile who, TemporaryFolders home, CancellationToken? stop = null) =>
+        new FriendVisit(home.Folders, home.Get<SavesLock>(), home.Get<LeftoverServers>(), home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
+            .StartAsync(who, invitation, new Progress<JoinStage>(), stop ?? _stop.Token);
 
     private string AtHome => _home.SavePath(_friend.Save.Value);
 
@@ -122,31 +124,206 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task A_code_lets_one_in_once()
+    public async Task One_code_is_enough_for_all_friends_and_the_host_is_asked_about_each()
     {
         var invitation = _door.Invite();
+        using var elsewhere = new TemporaryFolders();
+
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
         }
-        var other = Profile.Create(Name("Stranger"));
+        await using var other = (await VisitAsync(invitation, Profile.Create(Name("Amber Fox")), elsewhere)).Value!;
 
-        var second = await new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
-            .StartAsync(other, invitation, new Progress<JoinStage>(), _stop.Token);
-
-        Assert.Equal(JoinError.OldCode, second.Error);
-        Assert.Single(_asked);
+        Assert.Equal(["Silver Gecko", "Amber Fox"], _asked.Select(visitor => visitor.Name.Value));
     }
 
     [Fact]
-    public async Task The_host_can_say_no()
+    public async Task Whoever_was_refused_is_not_asked_about_again_until_there_is_a_new_code()
     {
         _answer = false;
         var invitation = _door.Invite();
 
         Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
-        Assert.Equal(JoinError.OldCode, (await VisitAsync(invitation)).Error);
+        Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
+        Assert.Single(_asked);
         Assert.False(File.Exists(AtHost));
         Assert.Empty(_door.Visitors);
+
+        _answer = true;  // It was a mistake
+        await using var visit = (await VisitAsync(_door.Invite())).Value!;
+        Assert.Equal(2, _asked.Count);
+    }
+
+    [Fact]
+    public async Task A_replaced_code_stops_working_but_not_for_those_who_were_in()
+    {
+        var old = _door.Invite();
+        await using (var visit = (await VisitAsync(old)).Value!)
+        {
+        }
+        _door.Invite();
+        using var elsewhere = new TemporaryFolders();
+
+        Assert.Equal(JoinError.OldCode, (await VisitAsync(old, Profile.Create(Name("Amber Fox")), elsewhere)).Error);
+        await using var again = (await VisitAsync(old)).Value!;
+        Assert.Single(_asked);
+    }
+
+    [Fact]
+    public async Task Whoever_was_sent_away_does_not_come_back_with_the_same_code()
+    {
+        var invitation = _door.Invite();
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+            await _door.RemoveAsync(KeyFingerprint.Of(_friend.Key.PublicKey.Span));
+        }
+
+        Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
+        Assert.Single(_asked);
+    }
+
+    [Fact]
+    public async Task Giving_up_is_no_refusal_and_a_leaked_code_brings_three_questions_at_once_at_most()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        await _door.DisposeAsync();
+        _door = await OpenAsync(async (visitor, cancellation) =>
+        {
+            lock (_asked)
+            {
+                _asked.Add(visitor);
+            }
+            return await answer.Task.WaitAsync(cancellation);
+        });
+        var invitation = _door.Invite();
+        var secret = invitation.Secret.ToArray();
+        var waiting = new List<(Quic.QuicLink Link, Wire Wire)>();
+        for (var i = 0; i < 4; ++i)
+        {
+            var (link, stream) = await KnockAsync();
+            var wire = new Wire(stream);
+            await wire.SendAsync(new Hello(Wire.Version, "Stranger", null, secret, null, null), _stop.Token);
+            waiting.Add((link, wire));
+            if (i < 3)
+            {
+                await WaitUntilAsync(() => _asked.Count == i + 1);
+            }
+        }
+
+        Assert.Equal(AnswerKind.Full, (await waiting[3].Wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+        Assert.Equal(3, _asked.Count);
+        foreach (var (link, wire) in waiting)
+        {
+            wire.Dispose();
+            await link.DisposeAsync();
+        }
+
+        // Our friend gives up as well, and tries again
+        using (var impatient = new CancellationTokenSource())
+        {
+            var first = VisitAsync(invitation, _friend, _home, impatient.Token);
+            await WaitUntilAsync(() => _asked.Count == 4);
+            await impatient.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        }
+        var second = VisitAsync(invitation);
+        await WaitUntilAsync(() => _asked.Count == 5);
+        answer.SetResult(true);
+        await using var visit = (await second).Value!;
+    }
+
+    [Fact]
+    public async Task The_host_sees_who_was_here_before()
+    {
+        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        {
+        }
+        await _door.DisposeAsync();
+        _door = await OpenAsync();
+
+        await using var again = (await VisitAsync(_door.Invite())).Value!;
+
+        Assert.Equal([VisitorPast.None, VisitorPast.WasHere], _asked.Select(visitor => visitor.Past));
+    }
+
+    [Fact]
+    public async Task The_host_sees_when_a_name_comes_with_another_key()
+    {
+        HaveProgress();
+        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        {
+        }
+        using var elsewhere = new TemporaryFolders();
+
+        await using var other = (await VisitAsync(_door.Invite(), Profile.Create(Name("silver gecko")), elsewhere)).Value!;
+
+        Assert.Equal(VisitorPast.OnlyTheName, _asked[1].Past);
+    }
+
+    [Fact]
+    public async Task After_three_refusals_in_a_row_the_code_ends()
+    {
+        _answer = false;
+        var invitation = _door.Invite();
+        var changes = 0;
+        _door.Changed += () => ++changes;
+        using var elsewhere = new TemporaryFolders();
+        Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> StrangerAsync() => VisitAsync(invitation, Profile.Create(Name("Stranger")), elsewhere);
+
+        await StrangerAsync();
+        await StrangerAsync();
+        Assert.True(_door.HasCode);
+        _answer = true;
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+        }
+        _answer = false;
+        await StrangerAsync();
+        await StrangerAsync();
+        Assert.True(_door.HasCode);  // They were not in a row
+        changes = 0;
+        await StrangerAsync();
+
+        Assert.False(_door.HasCode);
+        Assert.Equal(1, changes);
+        Assert.Equal(JoinError.OldCode, (await StrangerAsync()).Error);
+        _door.Invite();
+        Assert.True(_door.HasCode);
+    }
+
+    [Fact]
+    public async Task Strangers_with_questions_do_not_keep_an_old_friend_out()
+    {
+        await using (var visit = (await VisitAsync(_door.Invite())).Value!)
+        {
+        }
+        await _door.DisposeAsync();
+        var never = new TaskCompletionSource<bool>();
+        _door = await OpenAsync(async (visitor, cancellation) =>
+        {
+            lock (_asked)
+            {
+                _asked.Add(visitor);
+            }
+            return visitor.Past == VisitorPast.WasHere || await never.Task.WaitAsync(cancellation);
+        });
+        var invitation = _door.Invite();
+        var strangers = new List<Quic.QuicLink>();
+        for (var i = 0; i < 3; ++i)
+        {
+            var (link, stream) = await KnockAsync();
+            using var wire = new Wire(stream);
+            await wire.SendAsync(new Hello(Wire.Version, "Stranger", null, invitation.Secret.ToArray(), null, null), _stop.Token);
+            strangers.Add(link);
+            await WaitUntilAsync(() => _asked.Count == i + 2);
+        }
+
+        await using var friend = (await VisitAsync(invitation)).Value!;
+
+        foreach (var link in strangers)
+        {
+            await link.DisposeAsync();
+        }
     }
 
     [Fact]

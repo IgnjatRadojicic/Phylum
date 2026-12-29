@@ -22,7 +22,11 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <summary>So many calls at once may come from one guest: a new one while the old is still ending, and one to spare.</summary>
     private const int MostCallsOfAGuest = 3;
 
-    private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
+    /// <summary>Questions to the host at a time, and refusals in a row until the code ends: a new key costs a stranger nothing.</summary>
+    private const int MostQuestions = 3, MostRefusals = 3;
+
+    /// <summary>Longer than a door stays open, and it dies with the door.</summary>
+    private static readonly TimeSpan CodeLasts = TimeSpan.FromDays(30), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
     private readonly QuicLinkListener _listener;
     private readonly RouterDoor _router;
@@ -38,7 +42,11 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly ILogger _logger;
 
     private readonly Lock _gate = new();
-    private readonly List<Invitation> _invitations = [];
+    private Invitation? _invitation;
+    private int _refusals;
+
+    /// <summary>Whom the host does not want to be asked about again, and whom they are asked about right now.</summary>
+    private readonly HashSet<KeyFingerprint> _refused = [], _asking = [];
     private readonly Dictionary<KeyFingerprint, Stay> _stays = [];
 
     /// <summary>Everybody who was ever let in, as long as we are open.</summary>
@@ -79,9 +87,21 @@ internal sealed partial class OpenDoor : IOpenDoor
         var invitation = Invitation.Create(_places(), _me, _clock.GetUtcNow() + CodeLasts);
         lock (_gate)
         {
-            _invitations.Add(invitation);
+            (_invitation, _refusals) = (invitation, 0);
+            _refused.Clear();  // It may have been a mistake
         }
         return invitation;
+    }
+
+    public bool HasCode
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _invitation is not null;
+            }
+        }
     }
 
     public async Task RemoveAsync(KeyFingerprint visitor)
@@ -89,6 +109,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         Stay? stay;
         lock (_gate)
         {
+            _refused.Add(visitor);
             if (_guests.TryGetValue(visitor, out var guest))
             {
                 guest.MayReturn = false;
@@ -110,7 +131,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         Stay[] stays;
         lock (_gate)
         {
-            _invitations.Clear();
+            _invitation = null;
             foreach (var guest in _guests.Values)
             {
                 guest.MayReturn = false;
@@ -347,6 +368,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <returns>Why not, or null.</returns>
     private async Task<AnswerKind?> CheckAsync(QuicLink link, Visitor visitor, Hello hello)
     {
+        var wasHere = _known.Knows(visitor.Key);
         lock (_gate)
         {
             if (MayReturn(visitor.Key))
@@ -357,15 +379,45 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 return AnswerKind.Full;  // The code stays good for when there is room
             }
-            var now = _clock.GetUtcNow();
-            _invitations.RemoveAll(one => one.Expires <= now);
-            var invitation = _invitations.Find(one => one.HasSecret(hello.Secret ?? []));
-            if (invitation is null)
+            if (_invitation is not { } invitation || invitation.Expires <= _clock.GetUtcNow() || !invitation.HasSecret(hello.Secret ?? []))
             {
                 return AnswerKind.OldCode;
             }
-            _invitations.Remove(invitation);  // Used from here on, whatever the host says
+            if (_refused.Contains(visitor.Key))
+            {
+                return AnswerKind.No;
+            }
+            // Strangers must not take up all questions while a friend waits
+            if (_asking.Count >= MostQuestions && !wasHere)
+            {
+                return AnswerKind.Full;
+            }
+            if (!_asking.Add(visitor.Key))
+            {
+                return AnswerKind.No;  // They called twice, and the host sees the first
+            }
         }
+        try
+        {
+            return await AskAsync(link, visitor with { Past = await PastOfAsync(visitor, wasHere) });
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _asking.Remove(visitor.Key);
+            }
+        }
+    }
+
+    private async Task<VisitorPast> PastOfAsync(Visitor visitor, bool wasHere) =>
+        wasHere ? VisitorPast.WasHere
+        : (await _saves.ListAsync(_stop.Token)).Any(save => save.Key.IsFriends && string.Equals(save.PlayerName, visitor.Name.Value, StringComparison.OrdinalIgnoreCase)) ? VisitorPast.OnlyTheName
+        : VisitorPast.None;
+
+    /// <returns>Why not, or null.</returns>
+    private async Task<AnswerKind?> AskAsync(QuicLink link, Visitor visitor)
+    {
         using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         time.CancelAfter(AskTime);
         var asking = _ask(visitor, time.Token);
@@ -378,6 +430,10 @@ internal sealed partial class OpenDoor : IOpenDoor
         {
             if (!await asking)
             {
+                if (!time.IsCancellationRequested)  // Else the host has said nothing
+                {
+                    Refuse(visitor.Key);
+                }
                 return AnswerKind.No;
             }
         }
@@ -392,8 +448,24 @@ internal sealed partial class OpenDoor : IOpenDoor
                 _guests.Add(visitor.Key, guest = new Guest(AddressOf(_guests.Count)));
             }
             guest.MayReturn = true;
+            _refusals = 0;
         }
         return null;
+    }
+
+    private void Refuse(KeyFingerprint visitor)
+    {
+        lock (_gate)
+        {
+            _refused.Add(visitor);
+            if (++_refusals < MostRefusals || _invitation is null)
+            {
+                return;
+            }
+            _invitation = null;
+        }
+        LogCodeEnded();
+        Changed?.Invoke();
     }
 
     /// <summary>127.0.0.2 and up. All of 127.x.x.x is this computer, so there is one for sixteen million.</summary>
@@ -411,6 +483,9 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     [LoggerMessage(LogLevel.Information, "{Name} from {Remote} was not let in: {Reason}")]
     private partial void LogRefused(string name, IPEndPoint remote, AnswerKind reason);
+
+    [LoggerMessage(LogLevel.Information, "The code has ended, because several callers in a row were refused")]
+    private partial void LogCodeEnded();
 
     [LoggerMessage(LogLevel.Error, "A call from {Remote} broke")]
     private partial void LogBroken(Exception fault, IPEndPoint remote);

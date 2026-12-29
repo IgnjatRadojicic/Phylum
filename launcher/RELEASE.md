@@ -50,9 +50,9 @@ If it does not open because of FUSE, start it with `./PhylumLauncher.AppImage --
 
 This part is new and has been tried on few computers yet. You all need the same version of Phylum, and 0.1.12 cannot connect to an older one.
 
-- **You open your server:** click **Open to friends**, then **Open server**, and send your friend the code. It is for one friend. Phylum asks you before anybody comes in. If Windows asks whether Phylum may use the network, allow it.
+- **You open your server:** click **Open to friends**, then **Open server**, and send the code to your friends. One code works for all of them until you close the server. Phylum asks you before anybody comes in. If Windows asks whether Phylum may use the network, allow it.
 - **You join a friend:** put the code in under **Multiplayer** and click **Join**. Your heroes come along, and your progress comes back with you.
-- Send the code only to your friend, in a private message: it shows your internet address. Join only people you trust, because their server decides what happens to your heroes meanwhile.
+- Send the code only to friends, in a private message: it shows your internet address. Join only people you trust, because their server decides what happens to your heroes meanwhile.
 - If you come back with less than you had, Phylum tells you and can bring the old progress back. You find it later under **Profiles**, **Restore**.
 - If your router does not open the way by itself, Phylum says which port to open there.
 - If both of you cannot be reached from outside, use a private network such as Tailscale. Start it before you open the server. The page of your server says whether it is in the code.

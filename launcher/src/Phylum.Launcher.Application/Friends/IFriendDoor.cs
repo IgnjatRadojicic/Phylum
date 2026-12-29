@@ -9,15 +9,21 @@ namespace Phylum.Launcher.Application.Friends;
 /// <summary>Lets friends on other computers onto this computer's server.</summary>
 public interface IFriendDoor
 {
-    /// <param name="ask">Whether to let somebody in who has a valid code. Asked once for each, not again when they come back.</param>
+    /// <param name="ask">Whether to let somebody in who has the code. Asked once for each, not again when they come back.</param>
     Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation);
 }
 
 /// <summary>Open until it is disposed of. That sends every friend their progress first.</summary>
 public interface IOpenDoor : IAsyncDisposable
 {
-    /// <summary>A new code, for one friend. It works until <see cref="Invitation.Expires"/>.</summary>
+    /// <summary>
+    /// A code for all friends, in place of the last one, which stops working. The host is asked about everybody who brings it, but not
+    /// again about those they have refused or sent away since.
+    /// </summary>
     Invitation Invite();
+
+    /// <summary>Whether the last code still works. After some refusals it does not: it has got into the wrong hands.</summary>
+    bool HasCode { get; }
 
     /// <summary>Whether friends outside this home can come in, as far as the router has told.</summary>
     RouterAnswer Router { get; }
@@ -27,7 +33,7 @@ public interface IOpenDoor : IAsyncDisposable
 
     IReadOnlyList<Visitor> Visitors { get; }
 
-    /// <summary>Somebody came or left. Called from any thread.</summary>
+    /// <summary>Somebody came or left, or the code ended. Called from any thread.</summary>
     event Action? Changed;
 
     /// <summary>Sends somebody away. They can come back only with a new code.</summary>

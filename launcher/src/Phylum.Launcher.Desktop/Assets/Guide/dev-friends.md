@@ -29,7 +29,7 @@ The code looks like random letters, but it contains four things:
 
 - the addresses at which the host may be reached,
 - the fingerprint of the host's key, which is a hash of the public key,
-- a secret that lets one person in once,
+- a secret, without which the host is not even asked,
 - the time at which it ends.
 
 It uses only small letters and digits that are hard to mix up, so there is no 0, o, 1, l or i. The last three bytes are a check. If you lose a letter while copying, the launcher notices it before it tries to connect.

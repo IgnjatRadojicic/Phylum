@@ -73,7 +73,7 @@
             <Border Classes="question">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                 <controls:Badge Width="44" Height="44" Image="{Binding Image}" Caption="{Binding Name}" />
-                <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes.problem="{Binding IsDoubtful}" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
                   <Button Classes="plain" Content="Refuse" Command="{Binding RefuseCommand}" />
                   <Button Classes="plain primary" Content="Let in" Command="{Binding LetInCommand}" />
