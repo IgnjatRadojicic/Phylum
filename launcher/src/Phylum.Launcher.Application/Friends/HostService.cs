@@ -7,7 +7,7 @@ namespace Phylum.Launcher.Application.Friends;
 /// <summary>Opens this computer's server to friends. The player's own game can be closed and started again meanwhile.</summary>
 public sealed class HostService(ServerRunner runner, IFriendDoor door)
 {
-    public async Task<Result<OpenServer, HostError>> OpenAsync(Profile host, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation = default)
+    public async Task<Result<OpenServer, HostError>> OpenAsync(Profile host, Func<Visitor, CancellationToken, Task<HostAnswer>> ask, CancellationToken cancellation = default)
     {
         var start = await runner.UseAsync(cancellation);
         if (!start.IsSuccess)

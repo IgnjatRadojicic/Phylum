@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Phylum.Launcher.Application.Playing;
+using Phylum.Launcher.Desktop.Friends;
 using Phylum.Launcher.Desktop.Guide;
 using Phylum.Launcher.Desktop.Multiplayer;
 using Phylum.Launcher.Desktop.Play;
@@ -24,7 +25,7 @@ internal sealed partial class MainViewModel : ObservableObject
     private readonly ServerRunner _server;
     private readonly GuideViewModel _guide;
 
-    public MainViewModel(PlayViewModel play, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, GuideViewModel guide, UpdatesViewModel updates, ServerRunner server)
+    public MainViewModel(PlayViewModel play, FriendsViewModel friends, MultiplayerViewModel multiplayer, ProfilesViewModel profiles, SettingsViewModel settings, SetupViewModel setup, GuideViewModel guide, UpdatesViewModel updates, ServerRunner server)
     {
         _profiles = profiles;
         _setup = setup;
@@ -32,9 +33,9 @@ internal sealed partial class MainViewModel : ObservableObject
         Settings = settings;
         Play = play;
         Updates = updates;
-        Multiplayer = multiplayer;
+        Friends = friends;
         _guide = guide;
-        Pages = [play, multiplayer, profiles, guide, settings];
+        Pages = [play, friends, multiplayer, profiles, guide, settings];
         CurrentPage = play;
         setup.PropertyChanged += (_, change) =>
         {
@@ -45,13 +46,13 @@ internal sealed partial class MainViewModel : ObservableObject
             if (change.PropertyName == nameof(SetupViewModel.State))
             {
                 play.PlayCommand.NotifyCanExecuteChanged();
-                multiplayer.Host.Door.OpenCommand.NotifyCanExecuteChanged();
-                multiplayer.Join.JoinCommand.NotifyCanExecuteChanged();
+                friends.Host.Door.OpenCommand.NotifyCanExecuteChanged();
+                friends.Join.JoinCommand.NotifyCanExecuteChanged();
             }
         };
-        multiplayer.Host.Door.PropertyChanged += (_, change) =>
+        friends.Host.Door.PropertyChanged += (_, change) =>
         {
-            if (change.PropertyName == nameof(DoorViewModel.IsOpen) && !multiplayer.Host.Door.IsOpen)
+            if (change.PropertyName == nameof(DoorViewModel.IsOpen) && !friends.Host.Door.IsOpen)
             {
                 IsAskingToQuit = false;  // There is nobody left to send home
             }
@@ -66,7 +67,7 @@ internal sealed partial class MainViewModel : ObservableObject
 
     public UpdatesViewModel Updates { get; }
 
-    public MultiplayerViewModel Multiplayer { get; }
+    public FriendsViewModel Friends { get; }
 
     public string Version { get; } = $"Version {typeof(MainViewModel).Assembly.GetName().Version?.ToString(3)}";
 
@@ -75,6 +76,7 @@ internal sealed partial class MainViewModel : ObservableObject
 
     partial void OnCurrentPageChanged(IPage value)
     {
+        Friends?.Show(value == Friends);  // Null while the constructor chooses the first page
         if (value == _guide)
         {
             _guide.LoadCommand.Execute(null);
@@ -98,15 +100,15 @@ internal sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>A game, a visit or friends on the server: ending now would cost progress.</summary>
-    public bool HasToSave => Multiplayer.Host.Door.IsNeeded || Play.PlayCommand.IsRunning || Multiplayer.Join.JoinCommand.IsRunning;
+    public bool HasToSave => Friends.Host.Door.IsNeeded || Play.PlayCommand.IsRunning || Friends.Join.JoinCommand.IsRunning;
 
     /// <summary>The computer is about to shut down. Everybody gets their progress, as if all of it was closed in order.</summary>
     public async Task SaveNowAsync()
     {
-        var visit = Multiplayer.Join.JoinCommand.IsRunning ? Multiplayer.Join.JoinCommand.ExecutionTask! : Task.CompletedTask;
-        Multiplayer.Join.JoinCancelCommand.Execute(null);
+        var visit = Friends.Join.JoinCommand.IsRunning ? Friends.Join.JoinCommand.ExecutionTask! : Task.CompletedTask;
+        Friends.Join.JoinCancelCommand.Execute(null);
         // Whatever goes wrong there, the own progress still has to be saved
-        await Task.WhenAll(visit, Multiplayer.Host.Door.CloseAsync()).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        await Task.WhenAll(visit, Friends.Host.Door.CloseAsync()).ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         await _server.SaveNowAsync();
     }
 
@@ -121,8 +123,8 @@ internal sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenToFriends()
     {
-        CurrentPage = Multiplayer;
-        await Multiplayer.OpenHostAsync();
+        CurrentPage = Friends;
+        await Friends.OpenHostAsync();
     }
 
     /// <summary>From the page of the own server: the Singleplayer page shows how the start goes.</summary>
@@ -140,7 +142,7 @@ internal sealed partial class MainViewModel : ObservableObject
     private async Task Quit()
     {
         IsAskingToQuit = false;
-        await Multiplayer.Host.Door.CloseAsync();
+        await Friends.Host.Door.CloseAsync();
         ReadyToQuit?.Invoke();
     }
 

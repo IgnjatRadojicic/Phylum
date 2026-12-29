@@ -63,12 +63,14 @@ public sealed class JoinServiceTests
 
         public bool IsDisposed { get; set; }
 
-        public Task<Result<IVisit, JoinError>> StartAsync(Profile profile, Invitation invitation, IProgress<JoinStage> progress, CancellationToken cancellation)
+        public Task<Result<IVisit, JoinError>> StartAsync(Profile profile, JoinRequest request, IProgress<JoinStage> progress, CancellationToken cancellation)
         {
             Starts++;
             WhenStarted();
             return Task.FromResult<Result<IVisit, JoinError>>(new FakeVisit(this));
         }
+
+        public Task<bool> IsOpenAsync(Profile profile, FriendEntry host, CancellationToken cancellation) => Task.FromResult(true);
     }
 
     private sealed class FakeVisit(FakeVisits visits) : IVisit

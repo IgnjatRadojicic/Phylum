@@ -12,15 +12,17 @@ using Phylum.Launcher.Quic;
 
 namespace Phylum.Launcher.Infrastructure.Friends;
 
-internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore saves, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
+internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore saves, FriendService friends, IRouter router, TimeProvider clock, ILogger<FriendDoor> logger) : IFriendDoor
 {
     /// <summary>The same each time, so that a port opened by hand stays right. If it is taken, any other does.</summary>
-    internal int UsualPort { get; init; } = 42200;
+    internal int UsualPort { get; init; } = Port;
+
+    private const int Port = 42200;
 
     /// <summary>All of this computer's networks. Only itself in tests.</summary>
     internal IPAddress Networks { get; init; } = IPAddress.Any;
 
-    public async Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation)
+    public async Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<HostAnswer>> ask, CancellationToken cancellation)
     {
         if (OpenListener(new PeerIdentity(host.Key.ToArray())) is not { } listener)
         {
@@ -38,7 +40,7 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
         }
         LogOpen(listener.Port, way.Answer);
         LogPlaces(string.Join(", ", Places().Take(Invitation.MostPlaces)));
-        return new OpenDoor(listener, way, Places, host, server, ask, saves, new KnownSaves(folders), folders, clock, logger);
+        return new OpenDoor(listener, way, Places, host, server, ask, saves, friends, new KnownSaves(folders), folders, clock, logger);
 
         // Looked up anew for each code: this computer may have been carried to another network meanwhile
         IReadOnlyList<IPEndPoint> Places()
@@ -48,6 +50,16 @@ internal sealed partial class FriendDoor(LauncherFolders folders, ISaveStore sav
             return all.Count > 0 ? all : [new IPEndPoint(IPAddress.Loopback, listener.Port)];  // No network at all. Only for a trial on this computer
         }
     }
+
+    /// <summary>Where a door of this computer would be, for a friend in the same home or in a private network tool.</summary>
+    public static IEnumerable<IPEndPoint> OwnPlaces() => HomeAddresses().Select(address => new IPEndPoint(address, Port)).Where(place => Ways.Of(place) != Way.Internet);
+
+    /// <summary>
+    /// The same for a caller: from the internet they come out of any port, but their door has the usual one. What they say themselves may
+    /// only be in a home or a tool, and only at our port. Else they could have us call at a stranger's computer, or at a printer.
+    /// </summary>
+    public static IReadOnlyList<IPEndPoint> PlacesOf(IPAddress caller, IReadOnlyList<string>? told) =>
+        [new IPEndPoint(caller.IsIPv4MappedToIPv6 ? caller.MapToIPv4() : caller, Port), .. Wire.PlacesOf(told).Where(place => place.Port == Port && Ways.Of(place) != Way.Internet).Take(Invitation.MostPlaces)];
 
     private QuicLinkListener? OpenListener(PeerIdentity identity)
     {

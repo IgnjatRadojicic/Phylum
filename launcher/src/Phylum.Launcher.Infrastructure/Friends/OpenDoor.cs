@@ -32,10 +32,11 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly RouterDoor _router;
     private readonly Func<IReadOnlyList<IPEndPoint>> _places;
     private readonly KeyFingerprint _me;
-    private readonly ProfileName _myName;
+    private readonly Profile _host;
     private readonly IServerSession _server;
-    private readonly Func<Visitor, CancellationToken, Task<bool>> _ask;
+    private readonly Func<Visitor, CancellationToken, Task<HostAnswer>> _ask;
     private readonly ISaveStore _saves;
+    private readonly FriendService _friends;
     private readonly KnownSaves _known;
     private readonly LauncherFolders _folders;
     private readonly TimeProvider _clock;
@@ -58,10 +59,10 @@ internal sealed partial class OpenDoor : IOpenDoor
     private readonly Task _running;
 
     public OpenDoor(QuicLinkListener listener, RouterDoor router, Func<IReadOnlyList<IPEndPoint>> places, Profile host, IServerSession server,
-        Func<Visitor, CancellationToken, Task<bool>> ask, ISaveStore saves, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
+        Func<Visitor, CancellationToken, Task<HostAnswer>> ask, ISaveStore saves, FriendService friends, KnownSaves known, LauncherFolders folders, TimeProvider clock, ILogger logger)
     {
-        (_listener, _router, _places, _server, _ask, _saves, _known, _folders, _clock, _logger) = (listener, router, places, server, ask, saves, known, folders, clock, logger);
-        (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
+        (_listener, _router, _places, _server, _ask, _saves, _friends, _known, _folders, _clock, _logger) = (listener, router, places, server, ask, saves, friends, known, folders, clock, logger);
+        (_me, _host) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host);
         _running = TakeCallsAsync();
     }
 
@@ -229,18 +230,23 @@ internal sealed partial class OpenDoor : IOpenDoor
                 return;
             }
             var isGuest = !isStranger;
+            var hasSpoken = false;
             try
             {
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 time.CancelAfter(HelloTime);
                 await using var stream = await link.AcceptStreamAsync(time.Token);
+                hasSpoken = true;
                 using var wire = new Wire(stream);
                 var hello = await wire.ReceiveHelloAsync(time.Token);
                 await LetInAsync(link, wire, hello, NoStranger);
             }
             catch (Exception fault) when (fault is IOException or OperationCanceledException or ChannelClosedException or ObjectDisposedException)
             {
-                LogEnded(link.Remote, fault.Message);
+                if (hasSpoken)  // Else they only looked whether we are open
+                {
+                    LogEnded(link.Remote, fault.Message);
+                }
             }
 #pragma warning disable CA1031  // One call must never take the door and the others with it, whatever is wrong with it
             catch (Exception fault)
@@ -294,6 +300,11 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
 
         wasInvited();
+        var isFriend = await _friends.IsFriendAsync(_host.Id, key, _stop.Token);
+        if (isFriend)
+        {
+            await _friends.RememberAsync(_host.Id, new FriendEntry(key, name, picture, FriendDoor.PlacesOf(link.Remote.Address, hello.Places)), _stop.Token);  // They may have moved
+        }
         Stay? earlier;
         lock (_gate)
         {
@@ -331,7 +342,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         LogIn(stay.Visitor.Name.Value, link.Remote);
         try
         {
-            await stay.RunAsync(hello, () => Changed?.Invoke(), _stop.Token);
+            await stay.RunAsync(hello, isFriend ? _host : null, () => Changed?.Invoke(), _stop.Token);
         }
         finally
         {
@@ -361,16 +372,21 @@ internal sealed partial class OpenDoor : IOpenDoor
         {
             return had;
         }
-        var taken = _guests.Where(other => other.Key != key).Select(other => other.Value.Name).Append(_myName).ToHashSet();
+        var taken = _guests.Where(other => other.Key != key).Select(other => other.Value.Name).Append(_host.Name).ToHashSet();
         return all.First(one => !taken.Contains(one));
     }
 
     /// <returns>Why not, or null.</returns>
     private async Task<AnswerKind?> CheckAsync(QuicLink link, Visitor visitor, Hello hello)
     {
-        var wasHere = _known.Knows(visitor.Key);
+        var isFriend = await _friends.IsFriendAsync(_host.Id, visitor.Key, _stop.Token);
+        var wasHere = isFriend || _known.Knows(visitor.Key);
         lock (_gate)
         {
+            if (!isFriend && _guests.TryGetValue(visitor.Key, out var before) && before.CameAsFriend)
+            {
+                (before.MayReturn, before.CameAsFriend) = (false, false);  // Removed from the list since then
+            }
             if (MayReturn(visitor.Key))
             {
                 return null;
@@ -379,11 +395,12 @@ internal sealed partial class OpenDoor : IOpenDoor
             {
                 return AnswerKind.Full;  // The code stays good for when there is room
             }
-            if (_invitation is not { } invitation || invitation.Expires <= _clock.GetUtcNow() || !invitation.HasSecret(hello.Secret ?? []))
+            var hasCode = _invitation is { } invitation && invitation.Expires > _clock.GetUtcNow() && invitation.HasSecret(hello.Secret ?? []);
+            if (!hasCode && !isFriend)
             {
-                return AnswerKind.OldCode;
+                return hello.Secret is { Length: > 0 } ? AnswerKind.OldCode : AnswerKind.NotAFriend;  // None arrives as an empty one
             }
-            if (_refused.Contains(visitor.Key))
+            if (_refused.Contains(visitor.Key))  // A friend as well, if they were sent away
             {
                 return AnswerKind.No;
             }
@@ -399,7 +416,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
         try
         {
-            return await AskAsync(link, visitor with { Past = await PastOfAsync(visitor, wasHere) });
+            return await AskAsync(link, visitor with { Past = isFriend ? VisitorPast.Friend : await PastOfAsync(visitor, wasHere) }, hello);
         }
         finally
         {
@@ -416,7 +433,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         : VisitorPast.None;
 
     /// <returns>Why not, or null.</returns>
-    private async Task<AnswerKind?> AskAsync(QuicLink link, Visitor visitor)
+    private async Task<AnswerKind?> AskAsync(QuicLink link, Visitor visitor, Hello hello)
     {
         using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         time.CancelAfter(AskTime);
@@ -426,11 +443,14 @@ internal sealed partial class OpenDoor : IOpenDoor
             await time.CancelAsync();
             return AnswerKind.No;  // They did not wait
         }
+        HostAnswer answer;
         try
         {
-            if (!await asking)
+            answer = await asking;
+            if (answer == HostAnswer.Refuse)
             {
-                if (!time.IsCancellationRequested)  // Else the host has said nothing
+                // A friend may ask again, and says nothing about the code. If the time is over, the host has said nothing at all
+                if (visitor.Past != VisitorPast.Friend && !time.IsCancellationRequested)
                 {
                     Refuse(visitor.Key);
                 }
@@ -441,6 +461,10 @@ internal sealed partial class OpenDoor : IOpenDoor
         {
             return AnswerKind.No;
         }
+        if (answer == HostAnswer.AddFriend)
+        {
+            await _friends.RememberAsync(_host.Id, new FriendEntry(visitor.Key, visitor.Name, visitor.Picture, FriendDoor.PlacesOf(link.Remote.Address, hello.Places)), _stop.Token);
+        }
         lock (_gate)
         {
             if (!_guests.TryGetValue(visitor.Key, out var guest))
@@ -448,6 +472,7 @@ internal sealed partial class OpenDoor : IOpenDoor
                 _guests.Add(visitor.Key, guest = new Guest(AddressOf(_guests.Count)));
             }
             guest.MayReturn = true;
+            guest.CameAsFriend = answer == HostAnswer.AddFriend || visitor.Past == VisitorPast.Friend;
             _refusals = 0;
         }
         return null;
@@ -505,5 +530,8 @@ internal sealed partial class OpenDoor : IOpenDoor
         public ProfileName? Name { get; set; }
 
         public bool MayReturn { get; set; }
+
+        /// <summary>Then they may return only as long as they are one.</summary>
+        public bool CameAsFriend { get; set; }
     }
 }

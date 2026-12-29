@@ -5,7 +5,7 @@ using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Application.Friends;
 
-/// <summary>Plays on a friend's server, from the pasted code until our progress is back here.</summary>
+/// <summary>Plays on a friend's server, from the click until our progress is back here.</summary>
 public sealed class JoinService(GameService games, IFriendVisit visits, IGameClient client, TimeProvider clock)
 {
     /// <param name="cancellation">
@@ -18,19 +18,24 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         {
             return JoinError.WrongCode;
         }
-        if (invitation.Expires <= clock.GetUtcNow())
-        {
-            return JoinError.OldCode;
-        }
+        return invitation.Expires <= clock.GetUtcNow() ? JoinError.OldCode : await JoinAsync(me, new JoinRequest { Invitation = invitation }, progress, cancellation);
+    }
+
+    /// <summary>The same without a code.</summary>
+    public Task<JoinError?> JoinAsync(Profile me, FriendEntry friend, IProgress<JoinStage> progress, CancellationToken cancellation = default) =>
+        JoinAsync(me, new JoinRequest { Friend = friend }, progress, cancellation);
+
+    private async Task<JoinError?> JoinAsync(Profile me, JoinRequest request, IProgress<JoinStage> progress, CancellationToken cancellation)
+    {
         if (await games.GetAsync(cancellation) is not { } game)
         {
             return JoinError.GameNotFound;
         }
         if (client.FindProblem(game) is { } problem)
         {
-            return Of(problem);  // Now, because a code works only once
+            return Of(problem);  // Before the friend is asked for nothing
         }
-        var start = await visits.StartAsync(me, invitation, progress, cancellation);
+        var start = await visits.StartAsync(me, request, progress, cancellation);
         if (!start.IsSuccess)
         {
             return start.Error;

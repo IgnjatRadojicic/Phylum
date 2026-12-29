@@ -26,7 +26,7 @@ namespace Phylum.Launcher.Infrastructure;
 
 public static class InfrastructureServices
 {
-    /// <summary>Expects <see cref="LauncherFolders"/>, <see cref="ISteamFolders"/>, <see cref="IPlatformPrograms"/>, <see cref="GameService"/> and logging to be registered as well.</summary>
+    /// <summary>Expects <see cref="LauncherFolders"/>, <see cref="ISteamFolders"/>, <see cref="IPlatformPrograms"/>, <see cref="GameService"/>, <see cref="FriendService"/> and logging to be registered as well.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services) => services
         .AddSingleton<IProfileStore, JsonProfileStore>()
         .AddSingleton<ISaveStore, ServerSaveStore>()
@@ -46,6 +46,7 @@ public static class InfrastructureServices
         .AddSingleton<LeftoverServers>()
         .AddSingleton<IGameServer, GameServer>()
         .AddSingleton<IFriendDoor, FriendDoor>()
+        .AddSingleton<IFriendStore, JsonFriendStore>()
         .AddSingleton<IFriendVisit, FriendVisit>()
         .AddSingleton<PublicAddress>()
         .AddSingleton<IRouter, UpnpRouter>()

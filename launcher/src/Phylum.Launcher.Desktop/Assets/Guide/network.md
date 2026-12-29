@@ -8,11 +8,11 @@ Your game never talks to the internet directly. It talks to Phylum on your own c
 
 1. Click "Open to friends", then "Open server".
 2. Copy the code and send it to your friends in a private message. One code works for all of them.
-3. Phylum asks you before it lets your friend in.
+3. Phylum asks you before it lets a friend in. With "Add friend" they need no code the next time, and with "Let in once" they can come back only until you close the server.
 
 ## Joining
 
-1. Open "Multiplayer", paste the code and click "Join".
+1. Open "Friends", click "Add friend", paste the code and click "Join".
 2. Wait until your friend has let you in. The game then starts by itself.
 3. On the ship, open the Social window. The "Lobby" tab shows who is on the server, and there you can invite your friend into your party. You see each other once you are in one party.
 

@@ -8,14 +8,7 @@
     </Style>
   </UserControl.Styles>
   <Panel Classes="page" Margin="48,44">
-    <DockPanel IsVisible="{Binding IsHosting}">
-      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,24">
-        <Button Classes="plain" DockPanel.Dock="Right" Content="Back" Command="{Binding CloseHostCommand}" />
-        <TextBlock Classes="title" Text="Your server" VerticalAlignment="Center" />
-      </DockPanel>
-      <multiplayer:HostView DataContext="{Binding Host}" />
-    </DockPanel>
-    <Grid RowDefinitions="Auto,Auto,*,Auto" IsVisible="{Binding !IsHosting}">
+    <Grid RowDefinitions="Auto,Auto,*">
       <DockPanel Margin="0,0,0,24">
         <TextBlock Classes="title" Text="Multiplayer" />
       </DockPanel>
@@ -24,12 +17,12 @@
         <Button Grid.Column="1" Classes="plain" Content="Refresh" />
         <Button Grid.Column="2" Classes="plain" Content="Add server" />
       </Grid>
-      <Border Grid.Row="2" Background="{StaticResource Side}" CornerRadius="4" Margin="0,16">
+      <Border Grid.Row="2" Background="{StaticResource Side}" CornerRadius="4" Margin="0,16,0,0">
         <Panel>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="20" IsVisible="{Binding !Servers.Count}">
             <TextBlock Classes="strong" Text="Coming Soon" HorizontalAlignment="Center" />
             <TextBlock Classes="quiet" TextAlignment="Center" MaxWidth="420"
-                       Text="Servers will be listed here. Choose one and sign in to play there, with its own heroes and progress." />
+                       Text="Servers for everybody will be listed here, with their own heroes and progress. To play with people you know, open Friends." />
           </StackPanel>
           <ScrollViewer>
             <ItemsControl ItemsSource="{Binding Servers}">
@@ -42,26 +35,6 @@
           </ScrollViewer>
         </Panel>
       </Border>
-      <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="24">
-        <StackPanel Spacing="8" DataContext="{Binding Join}">
-          <TextBlock Classes="strong" FontSize="17" Text="Join a friend" />
-          <TextBlock Classes="quiet" FontSize="14" Text="Join only people you trust: during the visit, their server decides what happens to your heroes." />
-          <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}"
-                     IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <Button Classes="plain" Content="Close it and join" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
-          <Grid ColumnDefinitions="220,Auto" ColumnSpacing="12" HorizontalAlignment="Left">
-            <TextBox Text="{Binding Code}" PlaceholderText="Code from your friend" AutomationProperties.Name="Code from your friend"
-                     IsEnabled="{Binding !JoinCommand.IsRunning}">
-              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding JoinCommand}" /></TextBox.KeyBindings>
-            </TextBox>
-            <Panel Grid.Column="1">
-              <Button Classes="plain primary" Content="Join" Command="{Binding JoinCommand}" IsVisible="{Binding !CanGiveUp}" />
-              <Button Classes="plain" Content="Cancel" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
-            </Panel>
-          </Grid>
-        </StackPanel>
-        <Button Grid.Column="1" Classes="plain" Content="Your server" VerticalAlignment="Bottom" Command="{Binding OpenHostCommand}" />
-      </Grid>
     </Grid>
   </Panel>
 </UserControl>

@@ -6,14 +6,18 @@ using Phylum.Launcher.Desktop.Play;
 using Phylum.Launcher.Desktop.Profiles;
 using Phylum.Launcher.Desktop.Setup;
 using Phylum.Launcher.Desktop.Shell;
+using Phylum.Launcher.Domain.Friends;
 
 namespace Phylum.Launcher.Desktop.Multiplayer;
 
-/// <summary>Plays on a friend's server, with the code they sent.</summary>
+/// <summary>Plays on a friend's server.</summary>
 internal sealed partial class JoinViewModel(JoinService service, ProfileService profileService, RestoreService restores, ProfilesViewModel profiles, DoorViewModel door, PlayViewModel play, SetupViewModel setup, InUse inUse, TimeProvider clock) : ObservableObject
 {
     private bool _hasPlayed;
     private bool _isOver;
+
+    /// <summary>Whom we want to visit. Null: whoever the code is from.</summary>
+    private FriendEntry? _friend;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(JoinCommand))]
@@ -37,10 +41,16 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     [ObservableProperty]
     public partial LossViewModel? Loss { get; private set; }
 
+    /// <summary>The friend has let us in.</summary>
+    [ObservableProperty]
+    public partial bool IsIn { get; private set; }
+
     /// <summary>Until the game is closed and the progress is back here.</summary>
+    /// <param name="friend">Null: with the code.</param>
     [RelayCommand(CanExecute = nameof(CanJoin), IncludeCancelCommand = true)]
-    private async Task Join(CancellationToken cancellation)
+    private async Task Join(FriendEntry? friend, CancellationToken cancellation)
     {
+        _friend = friend;
         if ((await profileService.GetAsync(cancellation)).Current is not { } profile)
         {
             return;
@@ -64,10 +74,10 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         {
             var stages = new Progress<JoinStage>(Show);
             // Not on this thread: every packet of the game would wait for whatever the window does
-            var error = await Task.Run(() => service.JoinAsync(profile, Code, stages, cancellation), CancellationToken.None);
+            var error = await Task.Run(() => friend is null ? service.JoinAsync(profile, Code, stages, cancellation) : service.JoinAsync(profile, friend, stages, cancellation), CancellationToken.None);
             _isOver = true;
             IsProblem = error is not null;
-            Notice = error is { } reason ? Explain(reason, _hasPlayed) : "Back from your friend. Your progress is saved here.";
+            Notice = error is { } reason ? Explain(reason, _hasPlayed) : $"Back from {friend?.Name.Value ?? "your friend"}. Your progress is saved here.";
             if (error is null or JoinError.OldCode or JoinError.WrongCode or JoinError.HostSaidNo)
             {
                 Code = "";  // Of no more use
@@ -89,7 +99,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         finally
         {
             _isOver = true;
-            CanGiveUp = false;
+            (CanGiveUp, IsIn) = (false, false);
         }
         await profiles.RefreshAsync();
     }
@@ -100,9 +110,9 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         IsOwnServerInTheWay = false;
         (Notice, IsProblem) = ("Closing your server", false);
         await door.CloseAsync();
-        if (JoinCommand.CanExecute(null))
+        if (JoinCommand.CanExecute(_friend))
         {
-            await JoinCommand.ExecuteAsync(null);
+            await JoinCommand.ExecuteAsync(_friend);
         }
     }
 
@@ -111,20 +121,21 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         // The last reports can come after the end
         if (!_isOver)
         {
-            (Notice, CanGiveUp) = (Describe(stage), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
+            (Notice, CanGiveUp) = (Describe(stage, _friend?.Name.Value), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
+            IsIn |= !CanGiveUp;
             _hasPlayed |= stage is JoinStage.Playing;
         }
     }
 
-    private bool CanJoin() => !string.IsNullOrWhiteSpace(Code) && setup.State == SetupState.Ready;
+    private bool CanJoin(FriendEntry? friend) => (friend is not null || !string.IsNullOrWhiteSpace(Code)) && setup.State == SetupState.Ready;
 
-    private static string Describe(JoinStage stage) => stage switch
+    private static string Describe(JoinStage stage, string? friend) => stage switch
     {
-        JoinStage.Connecting => "Looking for your friend's server",
-        JoinStage.WaitingForHost => "Your friend has to let you in",
+        JoinStage.Connecting => $"Looking for {friend ?? "your friend"}'s server",
+        JoinStage.WaitingForHost => $"{friend ?? "Your friend"} has to let you in",
         JoinStage.SendingHeroes => "Taking your heroes along",
         JoinStage.StartingGame => "Starting the game",
-        JoinStage.Playing => "The game is running on your friend's server",
+        JoinStage.Playing => $"The game is running on {friend ?? "your friend"}'s server",
         JoinStage.Saving => "Bringing your progress back",
         _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null),
     };
@@ -135,6 +146,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.OldCode => "This code no longer works. Ask your friend for the new one.",
         JoinError.NotReached => "Your friend's server does not answer. Is it still open? Their launcher shows if the router is in the way.",
         JoinError.HostSaidNo => "Your friend did not let you in.",
+        JoinError.NotAFriend => "You are no longer friends on Phylum. Ask for a code if you want to become friends again.",
         JoinError.Full => "Your friend's server is full.",
         JoinError.OtherVersion => "You and your friend have different versions of Phylum. Both need the newest one.",
         JoinError.AlreadyPlaying => "Darkspore or another Phylum is running on this computer. Close it, then try again.",

@@ -176,7 +176,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
             var invitation = server.Door.Invite();
             Code = invitation.ToCode();
             ReachHint = Explain(invitation.Places, server.Door.Router);
-            CodeHint = "It works for all your friends until you close your server, and you are asked before anybody comes in. Send it only to friends, because it shows your internet address.";
+            CodeHint = "It works for all your friends until you close your server, and you are asked before anybody comes in. Whoever you add as a friend needs no code the next time. Send it only to friends, because it shows your internet address.";
         }
     }
 
@@ -196,7 +196,7 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
     private bool CanOpen() => !IsOpen && setup.State == SetupState.Ready;
 
     /// <summary>Called from the connection's own threads.</summary>
-    private async Task<bool> AskAsync(Visitor visitor, CancellationToken cancellation)
+    private async Task<HostAnswer> AskAsync(Visitor visitor, CancellationToken cancellation)
     {
         var question = await Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -211,6 +211,15 @@ internal sealed partial class DoorViewModel(HostService hosts, ProfileService pr
         finally
         {
             await Dispatcher.UIThread.InvokeAsync(() => Questions.Remove(question));
+        }
+    }
+
+    /// <summary>If they are here.</summary>
+    public async Task SendHomeAsync(KeyFingerprint friend)
+    {
+        if (_server is { } server && server.Door.Visitors.Any(visitor => visitor.Key == friend))
+        {
+            await server.Door.RemoveAsync(friend);
         }
     }
 

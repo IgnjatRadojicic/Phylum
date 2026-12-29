@@ -19,7 +19,7 @@ internal sealed class TemporaryFolders : IDisposable
         Folders = new LauncherFolders(Path.Combine(_root, "launcher"), Path.Combine(_root, "server"), Path.Combine(_root, "programs"));
         _services = new ServiceCollection().AddLogging().AddSingleton(Folders).AddSingleton<ISteamFolders>(new OneSteam(Steam)).AddInfrastructure()
             .AddSingleton<IPlatformPrograms>(Programs).AddSingleton(TimeProvider.System).AddSingleton<IRouter, NoRouter>()  // Never this home's real one
-            .AddSingleton<ProfileService>().AddSingleton<GameService>()
+            .AddSingleton<ProfileService>().AddSingleton<FriendService>().AddSingleton<GameService>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
     }
 

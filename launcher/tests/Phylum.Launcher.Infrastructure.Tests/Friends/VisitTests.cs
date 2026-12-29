@@ -14,7 +14,7 @@ using Phylum.Launcher.Infrastructure.Playing;
 namespace Phylum.Launcher.Infrastructure.Tests.Friends;
 
 /// <summary>Two launchers with their own folders, on one computer, over a real connection. Only the game and the server are missing.</summary>
-public sealed class VisitTests : IAsyncLifetime, IDisposable
+public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 {
     private readonly TemporaryFolders _host = new(), _home = new();
     private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(80));
@@ -23,7 +23,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     private readonly Profile _hostProfile = Profile.Create(Name("Lunar Raptor")), _friend = Profile.Create(Name("Silver Gecko")) with { Picture = ProfilePicture.All[5] };
     private readonly int _levelPort;
     private readonly TestLog _log;
-    private bool _answer = true;
+    private HostAnswer _answer = HostAnswer.LetIn;
     private IOpenDoor _door = null!;
 
     public VisitTests(Xunit.Abstractions.ITestOutputHelper output)
@@ -47,7 +47,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync(Func<Visitor, CancellationToken, Task<bool>>? ask = null) => (await new FriendDoor(_host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, ask ?? ((visitor, _) =>
+    private async Task<IOpenDoor> OpenAsync(Func<Visitor, CancellationToken, Task<HostAnswer>>? ask = null) => (await new FriendDoor(_host.Folders, _host.Get<ISaveStore>(), _host.Get<FriendService>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback, UsualPort = 0 }.OpenAsync(_hostProfile, _server, ask ?? ((visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
@@ -56,8 +56,8 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) => VisitAsync(invitation, _friend, _home);
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation, Profile who, TemporaryFolders home, CancellationToken? stop = null) =>
-        new FriendVisit(home.Folders, home.Get<SavesLock>(), home.Get<LeftoverServers>(), home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
-            .StartAsync(who, invitation, new Progress<JoinStage>(), stop ?? _stop.Token);
+        new FriendVisit(home.Folders, home.Get<SavesLock>(), home.Get<LeftoverServers>(), home.Get<ISaveStore>(), home.Get<FriendService>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
+            .StartAsync(who, new JoinRequest { Invitation = invitation }, new Progress<JoinStage>(), stop ?? _stop.Token);
 
     private string AtHome => _home.SavePath(_friend.Save.Value);
 
@@ -140,7 +140,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Whoever_was_refused_is_not_asked_about_again_until_there_is_a_new_code()
     {
-        _answer = false;
+        _answer = HostAnswer.Refuse;
         var invitation = _door.Invite();
 
         Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
@@ -149,7 +149,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         Assert.False(File.Exists(AtHost));
         Assert.Empty(_door.Visitors);
 
-        _answer = true;  // It was a mistake
+        _answer = HostAnswer.LetIn;  // It was a mistake
         await using var visit = (await VisitAsync(_door.Invite())).Value!;
         Assert.Equal(2, _asked.Count);
     }
@@ -185,7 +185,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Giving_up_is_no_refusal_and_a_leaked_code_brings_three_questions_at_once_at_most()
     {
-        var answer = new TaskCompletionSource<bool>();
+        var answer = new TaskCompletionSource<HostAnswer>();
         await _door.DisposeAsync();
         _door = await OpenAsync(async (visitor, cancellation) =>
         {
@@ -228,7 +228,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         }
         var second = VisitAsync(invitation);
         await WaitUntilAsync(() => _asked.Count == 5);
-        answer.SetResult(true);
+        answer.SetResult(HostAnswer.LetIn);
         await using var visit = (await second).Value!;
     }
 
@@ -263,7 +263,7 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task After_three_refusals_in_a_row_the_code_ends()
     {
-        _answer = false;
+        _answer = HostAnswer.Refuse;
         var invitation = _door.Invite();
         var changes = 0;
         _door.Changed += () => ++changes;
@@ -273,11 +273,11 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         await StrangerAsync();
         await StrangerAsync();
         Assert.True(_door.HasCode);
-        _answer = true;
+        _answer = HostAnswer.LetIn;
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
         }
-        _answer = false;
+        _answer = HostAnswer.Refuse;
         await StrangerAsync();
         await StrangerAsync();
         Assert.True(_door.HasCode);  // They were not in a row
@@ -298,14 +298,14 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         {
         }
         await _door.DisposeAsync();
-        var never = new TaskCompletionSource<bool>();
+        var never = new TaskCompletionSource<HostAnswer>();
         _door = await OpenAsync(async (visitor, cancellation) =>
         {
             lock (_asked)
             {
                 _asked.Add(visitor);
             }
-            return visitor.Past == VisitorPast.WasHere || await never.Task.WaitAsync(cancellation);
+            return visitor.Past == VisitorPast.WasHere ? HostAnswer.LetIn : await never.Task.WaitAsync(cancellation);
         });
         var invitation = _door.Invite();
         var strangers = new List<Quic.QuicLink>();
@@ -565,8 +565,8 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
         var identity = new Quic.PeerIdentity(key.ToArray());
         await using var listener = Quic.QuicLinkListener.Open(identity, new IPEndPoint(IPAddress.Loopback, 0));
         var code = Invitation.Create([new IPEndPoint(IPAddress.Loopback, listener.Port)], KeyFingerprint.Of(key.PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1));
-        var visiting = new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort, SendTime = TimeSpan.FromSeconds(1) }
-            .StartAsync(_friend, code, new Progress<JoinStage>(), _stop.Token);
+        var visiting = new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), _home.Get<FriendService>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort, SendTime = TimeSpan.FromSeconds(1) }
+            .StartAsync(_friend, new JoinRequest { Invitation = code }, new Progress<JoinStage>(), _stop.Token);
 
         await using var link = await listener.AcceptAsync(_stop.Token);
         await using var stream = await link.AcceptStreamAsync(_stop.Token);
@@ -974,8 +974,8 @@ public sealed class VisitTests : IAsyncLifetime, IDisposable
             // Their line breaks. The server still has them under this name
         }
         await WaitUntilAsync(() => _door.Visitors.Count == 0);
-        var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
-            .StartAsync(other, _door.Invite(), new Progress<JoinStage>(), _stop.Token);
+        var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), otherHome.Get<FriendService>(), new TestLogger<FriendVisit>(_log)) { LevelPort = _levelPort }
+            .StartAsync(other, new JoinRequest { Invitation = _door.Invite() }, new Progress<JoinStage>(), _stop.Token);
         await using (var visit = start.Value!)
         {
             await WaitUntilAsync(() => _door.Visitors.Count == 1);

@@ -54,7 +54,8 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
         }
     }
 
-    public async Task RunAsync(Hello hello, Action changed, CancellationToken cancellation)
+    /// <param name="friend">The host, if the two are friends.</param>
+    public async Task RunAsync(Hello hello, Profile? friend, Action changed, CancellationToken cancellation)
     {
         var ports = server.Ports;
         var isOursNewer = await ReadOursAsync(cancellation) is not null
@@ -62,7 +63,8 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, IP
         var needsSave = !isOursNewer;
         _theirLooks.UnionWith(Wire.Unpack(hello.Looks));
         var missing = _theirLooks.Where(look => needsSave && !saves.HasLook(look)).ToHashSet();
-        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, needsSave, Wire.Pack(missing)), cancellation);
+        await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, needsSave, Wire.Pack(missing),
+            friend is not null, friend?.Name.Value, friend?.Picture?.Number), cancellation);
         if (needsSave)
         {
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);

@@ -34,7 +34,7 @@
                   <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                     <controls:Badge Width="48" Height="48" Image="{Binding Image}" Caption="{Binding Name}" />
                     <TextBlock Grid.Column="1" Classes="strong" Text="{Binding Name}" VerticalAlignment="Center" />
-                    <Button Grid.Column="2" Classes="plain" Content="Remove" Command="{Binding RemoveCommand}" />
+                    <Button Grid.Column="2" Classes="plain" Content="Send home" Command="{Binding SendHomeCommand}" />
                   </Grid>
                 </Border>
               </DataTemplate>

@@ -9,8 +9,8 @@ namespace Phylum.Launcher.Application.Friends;
 /// <summary>Lets friends on other computers onto this computer's server.</summary>
 public interface IFriendDoor
 {
-    /// <param name="ask">Whether to let somebody in who has the code. Asked once for each, not again when they come back.</param>
-    Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation);
+    /// <param name="ask">Whether to let somebody in who has the code or is a friend. Asked once for each, not again when they come back.</param>
+    Task<Result<IOpenDoor, HostError>> OpenAsync(Profile host, IServerSession server, Func<Visitor, CancellationToken, Task<HostAnswer>> ask, CancellationToken cancellation);
 }
 
 /// <summary>Open until it is disposed of. That sends every friend their progress first.</summary>
