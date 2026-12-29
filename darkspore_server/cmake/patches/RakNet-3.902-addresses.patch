@@ -1,0 +1,11 @@
+--- a/Source/SocketLayer.cpp
++++ b/Source/SocketLayer.cpp
+@@ -1310,7 +1310,7 @@
+ 	}
+ 
+ 	int idx = 0;
+-	for (ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next) {
++	for (ifa = ifaddr; ifa != NULL && idx < MAXIMUM_NUMBER_OF_INTERNAL_IDS; ifa = ifa->ifa_next) {
+ 		if (!ifa->ifa_addr) continue;
+ 		family = ifa->ifa_addr->sa_family;
+ 
