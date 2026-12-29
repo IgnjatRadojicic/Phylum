@@ -20,6 +20,7 @@
 #include "game/objectmanager.h"
 #include "game/serverevent.h"
 #include "game/catalyst.h"
+#include "utils/log.h"
 
 #include <glm/gtx/euler_angles.hpp>
 
@@ -911,8 +912,7 @@ namespace RakNet {
 			}
 			if (Game::Config::GetBool(Game::CONFIG_WATCH_JUMPS)) {
 				if (const auto jumps = client->GetJumpWatch().Hear(glm::distance(object->GetPosition(), command.data.position), mGame.GetTime())) {
-					// The launcher's fleet hands lines that begin like this to the host (LogNotices)
-					std::cout << std::format("NOTICE {} jumped {} time{}, {:.0f} steps at most", client->GetUser()->get_name(), jumps->jumps, jumps->jumps == 1 ? "" : "s", jumps->farthest) << std::endl;
+					utils::TellHost(std::format("{} jumped {} time{}, {:.0f} steps at most", client->GetUser()->get_name(), jumps->jumps, jumps->jumps == 1 ? "" : "s", jumps->farthest));
 				}
 			}
 			object->SetPositionSimulated(command.data.position);

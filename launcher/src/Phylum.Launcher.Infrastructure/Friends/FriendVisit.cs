@@ -16,9 +16,6 @@ namespace Phylum.Launcher.Infrastructure.Friends;
 /// <summary>The friend's side, until they are in. From then on it is <see cref="Visit"/>.</summary>
 internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
 {
-    /// <summary>Those below are for the system's own services. The host names the ports that we open here, and no launcher chooses such a one.</summary>
-    private const int FirstPort = 1024;
-
     /// <summary>More than anybody reads in a list.</summary>
     private const int MostFleets = 64;
 
@@ -94,7 +91,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             }
             if (!SaveKey.TryCreate(answer.Account, out var account) || answer.Connections is not { Count: > 0 and <= 16 } connections
                 || answer.Levels is not { Count: > 0 } levels || levels.Count > PacketHead.MostLevels
-                || connections.Concat(levels).Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => port is < FirstPort or > ushort.MaxValue))
+                || connections.Concat(levels).Append(answer.Quality).Append(answer.Web).Append(answer.Redirector).Any(port => !ServerConfig.CanBeOurs(port)))
             {
                 return JoinError.OtherVersion;
             }

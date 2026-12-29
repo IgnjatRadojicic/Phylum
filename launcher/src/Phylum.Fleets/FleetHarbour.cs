@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Net.Sockets;
 using System.Runtime.Versioning;
 using System.Threading.Channels;
@@ -10,29 +11,47 @@ using Phylum.Launcher.Application.Playing;
 
 namespace Phylum.Fleets;
 
-/// <summary>Where fleets come in: a socket that is a file. The door is an ordinary game server to those above, only that it waits for a fleet in place of starting one.</summary>
-internal sealed partial class FleetHarbour(string place, FleetNames names, ServerSize size, ServerRules rules, SaveVault vault, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
+/// <summary>
+/// Where fleets come in: for each a socket that is a file, in a folder of its own. A fleet is given only its own folder, so where it calls says
+/// which one it is, and one that was broken into cannot pose as another to get its players. The door is an ordinary game server to those above,
+/// only that it waits for a fleet in place of starting one.
+/// </summary>
+/// <param name="folder">The fleets' folders are in it, called 1, 2 and so on.</param>
+internal sealed partial class FleetHarbour(string folder, FleetNames names, ServerSize size, ServerRules rules, SaveVault vault, ILogger<FleetHarbour> logger) : IGameServer, IAsyncDisposable
 {
     private static readonly TimeSpan HelloTime = TimeSpan.FromSeconds(10), StartTime = TimeSpan.FromMinutes(2);
+
+    /// <summary>What the last one of this place brought may still be on its way to the disk.</summary>
+    private static readonly TimeSpan LastOneLeaves = TimeSpan.FromSeconds(40);
+
+    /// <summary>So many callers at one place may still have to say what they want. A guest's connection needs only a moment.</summary>
+    private const int MostGreeted = 32;
 
     private readonly ConcurrentDictionary<string, TaskCompletionSource<Socket>> _connecting = [];
     private readonly Channel<FleetSession> _ready = Channel.CreateUnbounded<FleetSession>();
     private readonly CancellationTokenSource _stop = new();
-    private Task _running = Task.CompletedTask;
-    private Socket? _socket;
+    private readonly List<Berth> _berths = [];
     private int _isDisposed;
 
     /// <summary>From here on fleets can come.</summary>
     public void Open()
     {
-        File.Delete(place);  // Left by one that was killed
-        _socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-        _socket.Bind(new UnixDomainSocketEndPoint(place));
-        // Fleets run as another user, who has nothing in common with this one but the group
-        File.SetUnixFileMode(place, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite);
-        _socket.Listen();
-        _running = AcceptAsync(_socket);
+        for (var i = 0; i < FleetNames.Most; ++i)
+        {
+            var place = PlaceOf(folder, i);
+            Directory.CreateDirectory(Path.GetDirectoryName(place)!);
+            File.Delete(place);  // Left by one that was killed
+            var berth = new Berth(i, place);
+            _berths.Add(berth);
+            berth.Socket.Bind(new UnixDomainSocketEndPoint(place));
+            // Fleets run as another user, who has nothing in common with this one but the group
+            File.SetUnixFileMode(place, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite);
+            berth.Socket.Listen();
+            berth.Running = AcceptAsync(berth);
+        }
     }
+
+    internal static string PlaceOf(string folder, int number) => Path.Combine(folder, (number + 1).ToString(CultureInfo.InvariantCulture), "door.sock");
 
     /// <summary>The next fleet that is ready to play. Waits as long as it takes.</summary>
     public async Task<Result<IServerSession, PlayError>> StartAsync(CancellationToken cancellation)
@@ -55,26 +74,34 @@ internal sealed partial class FleetHarbour(string place, FleetNames names, Serve
             return;
         }
         await _stop.CancelAsync();
-        _socket?.Dispose();
-        await _running;
+        foreach (var berth in _berths)
+        {
+            berth.Socket.Dispose();
+            await berth.Running;
+            File.Delete(berth.Place);
+        }
         while (_ready.Reader.TryRead(out var fleet))
         {
             await fleet.DisposeAsync();
         }
-        File.Delete(place);
         _stop.Dispose();
     }
 
-    private async Task AcceptAsync(Socket socket)
+    private async Task AcceptAsync(Berth berth)
     {
         var greeting = new List<Task>();
         while (true)
         {
             try
             {
-                var caller = await socket.AcceptAsync(_stop.Token);
+                var caller = await berth.Socket.AcceptAsync(_stop.Token);
                 greeting.RemoveAll(one => one.IsCompleted);
-                greeting.Add(GreetAsync(caller));
+                if (greeting.Count >= MostGreeted)
+                {
+                    caller.Dispose();
+                    continue;
+                }
+                greeting.Add(GreetAsync(berth, caller));
             }
             catch (SocketException) when (!_stop.IsCancellationRequested)
             {
@@ -88,11 +115,10 @@ internal sealed partial class FleetHarbour(string place, FleetNames names, Serve
         }
     }
 
-    private async Task GreetAsync(Socket caller)
+    private async Task GreetAsync(Berth berth, Socket caller)
     {
         FleetWire? wire = null;
-        string? name = null;
-        var isKept = false;
+        var (isTheirs, isKept) = (false, false);
         try
         {
             using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -115,35 +141,46 @@ internal sealed partial class FleetHarbour(string place, FleetNames names, Serve
             var hello = await wire.ReceiveAsync(FleetMessage.Hello, FleetJson.Default.FleetHello, time.Token);
             if (hello.Version != FleetWire.Version)
             {
-                LogOtherVersion(hello.Version, FleetWire.Version);
+                if (berth.Quota.TryTake())
+                {
+                    LogOtherVersion(names[berth.Number], hello.Version, FleetWire.Version);
+                }
                 return;
             }
-            if (names.Take() is not var (free, place))
+            time.CancelAfter(LastOneLeaves + HelloTime);
+            if (!await berth.Free.WaitAsync(LastOneLeaves, time.Token))
             {
-                LogTooMany();
+                if (berth.Quota.TryTake())
+                {
+                    LogTwice(names[berth.Number]);
+                }
                 return;
             }
-            name = free;
+            isTheirs = true;
+            var name = names[berth.Number];
             wire.Send(FleetMessage.Start, new FleetStart(name, size.Guests, rules), FleetJson.Default.FleetStart);
             time.CancelAfter(StartTime);
             var ready = await wire.ReceiveAsync(FleetMessage.Ready, FleetJson.Default.FleetReady, time.Token);
-            var fleet = new FleetSession(wire, name, place, PortsOf(ready), _connecting, vault, logger);
-            _ = fleet.Ended.ContinueWith(_ => names.Return(fleet.Name), TaskScheduler.Default);
+            var fleet = new FleetSession(wire, name, berth.Number, PortsOf(ready), _connecting, vault, logger);
+            _ = fleet.Ended.ContinueWith(_ => berth.Free.Release(), TaskScheduler.Default);
             isKept = true;
             _ready.Writer.TryWrite(fleet);
             LogReady(name);
         }
         catch (Exception fault) when (fault is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
         {
-            LogNotReady(fault.Message);
+            if (berth.Quota.TryTake())
+            {
+                LogNotReady(names[berth.Number], fault.Message);
+            }
         }
         finally
         {
             if (!isKept)
             {
-                if (name is not null)
+                if (isTheirs)
                 {
-                    names.Return(name);
+                    berth.Free.Release();
                 }
                 if (wire is not null)
                 {
@@ -182,12 +219,29 @@ internal sealed partial class FleetHarbour(string place, FleetNames names, Serve
     [LoggerMessage(LogLevel.Information, "The fleet \"{Name}\" is ready")]
     private partial void LogReady(string name);
 
-    [LoggerMessage(LogLevel.Warning, "A fleet did not get ready: {Reason}")]
-    private partial void LogNotReady(string reason);
+    [LoggerMessage(LogLevel.Warning, "The fleet \"{Name}\" did not get ready: {Reason}")]
+    private partial void LogNotReady(string name, string reason);
 
-    [LoggerMessage(LogLevel.Error, "One more fleet came than there should be, and was refused. If you have not just changed their number, one may be broken into: restart all with \"docker compose up -d --force-recreate\"")]
-    private partial void LogTooMany();
+    [LoggerMessage(LogLevel.Error, "The fleet \"{Name}\" came a second time while it is here, and was refused. It may be broken into: restart all with \"docker compose up -d --force-recreate\"")]
+    private partial void LogTwice(string name);
 
-    [LoggerMessage(LogLevel.Error, "A fleet has version {Theirs} and the door {Ours}. Update both")]
-    private partial void LogOtherVersion(int theirs, int ours);
+    [LoggerMessage(LogLevel.Error, "The fleet \"{Name}\" has version {Theirs} and the door {Ours}. Update both")]
+    private partial void LogOtherVersion(string name, int theirs, int ours);
+
+    /// <summary>The place of one fleet.</summary>
+    private sealed class Berth(int number, string place)
+    {
+        public int Number => number;
+
+        public string Place => place;
+
+        public Socket Socket { get; } = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+
+        public Task Running { get; set; } = Task.CompletedTask;
+
+        /// <summary>Taken while its fleet is here.</summary>
+        public SemaphoreSlim Free { get; } = new(1);
+
+        public Quota Quota { get; } = new();
+    }
 }

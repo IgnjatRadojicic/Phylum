@@ -4,6 +4,7 @@
 #include "server.h"
 
 #include "../game/config.h"
+#include "../utils/log.h"
 
 #include <boost/beast/version.hpp>
 
@@ -110,7 +111,7 @@ namespace HTTP {
 		}
 
 		// Only what a route names is given out: the storage folder also holds the players' accounts.
-		std::cout << "HTTP: nothing at " << request.target() << std::endl;
+		std::cout << "HTTP: nothing at " << utils::OneLine(request.target()) << std::endl;
 		return session.send(not_found(request.target()));
 	}
 
@@ -157,7 +158,7 @@ namespace HTTP {
 			try {
 				handle_request(*this, *mServer->get_router());
 			} catch (const std::exception& fault) {
-				std::cout << "HTTP: " << fault.what() << " at " << mRequest.data.target() << std::endl;
+				std::cout << "HTTP: " << fault.what() << " at " << utils::OneLine(mRequest.data.target()) << std::endl;
 				do_close();
 			}
 		}

@@ -34,6 +34,7 @@ const string Help = """
     phylum-server newcode NAME    gives somebody a new recovery code at their next visit
     phylum-server earlier NAME    what somebody had before their last visits
     phylum-server restore NAME, NUMBER    gives them back one of those
+    phylum-server restore-backup FILE    goes back to a backup. Only while the server is stopped
     phylum-server setup FOLDER    reads what the server needs out of the game in that folder, once
 
     The data folder is PHYLUM_DATA, or /var/lib/phylum if it is there, or ~/.local/share/PhylumServer. Settings: appsettings.json in it.
@@ -47,6 +48,8 @@ switch (args)
         return await RunAsync();
     case ["setup", var game]:
         return await SetUpAsync(game);
+    case ["restore-backup", var file]:
+        return await RestoreAsync(file);
     case ["address" or "invite" or "who" or "fleets" or "players" or "waiting" or "allow" or "remove" or "ban" or "unban" or "mute" or "unmute" or "newcode" or "earlier" or "restore", ..]:
         if (await Desk.AskAsync(folders, args, stop.Token) is { } answer)
         {
@@ -69,11 +72,7 @@ async Task<int> RunAsync()
         Console.Error.WriteLine("The server runs in containers, the game servers apart from the accounts. docs/hosting.md tells how.");
         return 1;
     }
-    if (!int.TryParse(Environment.GetEnvironmentVariable("PHYLUM_FLEET_COUNT"), out var count) || count < 1)
-    {
-        count = 1;
-    }
-    var harbour = Path.Combine(Path.GetFullPath(fleets), "door.sock");
+    var harbour = Path.GetFullPath(fleets);
     var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { ContentRootPath = AppContext.BaseDirectory });
     ServerOptions options;
     List<string> problems;
@@ -96,7 +95,7 @@ async Task<int> RunAsync()
     }
     // Before anything is touched. The fleets' folder as well: it may be the same for servers with different data
     using var alone = OnlyOne.TryBegin(folders.Data);
-    using var aloneWithFleets = OnlyOne.TryBegin(Path.GetDirectoryName(harbour)!);
+    using var aloneWithFleets = OnlyOne.TryBegin(Path.GetDirectoryName(FleetHarbour.PlaceOf(harbour, 0))!);
     if (alone is null || aloneWithFleets is null)
     {
         Console.Error.WriteLine($"A server is running already with {(alone is null ? $"the data in {folders.Data}" : $"the fleets at {harbour}")}. This one ends, and nothing has changed.");
@@ -124,7 +123,7 @@ async Task<int> RunAsync()
         .AddHostedService<Desk>()
         .AddHostedService<BackupKeeper>()
         .AddHostedService<PictureKeeper>()
-        .AddSingleton(new FleetNames([.. options.FleetNames], count))
+        .AddSingleton(new FleetNames([.. options.FleetNames]))
         .AddSingleton(services => ActivatorUtilities.CreateInstance<FleetHarbour>(services, harbour))
         .AddSingleton<IGameServer>(services => services.GetRequiredService<FleetHarbour>());
     using var host = builder.Build();
@@ -140,6 +139,27 @@ async Task<int> RunAsync()
     host.Services.GetRequiredService<FleetHarbour>().Open();
     await host.RunAsync();
     return Environment.ExitCode;
+}
+
+async Task<int> RestoreAsync(string file)
+{
+    using var alone = OnlyOne.TryBegin(folders.Data);
+    if (alone is null)
+    {
+        Console.Error.WriteLine("The server is running. Stop it first.");
+        return 1;
+    }
+    try
+    {
+        var before = await BackupReader.RestoreAsync(folders, file, TimeProvider.System, stop.Token);
+        Console.WriteLine($"Done. What was there until now is in {before}.");
+        return 0;
+    }
+    catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine($"Nothing has changed: {fault.Message}");
+        return 1;
+    }
 }
 
 async Task<int> SetUpAsync(string game)

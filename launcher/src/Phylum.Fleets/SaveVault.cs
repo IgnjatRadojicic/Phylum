@@ -29,6 +29,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     private static readonly TimeSpan BetweenEarlier = TimeSpan.FromHours(1);
 
     private readonly ConcurrentDictionary<SaveKey, Loan> _loans = [];
+    private readonly ConcurrentDictionary<SaveKey, Gate> _gates = [];
     private readonly SaveCheck _check = new(clock);
     private readonly LookLedger _looks = new(folders, saves, room.Bytes);
     private readonly SemaphoreSlim _numbering = new(1);
@@ -44,18 +45,11 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     /// <exception cref="IOException">It cannot be. Then they must not play there: they would begin anew, or in two places at once.</exception>
     public async Task LendAsync(Player player, FleetSession to)
     {
-        Loan loan;
-        while (true)
+        using var alone = await AloneAsync(player.Save, CancellationToken.None);
+        if (_loans.TryGetValue(player.Save, out var other))
         {
-            loan = new Loan(to, player);
-            var other = _loans.GetOrAdd(player.Save, loan);
-            if (other == loan)
-            {
-                break;
-            }
             if (other.Fleet == to)
             {
-                await other.Given.Task;
                 return;
             }
             if (!await other.Fleet.ReleaseAsync(player.Save, CancellationToken.None) && !other.Fleet.Ended.IsCompleted)
@@ -64,9 +58,14 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
             }
             _loans.TryRemove(new KeyValuePair<SaveKey, Loan>(player.Save, other));
         }
+        var loan = _loans[player.Save] = new Loan(to, player);
         try
         {
             var save = await saves.ReadAsync(player.Save, CancellationToken.None);
+            if (save?.Length > FleetWire.LargestSave)
+            {
+                throw new InvalidDataException($"It has {save.Length} bytes.");  // The fleet would hang up, on everybody who is there
+            }
             if (save is not null)
             {
                 await KeepEarlierAsync(player.Save, save);
@@ -76,15 +75,11 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
                 }
             }
             to.Give(player.Save, save);
-            loan.Given.SetResult();
         }
         catch (Exception fault)
         {
             _loans.TryRemove(new KeyValuePair<SaveKey, Loan>(player.Save, loan));
-            var told = new IOException($"The save of {player.Name} could not be handed over.", fault);  // A damaged one as well. Without it they would begin anew
-            loan.Given.SetException(told);
-            _ = loan.Given.Task.Exception;
-            throw told;
+            throw new IOException($"The save of {player.Name} could not be handed over.", fault);  // A damaged one as well. Without it they would begin anew
         }
     }
 
@@ -95,17 +90,28 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     {
         if (!_loans.TryGetValue(save, out var loan) || loan.Fleet != from)
         {
-            LogNotTheirs(from.Name, save.Value);
+            if (from.Quota.TryTake())
+            {
+                LogNotTheirs(from.Name, save.Value);
+            }
             return;
         }
         var name = loan.Player.Name.Value;
         if (ServerSave.Read(content) is not { } user)
         {
-            LogNoSave(from.Name, name);
+            if (from.Quota.TryTake())
+            {
+                LogNoSave(from.Name, name);
+            }
             return;
         }
         var before = await ReadAsync(save);
         var (absurd, odd, take) = _check.Look(save, user, before);
+        var size = ServerSave.WithoutPassword(user).Length;
+        if (size > FleetWire.LargestSave)  // Written out it can be much larger than it came
+        {
+            absurd ??= string.Create(CultureInfo.InvariantCulture, $"a save of {size} bytes");
+        }
         if (absurd is not null)
         {
             if (!loan.IsRefused)
@@ -113,6 +119,10 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
                 LogRefused(from.Name, name, absurd, Refused);
             }
             loan.IsRefused = true;
+            if (size > FleetWire.LargestSave)
+            {
+                return;
+            }
             // In case it was right after all, and the limit is wrong
             await SafeFile.WriteAsync(Path.Combine(folders.Data, Refused, save.Value + ".xml"), ServerSave.WithoutPassword(user), CancellationToken.None);
             return;
@@ -124,18 +134,18 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
         }
         user.SetElementValue("name", name);
         user.Element("account")!.SetElementValue("id", before is not null && NumberIn(before) is { Length: > 0 } number ? number : await NewNumberAsync(NumberIn(user)));
-        await StoreAsync(save, user, before, looks, name);
+        await StoreAsync(save, user, before, looks, name, from.Quota);
         take();
     }
 
-    private async Task StoreAsync(SaveKey save, XElement user, XElement? before, IReadOnlyList<HeroLook> looks, string name)
+    private async Task StoreAsync(SaveKey save, XElement user, XElement? before, IReadOnlyList<HeroLook> looks, string name, Quota? quota = null)
     {
         await _looks.LoadAsync();
         var (wanted, isStored) = (LooksOf(user), false);
         _looks.Use(wanted);
         try
         {
-            await TakeLooksAsync(user, looks, name);
+            await TakeLooksAsync(user, looks, name, quota);
             await saves.WriteAsync(save, ServerSave.WithoutPassword(user), CancellationToken.None);
             isStored = true;
         }
@@ -181,6 +191,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     /// <returns>False if they are playing, or there is no such save.</returns>
     public async Task<bool> RestoreAsync(SaveKey save, DateTimeOffset taken, CancellationToken cancellation)
     {
+        using var alone = await AloneAsync(save, cancellation);  // Else they could come in at this moment with the old one
         // Their line may have broken, and the fleet still has them
         if (_loans.TryGetValue(save, out var loan) && !await loan.Fleet.ReleaseAsync(save, cancellation) || Backups.Kept(folders, Earlier, save).FirstOrDefault(one => one.Taken == taken).Path is not { } path
             || ServerSave.Read(await SafeFile.ReadAsync(path, cancellation)) is not { } user)
@@ -217,7 +228,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     /// Only those that a hero in the save has and that are not here yet. So a fleet can neither fill the disk with others nor put its own in the
     /// place of another player's. A hero whose pictures are nowhere gets its original look: the game would not get past the login.
     /// </summary>
-    private async Task TakeLooksAsync(XElement user, IReadOnlyList<HeroLook> looks, string name)
+    private async Task TakeLooksAsync(XElement user, IReadOnlyList<HeroLook> looks, string name, Quota? quota)
     {
         foreach (var (hero, id, version) in ServerSave.ChangedHeroes(user).ToList())
         {
@@ -229,7 +240,10 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
             var brought = looks.FirstOrDefault(one => one.Id == look);
             if (brought is not null && !_looks.TryAdd(brought))
             {
-                LogNoRoom(name, folders.HeroPictures);
+                if (quota?.TryTake() != false)
+                {
+                    LogNoRoom(name, folders.HeroPictures);
+                }
                 brought = null;
             }
             if (brought is not null)
@@ -288,13 +302,28 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
         }
     }
 
+    /// <summary>Nobody else lends or restores this save until the end of it.</summary>
+    private async Task<IDisposable> AloneAsync(SaveKey save, CancellationToken cancellation)
+    {
+        var gate = _gates.GetOrAdd(save, _ => new Gate());
+        await gate.WaitAsync(cancellation);
+        return gate;
+    }
+
+    private sealed class Gate : IDisposable
+    {
+        private readonly SemaphoreSlim _free = new(1);
+
+        public Task WaitAsync(CancellationToken cancellation) => _free.WaitAsync(cancellation);
+
+        public void Dispose() => _free.Release();
+    }
+
     private sealed class Loan(FleetSession fleet, Player player)
     {
         public FleetSession Fleet => fleet;
 
         public Player Player => player;
-
-        public TaskCompletionSource Given { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public bool IsRefused { get; set; }
 

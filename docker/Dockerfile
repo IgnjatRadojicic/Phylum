@@ -31,7 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 RUN groupadd -g 10000 phylum \
     && useradd -u 10001 -g phylum -M -d /nonexistent -s /usr/sbin/nologin door \
     && useradd -u 10002 -g phylum -M -d /nonexistent -s /usr/sbin/nologin fleet \
-    && install -d -o door -g phylum -m 750 /run/phylum
+    && install -d -o door -g phylum -m 750 /run/door /run/phylum /run/phylum/1 /run/phylum/2 /run/phylum/3 /run/phylum/4 /run/phylum/5 /run/phylum/6 /run/phylum/7 /run/phylum/8
 ENV DOTNET_EnableDiagnostics=0
 
 FROM base AS door
@@ -48,6 +48,6 @@ COPY --from=programs /out/fleet /opt/phylum
 COPY --from=game-server /out/recap_server /opt/phylum/server/recap_server
 # Without the pages that show art of the game: nobody needs them here
 COPY --exclude=www/static/assets --exclude=www/static/bootstrap --exclude=www/static/web/sporelabsgame/register --exclude=serverdata darkspore_server/res/data /opt/phylum/server/data
-ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_DOOR=/run/phylum/door.sock PHYLUM_GAME_DATA=/game-data
+ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_DOOR=/run/door/door.sock PHYLUM_GAME_DATA=/game-data
 USER fleet:phylum
 ENTRYPOINT ["/opt/phylum/phylum-fleet"]

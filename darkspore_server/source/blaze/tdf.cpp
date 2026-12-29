@@ -7,6 +7,8 @@
 #include <rapidjson/prettywriter.h>
 
 #include <iostream>
+#include <format>
+#include <string_view>
 
 #ifdef _MSC_VER
 #	define BSWAP16 _byteswap_ushort
@@ -27,8 +29,14 @@ namespace Blaze {
 		rapidjson::PrettyWriter<rapidjson::StringBuffer> writer(buffer);
 		document.Accept(writer);
 
-		std::string documentString = buffer.GetString();
-		std::cout << documentString << std::endl;
+		// Control characters are written out as \u001b and the like already, so only the lines of the writer itself are in it
+		constexpr size_t longest = 4000;
+		const std::string_view text(buffer.GetString(), buffer.GetSize());
+		std::cout << text.substr(0, longest);
+		if (text.size() > longest) {
+			std::cout << std::format("... ({} characters)", text.size());
+		}
+		std::cout << std::endl;
 	}
 
 	// TDF

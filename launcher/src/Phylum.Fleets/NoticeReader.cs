@@ -3,12 +3,13 @@ using System.Text;
 namespace Phylum.Fleets;
 
 /// <summary>
-/// Finds in the game server's log what the host should know: lines that begin with <see cref="Mark"/>. The log itself stays in the fleet, and
-/// goes with it.
+/// Reads what the game server wants the host to know, one line each. It has a file of its own for that: into the log go names and words that
+/// players send, and one of them could look like such a line.
 /// </summary>
 internal sealed class NoticeReader(string log)
 {
-    public const string Mark = "NOTICE ";
+    /// <summary>In the folder that the game server works in.</summary>
+    public const string FileName = "notices.txt";
 
     private const int LongestLine = 300, MostAtOnce = 1024 * 1024;
 
@@ -25,7 +26,7 @@ internal sealed class NoticeReader(string log)
         }
         if (file.Length < _read)
         {
-            (_read, _rest) = (0, "");  // Started anew, or cut because it had grown large
+            (_read, _rest) = (0, "");  // Started anew
         }
         using var stream = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         _read = Math.Max(_read, stream.Length - MostAtOnce);
@@ -35,6 +36,6 @@ internal sealed class NoticeReader(string log)
         _read += length;
         var lines = (_rest + Encoding.Latin1.GetString(bytes, 0, length)).Split('\n');
         _rest = lines[^1].Length <= LongestLine ? lines[^1] : "";  // Not finished yet
-        return [.. lines[..^1].Where(line => line.StartsWith(Mark, StringComparison.Ordinal)).Select(line => line[Mark.Length..Math.Min(line.Length, LongestLine)].TrimEnd())];
+        return [.. lines[..^1].Select(line => line[..Math.Min(line.Length, LongestLine)].TrimEnd()).Where(line => line.Length > 0)];
     }
 }

@@ -29,6 +29,12 @@ internal static class ServerConfig
     /// <summary>The first is the one that the game asks for. Below the numbers that systems hand out by themselves.</summary>
     private static readonly IEnumerable<int> WantedLevels = Enumerable.Range(3661, 1000).Prepend(3659);
 
+    /// <summary>
+    /// Whether a server of ours could be on this port: one of those above, or one that a system hands out by itself. Such a server names the ports
+    /// that a guest's launcher opens on the guest's computer, and must not get to stand where another program of theirs usually is.
+    /// </summary>
+    public static bool CanBeOurs(int port) => port is >= 32768 and <= ushort.MaxValue || Wanted.Any(one => one.Port == port) || WantedLevels.Contains(port);
+
     public static ServerPorts Write(string path, ServerSize size, ServerRules rules)
     {
         var (ports, levels) = ChoosePorts(size.Levels);

@@ -29,8 +29,14 @@ internal sealed class FleetWire : IAsyncDisposable
     /// <summary>A fleet may have been broken into, so what it says is not trusted to be short.</summary>
     private const int Longest = 64 * 1024;
 
-    /// <summary>A save with everything in the game has a little over one million bytes.</summary>
-    private const int LongestSave = 8 * 1024 * 1024;
+    /// <summary>
+    /// A save with everything in the game has a little over one million bytes. The door stores nothing above this either: it could not hand it
+    /// to a fleet again.
+    /// </summary>
+    public const int LargestSave = 3 * 1024 * 1024;
+
+    /// <summary>With whose it is.</summary>
+    private const int LongestSave = LargestSave + 1024;
 
     /// <summary>The hero's number and the length of the large picture.</summary>
     private const int LookHead = 8;
@@ -111,11 +117,17 @@ internal sealed class FleetWire : IAsyncDisposable
             ? (save, 1 + message[0]) : throw new IOException("Progress of nobody.");
 
     /// <exception cref="IOException">The other side is gone, or says something that cannot be right.</exception>
-    public async Task<(FleetMessage Kind, byte[] Content)> ReceiveAsync(CancellationToken cancellation)
+    public Task<(FleetMessage Kind, byte[] Content)> ReceiveAsync(CancellationToken cancellation) => ReceiveAnyAsync(null, cancellation);
+
+    private async Task<(FleetMessage Kind, byte[] Content)> ReceiveAnyAsync(FleetMessage? expected, CancellationToken cancellation)
     {
         var head = new byte[5];
         await _stream.ReadExactlyAsync(head, cancellation);
         var length = BinaryPrimitives.ReadInt32BigEndian(head);
+        if (expected is not null && (FleetMessage)head[4] != expected)
+        {
+            throw new IOException($"{(FleetMessage)head[4]} in place of {expected}.");  // Before its content: whoever has not said hello could claim a large one
+        }
         if (length < 0 || length > (FleetMessage)head[4] switch { FleetMessage.Save => LongestSave, FleetMessage.Look => LongestLook, _ => Longest })
         {
             throw new IOException($"A message of {length} bytes.");
@@ -127,10 +139,7 @@ internal sealed class FleetWire : IAsyncDisposable
 
     /// <exception cref="IOException">As above, or it is another message.</exception>
     public async Task<T> ReceiveAsync<T>(FleetMessage expected, JsonTypeInfo<T> type, CancellationToken cancellation)
-    {
-        var (kind, content) = await ReceiveAsync(cancellation);
-        return kind == expected ? Read(content, type) : throw new IOException($"{kind} in place of {expected}.");
-    }
+        => Read((await ReceiveAnyAsync(expected, cancellation)).Content, type);
 
     public static T Read<T>(byte[] content, JsonTypeInfo<T> type)
     {

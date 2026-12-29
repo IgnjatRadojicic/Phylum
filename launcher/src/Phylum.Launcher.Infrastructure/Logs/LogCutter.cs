@@ -6,9 +6,9 @@ namespace Phylum.Launcher.Infrastructure.Logs;
 /// </summary>
 internal static class LogCutter
 {
-    internal const long Most = 50 * 1024 * 1024;
+    internal const long Most = 20 * 1024 * 1024;
 
-    public static readonly TimeSpan Every = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan Every = TimeSpan.FromSeconds(10);
 
     /// <summary>The end of it stays in a file beside it. The game server has the log open and goes on at its new end.</summary>
     /// <exception cref="IOException">Such as a full disk.</exception>
@@ -17,8 +17,15 @@ internal static class LogCutter
         var log = new FileInfo(Path.Combine(folders.Logs, "server.log"));
         if (log.Exists && log.Length > Most)
         {
-            CopyEnd(log.FullName, Path.Combine(folders.Logs, "server-earlier.log"));
-            using var emptied = new FileStream(log.FullName, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite);
+            try
+            {
+                CopyEnd(log.FullName, Path.Combine(folders.Logs, "server-earlier.log"));
+            }
+            finally
+            {
+                // Without a copy as well: on a full disk there is no room for one, and this is what makes room
+                using var emptied = new FileStream(log.FullName, FileMode.Truncate, FileAccess.Write, FileShare.ReadWrite);
+            }
         }
     }
 

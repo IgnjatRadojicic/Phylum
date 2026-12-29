@@ -17,8 +17,8 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
 {
     private static readonly TimeSpan NextTry = TimeSpan.FromSeconds(2);
 
-    /// <summary>The game server's own log. Null: nobody looks into it.</summary>
-    public string? Log { get; init; }
+    /// <summary>Where the game server writes what the host should know (<see cref="NoticeReader"/>). Null: nobody looks into it.</summary>
+    public string? Notices { get; init; }
 
     /// <summary>Told when the game server has crashed, before the fleet ends and its files are gone.</summary>
     public Action? Crashed { get; init; }
@@ -82,11 +82,11 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
 
     private async Task PassNoticesOnAsync(FleetWire wire, CancellationToken stop)
     {
-        if (Log is null)
+        if (Notices is null)
         {
             return;
         }
-        var reader = new NoticeReader(Log);
+        var reader = new NoticeReader(Notices);
         using var timer = new PeriodicTimer(NewsEvery / 4);
         try
         {
@@ -297,7 +297,7 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
     [LoggerMessage(LogLevel.Critical, "The game server did not start")]
     private partial void LogNoGame();
 
-    [LoggerMessage(LogLevel.Warning, "The game server's log cannot be read")]
+    [LoggerMessage(LogLevel.Warning, "What the game server tells the host cannot be read")]
     private partial void LogUnread(Exception fault);
 
     [LoggerMessage(LogLevel.Error, "The game server has crashed")]

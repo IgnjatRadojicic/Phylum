@@ -26,6 +26,7 @@
 #include "utils/functions.h"
 #include "utils/json.h"
 #include "utils/ratelimit.h"
+#include "utils/log.h"
 
 #include "installer.h"
 
@@ -321,13 +322,7 @@ namespace Game {
 
 		// A hero edit has whole pictures in it, and whoever writes a line end could make up lines of the log.
 		std::string ForLog(std::string_view parameter, std::string_view value) {
-			constexpr size_t longest = 200;
-			if (IsSecret(parameter)) {
-				return "(hidden)";
-			}
-			std::string text(value.substr(0, longest));
-			std::ranges::replace_if(text, [](char c) { return static_cast<unsigned char>(c) < 0x20 || c == 0x7F; }, '?');
-			return value.size() > longest ? std::format("{}... ({} characters)", text, value.size()) : text;
+			return IsSecret(parameter) ? "(hidden)" : utils::OneLine(value);
 		}
 	}
 
@@ -477,7 +472,7 @@ namespace Game {
 			if (build.empty()) { build = "5.3.0.127"; }
 			if (method.empty()) { method = "api.config.getConfigs"; }
 
-			std::cout << method << std::endl;
+			std::cout << utils::OneLine(method) << std::endl;
 			if (method.find("api.config.") == 0) {
 				if (method == "api.config.getConfigs") {
 					bootstrap_config_getConfig(session, response);
@@ -894,7 +889,7 @@ namespace Game {
 	void API::recap_game_log(HTTP::Session& session, HTTP::Response& response) {
 		const auto& request = session.get_request();
 		auto postBody = request.data.body();
-		std::cout << "js.console.log: " << postBody << std::endl;
+		std::cout << "js.console.log: " << utils::OneLine(postBody) << std::endl;
 	}
 
 	void API::recap_panel_listUsers(HTTP::Session& session, HTTP::Response& response) {

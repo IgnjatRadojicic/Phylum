@@ -39,7 +39,7 @@ internal sealed class SaveCheck(TimeProvider clock)
     ];
 
     /// <summary>What each player may still win at once, and since when. Forgotten when the door ends, and then they have all of it again.</summary>
-    private readonly ConcurrentDictionary<SaveKey, (long[] Left, DateTimeOffset At)> _left = [];
+    private readonly ConcurrentDictionary<SaveKey, (double[] Left, DateTimeOffset At)> _left = [];
 
     /// <param name="before">What the door has. Null for a player's first save.</param>
     /// <returns>What cannot be, in words for the host, or null. And what is only odd: more than half of what is allowed at once.
@@ -47,9 +47,9 @@ internal sealed class SaveCheck(TimeProvider clock)
     public Verdict Look(SaveKey save, XElement now, XElement? before)
     {
         var time = clock.GetUtcNow();
-        var (had, since) = _left.TryGetValue(save, out var last) ? last : ([.. Limits.Select(limit => limit.AtOnce)], time);
+        var (had, since) = _left.TryGetValue(save, out var last) ? last : ([.. Limits.Select(limit => (double)limit.AtOnce)], time);
         var minutes = Math.Max(0, (time - since).TotalMinutes);
-        var left = new long[Limits.Length];
+        var left = new double[Limits.Length];
         string? odd = null;
         for (var i = 0; i < Limits.Length; ++i)
         {
@@ -64,12 +64,12 @@ internal sealed class SaveCheck(TimeProvider clock)
                 continue;
             }
             // What is spent counts back: somebody may sell a bag, buy it back, and sell it again
-            left[i] = Math.Min(limit.AtOnce, had[i] + (long)Math.Min(limit.AtOnce, minutes * limit.PerMinute) - (value - old));
+            left[i] = Math.Min(limit.AtOnce, had[i] + Math.Min(limit.AtOnce, minutes * limit.PerMinute) - (value - old));
             if (left[i] < 0 && !limit.IsOnlyTold)
             {
                 return new Verdict(Tell(limit, old, value), null, Nothing);
             }
-            if (value > old && left[i] < limit.AtOnce / 2)
+            if (value > old && left[i] < limit.AtOnce / 2.0)
             {
                 odd ??= Tell(limit, old, value);
             }

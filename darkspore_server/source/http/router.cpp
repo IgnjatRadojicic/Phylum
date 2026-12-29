@@ -5,6 +5,7 @@
 #include "uri.h"
 
 #include "../utils/functions.h"
+#include "../utils/log.h"
 
 #include <boost/asio.hpp>
 #include <boost/beast/core.hpp>
@@ -47,7 +48,7 @@ namespace HTTP {
 			boost::beast::http::file_body::value_type body;
 			body.open(mBody.c_str(), boost::beast::file_mode::scan, error);
 			if (error == boost::beast::errc::no_such_file_or_directory) {
-				std::cout << "Could not find file " << mBody << std::endl;
+				std::cout << "Could not find file " << utils::OneLine(mBody) << std::endl;
 				boost::beast::http::response<boost::beast::http::string_body> response{
 					boost::beast::http::status::not_found, realVersion
 				};
@@ -59,7 +60,7 @@ namespace HTTP {
 				session.send(std::move(response));
 				return;
 			} else if (error) {
-				std::cout << "Something error finding file " << mBody << std::endl;
+				std::cout << "Something error finding file " << utils::OneLine(mBody) << std::endl;
 				boost::beast::http::response<boost::beast::http::string_body> response{
 					boost::beast::http::status::internal_server_error, realVersion
 				};

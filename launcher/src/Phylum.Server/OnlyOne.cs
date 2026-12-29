@@ -13,7 +13,11 @@ internal static class OnlyOne
         Directory.CreateDirectory(folder);
         try
         {
-            return new FileStream(Path.Combine(folder, "running.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            // For this user alone: whoever can open it can hold it, and then no server could start any more
+            return new FileStream(Path.Combine(folder, "running.lock"), new FileStreamOptions
+            {
+                Mode = FileMode.OpenOrCreate, Access = FileAccess.ReadWrite, Share = FileShare.None, UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+            });
         }
         catch (IOException)
         {

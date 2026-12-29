@@ -11,7 +11,7 @@ The server runs in [Docker](https://docs.docker.com/engine/install/) containers.
 
 - **The door** is the only container that the internet reaches. It has the accounts, the server's key, the bans, all progress and the backups.
 - **A fleet** runs one game server for up to 16 players. It has no network at all, cannot change its own programs, and holds only copies of the saves of those who play
-  there, in memory. It reaches nothing but a socket file to the door. If one crashes, only its players go home, and it starts again by itself.
+  there, in memory. It reaches nothing but a socket file to the door, and each fleet has its own, so none can pose as another. If one crashes, only its players go home, and it starts again by itself.
 
 With more than one fleet, players choose in the launcher where they want to go.
 
@@ -101,7 +101,7 @@ With more than one fleet, players choose in the launcher where they want to go.
 
    | Setting | Means | Usually |
    |---|---|---|
-   | `FLEETS` | How many fleets run | 1 |
+   | `COMPOSE_PROFILES` | How many fleets run, up to `fleets-8`. For three: `fleets-3` | one fleet |
    | `FLEET_MEMORY`, `FLEET_CPUS` | The most that one fleet may take. 0 processors is no limit, and then all fleets share them evenly | `1536m`, 0 |
    | `DOOR_MEMORY`, `DOOR_CPUS` | The same for the door, which goes first when all want to work | `1g`, 0 |
 
@@ -151,12 +151,18 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
 - **Public servers:** a banned player can make a new key and come back as somebody new. Only three new accounts a day from one internet address make that harder, but not impossible. When more than 120
   new players come within an hour, the next ones have to wait.
 - **A fleet crashes or hangs:** it starts again by itself within seconds, and its players just join again. At most the last 20 seconds are lost. The end of its log is in
-  `docker compose logs fleet`.
+  `docker compose logs fleet-1`, and `fleet-2` for the second. A fleet that was broken into could write anything there, so look at it with `docker compose logs fleet-1 | cat -v`.
+- **Somebody's line breaks:** the game server keeps their place for five minutes. After that it lets go of them, and the level that they were in goes on without them.
 - **A save that cannot be true,** such as a million DNA at once, is refused, and the old one stays. The log says so, and what was refused is in `data/refused-saves`. A fleet that was
   broken into could do that.
 - **The disk is full:** the door tries again each second and tells it in the log. Make room before you stop it, or the last progress is lost.
 - **Backups** are in `data/backups` and hold the accounts, all progress and the server's key, so keep them private. With PostgreSQL the accounts are not in them: use `pg_dump` as well. They are on the same disk: copy them elsewhere now and then.
-  To go back to one, stop the server and unpack it over the data folder. The pictures of heroes stand beside the packs in `backups/pictures`, each only once: copy them into
-  `server/storage/creature_png`.
+  To go back to one, use its name from that folder. What was there until then is put into a folder `before-restore-…`, so you can undo it. Do not unpack it by hand:
+
+  ```
+  docker compose stop door
+  docker compose run --rm --no-deps door restore-backup phylum-20270103-040000.zip
+  docker compose up -d
+  ```
 - **A new version:** build or load the new containers as in step 1, then `docker compose up -d`. Everybody is sent home first, with their progress. Players need the same version of Phylum.
-- **Another computer:** take the newest backup along, and `backups/pictures`. With the server's key in it, players' launchers know the server again.
+- **Another computer:** take the newest backup along, and `backups/pictures`, and go back to it there. With the server's key in it, players' launchers know the server again.

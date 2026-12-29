@@ -22,11 +22,16 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
     private static readonly TimeSpan AfterStart = TimeSpan.FromMinutes(1);
 
     /// <summary>In each pack: which pictures belong to it.</summary>
-    private const string PictureList = "pictures.txt";
+    internal const string PictureList = "pictures.txt";
 
-    private string Folder => Path.Combine(folders.Data, "backups");
+    private string Folder => FolderIn(folders);
 
-    private string Pictures => Path.Combine(Folder, "pictures");
+    internal static string FolderIn(LauncherFolders folders) => Path.Combine(folders.Data, "backups");
+
+    private string Pictures => PicturesIn(folders);
+
+    /// <summary>Beside the packs, each only once.</summary>
+    internal static string PicturesIn(LauncherFolders folders) => Path.Combine(FolderIn(folders), "pictures");
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {

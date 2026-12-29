@@ -58,6 +58,11 @@ internal sealed partial class FleetShelf(ISaveStore saves, LeftoverPictures pict
             {
                 return;
             }
+            if (content.Length > FleetWire.LargestSave)
+            {
+                copy.Hash = hash;  // Told once. The door would hang up, on everybody who is here
+                throw new InvalidDataException($"It has {content.Length} bytes.");
+            }
             var news = saves.LooksOf(content).Where(id => !copy.Looks.Contains(id)).ToList();
             foreach (var id in news.Take(FleetWire.MostNewLooks))
             {

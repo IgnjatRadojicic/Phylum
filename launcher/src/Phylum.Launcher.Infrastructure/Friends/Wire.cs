@@ -174,13 +174,16 @@ internal sealed class Wire(Stream stream) : IDisposable
     /// <summary>The next message, which has to be this one.</summary>
     public async Task<byte[]> ReceiveAsync(MessageKind expected, CancellationToken cancellation) => (await ReceiveAnyAsync(expected, cancellation)).Content;
 
-    private async Task<(MessageKind Kind, byte[] Content)> ReceiveAnyAsync(MessageKind? expected, CancellationToken cancellation)
+    /// <summary>The next message, which has to be a short one: a player who is in has no reason to send anything large.</summary>
+    public Task<(MessageKind Kind, byte[] Content)> ReceiveWordAsync(CancellationToken cancellation) => ReceiveAnyAsync(expected: null, cancellation, LargestWord);
+
+    private async Task<(MessageKind Kind, byte[] Content)> ReceiveAnyAsync(MessageKind? expected, CancellationToken cancellation, int most = int.MaxValue)
     {
         var head = new byte[5];
         await stream.ReadExactlyAsync(head, cancellation);
         var kind = (MessageKind)head[0];
         var length = BinaryPrimitives.ReadInt32BigEndian(head.AsSpan(1));
-        if (!Enum.IsDefined(kind) || length < 0 || length > LargestOf(kind))
+        if (!Enum.IsDefined(kind) || length < 0 || length > Math.Min(most, LargestOf(kind)))
         {
             throw new WireException("The other launcher does not make sense.");
         }

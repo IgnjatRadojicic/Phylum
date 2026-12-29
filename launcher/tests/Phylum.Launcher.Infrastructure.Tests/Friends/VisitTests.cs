@@ -664,6 +664,58 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Whoever_does_not_come_back_after_their_line_broke_does_not_stay_in_the_game_servers_hands()
+    {
+        var server = new AccountsOfATest();
+        await using var door = await OpenAsync(server, new Hasty());
+        var key = ProfileKey.New();
+        await BreakOffAsync();
+        await WaitUntilAsync(() => _server.Released.Contains(server.Account));
+
+        // Who is back in time stays
+        var before = _server.Released.Count;
+        await BreakOffAsync();
+        var (link, stream, wire) = await ComeInAsync();
+        await Task.Delay(Hasty.PlaceStays * 2);
+        Assert.Equal(before, _server.Released.Count);
+
+        // And nobody gets to send anything large once they are in
+        await wire.SendAsync(MessageKind.Save, new byte[100_000], _stop.Token);
+        await WaitUntilAsync(() => door.Visitors.Count == 0);
+        wire.Dispose();
+        await stream.DisposeAsync();
+        await link.DisposeAsync();
+
+        async Task BreakOffAsync()
+        {
+            var (link, stream, wire) = await ComeInAsync();
+            link.Close();
+            wire.Dispose();
+            await stream.DisposeAsync();
+            await link.DisposeAsync();
+            await WaitUntilAsync(() => door.Visitors.Count == 0);
+        }
+
+        async Task<(Quic.QuicLink, Stream, Wire)> ComeInAsync()
+        {
+            var (link, stream) = await KnockAsync(key, door.Port);
+            var wire = new Wire(stream);
+            await wire.SendAsync(new Hello(Wire.Version, "Ana", null, null, null, null), _stop.Token);
+            Assert.Equal(AnswerKind.Welcome, (await wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+            return (link, stream, wire);
+        }
+    }
+
+    /// <summary>For which five minutes are one second.</summary>
+    private sealed class Hasty : TimeProvider
+    {
+        public static readonly TimeSpan PlaceStays = TimeSpan.FromSeconds(1);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            base.CreateTimer(callback, state, dueTime == OpenDoor.PlaceStays ? PlaceStays : dueTime, period);
+    }
+
+    [Fact]
     public async Task What_the_host_says_about_a_ban_arrives_without_tricks()
     {
         var until = new DateTimeOffset(2027, 1, 3, 12, 0, 0, TimeSpan.Zero);
@@ -766,7 +818,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     private ServerAddress Address(IOpenDoor door) =>
         ServerAddress.TryCreate("127.0.0.1", door.Port, KeyFingerprint.Of(_hostProfile.Key.PublicKey.Span), out var address) ? address : throw new InvalidOperationException();
 
-    private async Task<IOpenDoor> OpenAsync(IEntry entry) => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System,
+    private async Task<IOpenDoor> OpenAsync(IEntry entry, TimeProvider? clock = null) => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), clock ?? TimeProvider.System,
         new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _fleets, entry, _stop.Token)).Value!;
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(ServerAddress address, Action<HostWord>? text = null, RecoveryCode? recovery = null, bool trustsNewKey = false) =>

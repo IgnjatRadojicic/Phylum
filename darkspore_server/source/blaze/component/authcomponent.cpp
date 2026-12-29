@@ -12,6 +12,7 @@
 #include "blaze/client.h"
 #include "blaze/functions.h"
 #include "utils/functions.h"
+#include "utils/log.h"
 
 #include <iostream>
 
@@ -568,7 +569,7 @@ namespace Blaze {
 				Game::NewPlayer::Register(ticket->player, username, "");
 			} catch (const std::runtime_error& error) {
 				// Not made over a save that cannot be read.
-				std::cout << "No new account: " << error.what() << std::endl;
+				std::cout << "No new account: " << utils::OneLine(error.what()) << std::endl;
 				return nullptr;
 			}
 			user = users.Open(username);
@@ -594,7 +595,7 @@ namespace Blaze {
 
 		const auto user = SignIn(username, password);
 		if (!user) {
-			std::cout << "Sign-in of '" << username << "' refused." << std::endl;
+			std::cout << "Sign-in of '" << utils::OneLine(username, 60) << "' refused." << std::endl;
 
 			request.reply(ErrorCode::AUTH_ERR_INVALID_USER);
 			return;
@@ -660,7 +661,7 @@ namespace Blaze {
 
 		const auto user = SignIn(username, password);
 		if (!user) {
-			std::cout << "Sign-in of '" << username << "' refused." << std::endl;
+			std::cout << "Sign-in of '" << utils::OneLine(username, 60) << "' refused." << std::endl;
 
 			request.reply(ErrorCode::AUTH_ERR_INVALID_USER);
 			return;

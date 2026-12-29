@@ -16,12 +16,15 @@ internal static class ServerSave
     /// <summary>The server's own go five deep. Each line is indented by its depth when it is written, so a deep one of a few KB would fill the memory.</summary>
     private const int DeepestSave = 20;
 
+    /// <summary>One with everything in the game has perhaps 50,000. Each takes a hundred bytes of memory and more, however short it is.</summary>
+    private const int MostElements = 200_000;
+
     /// <summary>Null if this is not a save.</summary>
     public static XElement? Read(byte[] content)
     {
         try
         {
-            if (IsTooDeep(content))
+            if (IsTooDeepOrMany(content))
             {
                 return null;
             }
@@ -36,12 +39,14 @@ internal static class ServerSave
         }
     }
 
-    private static bool IsTooDeep(byte[] content)
+    private static bool IsTooDeepOrMany(byte[] content)
     {
         using var reader = XmlReader.Create(new MemoryStream(content), Strict);
+        var elements = 0;
         while (reader.Read())
         {
-            if (reader.Depth > DeepestSave)
+            elements += reader.NodeType == XmlNodeType.Element ? 1 + reader.AttributeCount : 0;
+            if (reader.Depth > DeepestSave || elements > MostElements)
             {
                 return true;
             }

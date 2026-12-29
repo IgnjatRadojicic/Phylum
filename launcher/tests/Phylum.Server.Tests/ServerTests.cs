@@ -237,6 +237,37 @@ public sealed class ServerTests : IDisposable
     }
 
     [Fact]
+    public async Task Going_back_to_a_backup_brings_all_of_then_and_puts_all_of_now_aside()
+    {
+        Directory.CreateDirectory(_folders.Saves);
+        Directory.CreateDirectory(_folders.HeroPictures);
+        await _accounts.PrepareAsync(default);
+        string one = Path.Combine(_folders.Saves, "one.xml"), later = Path.Combine(_folders.Saves, "later.xml"), picture = Path.Combine(_folders.HeroPictures, "4_3_large.png");
+        await File.WriteAllTextAsync(one, "<user><name>One</name></user>");
+        await File.WriteAllTextAsync(picture, "picture");
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "profiles.json"), "{}");
+        using var keeper = new BackupKeeper(_folders, new ServerOptions(), _accounts, new Clock(), NullLogger<BackupKeeper>.Instance);
+        var name = await keeper.KeepAsync(default);
+        await File.WriteAllTextAsync(one, "<user><name>Changed</name></user>");
+        await File.WriteAllTextAsync(later, "<user/>");
+        await File.WriteAllTextAsync(_accounts.File + "-wal", "what a server that was killed leaves behind");
+        File.Delete(picture);
+
+        var aside = await BackupReader.RestoreAsync(_folders, name, TimeProvider.System, default);
+
+        Assert.Equal(("<user><name>One</name></user>", "picture"), (await File.ReadAllTextAsync(one), await File.ReadAllTextAsync(picture)));
+        Assert.False(File.Exists(later));  // Whose account is not there either
+        Assert.False(File.Exists(_accounts.File + "-wal"));
+        Assert.Equal("<user><name>Changed</name></user>", await File.ReadAllTextAsync(Path.Combine(aside, "server", "storage", "user", "one.xml")));
+        Assert.True(File.Exists(Path.Combine(aside, "accounts.db-wal")));
+
+        await File.WriteAllTextAsync(Path.Combine(_folders.Data, "backups", "broken.zip"), "no pack");
+        await Assert.ThrowsAsync<InvalidDataException>(() => BackupReader.RestoreAsync(_folders, "broken.zip", TimeProvider.System, default));
+        Assert.True(File.Exists(one));
+        Assert.Empty(Directory.GetDirectories(_folders.Data, "*.tmp"));
+    }
+
+    [Fact]
     public async Task A_backup_that_cannot_be_read_keeps_all_pictures()
     {
         Directory.CreateDirectory(_folders.HeroPictures);
@@ -260,6 +291,7 @@ public sealed class ServerTests : IDisposable
         var first = OnlyOne.TryBegin(_folders.Data);
 
         Assert.NotNull(first);
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(_folders.Data, "running.lock")));  // Whoever can open it can hold it
         Assert.Null(OnlyOne.TryBegin(_folders.Data));
         first.Dispose();
         using var next = OnlyOne.TryBegin(_folders.Data);
@@ -303,6 +335,21 @@ public sealed class ServerTests : IDisposable
         var earlier = File.ReadAllText(Path.Combine(_folders.Logs, "server-earlier.log"));
         Assert.Equal(5 * 1024 * 1024, earlier.Length);
         Assert.EndsWith("full\n", earlier, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_log_is_emptied_even_if_there_is_no_room_for_a_copy()
+    {
+        Directory.CreateDirectory(Path.Combine(_folders.Logs, "server-earlier.log"));  // So none can be written
+        var log = Path.Combine(_folders.Logs, "server.log");
+        using (var file = File.Create(log))
+        {
+            file.SetLength(LogCutter.Most + 1);
+        }
+
+        Assert.ThrowsAny<Exception>(() => LogCutter.Cut(_folders));
+
+        Assert.Equal(0, new FileInfo(log).Length);
     }
 
     [Fact]

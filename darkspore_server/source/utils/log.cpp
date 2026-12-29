@@ -9,12 +9,29 @@
     #include <windows.h>
 #endif
 
+#include <algorithm>
 #include <ctime>
+#include <fstream>
+#include <mutex>
 #include <chrono>
 #include <iomanip>
 
 // utils
 namespace utils {
+	std::string OneLine(std::string_view text, size_t longest) {
+		std::string line(text.substr(0, longest));
+		std::ranges::replace_if(line, [](char c) { return static_cast<unsigned char>(c) < 0x20 || c == 0x7F; }, '?');
+		return text.size() > longest ? std::format("{}... ({} characters)", line, text.size()) : line;
+	}
+
+	void TellHost(std::string_view notice) {
+		static std::mutex mutex;
+		static std::ofstream file("notices.txt", std::ios::trunc);  // In the folder that we work in, anew at each start
+		std::lock_guard lock(mutex);
+		file.clear();  // A disk that was full may have room again
+		file << OneLine(notice) << std::endl;
+	}
+
 	// extended
 	constexpr extended::extended(int32_t r, int32_t g, int32_t b) : mType(2), mData { r, g, b } {}
 	constexpr extended::extended(int32_t idx) : mType(5), mData { idx } {}

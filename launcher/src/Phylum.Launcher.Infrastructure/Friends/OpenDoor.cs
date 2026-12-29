@@ -21,6 +21,12 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
+    /// <summary>
+    /// So long the game server keeps somebody whose line broke. It has a copy of their progress and could change it, and it may be one that was
+    /// broken into: whoever is not there any more must not stay in its hands.
+    /// </summary>
+    internal static readonly TimeSpan PlaceStays = TimeSpan.FromMinutes(5);
+
     private readonly int _places;
     private readonly QuicLinkListener _listener;
     private readonly RouterDoor _router;
@@ -40,6 +46,7 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     /// <summary>Everybody who was ever let in, as long as we are open.</summary>
     private readonly Dictionary<KeyFingerprint, Guest> _guests = [];
+    private readonly Dictionary<(SaveKey Account, IServerSession Server), Leaving> _leaving = [];
     private readonly CancellationTokenSource _stop = new();
     private readonly List<Task> _calls = [];
     private readonly List<IPAddress> _strangers = [];
@@ -168,6 +175,12 @@ internal sealed partial class OpenDoor : IOpenDoor
             await _router.DisposeAsync();
         }
         await _running;
+        Task[] leaving;
+        lock (_gate)
+        {
+            leaving = [.. _leaving.Values.Select(one => one.Done)];
+        }
+        await Task.WhenAll(leaving);
         _stop.Dispose();
     }
 
@@ -331,7 +344,13 @@ internal sealed partial class OpenDoor : IOpenDoor
                     await RefuseAsync(link, wire, Fleets.Count == 0 ? AnswerKind.NotReady : AnswerKind.Full);
                     return;
                 }
-                (stay, isClosed) = Enter(link, wire, visitor, welcome, fleet);
+                Task? before;
+                do
+                {
+                    (stay, isClosed, before) = Enter(link, wire, visitor, welcome, fleet);
+                    await (before ?? Task.CompletedTask);
+                }
+                while (before is not null);
             }
         }
         if (stay is null)
@@ -354,6 +373,10 @@ internal sealed partial class OpenDoor : IOpenDoor
             lock (_gate)
             {
                 _stays.Remove(key);
+                if (welcome.StaysHere && !stay.IsReleased && !_isClosing)
+                {
+                    LetGoLater(stay);
+                }
             }
             stay.Dispose();
             LogOut(stay.Visitor.Name.Value);
@@ -369,18 +392,82 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
     }
 
-    /// <returns>Null if the fleet is full or gone. And whether there is no use in asking for another: we may have closed while they chose, or they called twice at once.</returns>
-    private (Stay? Stay, bool IsClosed) Enter(QuicLink link, Wire wire, Visitor visitor, Admission.Welcome welcome, int id)
+    /// <summary>Under the lock, and before anybody can come in again with this account.</summary>
+    private void LetGoLater(Stay stay)
+    {
+        var leaving = new Leaving();
+        _leaving[(stay.Account, stay.Server)] = leaving;
+        leaving.Done = LetGoAsync(stay, leaving);
+    }
+
+    private async Task LetGoAsync(Stay stay, Leaving leaving)
+    {
+        await Task.Yield();
+        var (account, server) = (stay.Account, stay.Server);
+        using var over = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, leaving.IsBack.Token);
+        try
+        {
+            while (!server.Ended.IsCompleted)
+            {
+                await Task.WhenAny(server.Ended, Task.Delay(PlaceStays, _clock, over.Token));
+                lock (_gate)
+                {
+                    if (over.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    leaving.HasBegun = true;
+                }
+                if (await server.ReleaseAsync(account, _stop.Token))
+                {
+                    return;
+                }
+                LogStillThere(stay.Visitor.Name.Value);
+                lock (_gate)
+                {
+                    leaving.HasBegun = false;  // They can come back meanwhile. Else once more later
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // We close, and then the game server lets go of everybody
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                if (_leaving.GetValueOrDefault((account, server)) == leaving)
+                {
+                    _leaving.Remove((account, server));
+                }
+            }
+            leaving.IsBack.Dispose();
+        }
+    }
+
+    /// <returns>Null if the fleet is full or gone. And whether there is no use in asking for another: we may have closed while they chose, or they called twice at once.
+    /// And what to wait for before it is tried again: the fleet lets go of them at this moment, from before.</returns>
+    private (Stay? Stay, bool IsClosed, Task? Before) Enter(QuicLink link, Wire wire, Visitor visitor, Admission.Welcome welcome, int id)
     {
         lock (_gate)
         {
             if (_isClosing || _stays.ContainsKey(visitor.Key) || _stays.Values.Any(other => other.Account == welcome.Account))
             {
-                return (null, true);
+                return (null, true, null);
             }
             if (_fleets.Now.FirstOrDefault(one => one.Id == id) is not { } fleet || _stays.Values.Count(other => other.Server == fleet.Session) >= _places)
             {
-                return (null, false);
+                return (null, false, null);
+            }
+            if (_leaving.TryGetValue((welcome.Account, fleet.Session), out var leaving))
+            {
+                if (leaving.HasBegun)
+                {
+                    return (null, false, leaving.Done);
+                }
+                leaving.IsBack.Cancel();
+                _leaving.Remove((welcome.Account, fleet.Session));
             }
             if (!_guests.TryGetValue(visitor.Key, out var guest))
             {
@@ -389,7 +476,7 @@ internal sealed partial class OpenDoor : IOpenDoor
             (guest.Name, guest.Picture, guest.MayReturn, guest.Fleet) = (welcome.Name ?? FreeName(visitor.Key, visitor.Name), visitor.Picture, true, id);
             var stay = new Stay(link, wire, visitor with { Name = guest.Name }, welcome, guest.Address, _entry, fleet.Session, _saves, _known, _folders, _clock, _logger);
             _stays.Add(visitor.Key, stay);
-            return (stay, false);
+            return (stay, false, null);
         }
     }
 
@@ -471,6 +558,9 @@ internal sealed partial class OpenDoor : IOpenDoor
         return new IPAddress([(byte)(number >> 24), (byte)(number >> 16), (byte)(number >> 8), (byte)number]);
     }
 
+    [LoggerMessage(LogLevel.Warning, "The game server did not let go of {Name}, whose line broke. It is tried again")]
+    private partial void LogStillThere(string name);
+
     [LoggerMessage(LogLevel.Information, "{Name} is in, from {Remote}")]
     private partial void LogIn(string name, IPEndPoint remote);
 
@@ -485,6 +575,16 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     [LoggerMessage(LogLevel.Information, "A call from {Remote} ended: {Reason}")]
     private partial void LogEnded(IPEndPoint remote, string reason);
+
+    /// <summary>Somebody whose line broke, and whom the game server still has.</summary>
+    private sealed class Leaving
+    {
+        public CancellationTokenSource IsBack { get; } = new();
+
+        public bool HasBegun { get; set; }
+
+        public Task Done { get; set; } = Task.CompletedTask;
+    }
 
     /// <summary>
     /// What stays the same for one guest however often they go and come. The server knows them in a level by name and address, and keeps

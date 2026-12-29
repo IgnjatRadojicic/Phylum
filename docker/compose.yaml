@@ -1,5 +1,5 @@
 # A server that is always on. docs/hosting.md tells how to set it up. Settings that are not here go into data/appsettings.json, and the
-# numbers with a $ into a file ".env" beside this one, such as FLEETS=3.
+# names with a $ into a file ".env" beside this one, such as DOOR_MEMORY=2g. COMPOSE_PROFILES=fleets-3 in there starts three fleets.
 name: phylum
 
 x-every-container: &every
@@ -9,6 +9,28 @@ x-every-container: &every
   logging:
     driver: json-file
     options: { max-size: 10m, max-file: "5" }
+
+# One game server with up to 16 players. No network, nothing that stays, and no way out but the door's socket
+x-fleet: &fleet
+  <<: *every
+  image: phylum-fleet:${VERSION:-latest}
+  build: { context: .., dockerfile: docker/Dockerfile, target: fleet, additional_contexts: { libraries: "${LIBRARIES:-./libraries}" } }
+  restart: unless-stopped
+  network_mode: none
+  tmpfs:
+    # The copies of saves lie only in memory, and nothing in there can be started as a program
+    - "/var/lib/phylum:size=${FLEET_FILES:-512m},uid=10002,gid=10000,mode=0700,noexec,nosuid,nodev"
+    # Apart from them: whatever fills the log, there is still room for progress
+    - "/var/lib/phylum/logs:size=64m,uid=10002,gid=10000,mode=0700,noexec,nosuid,nodev"
+    - "/tmp:size=16m,noexec,nosuid,nodev"
+  mem_limit: ${FLEET_MEMORY:-1536m}
+  memswap_limit: ${FLEET_MEMORY:-1536m}
+  # The fleets share what there is evenly, so one that takes all it can does not stop the others
+  cpus: ${FLEET_CPUS:-0}
+  cpu_shares: 1024
+  pids_limit: 512
+  ulimits: { core: 0 }
+  stop_grace_period: 2m
 
 services:
   # The only one that the internet reaches. It has the accounts, the keys, the bans and all progress
@@ -20,15 +42,27 @@ services:
     # Stops first and starts last, so everybody's progress comes back before a fleet ends
     depends_on:
       prepare: { condition: service_completed_successfully }
-      fleet: { condition: service_started }
+      fleet-1: { condition: service_started }
+      fleet-2: { condition: service_started, required: false }
+      fleet-3: { condition: service_started, required: false }
+      fleet-4: { condition: service_started, required: false }
+      fleet-5: { condition: service_started, required: false }
+      fleet-6: { condition: service_started, required: false }
+      fleet-7: { condition: service_started, required: false }
+      fleet-8: { condition: service_started, required: false }
     ports:
       # Docker opens this port past a firewall such as ufw. Only IPv4: over IPv6 Docker hides where players come from, and the limits need it
       - "${BIND:-0.0.0.0}:42200:42200/udp"
-    environment:
-      PHYLUM_FLEET_COUNT: ${FLEETS:-1}
     volumes:
       - ./data:/var/lib/phylum
-      - socket:/run/phylum
+      - place-1:/run/phylum/1
+      - place-2:/run/phylum/2
+      - place-3:/run/phylum/3
+      - place-4:/run/phylum/4
+      - place-5:/run/phylum/5
+      - place-6:/run/phylum/6
+      - place-7:/run/phylum/7
+      - place-8:/run/phylum/8
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     mem_limit: ${DOOR_MEMORY:-1g}
     memswap_limit: ${DOOR_MEMORY:-1g}
@@ -39,29 +73,45 @@ services:
     ulimits: { core: 0 }
     stop_grace_period: 2m
 
-  # One game server with up to 16 players. No network, nothing that stays, and no way out but the door's socket
-  fleet:
-    <<: *every
-    image: phylum-fleet:${VERSION:-latest}
-    build: { context: .., dockerfile: docker/Dockerfile, target: fleet, additional_contexts: { libraries: "${LIBRARIES:-./libraries}" } }
-    restart: unless-stopped
-    scale: ${FLEETS:-1}
-    network_mode: none
-    volumes:
-      - socket:/run/phylum:ro
-      - ./game-data:/game-data:ro
-    tmpfs:
-      # The copies of saves lie only in memory, and nothing in there can be started as a program
-      - "/var/lib/phylum:size=${FLEET_FILES:-512m},uid=10002,gid=10000,mode=0700,noexec,nosuid,nodev"
-      - "/tmp:size=16m,noexec,nosuid,nodev"
-    mem_limit: ${FLEET_MEMORY:-1536m}
-    memswap_limit: ${FLEET_MEMORY:-1536m}
-    # The fleets share what there is evenly, so one that takes all it can does not stop the others
-    cpus: ${FLEET_CPUS:-0}
-    cpu_shares: 1024
-    pids_limit: 512
-    ulimits: { core: 0 }
-    stop_grace_period: 2m
+  # The fleets. Each has a folder of its own with its way to the door, so none can pose as another. How many run says COMPOSE_PROFILES
+  fleet-1:
+    <<: *fleet
+    volumes: ["place-1:/run/door:ro", "./game-data:/game-data:ro"]
+
+  fleet-2:
+    <<: *fleet
+    profiles: [fleets-2, fleets-3, fleets-4, fleets-5, fleets-6, fleets-7, fleets-8]
+    volumes: ["place-2:/run/door:ro", "./game-data:/game-data:ro"]
+
+  fleet-3:
+    <<: *fleet
+    profiles: [fleets-3, fleets-4, fleets-5, fleets-6, fleets-7, fleets-8]
+    volumes: ["place-3:/run/door:ro", "./game-data:/game-data:ro"]
+
+  fleet-4:
+    <<: *fleet
+    profiles: [fleets-4, fleets-5, fleets-6, fleets-7, fleets-8]
+    volumes: ["place-4:/run/door:ro", "./game-data:/game-data:ro"]
+
+  fleet-5:
+    <<: *fleet
+    profiles: [fleets-5, fleets-6, fleets-7, fleets-8]
+    volumes: ["place-5:/run/door:ro", "./game-data:/game-data:ro"]
+
+  fleet-6:
+    <<: *fleet
+    profiles: [fleets-6, fleets-7, fleets-8]
+    volumes: ["place-6:/run/door:ro", "./game-data:/game-data:ro"]
+
+  fleet-7:
+    <<: *fleet
+    profiles: [fleets-7, fleets-8]
+    volumes: ["place-7:/run/door:ro", "./game-data:/game-data:ro"]
+
+  fleet-8:
+    <<: *fleet
+    profiles: [fleets-8]
+    volumes: ["place-8:/run/door:ro", "./game-data:/game-data:ro"]
 
   # Gives the folders to the right user, then ends
   prepare: &prepare
@@ -87,4 +137,11 @@ services:
       - ./game-data:/setup/server/data
 
 volumes:
-  socket:
+  place-1:
+  place-2:
+  place-3:
+  place-4:
+  place-5:
+  place-6:
+  place-7:
+  place-8:

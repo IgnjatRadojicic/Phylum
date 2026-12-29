@@ -46,6 +46,9 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
 
     public IServerSession Server => server;
 
+    /// <summary>Whether the game server has let go of them. Not if their line broke: they may be back in a moment.</summary>
+    public bool IsReleased { get; private set; }
+
     public void Dispose() => _hasEnded.TrySetResult();
 
     /// <summary>Sends them home with their progress, and waits until they are gone.</summary>
@@ -196,7 +199,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
         }
         await relay.DisposeAsync();
         await Task.Delay(SignOff, cancellation);
-        var isAll = await server.ReleaseAsync(_account, cancellation);
+        IsReleased = await server.ReleaseAsync(_account, cancellation);
         await SendNewsAsync(cancellation);
         using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         time.CancelAfter(Goodbye);
@@ -217,7 +220,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
         {
             LogNotKept(visitor.Name.Value);
         }
-        if (!isAll)
+        if (!IsReleased)
         {
             LogNotReleased(visitor.Name.Value);
             return;  // Without a goodbye: that would tell them that nothing is missing
@@ -290,7 +293,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
         {
             while (true)
             {
-                await messages.WriteAsync(await wire.ReceiveAsync(cancellation), cancellation);
+                await messages.WriteAsync(await wire.ReceiveWordAsync(cancellation), cancellation);
             }
         }
         catch (Exception fault) when (fault is IOException or OperationCanceledException or ObjectDisposedException)

@@ -16,7 +16,7 @@ using Phylum.Launcher.Linux;
 
 // Runs one game server for the door, and nothing else: no key, no accounts, no network. If either ends, so does this program, and whoever
 // runs the containers starts it again.
-var place = Environment.GetEnvironmentVariable("PHYLUM_DOOR") is { Length: > 0 } door ? door : "/run/phylum/door.sock";
+var place = Environment.GetEnvironmentVariable("PHYLUM_DOOR") is { Length: > 0 } door ? door : "/run/door/door.sock";
 var data = Path.GetFullPath(Environment.GetEnvironmentVariable("PHYLUM_DATA") is { Length: > 0 } folder ? folder : "/var/lib/phylum");
 var programs = Environment.GetEnvironmentVariable("PHYLUM_PROGRAMS") is { Length: > 0 } other ? Path.GetFullPath(other) : AppContext.BaseDirectory;
 var folders = new LauncherFolders(data, Path.Combine(data, "server"), programs);
@@ -50,7 +50,7 @@ using var cutting = new Timer(_ =>
 }, null, LogCutter.Every, LogCutter.Every);
 try
 {
-    return await new FleetShip(place, StartAsync, logger) { Crashed = ShowLastWords, Log = Path.Combine(folders.Logs, "server.log") }.RunAsync(stop.Token) ? 0 : 1;
+    return await new FleetShip(place, StartAsync, logger) { Crashed = ShowLastWords, Notices = Path.Combine(folders.Server, NoticeReader.FileName) }.RunAsync(stop.Token) ? 0 : 1;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested)
 {

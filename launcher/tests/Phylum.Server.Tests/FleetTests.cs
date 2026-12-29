@@ -21,17 +21,18 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     private readonly string _folder = Directory.CreateTempSubdirectory("phylum-fleet-").FullName;
     private readonly CancellationTokenSource _stop = new(TimeSpan.FromSeconds(30));
     private readonly GameOfATest _game = new();
+    private readonly ConcurrentBag<GameOfATest> _others = [];
     private readonly ServerRules _rules = new() { AreHeroCostsChecked = true, HeroEditsPerHour = 7, Chat = new ChatRules { BlockedWords = ["darn"], Lobby = false } };
     private readonly Shelter _door, _fleet;
     private FleetHarbour _harbour = null!;
 
     public FleetTests() => (_door, _fleet) = (new Shelter(Path.Combine(_folder, "door")), new Shelter(Path.Combine(_folder, "fleet")));
 
-    private string Place => Path.Combine(_folder, "door.sock");
+    private string Place => FleetHarbour.PlaceOf(_folder, 0);
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(Place, new FleetNames(["One"], 3), new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(_folder, new FleetNames(["One"]), new ServerSize(5), _rules, _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -45,15 +46,21 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     public void Dispose()
     {
         _game.Dispose();
+        foreach (var other in _others)
+        {
+            other.Dispose();
+        }
         _door.Dispose();
         _fleet.Dispose();
         _stop.Dispose();
     }
 
-    private Task<bool> StartFleet(CancellationToken stop = default) => new FleetShip(Place, (size, rules, _) =>
+    private Task<bool> StartFleet(int number = 0, CancellationToken stop = default) => new FleetShip(FleetHarbour.PlaceOf(_folder, number), (size, rules, _) =>
     {
-        (_game.Size, _game.Rules) = (size, rules);
-        return Task.FromResult<FleetGame?>(new FleetGame(_game, _fleet.Saves, _fleet.Pictures));
+        var game = number == 0 ? _game : new GameOfATest();
+        (game.Size, game.Rules) = (size, rules);
+        _others.Add(game);
+        return Task.FromResult<FleetGame?>(new FleetGame(game, _fleet.Saves, _fleet.Pictures));
     }, NullLogger.Instance).RunAsync(stop);
 
     private async Task<FleetSession> NextAsync() => (FleetSession)(await _harbour.StartAsync(_stop.Token)).Value!;
@@ -231,7 +238,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     {
         var first = StartFleet();
         var one = await NextAsync();
-        _ = StartFleet();
+        _ = StartFleet(number: 1);
         await using var two = await NextAsync();
         Assert.Equal(("One", "Fleet 2"), (one.Name, two.Name));
 
@@ -251,26 +258,26 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task What_the_game_server_wants_the_host_to_know_reaches_the_doors_log()
     {
-        var log = Path.Combine(_folder, "server.log");
-        await File.WriteAllTextAsync(log, "Hello\nNOTICE ");
+        var log = Path.Combine(_folder, "notices.txt");
+        await File.WriteAllTextAsync(log, "\n");
         var told = new Shelter.Lines();
         await _harbour.DisposeAsync();
-        _harbour = new FleetHarbour(Place, new FleetNames(["One"], 3), new ServerSize(5), _rules, _door.Vault, new Logger<FleetHarbour>(new OneLog(told)));
+        _harbour = new FleetHarbour(_folder, new FleetNames(["One"]), new ServerSize(5), _rules, _door.Vault, new Logger<FleetHarbour>(new OneLog(told)));
         _harbour.Open();
-        _ = new FleetShip(Place, (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(_game, _fleet.Saves, _fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100), Log = log }.RunAsync(default);
+        _ = new FleetShip(Place, (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(_game, _fleet.Saves, _fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100), Notices = log }.RunAsync(default);
         await using var session = await NextAsync();
 
-        await File.AppendAllTextAsync(log, "Ana jumped 3 times, 80 steps at most\nnothing\n");
+        await File.AppendAllTextAsync(log, "Ana jumped 3 times, 80 steps at most\n\n");
         while (told.All.Count == 0)
         {
             await Task.Delay(20, _stop.Token);
         }
-        await File.WriteAllTextAsync(log, "NOTICE Ben \u001b[31mjumped\n");  // Cut meanwhile
+        await File.WriteAllTextAsync(log, "Ben \u001b[31mjumped\n");  // Started anew
         while (told.All.Count == 1)
         {
             await Task.Delay(20, _stop.Token);
         }
-        await File.AppendAllTextAsync(log, new string('x', 500) + "\n" + string.Concat(Enumerable.Repeat("NOTICE again\n", 500)));
+        await File.AppendAllTextAsync(log, new string('x', 500) + "\n" + string.Concat(Enumerable.Repeat("again\n", 500)));
         await Task.Delay(300);
         Assert.Equal(["Warning: In the fleet \"One\": Ana jumped 3 times, 80 steps at most", "Warning: In the fleet \"One\": Ben [31mjumped"], told.All.Take(2));
         Assert.InRange(told.All.Count, 3, 20);
@@ -309,24 +316,47 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task No_more_fleets_come_in_than_there_are()
+    public async Task A_fleet_cannot_pose_as_another_even_while_that_one_starts_again()
     {
         _ = StartFleet();
         await using var one = await NextAsync();
-        _ = StartFleet();
-        await using var two = await NextAsync();
-        _ = StartFleet();
-        await using var three = await NextAsync();
+        _ = StartFleet(number: 1);
+        var two = await NextAsync();
+        two.Kill();
+        await two.DisposeAsync();
 
-        using var posing = await KnockAsync();  // By one that was broken into, to get the others' players
+        using var posing = await KnockAsync();  // By the first, which reaches nothing but its own place
         await posing.SendAsync(Message(1, Encoding.UTF8.GetBytes($$"""{"version":{{FleetWire.Version}}}""")), _stop.Token);
-        Assert.Equal(0, await posing.ReceiveAsync(new byte[1], _stop.Token));
+        var isTold = false;
+        _ = Task.Run(async () => isTold = await posing.ReceiveAsync(new byte[1], _stop.Token) > 0);
+        _ = StartFleet(number: 1);
+        await using var back = await NextAsync();
 
-        three.Kill();
-        await three.DisposeAsync();
-        _ = StartFleet();
-        await using var back = await NextAsync();  // The real one comes back after a crash
-        Assert.Equal("Fleet 3", back.Name);
+        Assert.Equal(("Fleet 2", 1), (back.Name, back.Place));
+        Assert.True(await one.AnswersAsync(_stop.Token));
+        Assert.False(isTold);  // How to start
+    }
+
+    [Fact]
+    public async Task Whoever_has_not_said_who_they_are_gets_no_memory_and_no_many_lines()
+    {
+        using var large = await KnockAsync();
+        var head = new byte[5];
+        BinaryPrimitives.WriteInt32BigEndian(head, FleetWire.LargestSave);
+        head[4] = (byte)FleetMessage.Save;  // One that has said hello may send as much
+        await large.SendAsync(head, _stop.Token);
+        Assert.True(await IsHungUpOnAsync(large));
+
+        var waiting = new List<Socket>();
+        for (var i = 0; i < 40; ++i)
+        {
+            waiting.Add(await KnockAsync());
+        }
+        Assert.True(await IsHungUpOnAsync(waiting[^1]).WaitAsync(TimeSpan.FromSeconds(3)));  // Not only after ten seconds
+        waiting.ForEach(one => one.Dispose());
+        _ = StartFleet(number: 1);  // The others do not suffer from it
+        await using var other = await NextAsync();
+        Assert.Equal("Fleet 2", other.Name);
     }
 
     [Fact]
@@ -346,7 +376,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     public async Task The_fleet_waits_for_a_door_that_is_not_there_yet()
     {
         await _harbour.DisposeAsync();
-        var fleet = StartFleet(_stop.Token);
+        var fleet = StartFleet(stop: _stop.Token);
         await Task.Delay(300);
         Assert.False(fleet.IsCompleted);
 
@@ -364,7 +394,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     {
         using var odd = await KnockAsync();
         await odd.SendAsync(Message(kind, Encoding.UTF8.GetBytes(text)), _stop.Token);
-        Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));  // Hung up
+        Assert.True(await IsHungUpOnAsync(odd));
 
         _ = StartFleet();
         await using var session = await NextAsync();
@@ -379,13 +409,13 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         BinaryPrimitives.WriteInt32BigEndian(head, int.MaxValue);
         head[4] = 1;
         await large.SendAsync(head, _stop.Token);
-        Assert.Equal(0, await large.ReceiveAsync(new byte[1], _stop.Token));
+        Assert.True(await IsHungUpOnAsync(large));
 
         using var odd = await KnockAsync();
         await odd.SendAsync(Message(1, Encoding.UTF8.GetBytes($$"""{"version":{{FleetWire.Version}}}""")), _stop.Token);
         await odd.ReceiveAsync(new byte[4096], _stop.Token);  // How to start
         await odd.SendAsync(Message(3, """{"web":8081,"redirector":42127,"quality":3660,"connections":[-5],"levels":[3659]}"""u8.ToArray()), _stop.Token);
-        Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));
+        Assert.True(await IsHungUpOnAsync(odd));
     }
 
     [Fact]
@@ -395,7 +425,19 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         await odd.ConnectAsync(new UnixDomainSocketEndPoint(Place), _stop.Token);
         await odd.SendAsync((byte[])[FleetWire.GuestConnection, .. new byte[FleetWire.TokenLength]], _stop.Token);
 
-        Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));
+        Assert.True(await IsHungUpOnAsync(odd));
+    }
+
+    private async Task<bool> IsHungUpOnAsync(Socket socket)
+    {
+        try
+        {
+            return await socket.ReceiveAsync(new byte[1], _stop.Token) == 0;
+        }
+        catch (SocketException)
+        {
+            return true;  // Something that we sent was not even read
+        }
     }
 
     private async Task<Socket> KnockAsync()

@@ -250,6 +250,7 @@ add_executable(recap_tests
     tests/arenateams_test.cpp
     tests/countdown_test.cpp
     tests/levelports_test.cpp
+    tests/log_test.cpp
     tests/levelpeer_test.cpp
     tests/parties_test.cpp
     tests/tdf_test.cpp
@@ -303,6 +304,7 @@ add_executable(recap_tests
     source/scheduler.cpp
     source/sporenet/shipupgrades.cpp
     source/sporenet/squad.cpp
+    source/utils/log.cpp
     source/utils/functions.cpp
     source/utils/json.cpp
     source/game/scriptgaps.cpp

@@ -24,11 +24,14 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
 
     public FleetSaveTests() => _open.Add(_door = new Shelter(Path.Combine(_folder, "door")));
 
-    private string Place => Path.Combine(_folder, "door.sock");
+    /// <summary>For one that a test plays itself.</summary>
+    private string Place => FleetHarbour.PlaceOf(_folder, FleetNames.Most - 1);
+
+    private int _fleets;
 
     public Task InitializeAsync()
     {
-        _harbour = new FleetHarbour(Place, new FleetNames([], 3), new ServerSize(5), new ServerRules(), _door.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(_folder, new FleetNames([]), new ServerSize(5), new ServerRules(), _door.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         return Task.CompletedTask;
     }
@@ -48,7 +51,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
     {
         var (fleet, game) = (new Shelter(Path.Combine(_folder, name)), new FleetTests.GameOfATest());
         _open.AddRange([fleet, game]);
-        var running = new FleetShip(Place, (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(game, isSlow ? SlowDisk.Of(fleet.Saves) : fleet.Saves, fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100) }.RunAsync(default);
+        var running = new FleetShip(FleetHarbour.PlaceOf(_folder, _fleets++), (_, _, _) => Task.FromResult<FleetGame?>(new FleetGame(game, isSlow ? SlowDisk.Of(fleet.Saves) : fleet.Saves, fleet.Pictures)), NullLogger.Instance) { NewsEvery = TimeSpan.FromMilliseconds(100) }.RunAsync(default);
         return ((FleetSession)(await _harbour.StartAsync(_stop.Token)).Value!, fleet, game, running);
     }
 
@@ -309,7 +312,7 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         var look = Shelter.Look(4, 1);
         using var small = new Shelter(Path.Combine(_folder, "small"), pictures: look.Large.Length + look.Thumb.Length);
         await _harbour.DisposeAsync();
-        _harbour = new FleetHarbour(Place, new FleetNames([], 3), new ServerSize(5), new ServerRules(), small.Vault, NullLogger<FleetHarbour>.Instance);
+        _harbour = new FleetHarbour(_folder, new FleetNames([]), new ServerSize(5), new ServerRules(), small.Vault, NullLogger<FleetHarbour>.Instance);
         _harbour.Open();
         small.Write(_ana, dna: 100);
         var (session, fleet, game, _) = await FleetAsync("One");
@@ -449,6 +452,74 @@ public sealed class FleetSaveTests : IAsyncLifetime, IDisposable
         await odd.SendAsync(head, _stop.Token);
 
         Assert.Equal(0, await odd.ReceiveAsync(new byte[1], _stop.Token));
+    }
+
+    [Fact]
+    public async Task A_save_that_would_be_too_large_for_the_next_fleet_is_not_stored()
+    {
+        _door.Write(_ana, dna: 100);
+        var (session, fleet, _, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+
+        // Written out with a line for each and its indentation, it has several times the size
+        var many = string.Concat(Enumerable.Repeat(string.Concat(Enumerable.Repeat("<a>", 17)) + string.Concat(Enumerable.Repeat("<b/>", 1000)) + string.Concat(Enumerable.Repeat("</a>", 17)), 190));
+        var large = Bytes($"<user><name>Ana</name><account><dna>110</dna></account>{many}</user>");
+        Assert.True(large.Length < 1_000_000);
+        await _door.Vault.TakeBackAsync(_ana, session, large, []);
+
+        Assert.Contains("bytes", Assert.Single(_door.Log.All), StringComparison.Ordinal);
+        Assert.Equal("100", _door.Read(_ana));
+
+        // Nor does a healthy fleet that has such a one lose the door, and everybody with it
+        Directory.CreateDirectory(fleet.Folders.Saves);
+        await File.WriteAllBytesAsync(fleet.PathOf(_ana), large);
+        await Task.Delay(500);
+        Assert.True(await session.AnswersAsync(_stop.Token));
+        fleet.Write(_ana, dna: 120);
+        await UntilAsync(() => _door.Read(_ana) == "120");
+
+        var ben = SaveKey.NewAccount();
+        await File.WriteAllBytesAsync(_door.PathOf(ben), large);  // From elsewhere. It keeps nobody out but him
+        await Assert.ThrowsAsync<IOException>(() => session.AdmitAsync(PlayerOf(ben, "Ben"), SignInTicket.New()));
+        Assert.True(await session.AnswersAsync(_stop.Token));
+    }
+
+    [Fact]
+    public async Task Nobody_comes_in_with_the_old_save_while_the_host_gives_them_back_an_earlier_one()
+    {
+        _door.Write(_ana, dna: 100);
+        var (session, fleet, _, _) = await FleetAsync("One");
+        await using var ending = session;
+        await session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+        fleet.Write(_ana, dna: 3);
+        var before = Assert.Single(await _door.Vault.EarlierAsync(_ana, default));
+
+        for (var i = 0; i < 10; ++i)
+        {
+            var restoring = _door.Vault.RestoreAsync(_ana, before.Taken, default);
+            var coming = session.AdmitAsync(PlayerOf(_ana), SignInTicket.New());
+            Assert.True(await restoring);
+            await coming;
+            Assert.Equal(("100", "100"), (_door.Read(_ana), fleet.Read(_ana)));
+            fleet.Write(_ana, dna: 3);
+        }
+    }
+
+    [Fact]
+    public void Whoever_wins_a_level_now_and_then_is_never_called_odd()
+    {
+        var clock = new Clock();
+        var check = new SaveCheck(clock);
+        for (var levels = 0; levels < 24; ++levels)
+        {
+            for (var news = 0; news < 90; ++news)  // Half an hour, with something new every 20 seconds
+            {
+                clock.Now += TimeSpan.FromSeconds(20);
+                Assert.Equal((null, null), Look(check, _ana, Save(dna: 100, levels: levels), Save(dna: 100, levels: levels)));
+            }
+            Assert.Equal((null, null), Look(check, _ana, Save(dna: 100, levels: levels + 1), Save(dna: 100, levels: levels)));
+        }
     }
 
     [Fact]

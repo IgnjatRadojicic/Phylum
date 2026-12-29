@@ -4,6 +4,8 @@
 
 // Include
 #include <iostream>
+#include <string>
+#include <string_view>
 #include <format>
 
 // utils
@@ -39,6 +41,13 @@ namespace utils {
 
 	// Extra
 	std::ostream& operator<<(std::ostream& os, extended color);
+
+	// What a player's game sent, for the log: in one line and not too long. Nobody may write lines of their own in there, or fill it.
+	std::string OneLine(std::string_view text, size_t longest = 200);
+
+	// Tells whoever hosts this server something they should know, such as that somebody's hero jumps about. The fleet reads this file. It is not
+	// the log, where names and words of players are.
+	void TellHost(std::string_view notice);
 
 	// Startup
 	void open_console();

@@ -34,8 +34,7 @@ internal sealed partial class FleetSession : IServerSession
     /// </summary>
     private readonly Channel<(FleetMessage Kind, byte[] Content)> _coming = Channel.CreateBounded<(FleetMessage, byte[])>(8);
     private readonly Task _reading;
-    private int _lastId, _notices;
-    private long _noticesSince;
+    private int _lastId;
     private bool? _endedWell;
     private int _isDisposed;
 
@@ -49,6 +48,9 @@ internal sealed partial class FleetSession : IServerSession
     public string Name { get; }
 
     public int Place { get; }
+
+    /// <summary>For lines in our log that the fleet can cause.</summary>
+    internal Quota Quota { get; } = new();
 
     public ServerPorts Ports { get; }
 
@@ -223,6 +225,12 @@ internal sealed partial class FleetSession : IServerSession
         {
             // Over. Ended says so
         }
+#pragma warning disable CA1031  // Whatever it was, what the fleet has brought still has to be stored, and the others go on
+        catch (Exception fault)
+        {
+            LogNonsense(fault, Name);
+        }
+#pragma warning restore CA1031
         _coming.Writer.Complete();
         await storing;
         _vault.EndAll(this);
@@ -231,12 +239,8 @@ internal sealed partial class FleetSession : IServerSession
     /// <summary>For the host's eyes. A fleet that was broken into could say anything, and as much as it likes.</summary>
     private void TakeNotice(string text)
     {
-        const int longest = 200, mostInAMinute = 20;
-        if (Environment.TickCount64 - _noticesSince > TimeSpan.FromMinutes(1).TotalMilliseconds)
-        {
-            (_noticesSince, _notices) = (Environment.TickCount64, 0);
-        }
-        if (++_notices <= mostInAMinute)
+        const int longest = 200;
+        if (Quota.TryTake())
         {
             LogNotice(Name, string.Concat(text.Where(letter => !char.IsControl(letter) && char.GetUnicodeCategory(letter) != UnicodeCategory.Format).Take(longest)));
         }
@@ -291,7 +295,10 @@ internal sealed partial class FleetSession : IServerSession
             }
             catch (IOException fault)
             {
-                LogNonsense(fault, Name);
+                if (Quota.TryTake())
+                {
+                    LogNonsense(fault, Name);
+                }
             }
         }
         await StoreAllBeforeTheEndAsync();
