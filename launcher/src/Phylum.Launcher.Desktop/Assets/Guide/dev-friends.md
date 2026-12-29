@@ -45,6 +45,26 @@ It uses only small letters and digits that are hard to mix up, so there is no 0,
 
 The host sees the name that you typed, which could be any name. The key is different, because it is proven. This is why Phylum recognizes a returning friend by the key.
 
+## Coming back without a code
+
+A code is only the introduction. If the host clicks "Add friend", both launchers save the other one as a friend, with the fingerprint of the key, the name and the addresses where they were reached. The list is a small JSON file for each profile, because the key belongs to the profile.
+
+At the next visit, the launcher tries these addresses and compares the key of the host with the saved fingerprint, just as it does with a code. The host's launcher finds the key of the caller in its own list and asks the host. A caller who has neither a code nor a place in the list only learns that they are not a friend.
+
+This is the check in short form:
+
+    var isFriend = await friends.IsFriendAsync(host.Id, caller.Key);
+    if (!hasCode && !isFriend)
+    {
+        return AnswerKind.NotAFriend;
+    }
+
+To show whether a server is open, the launcher connects and hangs up before it has said a word. This is enough, because only the right computer can prove that it has the key.
+
+We do not believe everything that a caller says. A new key costs nothing, so a stranger with a leaked code could ask again and again. After three refusals in a row, the code therefore stops working. A caller also tells us the addresses of their home network for later visits, and we only keep those that point at the port of Phylum. Otherwise they could make our launcher call at other devices.
+
+One mistake shows why it matters where you put a check. A friend who was removed could come in once more on the same evening, because the open door still remembered them. The list was right, but the door did not look at it again. Now it does.
+
 ## Telling guests apart
 
 The server connects a level with a player by the address of their computer. Through the launcher, all guests would come from 127.0.0.1, and one could pretend to be another. All addresses that begin with 127 belong to your own computer, so the host's launcher gives each guest a different one, such as 127.0.0.2 and 127.0.0.3.

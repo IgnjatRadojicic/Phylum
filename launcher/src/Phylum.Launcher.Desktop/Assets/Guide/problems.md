@@ -14,6 +14,14 @@ If your computer has a firewall, it has to allow the same port. On Windows, clic
 
 A server on a phone's hotspot cannot be reached from outside, because the phone company shares one address among many customers. Joining from a hotspot works, so let your friend open the server, or use Tailscale.
 
+# My friend's server is open, but Phylum says it is not reachable
+
+Phylum remembers where it reached your friend the last time. If their internet address has changed since then, it looks in the wrong place. Many providers do this from time to time.
+
+Ask your friend for the code of their open server, click "Add friend" and join with it once. Phylum then knows the new address, and "Join" works again.
+
+If this happens often, use Tailscale, because the addresses there normally stay the same.
+
 # Setting up Tailscale
 
 Tailscale puts your computers into a small private network, much like the one in your home, although they are in different places. It is free for personal use, and it helps when a router cannot be opened.
