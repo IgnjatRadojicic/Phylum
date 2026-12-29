@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="using:Phylum.Launcher.Desktop.Shell" xmlns:play="using:Phylum.Launcher.Desktop.Play"
-        xmlns:guide="using:Phylum.Launcher.Desktop.Guide"
+        xmlns:guide="using:Phylum.Launcher.Desktop.Guide" xmlns:friends="using:Phylum.Launcher.Desktop.Friends"
         xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
         xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
         xmlns:profiles="using:Phylum.Launcher.Desktop.Profiles" xmlns:settings="using:Phylum.Launcher.Desktop.Settings"
@@ -18,6 +18,7 @@
   </Window.Styles>
   <Window.DataTemplates>
     <DataTemplate DataType="play:PlayViewModel"><play:PlayView /></DataTemplate>
+    <DataTemplate DataType="friends:FriendsViewModel"><friends:FriendsView /></DataTemplate>
     <DataTemplate DataType="multiplayer:MultiplayerViewModel"><multiplayer:MultiplayerView /></DataTemplate>
     <DataTemplate DataType="profiles:ProfilesViewModel"><profiles:ProfilesView /></DataTemplate>
     <DataTemplate DataType="guide:GuideViewModel"><guide:GuideView /></DataTemplate>
@@ -55,7 +56,7 @@
           <TextBlock Text="Your server is open. If you quit, your friends are sent home." TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
       </Border>
-      <Border DockPanel.Dock="Top" Classes="question" DataContext="{Binding Multiplayer.Join.Loss}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
+      <Border DockPanel.Dock="Top" Classes="question" DataContext="{Binding Friends.Join.Loss}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
             <Button Classes="plain" Content="Keep it so" Command="{Binding KeepCommand}" />
@@ -67,16 +68,18 @@
           </StackPanel>
         </DockPanel>
       </Border>
-      <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Multiplayer.Host.Door.Questions}">
+      <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Friends.Host.Door.Questions}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="multiplayer:QuestionViewModel">
             <Border Classes="question">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
                 <controls:Badge Width="44" Height="44" Image="{Binding Image}" Caption="{Binding Name}" />
-                <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Classes.problem="{Binding IsDoubtful}" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
                   <Button Classes="plain" Content="Refuse" Command="{Binding RefuseCommand}" />
-                  <Button Classes="plain primary" Content="Let in" Command="{Binding LetInCommand}" />
+                  <Button Classes="plain primary" Content="Let in" Command="{Binding LetInCommand}" IsVisible="{Binding IsFriend}" />
+                  <Button Classes="plain" Content="Let in once" Command="{Binding LetInCommand}" IsVisible="{Binding !IsFriend}" />
+                  <Button Classes="plain primary" Content="Add friend" Command="{Binding AddFriendCommand}" IsVisible="{Binding !IsFriend}" />
                 </StackPanel>
               </Grid>
             </Border>

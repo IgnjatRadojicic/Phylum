@@ -91,6 +91,17 @@ internal sealed class AccountEntry(AccountStore store, ServerOptions options, Ne
             : throw new InvalidDataException($"Account {account.Id} is damaged.");
     }
 
+    /// <summary>Each code is for one player, and ends only by being used or too old.</summary>
+    public bool HasCode => true;
+
+    public event Action? CodeEnded
+    {
+        add { }
+        remove { }
+    }
+
+    public TimeSpan CodeLasts { get; } = TimeSpan.FromHours(24);
+
     public async Task ExpectAsync(Invitation invitation, CancellationToken cancellation)
     {
         await using var db = store.Open();

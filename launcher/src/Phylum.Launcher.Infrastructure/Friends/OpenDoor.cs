@@ -19,7 +19,7 @@ internal sealed partial class OpenDoor : IOpenDoor
     /// <summary>So many calls at once may come from one guest: a new one while the old is still ending, and one to spare.</summary>
     private const int MostCallsOfAGuest = 3;
 
-    private static readonly TimeSpan CodeLasts = TimeSpan.FromHours(24), HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan HelloTime = TimeSpan.FromSeconds(10), AskTime = TimeSpan.FromMinutes(3);
 
     /// <summary>
     /// So long the game server keeps somebody whose line broke. It has a copy of their progress and could change it, and it may be one that was
@@ -64,6 +64,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         (_me, _myName) = (KeyFingerprint.Of(host.Key.PublicKey.Span), host.Name);
         (_latelyIn, _choosers) = (new LatelyIn(clock), new Choosers(clock));
         listener.IsKnown = _latelyIn.Contains;
+        _entry.CodeEnded += OnCodeEnded;
         _running = TakeCallsAsync();
     }
 
@@ -112,10 +113,12 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     public async Task<Invitation> InviteAsync(CancellationToken cancellation)
     {
-        var invitation = Invitation.Create(_addresses(), _me, _clock.GetUtcNow() + CodeLasts);
+        var invitation = Invitation.Create(_addresses(), _me, _clock.GetUtcNow() + _entry.CodeLasts);
         await _entry.ExpectAsync(invitation, cancellation);
         return invitation;
     }
+
+    public bool HasCode => !_stop.IsCancellationRequested && _entry.HasCode;
 
     public Task SendHomeAsync(IServerSession server)
     {
@@ -192,6 +195,7 @@ internal sealed partial class OpenDoor : IOpenDoor
             await _router.DisposeAsync();
         }
         await _running;
+        _entry.CodeEnded -= OnCodeEnded;
         Task[] leaving;
         lock (_gate)
         {
@@ -199,6 +203,12 @@ internal sealed partial class OpenDoor : IOpenDoor
         }
         await Task.WhenAll(leaving);
         _stop.Dispose();
+    }
+
+    private void OnCodeEnded()
+    {
+        LogCodeEnded();
+        Changed?.Invoke();
     }
 
     private async Task TakeCallsAsync()
@@ -262,7 +272,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         await using (link)
         {
             var key = KeyFingerprint.Of(link.PeerKey);
-            var (isStranger, isGuest) = (false, false);
+            var (isStranger, isGuest, hasSpoken) = (false, false, false);
             try
             {
                 // Whoever is welcome is no stranger: they have proven their key before we get to see the call
@@ -275,13 +285,17 @@ internal sealed partial class OpenDoor : IOpenDoor
                 using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 time.CancelAfter(HelloTime);
                 await using var stream = await link.AcceptStreamAsync(time.Token);
+                hasSpoken = true;
                 using var wire = new Wire(stream);
                 var hello = await wire.ReceiveHelloAsync(time.Token);
                 await LetInAsync(link, wire, hello, NoStranger);
             }
             catch (Exception fault) when (fault is IOException or OperationCanceledException or ChannelClosedException or ObjectDisposedException)
             {
-                LogEnded(link.Remote, fault.Message);
+                if (hasSpoken)  // Else they only looked whether we are open
+                {
+                    LogEnded(link.Remote, fault.Message);
+                }
             }
 #pragma warning disable CA1031  // One call must never take the door and the others with it, whatever is wrong with it
             catch (Exception fault)
@@ -514,6 +528,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         Refusal.TooManyNewHere => AnswerKind.TooManyNewHere,
         Refusal.WrongRecoveryCode => AnswerKind.WrongRecoveryCode,
         Refusal.HasAccount => AnswerKind.HasAccount,
+        Refusal.NotAFriend => AnswerKind.NotAFriend,
         _ => AnswerKind.No,
     };
 
@@ -550,7 +565,7 @@ internal sealed partial class OpenDoor : IOpenDoor
         {
             return new Admission.Refused(Refusal.WrongRecoveryCode);
         }
-        var caller = new Caller(visitor, hello.Secret ?? [], recovery, link.Remote.Address);
+        var caller = new Caller(visitor, hello.Secret ?? [], recovery, link.Remote.Address) { Places = FriendDoor.PlacesOf(link.Remote.Address, hello.Places) };
         using var time = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         time.CancelAfter(AskTime);
         var asking = _entry.AskAsync(caller, time.Token);
@@ -586,6 +601,9 @@ internal sealed partial class OpenDoor : IOpenDoor
 
     [LoggerMessage(LogLevel.Information, "{Name} from {Remote} was not let in: {Reason}")]
     private partial void LogRefused(string name, IPEndPoint remote, Refusal reason);
+
+    [LoggerMessage(LogLevel.Information, "The code has ended, because several callers in a row were refused")]
+    private partial void LogCodeEnded();
 
     [LoggerMessage(LogLevel.Error, "A call from {Remote} broke")]
     private partial void LogBroken(Exception fault, IPEndPoint remote);

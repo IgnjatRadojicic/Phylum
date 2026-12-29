@@ -170,6 +170,8 @@ public sealed class ServerRunnerTests : IDisposable
 
         public Task MuteAsync(KeyFingerprint visitor, TimeSpan? length) => Task.CompletedTask;
 
+        public bool HasCode => false;
+
         public Task RemoveAsync(KeyFingerprint visitor) => Task.CompletedTask;
 
         public ValueTask DisposeAsync()

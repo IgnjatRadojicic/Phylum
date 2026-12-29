@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Domain.Servers;
 
@@ -64,6 +66,7 @@ internal enum AnswerKind
     TooManyNewHere,
     WrongRecoveryCode,
     HasAccount,
+    NotAFriend,
 
     /// <summary>No game server runs right now.</summary>
     NotReady,
@@ -74,15 +77,18 @@ internal enum AnswerKind
 /// <param name="Last">The hash of what this host sent last, if nothing has changed since. The host may have a newer one.</param>
 /// <param name="Looks">The looks that the friend has for this progress, as <see cref="Wire.Pack"/> writes them.</param>
 /// <param name="Recovery">That they have the recovery code of an account that they want back.</param>
-internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null, RecoveryProof? Recovery = null);
+/// <param name="Places">Where the friend may be reached when they open a server of their own. Not the one on the internet, which the host sees. None for a server with an address.</param>
+internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null, RecoveryProof? Recovery = null, IReadOnlyList<string>? Places = null);
 
 /// <param name="Text">What the host has to say about a no.</param>
 /// <param name="StaysHere">Whether the progress belongs to the host's server. Then none is sent, in either direction.</param>
 /// <param name="NeedsRecovery">Whether the player has no recovery code there yet.</param>
 /// <param name="NeedsSave">Whether the friend should send theirs now.</param>
 /// <param name="Looks">Which of the friend's looks the host does not have, to be sent before the save.</param>
+/// <param name="IsFriend">The host has them in the list of friends, so they need no code the next time.</param>
+/// <param name="HostName">Only for a friend, as the picture.</param>
 internal sealed record Answer(AnswerKind Kind, string? Account = null, int Web = 0, int Redirector = 0, int Quality = 0, IReadOnlyList<int>? Connections = null, IReadOnlyList<int>? Levels = null, bool NeedsSave = false, IReadOnlyList<uint>? Looks = null,
-    string? Text = null, DateTimeOffset? Until = null, bool StaysHere = false, bool NeedsRecovery = false);
+    string? Text = null, DateTimeOffset? Until = null, bool StaysHere = false, bool NeedsRecovery = false, bool IsFriend = false, string? HostName = null, int? HostPicture = null);
 
 /// <param name="Last">The one where the player was before, if it is still there.</param>
 /// <param name="IsQuestion">Whether they have to choose now. Else it only tells what has changed while they think.</param>
@@ -165,6 +171,13 @@ internal sealed class Wire(Stream stream) : IDisposable
 
     public static IReadOnlyList<HeroLookId> Unpack(IReadOnlyList<uint>? looks) =>
         [.. (looks ?? []).Chunk(2).Where(pair => pair.Length == 2).Take(MostLooks).Select(pair => new HeroLookId(pair[0], pair[1])).Distinct()];
+
+    /// <summary>Reads places that somebody else has written. Those that are none are left out.</summary>
+    public static IReadOnlyList<IPEndPoint> PlacesOf(IReadOnlyList<string>? texts) =>
+        [.. (texts ?? []).Take(FriendEntry.MostPlaces).Select(text => IPEndPoint.TryParse(text, out var place) && place.Port >= FirstPort ? place : null).OfType<IPEndPoint>()];
+
+    /// <summary>Those below are for the system's own services, and no launcher takes calls there.</summary>
+    private const int FirstPort = 1024;
 
     private static int LargestOf(MessageKind kind) => kind switch { MessageKind.Save => Largest, MessageKind.Look => LargestLook, MessageKind.Fleets => LargestNews, _ => LargestWord };
 

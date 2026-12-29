@@ -980,7 +980,12 @@ namespace Game {
 			mLua.Trace("ERROR range ability=" + std::to_string(mId) + " " + error.what());
 			return 0.f;
 		}
-		return result.get<float>(0);
+		// As the client does (0x9de710): one without a range reaches from anywhere, but a melee attack has to come this near.
+		// Else the Boomer smashes the air from afar while its charge cools down.
+		constexpr float meleeRange = 2.f;
+		const float range = result.get<float>(0);
+		const bool isMelee = (static_cast<uint32_t>(GetDescriptors()) & static_cast<uint32_t>(Descriptors::IsMelee)) != 0;
+		return range <= 0 && isMelee ? meleeRange : range;
 	}
 
 	float Ability::GetReach(int32_t rank) const {

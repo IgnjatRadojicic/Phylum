@@ -22,7 +22,7 @@ namespace Game {
 
 			// No cooldown running and enough mana.
 			bool CanPay() const;
-			// Milliseconds until no cooldown holds it up, its own or the one a hero's abilities share.
+			// Milliseconds until no cooldown holds it up, its own or the one its abilities share.
 			uint32_t GetCooldownLeft() const;
 
 			// Takes the mana and starts the cooldown. Returns the cooldown now running, which is

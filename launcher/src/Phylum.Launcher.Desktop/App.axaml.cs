@@ -10,6 +10,7 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Application.Servers;
 using Phylum.Launcher.Application.Setup;
+using Phylum.Launcher.Desktop.Friends;
 using Phylum.Launcher.Desktop.Guide;
 using Phylum.Launcher.Desktop.Multiplayer;
 using Phylum.Launcher.Desktop.Play;
@@ -64,6 +65,7 @@ internal sealed partial class App(OnlyOne only) : Avalonia.Application
         .AddSingleton<HostService>()
         .AddSingleton<JoinService>()
         .AddSingleton<SavedServerService>()
+        .AddSingleton<FriendService>()
         .AddSingleton(TimeProvider.System)
         .AddSingleton<ISetupStep, FindGameStep>()
         .AddSingleton<SetupService>()
@@ -74,6 +76,7 @@ internal sealed partial class App(OnlyOne only) : Avalonia.Application
         .AddSingleton<InUse>()
         .AddSingleton<MainViewModel>()
         .AddSingleton<PlayViewModel>()
+        .AddSingleton<FriendsViewModel>()
         .AddSingleton<MultiplayerViewModel>()
         .AddSingleton<HostViewModel>()
         .AddSingleton<DoorViewModel>()

@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:friends="using:Phylum.Launcher.Desktop.Friends" xmlns:multiplayer="using:Phylum.Launcher.Desktop.Multiplayer"
+             xmlns:controls="using:Phylum.Launcher.Desktop.Controls"
+             x:Class="Phylum.Launcher.Desktop.Friends.FriendsView" x:DataType="friends:FriendsViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBox">
+      <Setter Property="MinHeight" Value="44" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
+  <Panel Classes="page" Margin="48,44">
+    <!-- A server's address typed in place of a code has questions of its own -->
+    <multiplayer:StepView DataContext="{Binding Join.Step}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
+    <Panel IsVisible="{Binding Join.Step, Converter={x:Static ObjectConverters.IsNull}}">
+      <DockPanel IsVisible="{Binding IsHosting}">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,24">
+          <Button Classes="plain" DockPanel.Dock="Right" Content="Back" Command="{Binding CloseHostCommand}" />
+          <TextBlock Classes="title" Text="Your server" VerticalAlignment="Center" />
+        </DockPanel>
+        <multiplayer:HostView DataContext="{Binding Host}" />
+      </DockPanel>
+
+      <StackPanel Spacing="24" IsVisible="{Binding IsAdding}">
+        <TextBlock Classes="title" Text="Add a friend" />
+        <TextBlock Classes="quiet" Text="Your friend opens their server and sends you its code. With it you join them. If your friend adds you too, you can join each other without a code from then on." />
+        <StackPanel Spacing="8" DataContext="{Binding Join}">
+          <TextBlock Classes="strong" FontSize="17" Text="Code from your friend" />
+          <TextBox Text="{Binding Code}" PlaceholderText="phylum-" AutomationProperties.Name="Code from your friend" IsEnabled="{Binding !JoinCommand.IsRunning}"
+                   controls:Focus.When="{Binding $parent[UserControl].((friends:FriendsViewModel)DataContext).IsAdding}">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding JoinCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <TextBlock Classes="quiet" FontSize="14" Text="Join only people you trust, because during the visit their server decides what happens to your heroes." />
+        </StackPanel>
+        <TextBlock Classes="quiet" Classes.problem="{Binding Join.IsProblem}" Text="{Binding Join.Notice}" IsVisible="{Binding Join.Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="plain primary" Content="Join" Command="{Binding Join.JoinCommand}" />
+          <Button Classes="plain" Content="Close it and join" Command="{Binding Join.CloseOwnServerAndJoinCommand}" IsVisible="{Binding Join.IsOwnServerInTheWay}" />
+          <Button Classes="plain" Content="Cancel" Command="{Binding CancelAddCommand}" />
+        </StackPanel>
+      </StackPanel>
+
+      <Grid RowDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding IsList}">
+        <DockPanel Margin="0,0,0,24">
+          <Button Classes="plain" DockPanel.Dock="Right" Content="Add friend" Command="{Binding StartAddCommand}" />
+          <TextBlock Classes="title" Text="Friends" VerticalAlignment="Center" />
+        </DockPanel>
+        <Border Grid.Row="1" Background="{StaticResource Side}" CornerRadius="4" Margin="0,0,0,16">
+          <Panel>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="20" IsVisible="{Binding !Items.Count}">
+              <TextBlock Classes="strong" Text="No friends yet" HorizontalAlignment="Center" />
+              <TextBlock Classes="quiet" TextAlignment="Center" MaxWidth="460"
+                         Text="Open your server and send a friend its code, or click &quot;Add friend&quot; and put in theirs. This list belongs to Phylum. The one in the game's Social window is separate." />
+            </StackPanel>
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="friends:FriendViewModel">
+                    <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,16">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18">
+                        <controls:Badge Width="56" Height="56" Image="{Binding Image}" Caption="{Binding Name}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center" IsVisible="{Binding !IsRemoving}">
+                          <TextBlock Classes="strong" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Classes="quiet" Text="{Binding Status}" />
+                          <Button Classes="link" Content="Remove" Margin="0,2,0,0" Command="{Binding AskToRemoveCommand}" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="plain" Classes.primary="{Binding CanBeJoined}" Content="Join" VerticalAlignment="Center" IsVisible="{Binding !IsRemoving}"
+                                Command="{Binding Join.JoinCommand}" CommandParameter="{Binding Target}" />
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding IsRemoving}">
+                          <Run Text="Remove" /> <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="? You are then no longer friends on either side, and need a code to become friends again." />
+                        </TextBlock>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" IsVisible="{Binding IsRemoving}">
+                          <Button Classes="plain" Content="Remove" Command="{Binding RemoveCommand}" />
+                          <Button Classes="plain primary" Content="Keep" Command="{Binding KeepCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Panel>
+        </Border>
+        <DockPanel Grid.Row="2" Margin="0,0,0,16" DataContext="{Binding Join}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Button Classes="plain" DockPanel.Dock="Right" Content="Cancel" Margin="16,0,0,0" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
+          <Button Classes="plain" DockPanel.Dock="Right" Content="Close it and join" Margin="16,0,0,0" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
+          <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" VerticalAlignment="Center" />
+        </DockPanel>
+        <DockPanel Grid.Row="3">
+          <Button Classes="plain" DockPanel.Dock="Right" Content="Your server" Margin="16,0,0,0" VerticalAlignment="Center" Command="{Binding OpenHostCommand}" />
+          <StackPanel Spacing="4" VerticalAlignment="Center">
+            <TextBlock Classes="strong" FontSize="17" Text="Your server is closed" IsVisible="{Binding !Host.Door.IsOpen}" />
+            <TextBlock Classes="strong" FontSize="17" Text="Your server is open" IsVisible="{Binding Host.Door.IsOpen}" />
+            <TextBlock Classes="quiet" FontSize="14" Text="Open it so that friends can join you. You are asked before anybody comes in." IsVisible="{Binding !Host.Door.IsOpen}" />
+            <TextBlock Classes="quiet" FontSize="14" Text="Your friends can join you now. The code for new friends is on its page." IsVisible="{Binding Host.Door.IsOpen}" />
+          </StackPanel>
+        </DockPanel>
+      </Grid>
+    </Panel>
+  </Panel>
+</UserControl>

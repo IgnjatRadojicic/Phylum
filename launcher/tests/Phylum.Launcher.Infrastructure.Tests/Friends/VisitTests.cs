@@ -23,7 +23,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     private readonly List<Visitor> _asked = [];
     private readonly Profile _hostProfile = Profile.Create(Name("Lunar Raptor")), _friend = Profile.Create(Name("Silver Gecko")) with { Picture = ProfilePicture.All[5] };
     private readonly TestLog _log;
-    private bool _answer = true;
+    private HostAnswer _answer = HostAnswer.LetIn;
     private ServerSize _size = ServerSize.Home;
     private IOpenDoor _door = null!;
     private readonly RunningFleets _fleets;
@@ -48,15 +48,17 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         _stop.Dispose();
     }
 
-    private async Task<IOpenDoor> OpenAsync() => (await new FriendDoor(_size, new DoorPort(0, IsFixed: false), _host.Folders, _host.Get<ISaveStore>(), new NoRouter(), TimeProvider.System, new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _fleets, new InvitedFriends((visitor, _) =>
+    private Task<IOpenDoor> OpenAsync(Func<Visitor, CancellationToken, Task<HostAnswer>>? ask = null) => OpenAsync(new InvitedFriends(_hostProfile, ask ?? ((visitor, _) =>
     {
         _asked.Add(visitor);
         return Task.FromResult(_answer);
-    }, TimeProvider.System), _stop.Token)).Value!;
+    }), _host.Get<FriendService>(), _host.Get<IPastVisitors>(), TimeProvider.System));
 
-    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) =>
-        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
-            .StartAsync(_friend, new JoinRequest { Invitation = invitation }, new Progress<JoinStage>(), _stop.Token);
+    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation) => VisitAsync(invitation, _friend, _home);
+
+    private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation, Profile who, TemporaryFolders home, CancellationToken? stop = null) =>
+        new FriendVisit(home.Folders, home.Get<SavesLock>(), home.Get<LeftoverServers>(), home.Get<ISaveStore>(), home.Get<FriendService>(), new TestLogger<FriendVisit>(_log))
+            .StartAsync(who, new JoinRequest { Invitation = invitation }, new Progress<JoinStage>(), stop ?? _stop.Token);
 
     private string AtHome => _home.SavePath(_friend.Save.Value);
 
@@ -123,31 +125,206 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
-    public async Task A_code_lets_one_in_once()
+    public async Task One_code_is_enough_for_all_friends_and_the_host_is_asked_about_each()
     {
         var invitation = (await _door.InviteAsync());
+        using var elsewhere = new TemporaryFolders();
+
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
         }
-        var other = Profile.Create(Name("Stranger"));
+        await using var other = (await VisitAsync(invitation, Profile.Create(Name("Amber Fox")), elsewhere)).Value!;
 
-        var second = await new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
-            .StartAsync(other, new JoinRequest { Invitation = invitation }, new Progress<JoinStage>(), _stop.Token);
+        Assert.Equal(["Silver Gecko", "Amber Fox"], _asked.Select(visitor => visitor.Name.Value));
+    }
 
-        Assert.Equal(JoinError.OldCode, second.Error);
+    [Fact]
+    public async Task Whoever_was_refused_is_not_asked_about_again_until_there_is_a_new_code()
+    {
+        _answer = HostAnswer.Refuse;
+        var invitation = (await _door.InviteAsync());
+
+        Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
+        Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
+        Assert.Single(_asked);
+        Assert.False(File.Exists(AtHost));
+        Assert.Empty(_door.Visitors);
+
+        _answer = HostAnswer.LetIn;  // It was a mistake
+        await using var visit = (await VisitAsync((await _door.InviteAsync()))).Value!;
+        Assert.Equal(2, _asked.Count);
+    }
+
+    [Fact]
+    public async Task A_replaced_code_stops_working_but_not_for_those_who_were_in()
+    {
+        var old = (await _door.InviteAsync());
+        await using (var visit = (await VisitAsync(old)).Value!)
+        {
+        }
+        await _door.InviteAsync();
+        using var elsewhere = new TemporaryFolders();
+
+        Assert.Equal(JoinError.OldCode, (await VisitAsync(old, Profile.Create(Name("Amber Fox")), elsewhere)).Error);
+        await using var again = (await VisitAsync(old)).Value!;
         Assert.Single(_asked);
     }
 
     [Fact]
-    public async Task The_host_can_say_no()
+    public async Task Whoever_was_sent_away_does_not_come_back_with_the_same_code()
     {
-        _answer = false;
         var invitation = (await _door.InviteAsync());
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+            await _door.RemoveAsync(KeyFingerprint.Of(_friend.Key.PublicKey.Span));
+        }
 
         Assert.Equal(JoinError.HostSaidNo, (await VisitAsync(invitation)).Error);
-        Assert.Equal(JoinError.OldCode, (await VisitAsync(invitation)).Error);
-        Assert.False(File.Exists(AtHost));
-        Assert.Empty(_door.Visitors);
+        Assert.Single(_asked);
+    }
+
+    [Fact]
+    public async Task Giving_up_is_no_refusal_and_a_leaked_code_brings_three_questions_at_once_at_most()
+    {
+        var answer = new TaskCompletionSource<HostAnswer>();
+        await _door.DisposeAsync();
+        _door = await OpenAsync(async (visitor, cancellation) =>
+        {
+            lock (_asked)
+            {
+                _asked.Add(visitor);
+            }
+            return await answer.Task.WaitAsync(cancellation);
+        });
+        var invitation = (await _door.InviteAsync());
+        var secret = invitation.Secret.ToArray();
+        var waiting = new List<(Quic.QuicLink Link, Wire Wire)>();
+        for (var i = 0; i < 4; ++i)
+        {
+            var (link, stream) = await KnockAsync();
+            var wire = new Wire(stream);
+            await wire.SendAsync(new Hello(Wire.Version, "Stranger", null, secret, null, null), _stop.Token);
+            waiting.Add((link, wire));
+            if (i < 3)
+            {
+                await WaitUntilAsync(() => _asked.Count == i + 1);
+            }
+        }
+
+        Assert.Equal(AnswerKind.Full, (await waiting[3].Wire.ReceiveAnswerAsync(_stop.Token)).Kind);
+        Assert.Equal(3, _asked.Count);
+        foreach (var (link, wire) in waiting)
+        {
+            wire.Dispose();
+            await link.DisposeAsync();
+        }
+
+        // Our friend gives up as well, and tries again
+        using (var impatient = new CancellationTokenSource())
+        {
+            var first = VisitAsync(invitation, _friend, _home, impatient.Token);
+            await WaitUntilAsync(() => _asked.Count == 4);
+            await impatient.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        }
+        var second = VisitAsync(invitation);
+        await WaitUntilAsync(() => _asked.Count == 5);
+        answer.SetResult(HostAnswer.LetIn);
+        await using var visit = (await second).Value!;
+    }
+
+    [Fact]
+    public async Task The_host_sees_who_was_here_before()
+    {
+        await using (var visit = (await VisitAsync((await _door.InviteAsync()))).Value!)
+        {
+        }
+        await _door.DisposeAsync();
+        _door = await OpenAsync();
+
+        await using var again = (await VisitAsync((await _door.InviteAsync()))).Value!;
+
+        Assert.Equal([VisitorPast.None, VisitorPast.WasHere], _asked.Select(visitor => visitor.Past));
+    }
+
+    [Fact]
+    public async Task The_host_sees_when_a_name_comes_with_another_key()
+    {
+        HaveProgress();
+        await using (var visit = (await VisitAsync((await _door.InviteAsync()))).Value!)
+        {
+        }
+        using var elsewhere = new TemporaryFolders();
+
+        await using var other = (await VisitAsync((await _door.InviteAsync()), Profile.Create(Name("silver gecko")), elsewhere)).Value!;
+
+        Assert.Equal(VisitorPast.OnlyTheName, _asked[1].Past);
+    }
+
+    [Fact]
+    public async Task After_three_refusals_in_a_row_the_code_ends()
+    {
+        _answer = HostAnswer.Refuse;
+        var invitation = (await _door.InviteAsync());
+        var changes = 0;
+        _door.Changed += () => ++changes;
+        using var elsewhere = new TemporaryFolders();
+        Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> StrangerAsync() => VisitAsync(invitation, Profile.Create(Name("Stranger")), elsewhere);
+
+        await StrangerAsync();
+        await StrangerAsync();
+        Assert.True(_door.HasCode);
+        _answer = HostAnswer.LetIn;
+        await using (var visit = (await VisitAsync(invitation)).Value!)
+        {
+        }
+        _answer = HostAnswer.Refuse;
+        await StrangerAsync();
+        await StrangerAsync();
+        Assert.True(_door.HasCode);  // They were not in a row
+        changes = 0;
+        await StrangerAsync();
+
+        Assert.False(_door.HasCode);
+        Assert.Equal(1, changes);
+        Assert.Equal(JoinError.OldCode, (await StrangerAsync()).Error);
+        await _door.InviteAsync();
+        Assert.True(_door.HasCode);
+    }
+
+    [Fact]
+    public async Task Strangers_with_questions_do_not_keep_an_old_friend_out()
+    {
+        await using (var visit = (await VisitAsync((await _door.InviteAsync()))).Value!)
+        {
+        }
+        await _door.DisposeAsync();
+        var never = new TaskCompletionSource<HostAnswer>();
+        _door = await OpenAsync(async (visitor, cancellation) =>
+        {
+            lock (_asked)
+            {
+                _asked.Add(visitor);
+            }
+            return visitor.Past == VisitorPast.WasHere ? HostAnswer.LetIn : await never.Task.WaitAsync(cancellation);
+        });
+        var invitation = (await _door.InviteAsync());
+        var strangers = new List<Quic.QuicLink>();
+        for (var i = 0; i < 3; ++i)
+        {
+            var (link, stream) = await KnockAsync();
+            using var wire = new Wire(stream);
+            await wire.SendAsync(new Hello(Wire.Version, "Stranger", null, invitation.Secret.ToArray(), null, null), _stop.Token);
+            strangers.Add(link);
+            await WaitUntilAsync(() => _asked.Count == i + 2);
+        }
+
+        await using var friend = (await VisitAsync(invitation)).Value!;
+
+        foreach (var link in strangers)
+        {
+            await link.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -506,7 +683,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         var identity = new Quic.PeerIdentity(key.ToArray());
         await using var listener = Quic.QuicLinkListener.Open(identity, new IPEndPoint(IPAddress.Loopback, 0));
         var code = Invitation.Create([new IPEndPoint(IPAddress.Loopback, listener.Port)], KeyFingerprint.Of(key.PublicKey.Span), DateTimeOffset.UtcNow.AddHours(1));
-        var visiting = new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log)) { SendTime = TimeSpan.FromSeconds(1) }
+        var visiting = new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), _home.Get<FriendService>(), new TestLogger<FriendVisit>(_log)) { SendTime = TimeSpan.FromSeconds(1) }
             .StartAsync(_friend, new JoinRequest { Invitation = code }, new Progress<JoinStage>(), _stop.Token);
 
         await using var link = await listener.AcceptAsync(_stop.Token);
@@ -822,7 +999,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         new TestLogger<FriendDoor>(_log)) { Networks = IPAddress.Loopback }.OpenAsync(_hostProfile, _fleets, entry, _stop.Token)).Value!;
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(ServerAddress address, Action<HostWord>? text = null, RecoveryCode? recovery = null, bool trustsNewKey = false) =>
-        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
+        new FriendVisit(_home.Folders, _home.Get<SavesLock>(), _home.Get<LeftoverServers>(), _home.Get<ISaveStore>(), _home.Get<FriendService>(), new TestLogger<FriendVisit>(_log))
             .StartAsync(_friend, new JoinRequest { Address = address, HostSays = text, Recovery = recovery, TrustsNewKey = trustsNewKey }, new Progress<JoinStage>(), _stop.Token);
 
     /// <summary>Everybody has the same account.</summary>
@@ -847,6 +1024,12 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         }
 
         public DateTimeOffset? MutedUntil { get; init; }
+
+        public TimeSpan CodeLasts => TimeSpan.FromHours(1);
+
+        public bool HasCode => true;
+
+        public event Action? CodeEnded { add { } remove { } }
 
         public Task ExpectAsync(Invitation invitation, CancellationToken cancellation) => Task.CompletedTask;
 
@@ -1231,7 +1414,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
             // Their line breaks. The server still has them under this name
         }
         await WaitUntilAsync(() => _door.Visitors.Count == 0);
-        var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
+        var start = await new FriendVisit(otherHome.Folders, otherHome.Get<SavesLock>(), otherHome.Get<LeftoverServers>(), otherHome.Get<ISaveStore>(), otherHome.Get<FriendService>(), new TestLogger<FriendVisit>(_log))
             .StartAsync(other, new JoinRequest { Invitation = await _door.InviteAsync() }, new Progress<JoinStage>(), _stop.Token);
         await using (var visit = start.Value!)
         {

@@ -46,6 +46,16 @@ internal sealed partial class FriendDoor(ServerSize size, DoorPort usual, Launch
         }
     }
 
+    /// <summary>Where a door of this computer would be, for a friend in the same home or in a private network tool.</summary>
+    public static IEnumerable<IPEndPoint> OwnPlaces() => HomeAddresses().Select(address => new IPEndPoint(address, DoorPort.Home.Number)).Where(place => Ways.Of(place) != Way.Internet);
+
+    /// <summary>
+    /// The same for a caller: from the internet they come out of any port, but their door has the usual one. What they say themselves may
+    /// only be in a home or a tool, and only at our port. Else they could have us call at a stranger's computer, or at a printer.
+    /// </summary>
+    public static IReadOnlyList<IPEndPoint> PlacesOf(IPAddress caller, IReadOnlyList<string>? told) =>
+        [new IPEndPoint(caller.IsIPv4MappedToIPv6 ? caller.MapToIPv4() : caller, DoorPort.Home.Number), .. Wire.PlacesOf(told).Where(place => place.Port == DoorPort.Home.Number && Ways.Of(place) != Way.Internet).Take(Invitation.MostPlaces)];
+
     private QuicLinkListener? OpenListener(PeerIdentity identity)
     {
         foreach (var port in usual.IsFixed ? (int[])[usual.Number] : [usual.Number, 0])

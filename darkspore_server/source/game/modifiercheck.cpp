@@ -577,6 +577,7 @@ namespace {
 				CheckKillObjectEndsPassive();
 				CheckDronePassiveSpawnsDrone();
 				CheckAuraSlowsEnemyInside();
+				CheckHealersProtectEachOtherOnce();
 				CheckWreathOrbsStrikeAndEnd();
 				CheckStealthEndsOnUsedAbility();
 				CheckCastKeepsItsSnapshot();
@@ -1895,6 +1896,30 @@ namespace {
 				Report("aura-slows-enemy-inside", id != 0 && inside && !agentSlowed && !outside && volumesAfter == volumesBefore,
 					"id=" + std::to_string(id) + " inside=" + std::to_string(inside) + " agent=" + std::to_string(agentSlowed) +
 					" outside=" + std::to_string(outside) + " volumes=" + std::to_string(volumesBefore) + "->" + std::to_string(volumesAfter));
+			}
+
+			// The Hypno Mantis protects its allies. One of its own kind it cannot raise, and that protection stays on, idle.
+			void CheckHealersProtectEachOtherOnce() {
+				const auto protection = utils::hash_id("ResurrectModifier");
+				const glm::vec3 spot(500.f, 500.f, 0.f);
+				auto healer = Spawn();
+				auto other = Spawn();
+				for (const auto& mob : { healer, other }) {
+					mob->SetTeam(2);
+					mob->SetPosition(spot);
+				}
+				Request(healer, healer, utils::hash_id("ResurrectAlliesAuraMod"));
+				Wait(200);
+				const auto idOf = [&](const Game::ObjectPtr& mob) {
+					const auto instance = Manager().FindFirst(mob->GetId(), protection);
+					return instance ? instance->id : 0;
+				};
+				const auto first = idOf(other);
+				Wait(300);
+				const auto later = idOf(other);
+				Report("healers-protect-each-other-once", first != 0 && first == later, std::format("first={} later={}", first, later));
+				healer->MarkForDeletion();
+				other->MarkForDeletion();
 			}
 
 			// The exploding robot's stun: 0, 1 and 2 seconds for ranks 1 to 3, and only ranks 2 and 3 give it.

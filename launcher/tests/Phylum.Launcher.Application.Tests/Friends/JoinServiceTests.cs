@@ -107,6 +107,8 @@ public sealed class JoinServiceTests
             WhenStarted();
             return Task.FromResult<Result<IVisit, JoinError>>(new FakeVisit(this));
         }
+
+        public Task<bool> IsOpenAsync(Profile profile, FriendEntry host, CancellationToken cancellation) => Task.FromResult(true);
     }
 
     private sealed class FakeVisit(FakeVisits visits) : IVisit

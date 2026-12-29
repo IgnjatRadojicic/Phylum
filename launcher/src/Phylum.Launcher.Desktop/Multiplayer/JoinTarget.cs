@@ -1,3 +1,4 @@
+using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
 using Phylum.Launcher.Domain.Servers;
 
@@ -17,6 +18,11 @@ internal sealed record JoinTarget(string Code, string Name, bool IsServer)
 
     /// <summary>The player has asked why the server has another key.</summary>
     public bool TrustsNewKey { get; init; }
+
+    /// <summary>Somebody from our list, who needs no code from us.</summary>
+    public FriendEntry? Friend { get; init; }
+
+    public static JoinTarget Of(FriendEntry friend) => new("", friend.Name.Value, IsServer: false) { Friend = friend };
 
     public static JoinTarget Of(SavedServer server) => new(server.Address.ToString(), server.Name.Value, IsServer: true);
 

@@ -32,7 +32,7 @@ namespace Game {
 		for (auto& [handle, volume] : mVolumes) {
 			if (volume.ownerId != 0) {
 				if (const auto owner = objects.Get(volume.ownerId)) {
-					volume.shape.MoveTo(owner->GetPosition());
+					volume.shape.SweepTo(owner->GetPosition());
 				}
 			}
 
@@ -63,6 +63,14 @@ namespace Game {
 
 		for (const auto& [handle, event, id] : events) {
 			Fire(handle, event, id);
+		}
+	}
+
+	void ScriptTriggerVolumes::OnObjectTeleported(uint32_t objectId, const glm::vec3& position) {
+		for (auto& [_, volume] : mVolumes) {
+			if (volume.ownerId == objectId) {
+				volume.shape.MoveTo(position);
+			}
 		}
 	}
 

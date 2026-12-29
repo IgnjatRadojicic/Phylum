@@ -48,6 +48,10 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     [ObservableProperty]
     public partial LossViewModel? Loss { get; private set; }
 
+    /// <summary>The friend has let us in.</summary>
+    [ObservableProperty]
+    public partial bool IsIn { get; private set; }
+
     /// <summary>Until the game is closed and the progress is back here.</summary>
     /// <param name="to">Null: what is in the field for a friend's code.</param>
     [RelayCommand(CanExecute = nameof(CanJoin), IncludeCancelCommand = true)]
@@ -80,7 +84,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
             // Not on this thread: every packet of the game would wait for whatever the window does
             HostWord? word = null;
             var wishes = target.IsServer ? WishesFor(target, said => word = said) : null;
-            var error = await Task.Run(() => service.JoinAsync(profile, target.Code, stages, wishes, cancellation), CancellationToken.None);
+            var error = await Task.Run(() => target.Friend is { } friend ? service.JoinAsync(profile, friend, stages, cancellation) : service.JoinAsync(profile, target.Code, stages, wishes, cancellation), CancellationToken.None);
             _isOver = true;
             IsProblem = error is not null;
             if (target.IsServer)
@@ -89,7 +93,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
                 AskAfter(error, target, target.As ?? profile.Name);
                 return;  // Our own progress was not touched
             }
-            Notice = error is { } reason ? Explain(reason, _hasPlayed) : "Back from your friend. Your progress is saved here.";
+            Notice = error is { } reason ? Explain(reason, _hasPlayed) : $"Back from {target.Friend?.Name.Value ?? "your friend"}. Your progress is saved here.";
             if (error is null or JoinError.OldCode or JoinError.WrongCode or JoinError.HostSaidNo)
             {
                 Code = "";  // Of no more use
@@ -111,7 +115,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         finally
         {
             _isOver = true;
-            CanGiveUp = false;
+            (CanGiveUp, IsIn) = (false, false);
         }
         await profiles.RefreshAsync();
     }
@@ -203,20 +207,21 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         // The last reports can come after the end
         if (!_isOver)
         {
-            (Notice, CanGiveUp) = (_target.IsServer ? DescribeServer(stage, _target.Name) : Describe(stage), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
+            (Notice, CanGiveUp) = (_target.IsServer ? DescribeServer(stage, _target.Name) : Describe(stage, _target.Friend?.Name.Value), stage is JoinStage.Connecting or JoinStage.WaitingForHost);
+            IsIn |= !CanGiveUp;
             _hasPlayed |= stage is JoinStage.Playing;
         }
     }
 
     private bool CanJoin(JoinTarget? to) => (to is not null || !string.IsNullOrWhiteSpace(Code)) && setup.State == SetupState.Ready;
 
-    private static string Describe(JoinStage stage) => stage switch
+    private static string Describe(JoinStage stage, string? friend) => stage switch
     {
-        JoinStage.Connecting => "Looking for your friend's server",
-        JoinStage.WaitingForHost => "Your friend has to let you in",
+        JoinStage.Connecting => $"Looking for {friend ?? "your friend"}'s server",
+        JoinStage.WaitingForHost => $"{friend ?? "Your friend"} has to let you in",
         JoinStage.SendingHeroes => "Taking your heroes along",
         JoinStage.StartingGame => "Starting the game",
-        JoinStage.Playing => "The game is running on your friend's server",
+        JoinStage.Playing => $"The game is running on {friend ?? "your friend"}'s server",
         JoinStage.Saving => "Bringing your progress back",
         _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, null),
     };
@@ -227,7 +232,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinStage.WaitingForHost or JoinStage.SendingHeroes => $"Signing in on {server}",
         JoinStage.Playing => $"The game is running on {server}",
         JoinStage.Saving => $"Leaving {server}",
-        _ => Describe(stage),
+        _ => Describe(stage, friend: null),
     };
 
     /// <summary>Where it is not the same as with a friend.</summary>
@@ -250,7 +255,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
     private static string Explain(JoinError error, bool hasPlayed) => error switch
     {
         JoinError.WrongCode => "This is not a whole code. Copy it again, from the first letter to the last.",
-        JoinError.OldCode => "This code has ended or is used. Ask your friend for a new one.",
+        JoinError.OldCode => "This code no longer works. Ask your friend for the new one.",
         JoinError.NotReached => "Your friend's server does not answer. Is it still open? Their launcher shows if the router is in the way.",
         JoinError.HostSaidNo => "Your friend did not let you in.",
         JoinError.ServerChanged => "This server has another key than at your first visit. Ask its admin whether it was set up anew.",
@@ -261,6 +266,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         JoinError.TooManyNewThere => "Too many new players are joining this server right now. Try again in an hour.",
         JoinError.WrongRecoveryCode => "No account on this server has this recovery code.",
         JoinError.HasAccount => "This profile has an account on this server already. Use another profile to get the lost one back.",
+        JoinError.NotAFriend => "You are no longer friends on Phylum. Ask for a code if you want to become friends again.",
         JoinError.Full => "Your friend's server is full.",
         JoinError.NotReady => "This server is still starting. Try again in a minute.",
         JoinError.OtherVersion => "You and your friend have different versions of Phylum. Both need the newest one.",

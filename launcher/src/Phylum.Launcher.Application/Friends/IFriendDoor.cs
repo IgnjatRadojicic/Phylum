@@ -17,11 +17,17 @@ public interface IFriendDoor
 /// <summary>Open until it is disposed of. That sends every friend their progress first.</summary>
 public interface IOpenDoor : IAsyncDisposable
 {
-    /// <summary>A new code, for one friend. It works until <see cref="Invitation.Expires"/>.</summary>
+    /// <summary>
+    /// A new code. How many it is for and how long it works, the <see cref="IEntry"/> decides: one for all friends in place of the last one, or
+    /// one for each player on a server with accounts.
+    /// </summary>
     Task<Invitation> InviteAsync(CancellationToken cancellation = default);
 
     /// <summary>Under which this computer is reached from outside. Null if nobody could tell.</summary>
     IPEndPoint? Outside { get; }
+
+    /// <summary>Whether the last code still works. After some refusals it does not: it has got into the wrong hands.</summary>
+    bool HasCode { get; }
 
     /// <summary>Whether friends outside this home can come in, as far as the router has told.</summary>
     RouterAnswer Router { get; }
@@ -37,7 +43,7 @@ public interface IOpenDoor : IAsyncDisposable
     /// <summary>Those who are gone, but may come back with the code they had.</summary>
     IReadOnlyList<Visitor> Away { get; }
 
-    /// <summary>Somebody came or left. Called from any thread.</summary>
+    /// <summary>Somebody came or left, or the code ended. Called from any thread.</summary>
     event Action? Changed;
 
     /// <summary>Sends everybody home who plays on this server, with their progress. They can come back with the code they have.</summary>

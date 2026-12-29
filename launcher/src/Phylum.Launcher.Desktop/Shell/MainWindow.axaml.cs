@@ -106,16 +106,16 @@ internal sealed partial class MainWindow : Window
         {
             return;
         }
-        if (main.Multiplayer.Host.Door.IsNeeded)
+        if (main.Friends.Host.Door.IsNeeded)
         {
             e.Cancel = true;
             main.IsAskingToQuit = true;
         }
         else if (RunningGame(main) is { } game)
         {
-            if (main.Multiplayer.Join.CanGiveUp)
+            if (main.Friends.Join.CanGiveUp)
             {
-                main.Multiplayer.Join.JoinCancelCommand.Execute(null);
+                main.Friends.Join.JoinCancelCommand.Execute(null);
             }
             e.Cancel = true;
             Hide();
@@ -128,7 +128,7 @@ internal sealed partial class MainWindow : Window
     }
 
     private static Task? RunningGame(MainViewModel main) =>
-        new[] { main.Play.PlayCommand.ExecutionTask, main.Multiplayer.Join.JoinCommand.ExecutionTask }.FirstOrDefault(task => task is { IsCompleted: false });
+        new[] { main.Play.PlayCommand.ExecutionTask, main.Friends.Join.JoinCommand.ExecutionTask }.FirstOrDefault(task => task is { IsCompleted: false });
 
     private async Task CloseAfterAsync(MainViewModel main, Task game)
     {
@@ -139,7 +139,7 @@ internal sealed partial class MainWindow : Window
         }
         _endsWithGame = false;
         // Only of the game that has just ended: a join may have failed long before it
-        var isProblem = game == main.Play.PlayCommand.ExecutionTask ? main.Play.IsProblem : main.Multiplayer.Join.IsProblem || main.Multiplayer.Join.Loss is not null;
+        var isProblem = game == main.Play.PlayCommand.ExecutionTask ? main.Play.IsProblem : main.Friends.Join.IsProblem || main.Friends.Join.Loss is not null;
         if (isProblem || game.IsFaulted)
         {
             Show();  // The player has to see it

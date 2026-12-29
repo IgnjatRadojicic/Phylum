@@ -6,6 +6,7 @@ using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Profiles;
 using Phylum.Launcher.Domain.Friends;
 using Phylum.Launcher.Domain.Profiles;
+using Phylum.Launcher.Domain.Servers;
 
 [assembly: SupportedOSPlatform("linux")]
 
@@ -127,6 +128,8 @@ internal sealed class FakeDoor(RunningFleets fleets) : IOpenDoor
 
     public List<Visitor> Here { get; } = [];
 
+    public bool HasCode => true;
+
     public RouterAnswer Router => RouterAnswer.Open;
 
     public int Port => 42200;
@@ -195,4 +198,26 @@ internal sealed class MemoryProfiles : IProfileStore
         _roster = roster;
         return Task.CompletedTask;
     }
+}
+
+/// <summary>For doors at which nobody knocks.</summary>
+internal sealed class NoEntry : IEntry
+{
+    public TimeSpan CodeLasts => default;
+
+    public bool HasCode => false;
+
+    public event Action? CodeEnded { add { } remove { } }
+
+    public Task<bool> IsWelcomeAsync(KeyFingerprint key, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public Task<Admission> AskAsync(Caller caller, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public Task ExpectAsync(Invitation invitation, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public void Forget(KeyFingerprint key) => throw new NotSupportedException();
+
+    public Task<RecoveryCode?> NewRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation) => throw new NotSupportedException();
+
+    public Task ConfirmRecoveryCodeAsync(KeyFingerprint key, CancellationToken cancellation) => throw new NotSupportedException();
 }

@@ -171,6 +171,7 @@ add_executable(recap_tests
     tests/room_test.cpp
     tests/contacts_test.cpp
     tests/playerstats_test.cpp
+    tests/leaderboard_test.cpp
     tests/profilepage_test.cpp
     tests/abilitytexts_test.cpp
     tests/itemstattext_test.cpp
@@ -197,6 +198,8 @@ add_executable(recap_tests
     tests/victimdamage_test.cpp
     tests/statshares_test.cpp
     tests/cooldowntable_test.cpp
+    tests/gambitorder_test.cpp
+    tests/magicnumbers_test.cpp
     tests/thinkclock_test.cpp
     tests/triggervolume_test.cpp
     tests/jumparc_test.cpp
@@ -292,6 +295,7 @@ add_executable(recap_tests
     source/sporenet/room.cpp
     source/sporenet/contacts.cpp
     source/sporenet/playerstats.cpp
+    source/sporenet/leaderboard.cpp
     source/sporenet/profilepage.cpp
     source/sporenet/authtoken.cpp
     source/sporenet/signintickets.cpp

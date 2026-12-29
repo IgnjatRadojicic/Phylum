@@ -8,7 +8,7 @@ namespace Phylum.Launcher.Domain.Friends;
 
 /// <summary>
 /// What a host sends a friend so that they can join: where the host is, how to know that it really is them, and a secret
-/// that lets one friend in once. Whoever has it can ask to join, so it is for a private message only.
+/// that lets friends ask to come in. Whoever has it can ask to join, so it is for a private message only.
 /// </summary>
 public sealed class Invitation
 {

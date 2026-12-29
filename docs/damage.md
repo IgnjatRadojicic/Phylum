@@ -88,6 +88,7 @@ After the critical roll (`VictimDamage`), and before the reductions and shields:
 Then shields take their part ([modifiers.md](./modifiers.md)).
 
 **Stealing.** The attacker gains `LifeSteal` of what was dealt as health, and `ManaSteal` of it as power (`DamageSteal`).
+An area attack's counts half (`LeechEffectivenessForAoE` in MagicNumbers; abilities and basic attacks have 1 there).
 The attributes are those the attack was made with: some abilities raise them only for their own snapshot.
 
 Approximate: the client has the names and the values, but not the code, so the order is ours.

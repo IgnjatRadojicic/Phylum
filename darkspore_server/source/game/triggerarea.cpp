@@ -9,14 +9,14 @@
 namespace Game {
 	TriggerArea TriggerArea::Sphere(const glm::vec3& center, float radius) {
 		TriggerArea shape;
-		shape.mCenter = center;
+		shape.MoveTo(center);
 		shape.mRadius = std::max(radius, 0.f);
 		return shape;
 	}
 
 	TriggerArea TriggerArea::Box(const glm::vec3& center, const glm::vec3& halfSize, const glm::vec3& facing) {
 		TriggerArea shape;
-		shape.mCenter = center;
+		shape.MoveTo(center);
 		shape.mHalfSize = glm::max(halfSize, glm::vec3(0.f));
 		shape.mIsBox = true;
 
@@ -32,6 +32,12 @@ namespace Game {
 
 	void TriggerArea::MoveTo(const glm::vec3& center) {
 		mCenter = center;
+		mCameFrom = center;
+	}
+
+	void TriggerArea::SweepTo(const glm::vec3& center) {
+		mCameFrom = mCenter;
+		mCenter = center;
 	}
 
 	const glm::vec3& TriggerArea::GetCenter() const {
@@ -39,14 +45,17 @@ namespace Game {
 	}
 
 	float TriggerArea::GetReach() const {
-		return mIsBox ? glm::length(mHalfSize) : mRadius;
+		return (mIsBox ? glm::length(mHalfSize) : mRadius) + glm::distance(mCameFrom, mCenter);
 	}
 
 	bool TriggerArea::Touches(const glm::vec3& position, float bodyRadius) const {
 		const glm::vec3 offset = position - mCenter;
 		const float body = std::max(bodyRadius, 0.f);
 		if (!mIsBox) {
-			return glm::length(offset) <= mRadius + body;
+			const glm::vec3 back = mCameFrom - mCenter;
+			const float length = glm::dot(back, back);
+			const float along = length > 0 ? std::clamp(glm::dot(offset, back) / length, 0.f, 1.f) : 0.f;
+			return glm::length(offset - back * along) <= mRadius + body;
 		}
 
 		return std::abs(glm::dot(offset, mSide)) <= mHalfSize.x + body

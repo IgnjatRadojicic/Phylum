@@ -6,18 +6,24 @@ using Phylum.Launcher.Domain.Servers;
 
 namespace Phylum.Launcher.Application.Friends;
 
-/// <summary>Goes to a friend's server with an invitation.</summary>
+/// <summary>Goes to a friend's server.</summary>
 public interface IFriendVisit
 {
     /// <summary>Returns once the host has let us in and has our heroes. That can take as long as they need to click.</summary>
     Task<Result<IVisit, JoinError>> StartAsync(Profile profile, JoinRequest request, IProgress<JoinStage> progress, CancellationToken cancellation);
+
+    /// <summary>Whether a friend's server is open and can be reached. They are not asked, and see nothing of it.</summary>
+    Task<bool> IsOpenAsync(Profile profile, FriendEntry host, CancellationToken cancellation);
 }
 
-/// <summary>Where to go, and what to say there. One of the first two is needed.</summary>
+/// <summary>Where to go, and what to say there. One of the first three is needed.</summary>
 public sealed record JoinRequest
 {
     /// <summary>A friend's code, or a server's.</summary>
     public Invitation? Invitation { get; init; }
+
+    /// <summary>Without a code: they have us in their list.</summary>
+    public FriendEntry? Friend { get; init; }
 
     public ServerAddress? Address { get; init; }
 
@@ -110,6 +116,9 @@ public enum JoinError
 
     /// <summary>Our profile has an account there already, so it cannot take another one back.</summary>
     HasAccount,
+
+    /// <summary>We came without a code, and the host has us no longer in their list. So they are no longer in ours either.</summary>
+    NotAFriend,
 
     /// <summary>As many friends are there as fit in a party.</summary>
     Full,

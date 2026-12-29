@@ -6,7 +6,7 @@ using Phylum.Launcher.Domain.Servers;
 
 namespace Phylum.Launcher.Application.Friends;
 
-/// <summary>Plays on a friend's server, from the pasted code until our progress is back here.</summary>
+/// <summary>Plays on a friend's server, from the click until our progress is back here.</summary>
 public sealed class JoinService(GameService games, IFriendVisit visits, IGameClient client, TimeProvider clock)
 {
     /// <param name="code">A friend's code, or the address of a server, such as <c>play.example.com</c>.</param>
@@ -33,13 +33,22 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         {
             request = request with { Invitation = invitation };
         }
+        return await JoinAsync(me, request, progress, wishes?.ShowRecoveryCode, cancellation);
+    }
+
+    /// <summary>The same without a code.</summary>
+    public Task<JoinError?> JoinAsync(Profile me, FriendEntry friend, IProgress<JoinStage> progress, CancellationToken cancellation = default) =>
+        JoinAsync(me, new JoinRequest { Friend = friend }, progress, showRecoveryCode: null, cancellation);
+
+    private async Task<JoinError?> JoinAsync(Profile me, JoinRequest request, IProgress<JoinStage> progress, Func<string, CancellationToken, Task>? showRecoveryCode, CancellationToken cancellation)
+    {
         if (await games.GetAsync(cancellation) is not { } game)
         {
             return JoinError.GameNotFound;
         }
         if (client.FindProblem(game) is { } problem)
         {
-            return Of(problem);  // Now, because a code works only once
+            return Of(problem);  // Before the friend is asked for nothing
         }
         var start = await visits.StartAsync(me, request, progress, cancellation);
         if (!start.IsSuccess)
@@ -48,7 +57,7 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         }
         await using var visit = start.Value;
         cancellation.ThrowIfCancellationRequested();  // Given up in the moment in which the host said yes
-        if (visit.NeedsRecoveryCode && wishes?.ShowRecoveryCode is { } show && await visit.NewRecoveryCodeAsync() is { } recovery)
+        if (visit.NeedsRecoveryCode && showRecoveryCode is { } show && await visit.NewRecoveryCodeAsync() is { } recovery)
         {
             await show(recovery.ToCode(), cancellation);  // Before the game covers everything
             await visit.ConfirmRecoveryCodeAsync();

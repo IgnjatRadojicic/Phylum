@@ -5,10 +5,10 @@ using Phylum.Launcher.Domain.Profiles;
 namespace Phylum.Launcher.Application.Friends;
 
 /// <summary>Opens this computer's server to friends. The player's own game can be closed and started again meanwhile.</summary>
-public sealed class HostService(ServerRunner runner, IFriendDoor door, TimeProvider clock)
+public sealed class HostService(ServerRunner runner, IFriendDoor door, FriendService friends, IPastVisitors past, TimeProvider clock)
 {
     /// <param name="ask">As in <see cref="InvitedFriends"/>.</param>
-    public async Task<Result<OpenServer, HostError>> OpenAsync(Profile host, Func<Visitor, CancellationToken, Task<bool>> ask, CancellationToken cancellation = default)
+    public async Task<Result<OpenServer, HostError>> OpenAsync(Profile host, Func<Visitor, CancellationToken, Task<HostAnswer>> ask, CancellationToken cancellation = default)
     {
         var start = await runner.UseAsync(cancellation);
         if (!start.IsSuccess)
@@ -18,7 +18,7 @@ public sealed class HostService(ServerRunner runner, IFriendDoor door, TimeProvi
         OpenServer? opened = null;
         try
         {
-            var open = await door.OpenAsync(host, RunningFleets.Of(start.Value.Session), new InvitedFriends(ask, clock), cancellation);
+            var open = await door.OpenAsync(host, RunningFleets.Of(start.Value.Session), new InvitedFriends(host, ask, friends, past, clock), cancellation);
             return open.IsSuccess ? opened = new OpenServer(start.Value, open.Value) : open.Error.Value;
         }
         finally

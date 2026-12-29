@@ -14,7 +14,7 @@ using Phylum.Launcher.Quic;
 namespace Phylum.Launcher.Infrastructure.Friends;
 
 /// <summary>The friend's side, until they are in. From then on it is <see cref="Visit"/>.</summary>
-internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves, ILogger<FriendVisit> logger) : IFriendVisit
+internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock savesLock, LeftoverServers leftovers, ISaveStore saves, FriendService friends, ILogger<FriendVisit> logger) : IFriendVisit
 {
     /// <summary>More than anybody reads in a list.</summary>
     private const int MostFleets = 64;
@@ -22,16 +22,16 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     /// <summary>For one message to the host, on a slow line too.</summary>
     internal TimeSpan SendTime { get; init; } = TimeSpan.FromMinutes(2);
 
-    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
+    private static readonly TimeSpan ConnectTime = TimeSpan.FromSeconds(12), LookTime = TimeSpan.FromSeconds(6), NextPlaceAfter = TimeSpan.FromMilliseconds(700), AnswerTime = TimeSpan.FromMinutes(4);
 
     public async Task<Result<IVisit, JoinError>> StartAsync(Profile profile, JoinRequest request, IProgress<JoinStage> progress, CancellationToken cancellation)
     {
+        var expected = request.Address is { } to ? to.Key : request.Friend?.Key ?? request.Invitation?.Host ?? throw new ArgumentException("Where to?", nameof(request));
         // Our own server must not run meanwhile: it would write to the same progress, and has the ports that the game wants
         if (savesLock.TryTake() is not { } alone)
         {
             return JoinError.AlreadyPlaying;
         }
-        var expected = request.Address is { } to ? to.Key : (request.Invitation ?? throw new ArgumentException("Where to?", nameof(request))).Host;
         QuicLink? link = null;
         Visit? visit = null;
         try
@@ -41,7 +41,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             await leftovers.CloseAsync(cancellation);
             try
             {
-                link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), expected, await PlacesAsync(request, cancellation), cancellation);
+                link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), expected, await PlacesAsync(request, cancellation), ConnectTime, cancellation);
             }
             catch (Exception fault) when (fault is not OperationCanceledException)  // The library is missing, or not for this computer
             {
@@ -64,9 +64,14 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             var isRestored = await new Restored(folders).IsNewsForAsync(profile.Save, host, cancellation);
             var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, host, ours, cancellation);
             await wire.SendAsync(new Hello(Wire.Version, (request.Name ?? profile.Name).Value, profile.Picture?.Number, request.Invitation?.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
-                Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery is { } code ? RecoveryProof.Of(code, host, KeyFingerprint.Of(profile.Key.PublicKey.Span)) : null), cancellation);
+                Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery is { } code ? RecoveryProof.Of(code, host, KeyFingerprint.Of(profile.Key.PublicKey.Span)) : null,
+                request.Address is null ? [.. FriendDoor.OwnPlaces().Take(Invitation.MostPlaces).Select(place => place.ToString())] : null), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             var answer = await AnswerAsync(wire, request.ChooseFleet ?? FleetMenu.TakeUsualAsync, cancellation);
+            if (answer.Kind == AnswerKind.NotAFriend)
+            {
+                await friends.RemoveAsync(profile.Id, host, cancellation);
+            }
             if (answer.Kind != AnswerKind.Welcome)
             {
                 if (answer.Text is not null || answer.Until is not null)
@@ -85,6 +90,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                     AnswerKind.OldCode => JoinError.OldCode,
                     AnswerKind.Full => JoinError.Full,
                     AnswerKind.NotReady => JoinError.NotReady,
+                    AnswerKind.NotAFriend => JoinError.NotAFriend,
                     AnswerKind.OtherVersion => JoinError.OtherVersion,
                     _ => JoinError.HostSaidNo,
                 };
@@ -96,8 +102,8 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 return JoinError.OtherVersion;
             }
             // A server whose address we were given has accounts, and no business with our own progress. Only the host says which it is, so a
-            // malicious one could say "friend", take ours and write over it
-            if (answer.StaysHere ? answer.NeedsSave : request.Address is not null)
+            // malicious one could say "friend", take ours and write over it. And a friend's server is never one with accounts
+            if (answer.StaysHere ? answer.NeedsSave || request.Friend is not null : request.Address is not null)
             {
                 LogWrongKind(answer.StaysHere);
                 return JoinError.HostSaidNo;
@@ -105,6 +111,15 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             if (request.Address is { } here)
             {
                 await new KnownServers(folders).RememberAsync(here, host, cancellation);
+            }
+            else if (answer is { IsFriend: true, StaysHere: false } && ProfileName.TryCreate(answer.HostName, out var name))
+            {
+                var places = request.Friend?.Places ?? request.Invitation!.Places;
+                await friends.RememberAsync(profile.Id, new FriendEntry(host, name, ProfilePicture.TryCreate(answer.HostPicture, out var picture) ? picture : null, [link.Remote, .. places]), cancellation);
+            }
+            else
+            {
+                await friends.RemoveAsync(profile.Id, host, cancellation);  // We came with a code, because they had removed us
             }
             progress.Report(JoinStage.SendingHeroes);
             if (answer.NeedsSave)
@@ -186,6 +201,27 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             [.. (fleet.Players ?? []).Where(name => ProfileName.TryCreate(name, out _)).Take(ServerSize.Most)])),
     ];
 
+    public async Task<bool> IsOpenAsync(Profile profile, FriendEntry host, CancellationToken cancellation)
+    {
+        try
+        {
+            // Only they have the key, so it is enough that somebody answers. We hang up before we have said a word
+            var link = await ConnectAsync(new PeerIdentity(profile.Key.ToArray()), host.Key, host.Places, LookTime, cancellation, isQuiet: true);
+            if (link is null)
+            {
+                return false;
+            }
+            await link.DisposeAsync();
+            return true;
+        }
+#pragma warning disable CA1031  // The library is missing: joining says so, and looking every half a minute must not
+        catch (Exception fault) when (fault is not OperationCanceledException)
+        {
+            return false;
+        }
+#pragma warning restore CA1031
+    }
+
     private async Task<byte[]?> ReadOursAsync(SaveKey save, CancellationToken cancellation)
     {
         var ours = await saves.ReadAsync(save, cancellation);
@@ -222,12 +258,12 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     /// <summary>A stranger wrote it. One line, not too long, and nothing in it that hides or turns the text beside it.</summary>
     private static string PlainText(string? text, int most = 200) => string.Concat((text ?? "").Where(c => char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsSymbol(c) || c == ' ').Take(most));
 
-    /// <summary>A code has places in it. An address may have a name, which can lead elsewhere tomorrow.</summary>
+    /// <summary>A code has places in it, and so has the list of friends. An address may have a name, which can lead elsewhere tomorrow.</summary>
     private async Task<IReadOnlyList<IPEndPoint>> PlacesAsync(JoinRequest request, CancellationToken cancellation)
     {
         if (request.Address is not { } address)
         {
-            return request.Invitation!.Places;
+            return request.Friend?.Places ?? request.Invitation!.Places;
         }
         try
         {
@@ -241,13 +277,13 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
     }
 
     /// <summary>
-    /// Tries the places of the code one after the other, but does not wait for one to fail. The first that answers is it.
+    /// Tries the places one after the other, but does not wait for one to fail. The first that answers is it.
     /// Throws only if none could even be tried: then it is not the places but the library.
     /// </summary>
-    private async Task<QuicLink?> ConnectAsync(PeerIdentity identity, KeyFingerprint? key, IReadOnlyList<IPEndPoint> places, CancellationToken cancellation)
+    private async Task<QuicLink?> ConnectAsync(PeerIdentity identity, KeyFingerprint? key, IReadOnlyList<IPEndPoint> places, TimeSpan longest, CancellationToken cancellation, bool isQuiet = false)
     {
         using var enough = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        enough.CancelAfter(ConnectTime);
+        enough.CancelAfter(longest);
         var host = key?.Value.ToArray();
         var tries = new List<Task<QuicLink?>>();
         var faults = new List<Exception>();
@@ -282,12 +318,12 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 await Task.Delay(after, enough.Token);
                 var link = await QuicLink.ConnectAsync(identity, place, host, enough.Token, (why, status) =>
                 {
-                    if (!isFound)
+                    if (!isFound && !isQuiet)
                     {
                         LogNotThere(place, why, status);
                     }
                 });
-                if (link is not null)
+                if (link is not null && !isQuiet)
                 {
                     LogThere(place);
                 }
@@ -304,7 +340,10 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
                 {
                     faults.Add(fault);
                 }
-                LogCannotTry(fault, place);
+                if (!isQuiet)
+                {
+                    LogCannotTry(fault, place);
+                }
                 return null;
             }
 #pragma warning restore CA1031

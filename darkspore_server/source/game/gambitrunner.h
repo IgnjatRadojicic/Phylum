@@ -23,7 +23,8 @@ namespace Game {
 	// GambitRunner
 	// Picks what an AI phase does now. A prioritized list (every phase in the game's data) takes the
 	// first gambit that can go: its ability is ready and paid for, its condition holds, and the
-	// target is within the ability's range or the agent can walk there (a turret cannot). A condition gives its own
+	// target is within the ability's range or the agent can walk there (a turret cannot); GambitOrder
+	// settles which goes before a walk. A condition gives its own
 	// target (Closest, SpriteHealTargeting); a gambit without one (TurretTrap) needs the AI's best
 	// target, or does nothing. A sequential phase tries only its next gambit, a random one any one.
 	class GambitRunner {

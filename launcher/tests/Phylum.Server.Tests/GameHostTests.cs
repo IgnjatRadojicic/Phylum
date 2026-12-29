@@ -15,7 +15,7 @@ public sealed class GameHostTests : IDisposable
     private readonly GameHost _host;
     private readonly Quick _quick = new();
 
-    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), new InvitedFriends((_, _) => Task.FromResult(true), TimeProvider.System), _opened, new Pulse(_quick), _life, NullLogger<GameHost>.Instance);
+    public GameHostTests() => _host = new GameHost(_games, _doors, new ServerIdentity(new MemoryProfiles(), new ServerOptions()), new NoEntry(), _opened, new Pulse(_quick), _life, NullLogger<GameHost>.Instance);
 
     public void Dispose()
     {

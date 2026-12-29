@@ -31,6 +31,15 @@ TEST_CASE("it chooses at once when a cooldown has ended, and only once for it") 
 	CHECK_FALSE(clock.IsTime(start + 150, false, cooldowns));
 }
 
+TEST_CASE("the wait between two abilities counts as a cooldown") {
+	ThinkClock clock;
+	CooldownTable cooldowns;
+	cooldowns.StartShared(start, 100);
+	CHECK(clock.IsTime(start, false, cooldowns));
+	CHECK_FALSE(clock.IsTime(start + 50, false, cooldowns));
+	CHECK(clock.IsTime(start + 100, false, cooldowns));
+}
+
 TEST_CASE("it chooses at once when its cast is over") {
 	ThinkClock clock;
 	const CooldownTable cooldowns;

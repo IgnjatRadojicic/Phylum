@@ -70,8 +70,9 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
         var needsSave = !isOursNewer;
         _theirLooks.UnionWith(Wire.Unpack(hello.Looks));
         var missing = _theirLooks.Where(look => needsSave && !saves.HasLook(look)).ToHashSet();
+        var friend = welcome.Host;
         await wire.SendAsync(new Answer(AnswerKind.Welcome, _account.Value, ports.Web, ports.Redirector, ports.Quality, ports.Connections, ports.Levels, needsSave, Wire.Pack(missing),
-            StaysHere: welcome.StaysHere, NeedsRecovery: welcome.NeedsRecoveryCode), cancellation);
+            StaysHere: welcome.StaysHere, NeedsRecovery: welcome.NeedsRecoveryCode, IsFriend: friend is not null, HostName: friend?.Name.Value, HostPicture: friend?.Picture?.Number), cancellation);
         if (needsSave)
         {
             using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellation);

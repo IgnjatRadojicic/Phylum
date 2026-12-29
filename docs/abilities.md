@@ -44,6 +44,9 @@ and the server does the same (`AbilityCost`):
    Any other's is multiplied by 1 - `CooldownScale`. Overdrive adds 0.4 to `CooldownScale`.
    A negative `CooldownScale` lengthens cooldowns.
 
+Between two abilities a creature waits 500 ms (1000 in the arena; 0x9ddbe0, 0x9ddc30, 0x9dfdc0), hero and enemy alike. A
+basic attack does not wait for it, and one marked `noGlobalCooldown` neither waits nor starts it.
+
 A manual ability (`cooldownType`, 45 of them) pays when its script says so, at the hit. Its cooldown still counts from the
 start of the cast (0x9e0360).
 
@@ -61,15 +64,12 @@ Each change is sent to the client as a cooldown update.
 
 Still approximate:
 
-- **No global cooldown.** The client has one (it stops `ScaleCooldownTime` from going below it),
-  but nothing here applies one yet.
 - **A player's cooldown** may go through one more client step (0x9de410) that is not read yet.
 - **The basic flag.** The client picks the attack speed rule by a flag on the ability; the server
   uses the `IsBasic` descriptor, which should be the same thing.
 - **A refused cast** (still cooling down, or not enough mana) gets a reply with no cooldown and does
   not run. The client normally stops these itself, so this only happens around lag.
 - **Abilities with no script** keep the old fixed reply: 500 ms, and 2000 ms for the squad ability.
-- **Enemies** do not pay yet. That comes with the enemy AI in Stage 2.
 
 ## A click during a swing
 
@@ -191,6 +191,9 @@ script when something touches it. About 30 of the game's scripts make them throu
 
 Each one returns the volume's handle, and enter, exit and stay may each be left out.
 
+A sphere that moves with an object touches everything on its way since the last tick (`TriggerArea::SweepTo`). A ghost's
+charge covers 7 units a tick and stepped over 93 of 100 heroes who stood in its way. A teleport touches nothing between.
+
 In the client a volume is a physics phantom, not a game object, so the server never sends one to a
 client (`ScriptTriggerVolumes`). What the client does (`Darkspore.exe`):
 
@@ -254,7 +257,8 @@ The game keeps each object as one ball in a tree of balls (`SP_Simulator/GameWor
   0x9d8220): √(width² / 2 + height²) × scale for a size class, the furthest corner of its box for any other noun.
   That is 3.9 for a ravager, 2.5 for a small minion and 9.5 for a large boss.
 - It is found when the two balls touch, so a tall creature is hit from well outside the attack's own radius.
-- The attacker's body does not count, while a cast's range is counted from edge to edge (0x9de710). An enemy whose
+- The attacker's body does not count, while a cast's range is counted from edge to edge (0x9de710). There a missing range at
+  a higher rank is that of rank 1, a melee attack without any reaches 2, and any other without one reaches from anywhere. An enemy whose
   range equals its radius (`CitadelMinionMelee_Flamethrower`, 4 and 4) hits from the edge of its range only because of
   the victim's ball.
 - A cone then keeps those within half its angle, by their position alone.

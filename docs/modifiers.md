@@ -146,6 +146,10 @@ A stun, a fear or a knockback takes a creature over. Read from the client (0x9de
 - **A controlled creature has no will of its own.** Its AI puts this right after death and before all else (0xa20e70): it leaves its idle, and a cast whose ability has `requiresAgent` ends.
 - **Free again, it chooses after 250 ms**, our usual time between two choices (a judgement call: the client's AI does not choose there). The Citadel's enemies queue to charge a friend, and each charge is a stun. A friend that chose at once began its discharge between two charges, and the second ended it.
 
+- **Who dies in the air lands first.** Every knockback, pull and lift says `finishOnDeath`, and so do the resurrections. Such a one goes on with the dead,
+  and only when it has let go does the death behavior run (`ModifierManager::HoldsTheDead`, `AI::LieDead`). Judgement call: the client has the flag
+  (+0x152) but not the order. EA's `nBehavior_Death` stops every movement at once, so run any earlier the flag would mean nothing. An enemy killed in
+  Gravity Storm lay down, was slammed after that and then stood up again as a corpse.
 - **A controlled hero does not walk.** The client still sends the player's orders, but its hero stands, so the server leaves them out too. It had walked up to 9 away from where the player saw the hero.
 
 Not done: a hero's own cast does not end this way.

@@ -29,7 +29,7 @@ The code looks like random letters, but it contains four things:
 
 - the addresses at which the host may be reached,
 - the fingerprint of the host's key, which is a hash of the public key,
-- a secret that lets one person in once,
+- a secret, without which the host is not even asked,
 - the time at which it ends.
 
 It uses only small letters and digits that are hard to mix up, so there is no 0, o, 1, l or i. The last three bytes are a check. If you lose a letter while copying, the launcher notices it before it tries to connect.
@@ -44,6 +44,26 @@ It uses only small letters and digits that are hard to mix up, so there is no 0,
 6. While you play, your progress comes home every 20 seconds, and once more when you leave.
 
 The host sees the name that you typed, which could be any name. The key is different, because it is proven. This is why Phylum recognizes a returning friend by the key.
+
+## Coming back without a code
+
+A code is only the introduction. If the host clicks "Add friend", both launchers save the other one as a friend, with the fingerprint of the key, the name and the addresses where they were reached. The list is a small JSON file for each profile, because the key belongs to the profile.
+
+At the next visit, the launcher tries these addresses and compares the key of the host with the saved fingerprint, just as it does with a code. The host's launcher finds the key of the caller in its own list and asks the host. A caller who has neither a code nor a place in the list only learns that they are not a friend.
+
+This is the check in short form:
+
+    var isFriend = await friends.IsFriendAsync(host.Id, caller.Key);
+    if (!hasCode && !isFriend)
+    {
+        return AnswerKind.NotAFriend;
+    }
+
+To show whether a server is open, the launcher connects and hangs up before it has said a word. This is enough, because only the right computer can prove that it has the key.
+
+We do not believe everything that a caller says. A new key costs nothing, so a stranger with a leaked code could ask again and again. After three refusals in a row, the code therefore stops working. A caller also tells us the addresses of their home network for later visits, and we only keep those that point at the port of Phylum. Otherwise they could make our launcher call at other devices.
+
+One mistake shows why it matters where you put a check. A friend who was removed could come in once more on the same evening, because the open door still remembered them. The list was right, but the door did not look at it again. Now it does.
 
 ## Telling guests apart
 

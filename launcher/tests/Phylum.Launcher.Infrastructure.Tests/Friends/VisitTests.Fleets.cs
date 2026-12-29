@@ -15,10 +15,20 @@ namespace Phylum.Launcher.Infrastructure.Tests.Friends;
 public sealed partial class VisitTests
 {
     private Task<Result<IVisit, JoinError>> VisitAsync(Guest who, Func<FleetMenu, CancellationToken, Task<int>>? choose = null, CancellationToken? stop = null) =>
-        new FriendVisit(who.Home.Folders, who.Home.Get<SavesLock>(), who.Home.Get<LeftoverServers>(), who.Home.Get<ISaveStore>(), new TestLogger<FriendVisit>(_log))
+        new FriendVisit(who.Home.Folders, who.Home.Get<SavesLock>(), who.Home.Get<LeftoverServers>(), who.Home.Get<ISaveStore>(), who.Home.Get<FriendService>(), new TestLogger<FriendVisit>(_log))
             .StartAsync(who.Profile, new JoinRequest { Invitation = who.Invitation, ChooseFleet = choose }, new Progress<JoinStage>(), stop ?? _stop.Token);
 
-    private async Task<Guest> InviteAsync(string name) => new(new TemporaryFolders(), Profile.Create(Name(name)), await _door.InviteAsync());
+    private (IOpenDoor Door, Invitation Code)? _shared;
+
+    /// <summary>All with the same code: a new one would end the one before.</summary>
+    private async Task<Guest> InviteAsync(string name)
+    {
+        if (_shared is not { } shared || shared.Door != _door)
+        {
+            _shared = shared = (_door, await _door.InviteAsync());
+        }
+        return new(new TemporaryFolders(), Profile.Create(Name(name)), shared.Code);
+    }
 
     private sealed record Guest(TemporaryFolders Home, Profile Profile, Invitation Invitation) : IDisposable
     {

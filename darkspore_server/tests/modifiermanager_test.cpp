@@ -269,3 +269,27 @@ TEST_CASE("taking control ends the weaker ones that make way, and a stronger one
 	CHECK_FALSE(manager.IsOutranked(Controlling(4, 800), agent));
 	CHECK_FALSE(manager.IsOutranked(Controlling(4, 850, true), agent));
 }
+
+TEST_CASE("only a held agent's knockback or lift goes on after its death") {
+	ModifierManager manager;
+	manager.Request(Controlling(1, 850), agent, casterA, start);
+	CHECK_FALSE(manager.HoldsTheDead(agent));
+
+	auto lift = Controlling(2, 900);
+	lift.finishesOnDeath = true;
+	const auto id = manager.Request(lift, agent, casterA, start + 1).id;
+	CHECK(manager.HoldsTheDead(agent));
+	manager.LetGo(id);
+	CHECK_FALSE(manager.HoldsTheDead(agent));
+
+	// A resurrection waits on its agent and holds it only once it begins.
+	auto resurrection = lift;
+	resurrection.guid = 3;
+	resurrection.requiresAgent = false;
+	const auto waiting = manager.Request(resurrection, agent, casterA, start + 2).id;
+	CHECK_FALSE(manager.HoldsTheDead(agent));
+	manager.Bind(waiting);
+	CHECK(manager.HoldsTheDead(agent));
+	manager.MarkForDelete(waiting);
+	CHECK_FALSE(manager.HoldsTheDead(agent));
+}

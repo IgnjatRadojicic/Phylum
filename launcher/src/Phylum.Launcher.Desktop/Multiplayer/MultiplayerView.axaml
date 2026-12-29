@@ -8,21 +8,8 @@
     </Style>
   </UserControl.Styles>
   <Panel Classes="page" Margin="48,44">
-    <DockPanel IsVisible="{Binding IsHosting}">
-      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,24">
-        <Button Classes="plain" DockPanel.Dock="Right" Content="Back" Command="{Binding CloseHostCommand}" />
-        <TextBlock Classes="title" Text="Your server" VerticalAlignment="Center" />
-      </DockPanel>
-      <multiplayer:HostView DataContext="{Binding Host}" />
-    </DockPanel>
     <multiplayer:StepView DataContext="{Binding Join.Step}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
-    <Grid RowDefinitions="Auto,*,Auto,Auto">
-      <Grid.IsVisible>
-        <MultiBinding Converter="{x:Static BoolConverters.And}">
-          <Binding Path="!IsHosting" />
-          <Binding Path="Join.Step" Converter="{x:Static ObjectConverters.IsNull}" />
-        </MultiBinding>
-      </Grid.IsVisible>
+    <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding Join.Step, Converter={x:Static ObjectConverters.IsNull}}">
       <DockPanel Margin="0,0,0,24">
         <Button Classes="plain" DockPanel.Dock="Right" Content="Add server" Command="{Binding Servers.StartAddCommand}" />
         <TextBlock Classes="title" Text="Multiplayer" VerticalAlignment="Center" />
@@ -32,7 +19,7 @@
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="20" IsVisible="{Binding !Servers.Items.Count}">
             <TextBlock Classes="strong" Text="No servers yet" HorizontalAlignment="Center" />
             <TextBlock Classes="quiet" TextAlignment="Center" MaxWidth="440"
-                       Text="Add a server with the address that its admin gives you. You have your own heroes and progress on each server." />
+                       Text="Add a server with the address that its admin gives you. You have your own heroes and progress on each server. To play with people you know, open Friends." />
           </StackPanel>
           <ScrollViewer>
             <ItemsControl ItemsSource="{Binding Servers.Items}">
@@ -58,25 +45,11 @@
           </ScrollViewer>
         </Panel>
       </Border>
-      <DockPanel Grid.Row="2" Margin="0,0,0,16" DataContext="{Binding Join}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <DockPanel Grid.Row="2" DataContext="{Binding Join}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
         <Button Classes="plain" DockPanel.Dock="Right" Content="Cancel" Margin="16,0,0,0" Command="{Binding JoinCancelCommand}" IsVisible="{Binding CanGiveUp}" />
         <Button Classes="plain" DockPanel.Dock="Right" Content="Close it and join" Margin="16,0,0,0" Command="{Binding CloseOwnServerAndJoinCommand}" IsVisible="{Binding IsOwnServerInTheWay}" />
         <TextBlock Classes="quiet" Classes.problem="{Binding IsProblem}" Text="{Binding Notice}" VerticalAlignment="Center" />
       </DockPanel>
-      <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="24">
-        <StackPanel Spacing="8" DataContext="{Binding Join}">
-          <TextBlock Classes="strong" FontSize="17" Text="Join a friend" />
-          <TextBlock Classes="quiet" FontSize="14" Text="Join only people you trust: during the visit, their server decides what happens to your heroes." />
-          <Grid ColumnDefinitions="220,Auto" ColumnSpacing="12" HorizontalAlignment="Left">
-            <TextBox Text="{Binding Code}" PlaceholderText="Code from your friend" AutomationProperties.Name="Code from your friend"
-                     IsEnabled="{Binding !JoinCommand.IsRunning}">
-              <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding JoinCommand}" /></TextBox.KeyBindings>
-            </TextBox>
-            <Button Grid.Column="1" Classes="plain primary" Content="Join" Command="{Binding JoinCommand}" />
-          </Grid>
-        </StackPanel>
-        <Button Grid.Column="1" Classes="plain" Content="Your server" VerticalAlignment="Bottom" Command="{Binding OpenHostCommand}" />
-      </Grid>
     </Grid>
   </Panel>
 </UserControl>

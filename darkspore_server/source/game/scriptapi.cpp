@@ -1333,10 +1333,12 @@ namespace {
 				-- has its team and owner by then (modifier_pipeBomb_Passive reads its team in Tick).
 				nThread.Sleep(0)
 				tickContexts[coroutine.running()] = context
+				local begun = nGameSimulator.GetGameTime()
 				tick(modifier)
+				local isIdle = context.staysWhenIdle and nGameSimulator.GetGameTime() == begun
 				-- A tick that returns ends a modifier with no duration (why ticks end in WaitForever);
 				-- the pet burrow's Deactivate deletes the pet.
-				if context.endsWithTick then
+				if context.endsWithTick and not isIdle then
 					ModifierEngine.End(context.modifierId)
 				end
 			end
@@ -1532,6 +1534,7 @@ namespace {
 				priority = tonumber(modifier.modifierPriority) or 0,
 				requiresAgent = modifier.requiresAgent == true,
 				endsOnInterrupt = modifier.deactivateOnInterrupt == true,
+				finishesOnDeath = modifier.finishOnDeath == true,
 				isBuff = hasFlag(descriptors, nDescriptors.IsBuff),
 				isDebuff = hasFlag(descriptors, nDescriptors.IsDebuff),
 				isRejectable = modifier.rejectable ~= false, -- Unless it says otherwise (0x9df6a6)
@@ -2566,6 +2569,7 @@ namespace Game {
 			spec.priority = static_cast<int32_t>(settings.get<double>("priority"));
 			spec.requiresAgent = settings["requiresAgent"];
 			spec.endsOnInterrupt = settings["endsOnInterrupt"];
+			spec.finishesOnDeath = settings["finishesOnDeath"];
 
 			const auto& objects = GetGame().GetObjectManager();
 			const auto target = objects.Get(agent);

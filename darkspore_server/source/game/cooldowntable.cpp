@@ -17,7 +17,8 @@ namespace Game {
 	}
 
 	bool CooldownTable::HasEndedSince(uint64_t then, uint64_t now) const {
-		return std::ranges::any_of(mSpans, [then, now](const auto& entry) { return entry.second.end > then && entry.second.end <= now; });
+		const auto isBetween = [then, now](uint64_t end) { return end > then && end <= now; };
+		return isBetween(mSharedEnd) || std::ranges::any_of(mSpans, [&](const auto& entry) { return isBetween(entry.second.end); });
 	}
 
 	std::optional<CooldownSpan> CooldownTable::Get(uint32_t abilityId) const {

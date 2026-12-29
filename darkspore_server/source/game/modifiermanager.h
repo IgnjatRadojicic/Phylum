@@ -44,6 +44,7 @@ namespace Game {
 		int32_t priority = 0;
 		bool requiresAgent = false; // Holds the agent from the start
 		bool endsOnInterrupt = false; // Makes way for one that takes control
+		bool finishesOnDeath = false; // Goes on with an agent that died meanwhile
 		std::optional<ControlKind> control; // Wears off when a player's hero repeats it
 	};
 
@@ -99,6 +100,8 @@ namespace Game {
 			// Which modifier controls the agent, so that only its script may move it: of those that want
 			// to, the one with the highest priority, and then the latest (0x9dee90). Zero for none.
 			uint32_t GetController(uint32_t agent) const;
+			// Whether one holds the agent that goes on after its death: a knockback, a pull or a lift. Only then does it lie dead.
+			bool HoldsTheDead(uint32_t agent) const;
 			// Whether the agent's controller keeps such a modifier off (0x9e16c0).
 			bool IsOutranked(const ModifierSpec& spec, uint32_t agent) const;
 			// The modifiers such a one ends when it takes control (0x9e16c0).

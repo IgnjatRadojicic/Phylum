@@ -17,7 +17,16 @@ public interface IEntry
     /// <summary>Asked each time somebody comes. Can take as long as a host needs to click.</summary>
     Task<Admission> AskAsync(Caller caller, CancellationToken cancellation);
 
-    /// <summary>A code was made, and whoever brings it may come in once.</summary>
+    /// <summary>How long a new code works.</summary>
+    TimeSpan CodeLasts { get; }
+
+    /// <summary>Whether the last code still works, as far as that can end by itself.</summary>
+    bool HasCode { get; }
+
+    /// <summary>The code stopped working before its time. Called from any thread.</summary>
+    event Action? CodeEnded;
+
+    /// <summary>A code was made, and whoever brings it may ask to come in.</summary>
     Task ExpectAsync(Invitation invitation, CancellationToken cancellation);
 
     /// <summary>They were sent away.</summary>
@@ -35,7 +44,11 @@ public interface IEntry
 /// <summary>Somebody at the door.</summary>
 /// <param name="Secret">Of the code that they bring. Empty if they have none.</param>
 /// <param name="RecoveryHash">Of the recovery code that they have proven to have, if they want their account back (<see cref="RecoveryCode.Hash"/>).</param>
-public sealed record Caller(Visitor Who, ReadOnlyMemory<byte> Secret, string? RecoveryHash, IPAddress From);
+public sealed record Caller(Visitor Who, ReadOnlyMemory<byte> Secret, string? RecoveryHash, IPAddress From)
+{
+    /// <summary>Where a server of their own would be reached, for the list of friends.</summary>
+    public IReadOnlyList<IPEndPoint> Places { get; init; } = [];
+}
 
 public abstract record Admission
 {
@@ -48,7 +61,8 @@ public abstract record Admission
     /// <param name="StaysHere">Whether their progress belongs to this server. Else it comes with them and goes home again.</param>
     /// <param name="NeedsRecoveryCode">Whether they have none yet.</param>
     /// <param name="MutedUntil">Until when they write nothing in the chat.</param>
-    public sealed record Welcome(SaveKey Account, ProfileName? Name = null, bool StaysHere = false, bool NeedsRecoveryCode = false, DateTimeOffset? MutedUntil = null) : Admission;
+    /// <param name="Host">Only if the two are friends: whom they put into their own list.</param>
+    public sealed record Welcome(SaveKey Account, ProfileName? Name = null, bool StaysHere = false, bool NeedsRecoveryCode = false, DateTimeOffset? MutedUntil = null, Profile? Host = null) : Admission;
 
     /// <param name="Text">What the host has to say about it.</param>
     public sealed record Refused(Refusal Why, string? Text = null, DateTimeOffset? Until = null) : Admission;
@@ -83,4 +97,7 @@ public enum Refusal
 
     /// <summary>They want an account back with a key that has another one here.</summary>
     HasAccount,
+
+    /// <summary>They came without a code, and are not in the list of friends, or not any more.</summary>
+    NotAFriend,
 }
