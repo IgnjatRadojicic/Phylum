@@ -63,6 +63,13 @@ namespace Game {
 		return controller ? controller->id : 0;
 	}
 
+	bool ModifierManager::HoldsTheDead(uint32_t agent) const {
+		return std::ranges::any_of(mInstances, [agent](const auto& entry) {
+			const auto& instance = entry.second;
+			return instance.agent == agent && instance.holdsAgent && instance.spec.finishesOnDeath && !instance.markedForDelete;
+		});
+	}
+
 	bool ModifierManager::IsOutranked(const ModifierSpec& spec, uint32_t agent) const {
 		const auto controller = Get(GetController(agent));
 		return controller && spec.endsOnInterrupt && spec.priority < controller->spec.priority;

@@ -428,6 +428,8 @@ namespace Game {
 	// the game's own behavior, which shows its death, and takes the corpse away after a while.
 	// One with a death ability has a death of its own, and that takes the corpse away. A film of 3-4 shows Orcus wither for
 	// 15 s and leave his mask; with both at once he lay there whole and was gone after 10.
+	// Knocked back, pulled or lifted, it lands first (all of those say finishOnDeath). One that died in Gravity Storm lay
+	// down at once, was slammed after that and stood up again when the lift let go of it.
 	void AI::LieDead() {
 		const auto& noun = mObject.GetNoun();
 		if (!noun || !noun->IsCreature() || mObject.IsMarkedForDeletion()) {
@@ -436,7 +438,8 @@ namespace Game {
 		const auto* definition = Definition();
 		const auto& lua = mObject.GetGame().GetLua();
 		const bool diesItsOwnWay = definition && definition->GetDeathAbility() != 0 && lua.HasCastOf(mObject.GetId(), definition->GetDeathAbility());
-		if (!diesItsOwnWay && !lua.HasCastOutlivingAgent(mObject.GetId())) {
+		const bool isInTheAir = mObject.GetGame().GetModifiers().GetManager().HoldsTheDead(mObject.GetId());
+		if (!diesItsOwnWay && !isInTheAir && !lua.HasCastOutlivingAgent(mObject.GetId())) {
 			mBehavior.Run("nBehavior_Death");
 		}
 	}

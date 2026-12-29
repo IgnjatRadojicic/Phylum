@@ -1532,6 +1532,7 @@ namespace {
 				priority = tonumber(modifier.modifierPriority) or 0,
 				requiresAgent = modifier.requiresAgent == true,
 				endsOnInterrupt = modifier.deactivateOnInterrupt == true,
+				finishesOnDeath = modifier.finishOnDeath == true,
 				isBuff = hasFlag(descriptors, nDescriptors.IsBuff),
 				isDebuff = hasFlag(descriptors, nDescriptors.IsDebuff),
 				isRejectable = modifier.rejectable ~= false, -- Unless it says otherwise (0x9df6a6)
@@ -2556,6 +2557,7 @@ namespace Game {
 			spec.priority = static_cast<int32_t>(settings.get<double>("priority"));
 			spec.requiresAgent = settings["requiresAgent"];
 			spec.endsOnInterrupt = settings["endsOnInterrupt"];
+			spec.finishesOnDeath = settings["finishesOnDeath"];
 
 			const auto& objects = GetGame().GetObjectManager();
 			const auto target = objects.Get(agent);
