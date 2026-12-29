@@ -29,7 +29,7 @@ async function look() {
 	byId('problem').hidden = !status?.problem;
 	byId('problem').firstElementChild.textContent = status?.problem ?? '';
 	byId('values').replaceChildren(...services.map(one => {
-		const value = make('div', '', 'value' + (one.isRunning ? ' on' : ''));
+		const value = make('div', '', 'value');
 		const number = make('b', one.isRunning ? `${megabytes(one.memory)} MB ` : 'Off');
 		if (one.isRunning) number.append(make('span', `of ${megabytes(one.memoryLimit)}, processor ${one.processor.toFixed(0)} %`));
 		value.append(make('small', nameOf(one.name)), number);

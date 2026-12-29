@@ -31,11 +31,12 @@ main { max-width: 1280px; margin: auto; padding: 28px 24px 60px; }
 .head > div:first-child { margin-right: auto; }
 
 button, .button { font: 600 15px "Hanken Grotesk", sans-serif; color: var(--ink); min-height: 42px; min-width: 96px; padding: 0 20px; border-radius: 4px; background: var(--button); border: 1px solid var(--edge); cursor: pointer; }
-button:hover { background: var(--raised); border-color: #5B7788; }
-button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-button.primary:hover { background: var(--accent-light); border-color: var(--accent-light); }
+a.button { display: inline-flex; align-items: center; justify-content: center; }
+button:hover, .button:hover { background: var(--raised); border-color: #5B7788; }
+.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.primary:hover { background: var(--accent-light); border-color: var(--accent-light); }
 button.stop { color: var(--danger); border-color: #6d4238; }
-button:disabled { background: var(--side); border-color: var(--line); color: #7C919D; cursor: default; }
+button:disabled, button:disabled:hover { background: var(--side); border-color: var(--line); color: #7C919D; cursor: default; }
 button.small { min-height: 32px; min-width: 0; padding: 0 12px; font-size: 14px; }
 
 .box { background: var(--side); border: 1px solid var(--line); border-radius: 6px; }
@@ -55,9 +56,7 @@ button.small { min-height: 32px; min-width: 0; padding: 0 12px; font-size: 14px;
 .console input { flex: 1; background: none; border: 0; color: var(--ink); font: 14px "DejaVu Sans Mono", Consolas, monospace; padding: 12px; outline-offset: -2px; }
 
 .values { display: grid; gap: 10px; align-content: start; }
-.value { background: var(--side); border: 1px solid var(--line); border-left: 3px solid var(--edge); border-radius: 6px; padding: 10px 14px; }
-.value.on { border-left-color: var(--accent); }
-.value.warn { border-left-color: var(--warning); }
+.value { background: var(--side); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
 .value small { display: block; color: var(--quiet); font-size: 13px; }
 .value b { font-size: 18px; font-weight: 600; }
 .value b span { color: var(--quiet); font-size: 14px; font-weight: 400; }
