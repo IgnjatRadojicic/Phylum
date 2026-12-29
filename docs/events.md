@@ -119,8 +119,9 @@ original shows it: Polaris opens with her seekers from about 25 away, though her
 Botanical Tunneler burrows towards a hero its nova (reach 8) cannot touch. Abilities marked `shouldPursue`
 (melee attacks and the bosses' poses) do not go before a walk: an enemy walks up for those itself.
 
-Estimated: the client has no chooser. Whether an enemy walks up at all for an ability that is not marked is open; here it
-does when nothing reaches.
+The check before any cast (client 0x9e0660), a hero's or an enemy's, says the same: with the target out of reach it answers
+"walk up" for a marked ability and refuses any other. Estimated: the client has no chooser, so what an enemy does when
+nothing reaches and nothing is marked is not known. Here it walks up for the first one.
 
 The installer garbles these two definitions, so `scripts/ai_definitions.py` writes them from the game's binary.
 
