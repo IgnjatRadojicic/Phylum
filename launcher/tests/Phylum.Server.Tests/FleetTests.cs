@@ -448,7 +448,14 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
     {
         var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         await socket.ConnectAsync(new UnixDomainSocketEndPoint(Place), _stop.Token);
-        await socket.SendAsync(new[] { FleetWire.Talk }, _stop.Token);
+        try
+        {
+            await socket.SendAsync(new[] { FleetWire.Talk }, _stop.Token);
+        }
+        catch (SocketException)
+        {
+            // There are too many already, and the door was quicker
+        }
         return socket;
     }
 
@@ -537,6 +544,15 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         }
 
         public Task MuteAsync(SaveKey save, TimeSpan? length) => Hear($"mute {save} {length?.TotalSeconds}");
+
+        /// <summary>What the game server does with a change that the host wants.</summary>
+        public Func<SaveKey, AccountChange, ChangeAnswer?>? Changing { get; set; }
+
+        public async Task<ChangeAnswer?> ChangeAsync(SaveKey save, AccountChange change, CancellationToken cancellation)
+        {
+            await Hear($"change {change.Kind} {change.What}");
+            return Changing?.Invoke(save, change);
+        }
 
         public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
         {

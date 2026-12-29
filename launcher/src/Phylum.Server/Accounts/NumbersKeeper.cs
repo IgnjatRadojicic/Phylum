@@ -76,7 +76,8 @@ internal sealed partial class NumbersKeeper(SaveVault vault, ISaveStore saves, L
         List<(string Save, DateTime? TakenAt)> all;
         await using (var db = store.Open())
         {
-            all = [.. (await db.Accounts.Select(one => new { one.Save, TakenAt = (DateTime?)one.Numbers!.TakenAt }).ToListAsync(cancellation)).Select(one => (one.Save, one.TakenAt))];
+            all = [.. (await db.Accounts.Select(one => new { one.Save, // Without a hero it may be from before that was written down
+                TakenAt = one.Numbers!.Hero == null ? null : (DateTime?)one.Numbers.TakenAt }).ToListAsync(cancellation)).Select(one => (one.Save, one.TakenAt))];
         }
         foreach (var (text, takenAt) in all)
         {

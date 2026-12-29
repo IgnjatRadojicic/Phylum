@@ -43,7 +43,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         _door = new DoorOfATest(Path.Combine(_folder, "desk.sock"));
         _switch = SwitchProgram.Build(place, _line, "ours");
         await _switch.StartAsync();
-        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), Path.Combine(_folder, "keys"), place, Path.Combine(_folder, "desk.sock"), IPAddress.Loopback, 0, Domain), _clock);
+        _panel = await PanelApp.BuildAsync(new PanelSettings(Path.Combine(_folder, "data"), Path.Combine(_folder, "keys"), place, Path.Combine(_folder, "desk.sock"), IPAddress.Loopback, 0, Domain, Pictures: Path.Combine(_folder, "pictures")), _clock);
         _panel.Services.GetRequiredService<ILoggerFactory>().AddProvider(_log);
         await _panel.StartAsync();
         (_place, _web) = (new Uri(_panel.Urls.First()), new Uri(_panel.Urls.Last()));
@@ -67,7 +67,7 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task Nothing_is_shown_or_done_before_both_steps_of_signing_in()
     {
-        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/settings", "/api/settings/rules", "/api/restarts", "/api/fleets", "/api/backups", "/api/players", "/api/users", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart", "/api/server/command", "/api/users/invitations"];
+        string[] places = ["/api/server", "/api/server/log/door", "/api/server/hour", "/api/diary", "/api/settings", "/api/settings/rules", "/api/restarts", "/api/fleets", "/api/backups", "/api/players", "/api/players/Silver%20Gecko/belongings", "/api/catalogue", "/api/catalogue/heroes/7", "/api/catalogue/items/7", "/api/users", "/api/not-there"], orders = ["/api/server/Stop", "/api/server/Start", "/api/server/Restart", "/api/server/command", "/api/users/invitations"];
         using var stranger = Browse();
         Assert.Equal("setup", await StageAsync(stranger));
         var secret = await MakeAccountAsync();
@@ -668,6 +668,28 @@ public sealed class PanelTests : IAsyncLifetime, IDisposable
         release.SetResult();
         await UntilAsync(async () => await PostAsync(admin, "/api/backups/one.zip/restore", new { }) == HttpStatusCode.Accepted);
         Assert.Equal("went back to the backup one.zip", (await DiaryAsync())[0]);
+    }
+
+    [Fact]
+    public async Task Pictures_and_names_come_from_one_folder_and_nothing_else_does()
+    {
+        using var admin = await SignInAsync();
+        Assert.Equal(HttpStatusCode.NotFound, await GetAsync(admin, "/api/catalogue"));  // As with a host who has not brought them
+        foreach (var folder in new[] { "heroes", "items" })
+        {
+            Directory.CreateDirectory(Path.Combine(_folder, "pictures", folder));
+            await File.WriteAllTextAsync(Path.Combine(_folder, "pictures", folder, "7.png"), $"a picture of {folder}");
+        }
+        await File.WriteAllTextAsync(Path.Combine(_folder, "pictures", "catalogue.json"), "{}");
+
+        Assert.Equal("{}", await TextAsync(admin, "/api/catalogue"));
+        Assert.Equal("a picture of heroes", await TextAsync(admin, "/api/catalogue/heroes/7"));
+        Assert.Equal("a picture of items", await TextAsync(admin, "/api/catalogue/items/7"));
+        foreach (var wrong in new[] { "heroes/8", "heroes/..%2Fcatalogue.json", "heroes/-7", "items/7.png", "items/..%2F..%2Fdata%2Fpanel.db" })
+        {
+            Assert.NotEqual(HttpStatusCode.OK, await GetAsync(admin, $"/api/catalogue/{wrong}"));
+        }
+        Assert.Contains("\"heroes\":[{\"name\":\"Blitz Alpha\",\"isInSquad\":true}]", await TextAsync(admin, "/api/players/Silver%20Gecko/belongings"), StringComparison.Ordinal);
     }
 
     [Fact]

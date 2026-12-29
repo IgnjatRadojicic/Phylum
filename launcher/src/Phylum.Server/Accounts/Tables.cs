@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Phylum.Fleets;
+using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Server.Accounts;
@@ -91,12 +92,26 @@ internal enum HistoryKind
 
     /// <summary>Somebody wrote something down about them.</summary>
     Note,
+
+    /// <summary>They got a hero from an admin.</summary>
+    Unlocked,
+
+    /// <summary>An admin took a hero from them.</summary>
+    Locked,
+
+    /// <summary>They got an item or a hero pick from an admin.</summary>
+    Granted,
+
+    /// <summary>An admin took an item from them.</summary>
+    Taken,
 }
 
 /// <summary>What was done about a player, and by whom. Nothing here is changed any more.</summary>
 internal sealed class HistoryEntry
 {
     public const int LongestText = 200, LongestName = 64;
+
+    public static string CutName(string by) => by.Length <= LongestName ? by : by[..LongestName];
 
     public long Id { get; init; }
 
@@ -114,6 +129,55 @@ internal sealed class HistoryEntry
 
     /// <summary>How long it holds. Null: for ever, or it does not end.</summary>
     public DateTime? Until { get; init; }
+}
+
+internal enum ChangeState
+{
+    /// <summary>Not known to be done.</summary>
+    Waiting,
+    Done,
+    Refused,
+    Withdrawn,
+}
+
+/// <summary>Something that the host gives to a player or takes from them. It stays here once it is done.</summary>
+internal sealed class PlayerChange
+{
+    public const int LongestName = 100;
+
+    public long Id { get; init; }
+
+    public int AccountId { get; init; }
+
+    public Account Account { get; init; } = null!;
+
+    /// <inheritdoc cref="AccountChange"/>
+    public required string Number { get; init; }
+
+    public required ChangeKind Kind { get; init; }
+
+    public required long What { get; init; }
+
+    public required int Level { get; init; }
+
+    public required int Rarity { get; init; }
+
+    /// <summary>What the player reads.</summary>
+    public required string Text { get; init; }
+
+    /// <summary>What the hero or item is called.</summary>
+    public required string Name { get; init; }
+
+    public required string By { get; init; }
+
+    public required DateTime AskedAt { get; init; }
+
+    public ChangeState State { get; set; }
+
+    /// <summary>What the game server said. Null while it waits.</summary>
+    public ChangeAnswer? Answer { get; set; }
+
+    public DateTime? SettledAt { get; set; }
 }
 
 /// <summary>From when until when somebody was here.</summary>
@@ -174,12 +238,16 @@ internal sealed class Numbers
 
     public long PvpDeaths { get; private set; }
 
+    /// <summary>The first one of their squad, by name. Their picture in the panel.</summary>
+    public string? Hero { get; private set; }
+
     public void Take(SaveNumbers from, DateTime now)
     {
         (TakenAt, Level, Experience, Dna, Heroes, LevelsFinished) = (now, from.Level, from.Experience, from.Dna, from.Heroes, from.LevelsFinished);
         (Seconds, Deaths, Minions, Lieutenants, Bosses) = (from.Seconds, from.Deaths, from.Minions, from.Lieutenants, from.Bosses);
         (DamageDealt, DamageTaken, Healing) = (from.DamageDealt, from.DamageTaken, from.Healing);
         (PvpSeconds, Wins, Losses, PlayerKills, PvpDeaths) = (from.PvpSeconds, from.Wins, from.Losses, from.PlayerKills, from.PvpDeaths);
+        Hero = from.Hero;
     }
 
     public PlayerNumbers ToView() => new(Level, Experience, Dna, Heroes, LevelsFinished, Seconds, Deaths, Minions, Lieutenants, Bosses, DamageDealt, DamageTaken, Healing, PvpSeconds, Wins, Losses, PlayerKills, PvpDeaths);
@@ -257,6 +325,24 @@ internal sealed class HistoryTable : IEntityTypeConfiguration<HistoryEntry>
     }
 }
 
+internal sealed class ChangeTable : IEntityTypeConfiguration<PlayerChange>
+{
+    public void Configure(EntityTypeBuilder<PlayerChange> table)
+    {
+        table.ToTable("Changes");
+        table.Property(one => one.Number).HasMaxLength(AccountChange.NumberLength);
+        table.Property(one => one.Kind).HasConversion<string>().HasMaxLength(20);
+        table.Property(one => one.State).HasConversion<string>().HasMaxLength(20);
+        table.Property(one => one.Answer).HasConversion<string>().HasMaxLength(20);
+        table.Property(one => one.Text).HasMaxLength(HistoryEntry.LongestText);
+        table.Property(one => one.Name).HasMaxLength(PlayerChange.LongestName);
+        table.Property(one => one.By).HasMaxLength(HistoryEntry.LongestName);
+        table.HasOne(one => one.Account).WithMany().HasForeignKey(one => one.AccountId);
+        table.HasIndex(one => one.Number).IsUnique();
+        table.HasIndex(one => new { one.State, one.AccountId });
+    }
+}
+
 internal sealed class VisitTable : IEntityTypeConfiguration<Visit>
 {
     public void Configure(EntityTypeBuilder<Visit> table)
@@ -272,6 +358,7 @@ internal sealed class NumbersTable : IEntityTypeConfiguration<Numbers>
     public void Configure(EntityTypeBuilder<Numbers> table)
     {
         table.HasKey(one => one.AccountId);
+        table.Property(one => one.Hero).HasMaxLength(SaveBelongings.LongestName);
         table.HasOne<Account>().WithOne(one => one.Numbers).HasForeignKey<Numbers>(one => one.AccountId);
     }
 }

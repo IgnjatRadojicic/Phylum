@@ -81,11 +81,11 @@ internal sealed class PlayerBook(AccountStore store, ServerOptions options, Time
         // The longest, if there are several. In a database nothing can come first or last
         one.Bans.Where(ban => ban.LiftedAt == null && (ban.Until == null || ban.Until > now)).OrderBy(ban => ban.Until == null ? 0 : 1).ThenByDescending(ban => ban.Until)
             .Select(ban => new Banned(ban.Until, ban.Reason)).FirstOrDefault(),
-        (int?)one.Numbers!.Level, (long?)(one.Numbers.Seconds + one.Numbers.PvpSeconds) ?? 0, one.OnlineSeconds);
+        (int?)one.Numbers!.Level, (long?)(one.Numbers.Seconds + one.Numbers.PvpSeconds) ?? 0, one.OnlineSeconds, one.Numbers.Hero);
 
-    private sealed record Row(string Name, string NameKey, bool IsAllowed, DateTime LastSeenAt, DateTime? MutedUntil, DateTime? AwayUntil, Banned? Ban, int? Level, long PlayedSeconds, long OnlineSeconds)
+    private sealed record Row(string Name, string NameKey, bool IsAllowed, DateTime LastSeenAt, DateTime? MutedUntil, DateTime? AwayUntil, Banned? Ban, int? Level, long PlayedSeconds, long OnlineSeconds, string? Hero)
     {
         public PlayerView ToView(IReadOnlyDictionary<string, string> here) =>
-            new(Name, here.GetValueOrDefault(NameKey), IsAllowed, LastSeenAt, Ban is not null, Ban?.Until, Ban?.Reason, MutedUntil, AwayUntil, Level, PlayedSeconds, OnlineSeconds);
+            new(Name, here.GetValueOrDefault(NameKey), IsAllowed, LastSeenAt, Ban is not null, Ban?.Until, Ban?.Reason, MutedUntil, AwayUntil, Level, PlayedSeconds, OnlineSeconds, Hero);
     }
 }

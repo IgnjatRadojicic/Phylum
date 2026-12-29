@@ -55,6 +55,8 @@ services:
       - "${BIND:-0.0.0.0}:42200:42200/udp"
     volumes:
       - ./data:/var/lib/phylum
+      # Only the names and pictures of heroes and items
+      - ./game-data/pictures:/pictures:ro
       - place-1:/run/phylum/1
       - place-2:/run/phylum/2
       - place-3:/run/phylum/3
@@ -136,6 +138,7 @@ services:
       - ./panel-keys:/var/lib/panel-keys
       - switch:/run/switch:ro
       - desk:/run/desk:ro
+      - ./game-data/pictures:/pictures:ro
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     mem_limit: 512m
     memswap_limit: 512m

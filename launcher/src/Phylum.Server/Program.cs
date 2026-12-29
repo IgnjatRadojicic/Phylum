@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Phylum.Fleets;
 using Phylum.Launcher.Application.Friends;
+using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Application.Setup;
@@ -34,6 +35,10 @@ const string Help = """
     phylum-server unban NAME
     phylum-server mute NAME, MINUTES REASON    they write nothing in the chat for so long
     phylum-server unmute NAME
+    phylum-server unlock NAME, HERO    such as Blitz Alpha. The same with "lock"
+    phylum-server grant NAME, WHAT    "pick" for a hero of their choice, or "item NUMBER LEVEL RARITY"
+    phylum-server take NAME, item NUMBER    one of their own items
+    phylum-server withdraw NAME, NUMBER    what still waits does not happen after all
     phylum-server say TEXT        everybody reads it in the chat
     phylum-server newcode NAME    gives somebody a new recovery code at their next visit
     phylum-server earlier NAME    what somebody had before their last visits
@@ -119,6 +124,10 @@ async Task<int> RunAsync()
         .AddSingleton<IEntry, AccountEntry>()
         .AddSingleton<SettingsKeeper>()
         .AddSingleton<PlayersData>()
+        .AddSingleton<ChangeBook>()
+        .AddSingleton<IWaitingChanges>(services => services.GetRequiredService<ChangeBook>())
+        .AddSingleton(new Catalogue(Environment.GetEnvironmentVariable("PHYLUM_PICTURES")))
+        .AddSingleton<Giving>()
         .AddSingleton<Orders>()
         .AddSingleton<OpenedDoor>()
         .AddSingleton<Pulse>()
@@ -129,6 +138,7 @@ async Task<int> RunAsync()
         .AddHostedService<NumbersKeeper>()  // Before the door, as the last one started is the first one stopped
         .AddHostedService<GameHost>()
         .AddHostedService<VisitKeeper>()
+        .AddHostedService<ChangeKeeper>()
         .AddHostedService<Desk>()
         .AddSingleton<BackupKeeper>()
         .AddHostedService(services => services.GetRequiredService<BackupKeeper>())
@@ -204,6 +214,17 @@ async Task<int> SetUpAsync(string game)
         return 1;
     }
     var error = await services.GetRequiredService<SetupService>().RunAsync(new Shown());
+    if (error is null)
+    {
+        try
+        {
+            await services.GetRequiredService<IHostCatalogue>().WriteAsync();
+        }
+        catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Console.Error.WriteLine($"The pictures for the panel are missing: {fault.Message}");  // The server works without them
+        }
+    }
     Console.WriteLine(error is null ? "Ready. The game's folder is no longer needed." : $"It did not work: {error}");
     return error is null ? 0 : 1;
 }

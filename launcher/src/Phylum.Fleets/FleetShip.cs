@@ -181,6 +181,7 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
     private async Task DoAsync(FleetWire wire, IServerSession game, FleetShelf shelf, Task arrived, FleetOrder order, CancellationToken stop)
     {
         var isDone = false;
+        ChangeAnswer? answer = null;
         try
         {
             switch (order.Act)
@@ -205,6 +206,14 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
                     await game.SayAsync(text);
                     isDone = true;
                     break;
+                case FleetAct.Change when SaveOf(order) is { } save && order.Change is { } change:
+                    await arrived;
+                    if (shelf.Has(save) && (answer = await game.ChangeAsync(save, change, stop)) is not null)
+                    {
+                        await shelf.BringBackAsync(save);
+                        isDone = true;
+                    }
+                    break;
                 case FleetAct.Release when SaveOf(order) is { } save:
                     isDone = await game.ReleaseAsync(save, stop);
                     await shelf.BringBackAsync(save);
@@ -226,7 +235,7 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
             LogFailed(order.Act, fault.Message);
         }
 #pragma warning restore CA1031
-        wire.Send(FleetMessage.Done, new FleetDone(order.Id, isDone), FleetJson.Default.FleetDone);
+        wire.Send(FleetMessage.Done, new FleetDone(order.Id, isDone, answer), FleetJson.Default.FleetDone);
     }
 
     private async Task<Socket> BringAsync(Socket game, byte[] token, CancellationToken stop)

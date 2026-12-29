@@ -59,6 +59,9 @@ internal enum FleetAct
     /// <summary>Let go of a player, and bring everything of theirs back.</summary>
     Release,
 
+    /// <summary>The host gives the player something or takes it from them: <see cref="FleetOrder.Change"/>. The save comes back before the answer.</summary>
+    Change,
+
     /// <summary>The door has it all: delete the copy.</summary>
     Forget,
 
@@ -68,9 +71,10 @@ internal enum FleetAct
 
 /// <param name="Guest">The address by which the game server knows them.</param>
 internal sealed record FleetOrder(int Id, FleetAct Act, string? Guest = null, int Port = 0, byte[]? Token = null, string? Save = null, string? Name = null, int? Picture = null,
-    string? Ticket = null, double? Seconds = null);
+    string? Ticket = null, double? Seconds = null, AccountChange? Change = null);
 
-internal sealed record FleetDone(int Id, bool IsDone);
+/// <param name="Answer">To a change.</param>
+internal sealed record FleetDone(int Id, bool IsDone, ChangeAnswer? Answer = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(FleetHello))]

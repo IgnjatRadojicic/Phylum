@@ -39,3 +39,15 @@ Seen in the game on 2026-12-29, with 5.3.0.103.
   nothing. The game may show the price as earned until the next sign-in.
 - **A taken hero is still there to see**, until the next sign-in. Editing them is refused with the same message. In their squad a hero who is in no squad takes the
   place, else it is empty, and `Player::FillEmptyPlaces` shuts it in the level.
+
+## On a server with fleets
+
+The door has a table `Changes` (`ChangeBook`), and each change is written down there before anything is sent. `SaveVault.CarryOutAsync` sends what waits to the player's fleet: right after the
+order, before each sign-in, and every ten seconds while they play (`ChangeKeeper`).
+
+- **Done** is only what the save on the door's own disk has the number of. What a fleet says is not enough: it may have crashed before it brought the save, the disk may be full, or somebody broke into it.
+- As long as that is not so, the change waits and is sent again. The game server knows the number if it has done it already. So nothing is lost and nothing is done twice.
+- A refusal ends it, apart from `later`.
+- For somebody who is away nothing is sent. It is done before their next sign-in, so that a hero is there at once.
+
+Tried on 2026-12-29 with the real game and a fleet that was killed by force in the middle of six items: two were done, four waited, and after the next sign-in there were six.

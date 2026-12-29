@@ -71,6 +71,31 @@ public sealed partial class AccountTests
         AssertIn(await ComeAsync("Ana", ana));
     }
 
+    [Theory, MemberData(nameof(Databases))]
+    public async Task What_an_admin_grants_waits_in_order_and_is_settled_once(string database)
+    {
+        await OpenAsync(database, EntryKind.Public);
+        await ComeAsync("Ana", NewKey());
+        await ComeAsync("Bo", NewKey());
+        var book = new ChangeBook(_store, _clock);
+        var ana = (await _admin.SaveOfAsync("Ana", default))!;
+        var (hero, item) = (new AccountChange(AccountChange.NewNumber(), ChangeKind.GiveHero, uint.MaxValue, 0, 0, "Hello"), new AccountChange(AccountChange.NewNumber(), ChangeKind.TakeItem, 12, 0, 0, "Hello"));
+        await book.AskAsync("ana", hero, "Blitz Alpha", Mia, default);
+        await book.AskAsync("Ana", item, "Axe", Mia, default);
+        Assert.Null(await book.AskAsync("Nobody", item, "Axe", Mia, default));
+
+        Assert.Equal([hero, item], await book.OfAsync(ana, default));
+        Assert.Empty(await book.OfAsync((await _admin.SaveOfAsync("Bo", default))!, default));
+        Assert.Equal([ana], await book.WaitingAsync(default));
+        await book.SettleAsync(ana, hero.Number, ChangeAnswer.Done, default);
+        await book.SettleAsync(ana, hero.Number, ChangeAnswer.Done, default);
+        await book.SettleAsync(ana, item.Number, ChangeAnswer.Worn, default);
+
+        Assert.Empty(await book.WaitingAsync(default));
+        Assert.Equal([("Axe", "Refused", "A hero wears it"), ("Blitz Alpha", "Done", null)], (await book.LastAsync("ANA", default)).Select(one => (one.Name, one.State, one.Problem)));
+        Assert.Equal([("Unlocked", "Mia", "Blitz Alpha")], (await Book.ReadAsync("Ana", Nobody, withVisits: false, default))!.History.Select(one => (one.Kind, one.By, one.Text)));
+    }
+
     [Fact]
     public async Task Neither_a_damaged_save_nor_a_database_that_is_away_ends_the_server()
     {
@@ -133,7 +158,7 @@ public sealed partial class AccountTests
             {
                 var account = await db.Accounts.SingleAsync(one => one.Name == name);
                 account.Numbers = new Numbers();
-                account.Numbers.Take(new Phylum.Fleets.SaveNumbers(level, 0, 0, 0, 0, 100 - level, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), Now);
+                account.Numbers.Take(new Phylum.Fleets.SaveNumbers(level, 0, 0, 0, 0, 100 - level, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null), Now);
             }
             await db.SaveChangesAsync();
         }

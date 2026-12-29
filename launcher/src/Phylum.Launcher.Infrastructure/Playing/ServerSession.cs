@@ -17,7 +17,7 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
     /// </summary>
     private static readonly TimeSpan ReadingTime = TimeSpan.FromMilliseconds(250);
 
-    private static readonly TimeSpan ReleaseTime = TimeSpan.FromSeconds(10), AnswerTime = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan AskTime = TimeSpan.FromSeconds(10), AnswerTime = TimeSpan.FromSeconds(10);
 
     private readonly SemaphoreSlim _oneLine = new(1);
     private readonly Task _ended = process.WaitForExitAsync();
@@ -79,19 +79,51 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
 
     public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
     {
+        return await AskAsync(answer => $"release {save.Value} {answer}", cancellation) is not null;
+    }
+
+    public async Task<ChangeAnswer?> ChangeAsync(SaveKey save, AccountChange change, CancellationToken cancellation)
+    {
+        var what = change.Kind switch
+        {
+            ChangeKind.GiveHero => FormattableString.Invariant($"give-hero {change.What}"),
+            ChangeKind.TakeHero => FormattableString.Invariant($"take-hero {change.What}"),
+            ChangeKind.GiveItem => FormattableString.Invariant($"give-item {change.What} {change.Level} {change.Rarity}"),
+            ChangeKind.TakeItem => FormattableString.Invariant($"take-item {change.What}"),
+            _ => "give-pick",
+        };
+        return await AskAsync(answer => $"change {save.Value} {answer} {change.Number} {what} {Announcement.Clean(change.Text)}", cancellation) switch
+        {
+            "done" => ChangeAnswer.Done,
+            "later" => ChangeAnswer.Later,
+            "worn" => ChangeAnswer.Worn,
+            "last" => ChangeAnswer.Last,
+            "not-there" => ChangeAnswer.NotThere,
+            "owned" => ChangeAnswer.Owned,
+            "full" => ChangeAnswer.Full,
+            "unknown" => ChangeAnswer.Unknown,
+            _ => null,
+        };
+    }
+
+    /// <param name="order">With the name of the file that the server answers in.</param>
+    /// <returns>What it says there, or null if it did not answer in time.</returns>
+    private async Task<string?> AskAsync(Func<string, string> order, CancellationToken cancellation)
+    {
         var answer = RandomNumberGenerator.GetHexString(32, lowercase: true);
         var path = Path.Combine(folder, "storage", "released", answer);
-        await TellAsync($"release {save.Value} {answer}");
-        for (var watch = Stopwatch.StartNew(); watch.Elapsed < ReleaseTime && !process.HasExited;)
+        await TellAsync(order(answer));
+        for (var watch = Stopwatch.StartNew(); watch.Elapsed < AskTime && !process.HasExited;)
         {
             if (File.Exists(path))
             {
+                var said = (await File.ReadAllTextAsync(path, cancellation)).Trim();
                 File.Delete(path);
-                return true;
+                return said;
             }
             await Task.Delay(50, cancellation);
         }
-        return false;
+        return null;
     }
 
     public async Task<bool> StopAsync()

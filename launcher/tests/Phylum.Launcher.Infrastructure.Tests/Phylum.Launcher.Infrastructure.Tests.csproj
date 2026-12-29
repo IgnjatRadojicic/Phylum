@@ -15,4 +15,7 @@
     <ProjectReference Include="../../src/Phylum.Launcher.Infrastructure/Phylum.Launcher.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Phylum.Launcher.Linux/Phylum.Launcher.Linux.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../../darkspore_server/res/data/creature_templates.json" Link="creature_templates.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

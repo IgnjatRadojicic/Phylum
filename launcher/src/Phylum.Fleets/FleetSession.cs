@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -18,7 +19,7 @@ internal sealed partial class FleetSession : IServerSession
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15), PingTime = TimeSpan.FromSeconds(12), BringTime = TimeSpan.FromSeconds(5), StopTime = TimeSpan.FromSeconds(75);
 
     private readonly FleetWire _wire;
-    private readonly ConcurrentDictionary<int, (TaskCompletionSource<bool> Done, FleetAct Act, SaveKey? Whose)> _orders = [];
+    private readonly ConcurrentDictionary<int, (TaskCompletionSource<FleetDone> Done, FleetAct Act, SaveKey? Whose)> _orders = [];
     private readonly ConcurrentDictionary<IPAddress, FleetLine> _lines = [];
     private readonly ConcurrentDictionary<string, TaskCompletionSource<Socket>> _connecting;
     private readonly CancellationTokenSource _stop = new();
@@ -77,6 +78,7 @@ internal sealed partial class FleetSession : IServerSession
     public async Task AdmitAsync(Player player, SignInTicket ticket)
     {
         await _vault.LendAsync(player, this);
+        await _vault.CarryOutAsync(player.Save);  // Before they sign in, as the game asks for its heroes only then
         if (!await DoAsync(new FleetOrder(0, FleetAct.Admit, Save: player.Save.Value, Name: player.Name.Value, Picture: player.Picture?.Number, Ticket: ticket.Value), Patience, CancellationToken.None))
         {
             throw new IOException($"The fleet \"{Name}\" did not let {player.Name} in.");
@@ -93,6 +95,10 @@ internal sealed partial class FleetSession : IServerSession
             throw new IOException($"The fleet \"{Name}\" did not answer.");
         }
     }
+
+    /// <returns>Null if the fleet did not answer, or what it brought could not be stored.</returns>
+    public async Task<ChangeAnswer?> ChangeAsync(SaveKey save, AccountChange change, CancellationToken cancellation) =>
+        await AskAsync(new FleetOrder(0, FleetAct.Change, Save: save.Value, Change: change), Patience, cancellation) is { IsDone: true } done ? done.Answer : null;
 
     /// <returns>Whether the game server let go of them. Then their progress is here, and no longer there.</returns>
     public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)
@@ -173,21 +179,24 @@ internal sealed partial class FleetSession : IServerSession
     private void Tell(FleetOrder order) => _wire.Send(FleetMessage.Order, order, FleetJson.Default.FleetOrder);
 
     /// <returns>Whether the fleet has done it. False if it could not, is gone, or takes too long.</returns>
-    private async Task<bool> DoAsync(FleetOrder order, TimeSpan patience, CancellationToken cancellation)
+    private async Task<bool> DoAsync(FleetOrder order, TimeSpan patience, CancellationToken cancellation) => (await AskAsync(order, patience, cancellation))?.IsDone == true;
+
+    /// <returns>Null if the fleet is gone, or takes too long.</returns>
+    private async Task<FleetDone?> AskAsync(FleetOrder order, TimeSpan patience, CancellationToken cancellation)
     {
         var id = Interlocked.Increment(ref _lastId);
-        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var done = new TaskCompletionSource<FleetDone>(TaskCreationOptions.RunContinuationsAsynchronously);
         _orders[id] = (done, order.Act, SaveKey.TryCreate(order.Save, out var whose) ? whose : null);
         try
         {
             if (Ended.IsCompleted)
             {
-                return false;
+                return null;
             }
             Tell(order with { Id = id });
             await Task.WhenAny(done.Task, Ended, Task.Delay(patience, cancellation));
             cancellation.ThrowIfCancellationRequested();
-            return done.Task.IsCompletedSuccessfully && done.Task.Result;  // The last answer and the end can come at the same moment
+            return done.Task.IsCompletedSuccessfully ? done.Task.Result : null;  // The last answer and the end can come at the same moment
         }
         finally
         {
@@ -214,12 +223,12 @@ internal sealed partial class FleetSession : IServerSession
                         break;
                     case FleetMessage.Done:
                         var done = FleetWire.Read(content, FleetJson.Default.FleetDone);
-                        if (_orders.TryGetValue(done.Id, out var order) && order.Act is FleetAct.Release or FleetAct.Stop)
+                        if (_orders.TryGetValue(done.Id, out var order) && order.Act is FleetAct.Release or FleetAct.Change or FleetAct.Stop)
                         {
                             await _coming.Writer.WriteAsync((kind, content), _stop.Token);  // Only true once what came before it is stored
                             break;
                         }
-                        order.Done?.TrySetResult(done.IsDone);
+                        order.Done?.TrySetResult(done);
                         break;
                     case FleetMessage.Notice:
                         TakeNotice(Encoding.UTF8.GetString(content));
@@ -262,11 +271,16 @@ internal sealed partial class FleetSession : IServerSession
         var looks = new Dictionary<SaveKey, List<HeroLook>>();
         var failing = new HashSet<SaveKey>();  // Told once, not each second
         var unsaved = new Dictionary<SaveKey, (byte[] Content, IReadOnlyList<HeroLook> Looks)>();
+        var lastTry = Stopwatch.StartNew();
         while (await IsMoreAsync())
         {
-            if (!_coming.Reader.TryRead(out var next))
+            if (unsaved.Count > 0 && lastTry.Elapsed >= NextTry)  // Also while there is always something new to read
             {
                 await StoreAllAsync();
+                lastTry.Restart();
+            }
+            if (!_coming.Reader.TryRead(out var next))
+            {
                 continue;
             }
             var (kind, content) = next;
@@ -299,7 +313,7 @@ internal sealed partial class FleetSession : IServerSession
                             }
                             // "Done" means here that it is on our disk. Else the fleet would delete the only copy
                             var isStored = order.Act == FleetAct.Stop ? unsaved.Count == 0 : order.Whose is null || !unsaved.ContainsKey(order.Whose);
-                            order.Done.TrySetResult(done.IsDone && isStored);
+                            order.Done.TrySetResult(done with { IsDone = done.IsDone && isStored });
                         }
                         break;
                 }
@@ -322,7 +336,7 @@ internal sealed partial class FleetSession : IServerSession
         async Task<bool> IsMoreAsync()
         {
             var more = _coming.Reader.WaitToReadAsync().AsTask();
-            return unsaved.Count > 0 && await Task.WhenAny(more, Task.Delay(NextTry)) != more || await more;
+            return unsaved.Count > 0 && await Task.WhenAny(more, Task.Delay(TimeSpan.FromTicks(Math.Max(0, (NextTry - lastTry.Elapsed).Ticks)))) != more || await more;
         }
 
         async Task StoreAllAsync()

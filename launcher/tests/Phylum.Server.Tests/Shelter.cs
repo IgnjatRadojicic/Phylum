@@ -16,14 +16,19 @@ internal sealed class Shelter : IDisposable
 {
     private readonly ServiceProvider _services;
 
-    public Shelter(string folder, TimeProvider? clock = null, long pictures = 100_000_000) : this(new LauncherFolders(folder, Path.Combine(folder, "server"), folder), clock, pictures)
+    public Shelter(string folder, TimeProvider? clock = null, long pictures = 100_000_000, IWaitingChanges? changes = null) : this(new LauncherFolders(folder, Path.Combine(folder, "server"), folder), clock, pictures, changes)
     {
     }
 
-    public Shelter(LauncherFolders folders, TimeProvider? clock = null, long pictures = 100_000_000)
+    public Shelter(LauncherFolders folders, TimeProvider? clock = null, long pictures = 100_000_000, IWaitingChanges? changes = null)
     {
         Folders = folders;
-        _services = new ServiceCollection().AddLogging(log => log.AddProvider(Log)).AddSingleton(folders).AddSingleton(clock ?? TimeProvider.System).AddInfrastructure().AddLinux()
+        var services = new ServiceCollection();
+        if (changes is not null)
+        {
+            services.AddSingleton(changes);
+        }
+        _services = services.AddLogging(log => log.AddProvider(Log)).AddSingleton(folders).AddSingleton(clock ?? TimeProvider.System).AddInfrastructure().AddLinux()
             .AddSingleton<LeftoverPictures>().AddSingleton(new PictureRoom(pictures)).AddSingleton<SaveVault>().BuildServiceProvider();
     }
 

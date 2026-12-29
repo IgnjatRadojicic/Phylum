@@ -26,6 +26,8 @@ internal static class PlayersApi
             (_, null) => Results.NotFound(new Trouble($"Nobody is called {name} here")),
             (_, { } found) => Results.Ok(found),
         });
+        players.MapGet("/{name}/belongings", async (string name, ClaimsPrincipal who, DoorLine door, CancellationToken cancellation) =>
+            await door.BelongingsAsync(name, PanelApp.GiverOf(who), cancellation) is { } owned ? Results.Ok(owned) : Off);
         players.MapGet("/{name}/earlier", async (string name, ClaimsPrincipal who, DoorLine door, CancellationToken cancellation) =>
             await door.EarlierAsync(name, PanelApp.GiverOf(who), cancellation) is { } earlier ? Results.Ok(earlier) : Off);
     }

@@ -8,7 +8,7 @@ namespace Phylum.Launcher.Infrastructure.GameData;
 internal sealed class TarGameDataPack(LauncherFolders folders) : IGameDataPack
 {
     /// <summary>Only what the setup has taken out of the game. In the same folder are the players' own accounts, and pictures of the heroes that they have made.</summary>
-    private static readonly string[] Parts = ["serverdata", "www/static/template_png", "www/static/avatar_png"];
+    private static readonly string[] Parts = ["serverdata", "www/static/template_png", "www/static/avatar_png", "pictures"];
 
     private const string Root = "game-data";
 

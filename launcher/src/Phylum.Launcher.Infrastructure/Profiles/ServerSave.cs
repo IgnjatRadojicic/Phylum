@@ -89,6 +89,9 @@ internal static class ServerSave
         hero.SetElementValue("png_thumb_url", "");
     }
 
+    /// <summary>Whether something that the host gave or took is in it (docs/hostchanges.md).</summary>
+    public static bool HasChange(XElement user, string number) => user.Elements("changes").Elements("change").Any(change => change.Value == number);
+
     private static int NumberOf(XElement user, string name) => int.TryParse(user.Element("account")?.Element(name)?.Value, out var number) ? Math.Max(number, 0) : 0;
 
     /// <summary>Null for picture 0, which everybody has who never chose.</summary>

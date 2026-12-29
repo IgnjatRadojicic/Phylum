@@ -15,6 +15,8 @@ internal abstract class AccountsDb(DbContextOptions options) : DbContext(options
 
     public DbSet<Visit> Visits => Set<Visit>();
 
+    public DbSet<PlayerChange> Changes => Set<PlayerChange>();
+
     public DbSet<Invite> Invites => Set<Invite>();
 
     public DbSet<Request> Requests => Set<Request>();

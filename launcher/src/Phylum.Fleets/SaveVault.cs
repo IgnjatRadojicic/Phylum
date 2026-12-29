@@ -20,13 +20,16 @@ internal sealed record PictureRoom(long Bytes);
 /// The door's side of all progress. Every save belongs here, and a fleet has a copy of a player's for as long as they play there. What it brings
 /// back is looked at before it takes the old one's place: a fleet runs the game server, and that may have been broken into.
 /// </summary>
-internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore saves, PictureRoom room, TimeProvider clock, ILogger<SaveVault> logger) : IDisposable
+internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore saves, PictureRoom room, TimeProvider clock, ILogger<SaveVault> logger, IWaitingChanges? changes = null) : IDisposable
 {
     /// <summary>In the door's data folder: as they were before a visit, and what was refused last.</summary>
     internal const string Earlier = "before-playing", Refused = "refused-saves";
 
     /// <summary>The last ten are kept. Somebody who comes and goes all the time must not push out the ones that matter.</summary>
     private static readonly TimeSpan BetweenEarlier = TimeSpan.FromHours(1);
+
+    /// <summary>What was taken by mistake cannot always be given back as it was. But a whole list of items must not push out all the others either.</summary>
+    private static readonly TimeSpan BetweenTaking = TimeSpan.FromMinutes(5);
 
     private readonly ConcurrentDictionary<SaveKey, Loan> _loans = [];
     private readonly ConcurrentDictionary<SaveKey, Gate> _gates = [];
@@ -71,7 +74,7 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
             }
             if (save is not null)
             {
-                await KeepEarlierAsync(player.Save, save);
+                await KeepEarlierAsync(player.Save, save, BetweenEarlier);
                 foreach (var look in await saves.ReadLooksAsync(save, CancellationToken.None))
                 {
                     to.Give(player.Save, look);
@@ -164,6 +167,50 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
 
     public bool IsLent(SaveKey save, FleetSession to) => _loans.TryGetValue(save, out var loan) && loan.Fleet == to;
 
+    /// <summary>Has the player's fleet do what the host wants to be done. Does nothing if they are in none: it is done before their next sign-in.</summary>
+    public async Task CarryOutAsync(SaveKey save)
+    {
+        if (changes is null)
+        {
+            return;
+        }
+        try
+        {
+            using var alone = await AloneAsync(save, CancellationToken.None);
+            foreach (var change in await changes.OfAsync(save, CancellationToken.None))
+            {
+                if (!_loans.TryGetValue(save, out var loan))
+                {
+                    return;
+                }
+                if (await ReadAsync(save) is { } before && !ServerSave.HasChange(before, change.Number))
+                {
+                    var isTaken = change.Kind is ChangeKind.TakeHero or ChangeKind.TakeItem;
+                    await KeepEarlierAsync(save, ServerSave.WithoutPassword(before), isTaken ? BetweenTaking : BetweenEarlier);
+                }
+                var answer = await loan.Fleet.ChangeAsync(save, change, CancellationToken.None);
+                // What a fleet says is not enough: only what is on our disk is done. It may have been refused there
+                if (answer == ChangeAnswer.Done && !(await ReadAsync(save) is { } after && ServerSave.HasChange(after, change.Number)))
+                {
+                    answer = null;
+                }
+                if (answer is { } said and not ChangeAnswer.Later)
+                {
+                    await changes.SettleAsync(save, change.Number, said, CancellationToken.None);
+                }
+            }
+        }
+#pragma warning disable CA1031  // Such as a database that is away. It waits, is tried again, and must not keep anybody from playing
+        catch (Exception fault)
+        {
+            LogNotCarriedOut(fault, save.Value);
+        }
+#pragma warning restore CA1031
+    }
+
+    /// <returns>What somebody owns, as it was last stored. Null if they have no save.</returns>
+    public async Task<SaveBelongings?> BelongingsAsync(SaveKey save) => await ReadAsync(save) is { } user ? SaveBelongings.Of(user) : null;
+
     /// <summary>The fleet has let go of the player, and has brought everything back.</summary>
     /// <returns>Whether it had them.</returns>
     public bool End(SaveKey save, FleetSession from) => _loans.TryGetValue(save, out var loan) && loan.Fleet == from && _loans.TryRemove(new KeyValuePair<SaveKey, Loan>(save, loan));
@@ -211,10 +258,10 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
         return true;
     }
 
-    private async Task KeepEarlierAsync(SaveKey save, byte[] content)
+    private async Task KeepEarlierAsync(SaveKey save, byte[] content, TimeSpan between)
     {
         var last = Backups.Kept(folders, Earlier, save).Select(one => one.Taken).LastOrDefault();
-        if (last > clock.GetUtcNow() - BetweenEarlier && last <= clock.GetUtcNow())
+        if (last > clock.GetUtcNow() - between && last <= clock.GetUtcNow())
         {
             return;
         }
@@ -333,6 +380,9 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
 
         public bool IsOdd { get; set; }
     }
+
+    [LoggerMessage(LogLevel.Warning, "What the host gives to or takes from {Save} has to wait. It is tried again")]
+    private partial void LogNotCarriedOut(Exception fault, string save);
 
     [LoggerMessage(LogLevel.Error, "The fleet \"{Fleet}\" sent progress of {Save}, who does not play there. It is not taken")]
     private partial void LogNotTheirs(string fleet, string save);

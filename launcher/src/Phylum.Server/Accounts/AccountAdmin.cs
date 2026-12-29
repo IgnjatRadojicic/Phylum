@@ -168,7 +168,7 @@ internal sealed class AccountAdmin(AccountStore store, TimeProvider clock)
     }
 
     private HistoryEntry EntryOf(HistoryKind kind, Giver by, string? text = null, DateTime? until = null) =>
-        new() { At = Now, Kind = kind, By = Cut(by.Name, HistoryEntry.LongestName), Text = string.IsNullOrWhiteSpace(text) ? null : Cut(text, HistoryEntry.LongestText), Until = until };
+        new() { At = Now, Kind = kind, By = HistoryEntry.CutName(by.Name), Text = string.IsNullOrWhiteSpace(text) ? null : Cut(text, HistoryEntry.LongestText), Until = until };
 
     private static string Cut(string text, int most) => text.Length <= most ? text : text[..most];
 

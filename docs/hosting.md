@@ -36,7 +36,7 @@ With more than one fleet, players choose in the launcher where they want to go.
 The script does the rest:
 
 - It looks for Darkspore, Phylum and SSH here, and for Docker, room on the disk and the port on the server. What is missing it offers to install, and asks before each.
-- It takes what the server needs out of your copy of the game and copies it over, one file of 44 MB, and only the first time. Do not give this file to others: it comes from the game.
+- It takes what the server needs out of your copy of the game and copies it over, one file of 53 MB, and only the first time. Do not give this file to others: it comes from the game.
 - It asks for the name, the address, who may join and the number of fleets.
 - It downloads the server's programs, starts them and tells you the address for your players and the way to [the panel](#the-panel). `compose.yaml` names each program by its fingerprint, so you get
   exactly those of this version. The server starts again by itself after a restart of the computer.
@@ -128,6 +128,10 @@ You also need an app for sign-in codes on your phone, such as Aegis or Google Au
   - A kick is not a ban: you choose whether they may come back at once, after 10 minutes or after an hour. They stay on the whitelist. A second kick never shortens the first.
   - When somebody was online is shown to admins only, and deleted after 90 days. In a backup it stays for as long as you keep that one, and in a folder `before-restore-…` until you delete it.
     Moderators see who is here now, and when somebody was here last.
+- **Heroes and items** of a player, on their page, with the pictures from your own game. An admin can unlock and lock heroes, grant items and hero picks, and take items out of the bag. Moderators only see them.
+  - The player reads about it in the chat. Items come at once in a level, and on the ship as soon as the hero editor is opened. A hero shows after the next sign-in, because the game asks for its heroes only then.
+  - If the player is away, it waits for them. Until then you can withdraw it. A hero is not locked during a level but after it, and nobody loses their only hero.
+  - Each change is done once, even if the server crashes in the middle. Who did it is in the player's history and in the diary, and before something is taken, what they had is kept under "Earlier progress".
 - **The game rules:** rewards, enemies, elites, hordes, orbs, PvP and new players, for all fleets or for one.
 - **The daily restart** is under Settings, at a time of your own clock. Players are told in the chat 10, 5 and 1 minute before. A server that is off stays off.
 - **The settings:** all of `appsettings.json` but the database. They can be changed while the server is on, and count after a restart. The panel keeps what was there in
@@ -218,6 +222,9 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
 | `ban NAME, DAYS REASON` | Such as `ban Silver Gecko, 7 insults others`. The player gets to read the reason. `forever` works in place of the days. The comma shows where the name ends: some have numbers in them |
 | `unban NAME` | Takes all bans back. Whoever was kicked can come back at once |
 | `mute NAME, MINUTES REASON` | They write nothing in the chat for so long, also after coming back. The reason is only for you. `unmute NAME` ends it |
+| `unlock NAME, HERO` | Such as `unlock Silver Gecko, Blitz Alpha`. `lock` takes the hero from them again |
+| `grant NAME, pick` | The player chooses a hero, as after a level up. `grant NAME, item NUMBER LEVEL RARITY` gives an item: the panel is easier for that |
+| `take NAME, item NUMBER` | Takes one of their items. The panel shows them |
 | `note NAME, TEXT` | Writes something down on the player's page in the panel. Players cannot read it |
 | `earlier NAME` | What somebody had before their last visits, with numbers |
 | `restore NAME, NUMBER` | Gives them back one of those. What they have now is kept, so you can undo it |

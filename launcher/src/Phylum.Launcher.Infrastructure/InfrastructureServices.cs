@@ -42,6 +42,7 @@ public static class InfrastructureServices
         .AddSingleton<INameSuggester, RandomNameSuggester>()
         .AddSingleton<IPlayerPictures, PlayerPictures>()
         .AddSingleton<IGameDataPack, TarGameDataPack>()
+        .AddSingleton<IHostCatalogue, HostCatalogue>()
         .AddSingleton<IGameBookReader, GameBookReader>()
         .AddSingleton<ISettingsStore, JsonSettingsStore>()
         .AddSingleton<IServerCardStore, JsonServerCardStore>()

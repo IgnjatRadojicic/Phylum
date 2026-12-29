@@ -6,7 +6,7 @@ namespace Phylum.Launcher.Application.Setup;
 /// For somebody who hosts a public server on another computer: that one needs parts of the game, and has none. Here is the game, so the
 /// launcher makes a file to be copied there. It comes from the player's own copy and is for their own server only.
 /// </summary>
-public sealed class HostFilesService(SetupService setup, IGameDataPack pack)
+public sealed class HostFilesService(SetupService setup, IHostCatalogue catalogue, IGameDataPack pack)
 {
     /// <summary>As docker/package/setup.sh looks for it.</summary>
     public const string FileName = "phylum-game-data", FileEnding = "tar.gz";
@@ -22,9 +22,14 @@ public sealed class HostFilesService(SetupService setup, IGameDataPack pack)
         try
         {
             progress.Report(new SetupProgress(SetupStage.PackForHost, 0));
+            await catalogue.WriteAsync(cancellation);
             await pack.WriteAsync(target, new Packing(progress), cancellation);
             progress.Report(new SetupProgress(SetupStage.PackForHost, 1));
             return null;
+        }
+        catch (InvalidDataException)
+        {
+            return SetupError.GameDamaged;
         }
         catch (Exception fault) when (fault is IOException or UnauthorizedAccessException)
         {

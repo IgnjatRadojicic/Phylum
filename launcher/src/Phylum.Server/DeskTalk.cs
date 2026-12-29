@@ -21,6 +21,9 @@ internal static class DeskTalk
     /// </summary>
     public const string Players = "players-data", Player = "player-data", Earlier = "earlier-data";
 
+    /// <summary>The heroes and items of a player, as <see cref="BelongingsAnswer"/>, with the name behind it.</summary>
+    public const string Belongings = "belongings-data";
+
     /// <summary>The backups as <see cref="BackupsAnswer"/>; one more; and back to the one whose name is behind it at the next start, or with nothing behind it after all not. Only for an admin.</summary>
     public const string Backups = "backups-data", BackupNow = "backup-now", BackupRestore = "backup-restore";
 
@@ -30,7 +33,7 @@ internal static class DeskTalk
     /// <summary>What an admin or a moderator can tell the server to do. The settings are not among them.</summary>
     public static readonly IReadOnlySet<string> Orders = new HashSet<string>(StringComparer.Ordinal)
     {
-        "address", "invite", "who", "fleets", "players", "waiting", "allow", "remove", "kick", "note", "ban", "unban", "mute", "unmute", "newcode", "earlier", "restore", "say",
+        "address", "invite", "who", "fleets", "players", "waiting", "allow", "remove", "kick", "note", "ban", "unban", "mute", "unmute", "newcode", "earlier", "restore", "say", "unlock", "lock", "grant", "take", "withdraw",
     };
 
     /// <returns>The answer, empty if there was none, or null if no server is running there.</returns>
@@ -113,7 +116,8 @@ internal sealed record PlayerCounts(int All, int Here, int Waiting, int Banned, 
 /// <param name="BannedUntil">Null for ever, if they are banned.</param>
 /// <param name="AwayUntil">They were sent home, and cannot come back before. Null: they can.</param>
 /// <param name="Level">Null: they have no save yet.</param>
-internal sealed record PlayerView(string Name, string? Fleet, bool IsAllowed, DateTime LastSeenAt, bool IsBanned, DateTime? BannedUntil, string? BanReason, DateTime? MutedUntil, DateTime? AwayUntil, int? Level, long PlayedSeconds, long OnlineSeconds);
+/// <param name="Hero">The first one of their squad.</param>
+internal sealed record PlayerView(string Name, string? Fleet, bool IsAllowed, DateTime LastSeenAt, bool IsBanned, DateTime? BannedUntil, string? BanReason, DateTime? MutedUntil, DateTime? AwayUntil, int? Level, long PlayedSeconds, long OnlineSeconds, string? Hero);
 
 /// <param name="IsWhitelist">Whether only those who are allowed may join.</param>
 /// <param name="Visits">Null: whoever asks may not see them.</param>
@@ -121,6 +125,23 @@ internal sealed record PlayerPage(bool IsWhitelist, PlayerView Player, DateTime 
 
 internal sealed record PlayerNumbers(int Level, long Experience, long Dna, int Heroes, int LevelsFinished, long Seconds, long Deaths, long Minions, long Lieutenants, long Bosses,
     long DamageDealt, long DamageTaken, long Healing, long PvpSeconds, long Wins, long Losses, long PlayerKills, long PvpDeaths);
+
+/// <param name="Heroes">Null: they have no save yet.</param>
+/// <param name="Picks">How many heroes they may still choose.</param>
+/// <param name="Room">How many items the bag holds.</param>
+/// <param name="Changes">What an admin has given or taken lately. What still waits comes first.</param>
+internal sealed record BelongingsAnswer(IReadOnlyList<HeroView>? Heroes, int Picks, int Room, IReadOnlyList<ItemView> Items, IReadOnlyList<ChangeView> Changes);
+
+internal sealed record HeroView(string Name, bool IsInSquad);
+
+/// <param name="Number">For the order "take".</param>
+/// <param name="Part">What it is, as in the catalogue.</param>
+/// <param name="WornBy">Null: it lies in the bag.</param>
+internal sealed record ItemView(int Number, int Part, int Level, int Rarity, string? WornBy);
+
+/// <param name="Id">For the order "withdraw".</param>
+/// <param name="Problem">Why it was refused.</param>
+internal sealed record ChangeView(long Id, string Name, string Kind, string By, DateTime AskedAt, string State, string? Problem);
 
 /// <param name="Until">How long it holds. Null: for ever, or it does not end.</param>
 internal sealed record HistoryView(DateTime At, string Kind, string By, string? Text, DateTime? Until);
@@ -153,6 +174,7 @@ internal sealed record EarlierView(int Number, DateTime Taken, int Level, int Dn
 [JsonSerializable(typeof(PlayersQuestion))]
 [JsonSerializable(typeof(PlayersAnswer))]
 [JsonSerializable(typeof(PlayerPage))]
+[JsonSerializable(typeof(BelongingsAnswer))]
 [JsonSerializable(typeof(BackupsAnswer))]
 [JsonSerializable(typeof(RestoreView))]
 [JsonSerializable(typeof(IReadOnlyList<EarlierView>))]

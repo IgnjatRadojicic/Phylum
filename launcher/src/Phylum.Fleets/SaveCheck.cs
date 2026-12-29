@@ -13,6 +13,9 @@ namespace Phylum.Fleets;
 /// </summary>
 internal sealed class SaveCheck(TimeProvider clock)
 {
+    /// <summary>The last levels give items of about 250.</summary>
+    public const int HighestItemLevel = 400;
+
     /// <param name="Most">No save can have more, however long somebody plays.</param>
     /// <param name="AtOnce">So much more is never questioned. 0: only <paramref name="Most"/> counts.</param>
     /// <param name="PerMinute">So much of <paramref name="AtOnce"/> comes back each minute.</param>
@@ -32,7 +35,7 @@ internal sealed class SaveCheck(TimeProvider clock)
         new("finished levels", user => Account(user, "chain_progression"), CampaignProgress.LevelCount, 5, 1, IsOnlyTold: true),
         new("items", user => Items(user).Count(), 5_000, 500, 50, Factor: ItemsOf),
         new("level", user => Account(user, "level"), 100),
-        new("item level", user => Items(user).Select(item => Number(item.Element("level"))).DefaultIfEmpty().Max(), 400),
+        new("item level", user => Items(user).Select(item => Number(item.Element("level"))).DefaultIfEmpty().Max(), HighestItemLevel),
         new("heroes", user => user.Elements("creatures").Elements("creature").Count(), 150),
         new("heroes to choose", user => Account(user, "creature_rewards"), 200),
         new("room for items", user => Account(user, "unlock_inventory"), 600, Given: 2_500),

@@ -1,4 +1,4 @@
-import type { HistoryKind, PlayerFilter } from '../models/players/PlayersDto';
+import type { ChangeKind, HistoryKind, PlayerFilter } from '../models/players/PlayersDto';
 
 /** As many as the server puts on one. */
 export const PLAYERS_ON_A_PAGE = 50;
@@ -29,4 +29,10 @@ export const HISTORY_LABELS: Record<HistoryKind, string> = {
 	Restored: 'Got earlier progress back',
 	NewCode: 'New recovery code',
 	Note: 'Note',
+	Unlocked: 'Hero unlocked',
+	Locked: 'Hero locked',
+	Granted: 'Granted',
+	Taken: 'Item taken',
 };
+
+export const CHANGE_LABELS: Record<ChangeKind, string> = { GiveHero: 'Unlock', TakeHero: 'Lock', GiveHeroPick: 'Grant', GiveItem: 'Grant', TakeItem: 'Take' };

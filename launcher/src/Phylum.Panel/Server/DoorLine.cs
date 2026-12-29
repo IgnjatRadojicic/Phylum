@@ -47,6 +47,9 @@ internal sealed class DoorLine(string place)
     /// <summary>What somebody had before their last visits.</summary>
     public Task<IReadOnlyList<EarlierView>?> EarlierAsync(string name, Giver by, CancellationToken cancellation) => AskAsync([DeskTalk.Earlier, OneWord(name)], DeskJson.Default.IReadOnlyListEarlierView, by, cancellation);
 
+    /// <summary>The heroes and items of a player.</summary>
+    public Task<BelongingsAnswer?> BelongingsAsync(string name, Giver by, CancellationToken cancellation) => AskAsync([DeskTalk.Belongings, OneWord(name)], DeskJson.Default.BelongingsAnswer, by, cancellation);
+
     /// <param name="order">One of the three about backups, and the name of one if it needs that.</param>
     /// <returns>Null if the server is off, or does not do that.</returns>
     public Task<BackupsAnswer?> BackupsAsync(IReadOnlyList<string> order, Giver by, CancellationToken cancellation) => AskAsync([.. order.Select(OneWord)], DeskJson.Default.BackupsAnswer, by, cancellation);

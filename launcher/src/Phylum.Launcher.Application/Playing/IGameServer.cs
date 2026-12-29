@@ -46,6 +46,10 @@ public interface IServerSession : IAsyncDisposable
     /// <exception cref="IOException">The server did not take it.</exception>
     Task SayAsync(string text);
 
+    /// <summary>Whether the player is there or not. If they are, some of it shows only after their next sign-in.</summary>
+    /// <returns>Null if the server did not answer, or could not save it. Then it has to be asked again, with the same number.</returns>
+    Task<ChangeAnswer?> ChangeAsync(SaveKey save, AccountChange change, CancellationToken cancellation) => Task.FromResult<ChangeAnswer?>(null);
+
     /// <summary>The player goes to another computer: the server ends their level, saves them and forgets them, so that it reads their save anew.</summary>
     /// <returns>Whether that is done. False if the server did not answer.</returns>
     Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation);

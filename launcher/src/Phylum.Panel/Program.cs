@@ -12,7 +12,8 @@ var settings = new PanelSettings(
     IPAddress.Parse(Setting("PHYLUM_PANEL_ADDRESS", "127.0.0.1")),
     int.Parse(Setting("PHYLUM_PANEL_PORT", "42280"), CultureInfo.InvariantCulture),
     Environment.GetEnvironmentVariable("PHYLUM_PANEL_DOMAIN") is { Length: > 0 } domain ? domain.Trim().ToLowerInvariant() : null,
-    int.Parse(Setting("PHYLUM_PANEL_WEB_PORT", "42281"), CultureInfo.InvariantCulture));
+    int.Parse(Setting("PHYLUM_PANEL_WEB_PORT", "42281"), CultureInfo.InvariantCulture),
+    Path.GetFullPath(Setting("PHYLUM_PICTURES", "/pictures")));
 
 switch (args)
 {

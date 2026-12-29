@@ -33,7 +33,7 @@ internal sealed class DoorOfATest : IAsyncDisposable
         await _serving;
     }
 
-    private static PlayerView Gecko { get; } = new("Silver Gecko", "Alpha", true, DateTime.UtcNow, false, null, null, null, null, 7, 60, 120);
+    private static PlayerView Gecko { get; } = new("Silver Gecko", "Alpha", true, DateTime.UtcNow, false, null, null, null, null, 7, 60, 120, "Blitz Alpha");
 
     private async Task ServeAsync()
     {
@@ -67,6 +67,11 @@ internal sealed class DoorOfATest : IAsyncDisposable
                 else if (order[0] == DeskTalk.Player)
                 {
                     answer = order[1] != Gecko.Name ? "null" : JsonSerializer.Serialize(new PlayerPage(true, Gecko, DateTime.UtcNow, null, [new HistoryView(DateTime.UtcNow, "Note", "Mia", "nice", null)], null), DeskJson.Default.PlayerPage);
+                }
+                else if (order[0] == DeskTalk.Belongings)
+                {
+                    answer = JsonSerializer.Serialize(new BelongingsAnswer([new HeroView("Blitz Alpha", true)], 2, 60, [new ItemView(7, 268, 20, 2, null)],
+                        [new ChangeView(3, "Sage Alpha", "GiveHero", "Host", DateTime.UtcNow, "Waiting", null)]), DeskJson.Default.BelongingsAnswer);
                 }
                 else if (order[0] == DeskTalk.Earlier)
                 {

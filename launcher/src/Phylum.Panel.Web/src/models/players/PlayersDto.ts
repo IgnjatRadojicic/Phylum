@@ -17,6 +17,8 @@ export interface PlayerDto {
 	playedSeconds: number;
 	/** Here at all. */
 	onlineSeconds: number;
+	/** The first one of their squad. Null: they have none yet. */
+	hero: string | null;
 }
 
 export interface WaitingDto {
@@ -74,7 +76,7 @@ export interface PlayerNumbersDto {
 	pvpDeaths: number;
 }
 
-export type HistoryKind = 'Kicked' | 'Muted' | 'Unmuted' | 'Banned' | 'Unbanned' | 'Allowed' | 'TakenOff' | 'Restored' | 'NewCode' | 'Note';
+export type HistoryKind = 'Kicked' | 'Muted' | 'Unmuted' | 'Banned' | 'Unbanned' | 'Allowed' | 'TakenOff' | 'Restored' | 'NewCode' | 'Note' | 'Unlocked' | 'Locked' | 'Granted' | 'Taken';
 
 export interface HistoryDto {
 	at: string;
@@ -109,4 +111,40 @@ export interface EarlierSaveDto {
 	dna: number;
 	heroes: number;
 	levelsFinished: number;
+}
+
+export interface OwnedItemDto {
+	/** Which of the player's items it is. */
+	number: number;
+	/** What it is, as in the catalogue. */
+	part: number;
+	level: number;
+	rarity: number;
+	/** Null: it lies in the bag. */
+	wornBy: string | null;
+}
+
+export type ChangeKind = 'GiveHero' | 'TakeHero' | 'GiveHeroPick' | 'GiveItem' | 'TakeItem';
+
+/** Something that an admin gave or took, or wanted to. */
+export interface ChangeDto {
+	id: number;
+	name: string;
+	kind: ChangeKind;
+	by: string;
+	askedAt: string;
+	state: 'Waiting' | 'Done' | 'Refused' | 'Withdrawn';
+	/** Why it was refused. */
+	problem: string | null;
+}
+
+export interface BelongingsDto {
+	/** Null: they have no save yet. */
+	heroes: { name: string; isInSquad: boolean }[] | null;
+	/** How many heroes they may still choose. */
+	picks: number;
+	/** How many items the bag holds. */
+	room: number;
+	items: OwnedItemDto[];
+	changes: ChangeDto[];
 }

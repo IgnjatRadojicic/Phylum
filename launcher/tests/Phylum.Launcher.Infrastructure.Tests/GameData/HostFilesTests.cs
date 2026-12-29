@@ -1,8 +1,10 @@
 using System.Formats.Tar;
 using System.IO.Compression;
+using System.Text.Json;
 using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Setup;
+using Phylum.Launcher.Infrastructure.GameData;
 
 namespace Phylum.Launcher.Infrastructure.Tests.GameData;
 
@@ -42,7 +44,7 @@ public sealed class HostFilesTests : IDisposable
     public async Task Without_the_game_there_is_no_file()
     {
         using var file = new MemoryStream();
-        var service = new HostFilesService(new SetupService(_folders.Get<IEnumerable<ISetupStep>>()), _folders.Get<IGameDataPack>());
+        var service = new HostFilesService(new SetupService(_folders.Get<IEnumerable<ISetupStep>>()), _folders.Get<IHostCatalogue>(), _folders.Get<IGameDataPack>());
 
         Assert.Equal(SetupError.GameNotFound, await service.WriteAsync(file, new Progress<SetupProgress>()));
 
@@ -58,9 +60,28 @@ public sealed class HostFilesTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await using var file = File.Create(path);
 
-        Assert.Null(await new HostFilesService(new SetupService(_folders.Get<IEnumerable<ISetupStep>>()), _folders.Get<IGameDataPack>()).WriteAsync(file, new Progress<SetupProgress>()));
+        Assert.Null(await new HostFilesService(new SetupService(_folders.Get<IEnumerable<ISetupStep>>()), _folders.Get<IHostCatalogue>(), _folders.Get<IGameDataPack>()).WriteAsync(file, new Progress<SetupProgress>()));
 
         Assert.InRange(file.Length, 20_000_000, 80_000_000);
+        await AssertCatalogueAsync(HostCatalogue.FolderOf(_folders.Folders));
+    }
+
+    /// <summary>The server knows the heroes by the names in this file, and the door by those in the catalogue.</summary>
+    private static async Task AssertCatalogueAsync(string folder)
+    {
+        var catalogue = (await GameCatalogue.LoadAsync(folder, default))!;
+
+        using var templates = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "creature_templates.json")));
+        var known = (templates.RootElement.ValueKind == JsonValueKind.Array ? templates.RootElement : templates.RootElement.EnumerateObject().First().Value).EnumerateArray()
+            .Select(one => (one.GetProperty("id").GetUInt32(), one.GetProperty("name").GetString()!));
+        Assert.Equal(known.Order(), catalogue.Heroes.Select(hero => (hero.Noun, hero.Name)).Order());
+        Assert.All(catalogue.Heroes, hero => Assert.True(File.Exists(Path.Combine(folder, "heroes", $"{hero.Noun}.png")), hero.Name));
+
+        Assert.Equal(2408, catalogue.Items.Count);
+        Assert.All(catalogue.Items, item => Assert.True(File.Exists(Path.Combine(folder, "items", $"{item.Picture}.png")), item.Name));
+        Assert.DoesNotContain(catalogue.Items, item => item.Name.StartsWith("Item ", StringComparison.Ordinal) || item.Genesis.Count == 0 || item.Classes.Count == 0);
+        Assert.Equal(["Defense", "Foot", "Grasper", "Offense", "Utility", "Weapon"], catalogue.Items.Select(item => item.Slot).Distinct().Order());
+        Assert.Equal(["Bio", "Cyber", "Necro", "Plasma", "Quantum"], catalogue.Items.SelectMany(item => item.Genesis).Distinct().Order());
     }
 
     private static void Write(string path, string content)

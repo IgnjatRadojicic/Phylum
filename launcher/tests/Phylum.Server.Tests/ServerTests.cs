@@ -44,8 +44,8 @@ public sealed class ServerTests : IDisposable
 
     private Orders OrdersFor(OpenedDoor opened) =>
         new(opened, new AccountAdmin(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new ServerIdentity(new MemoryProfiles(), _options), _options, new SettingsKeeper(_folders, _options, NullLogger<SettingsKeeper>.Instance),
-            new PlayersData(opened, new AccountAdmin(_accounts, TimeProvider.System), new PlayerBook(_accounts, _options, TimeProvider.System), new Shelter(_folders).Vault, _options),
-            _backups, new BackupWish(_folders, TimeProvider.System), TimeProvider.System, NullLogger<Orders>.Instance);
+            new PlayersData(opened, new AccountAdmin(_accounts, TimeProvider.System), new PlayerBook(_accounts, _options, TimeProvider.System), new ChangeBook(_accounts, TimeProvider.System), new Shelter(_folders).Vault, _options),
+            new Giving(new AccountAdmin(_accounts, TimeProvider.System), new ChangeBook(_accounts, TimeProvider.System), new Shelter(_folders).Vault, new Catalogue(null)), _backups, new BackupWish(_folders, TimeProvider.System), TimeProvider.System, NullLogger<Orders>.Instance);
 
     [Fact]
     public async Task The_panel_has_a_place_of_its_own_to_give_orders_and_change_the_settings()
@@ -132,6 +132,17 @@ public sealed class ServerTests : IDisposable
         Assert.NotNull(await Desk.AskAsync(_folders, ["who"], default).WaitAsync(TimeSpan.FromSeconds(2)));
         Assert.Contains("Silver Gecko", await removing.WaitAsync(TimeSpan.FromSeconds(12)), StringComparison.Ordinal);
         await desk.StopAsync(default);
+    }
+
+    [Theory, InlineData("unlock"), InlineData("lock"), InlineData("grant"), InlineData("take"), InlineData("withdraw")]
+    public async Task A_moderator_can_neither_give_nor_take_anything(string order)
+    {
+        await _accounts.PrepareAsync(default);
+        var opened = new OpenedDoor();
+        using var shown = opened.Show(new FakeDoor(RunningFleets.Of(new FakeGame(FakeGames.Usual))));
+
+        Assert.Equal("Only an admin can do that.", await OrdersFor(opened).DoAsync([order, "Ana,", "pick"], new Giver("Mia", IsAdmin: false), default));
+        Assert.NotEqual("Only an admin can do that.", await OrdersFor(opened).DoAsync([order, "Ana,", "pick"], new Giver("Host", IsAdmin: true), default));
     }
 
     [Fact]

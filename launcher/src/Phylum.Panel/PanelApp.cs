@@ -18,8 +18,9 @@ namespace Phylum.Panel;
 /// <param name="Keys">Apart from it: what the phones' secrets are encrypted with, and the cookies.</param>
 /// <param name="Domain">Under which the panel is on the internet. Null: it is not.</param>
 /// <param name="WebPort">For the program in front of it that has the certificate. Docker opens it to nobody else.</param>
+/// <param name="Pictures">Of the game's heroes and items, with their names. The folder can be empty.</param>
 /// <param name="Port">Docker opens it on this computer alone, never to the network.</param>
-internal sealed record PanelSettings(string Data, string Keys, string SwitchPlace, string DeskPlace, IPAddress Address, int Port, string? Domain = null, int WebPort = 0);
+internal sealed record PanelSettings(string Data, string Keys, string SwitchPlace, string DeskPlace, IPAddress Address, int Port, string? Domain = null, int WebPort = 0, string Pictures = "/pictures");
 
 internal static class PanelApp
 {
@@ -115,6 +116,7 @@ internal static class PanelApp
         app.MapAccounts();
         app.MapServer();
         app.MapPlayers();
+        app.MapCatalogue();
         app.MapSettings();
         app.MapRestarts();
         app.MapFleets();

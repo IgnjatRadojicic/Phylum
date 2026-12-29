@@ -11,7 +11,7 @@ using Phylum.Server.Accounts;
 namespace Phylum.Server;
 
 /// <summary>What the admin can tell the server to do, and what it answers.</summary>
-internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, PlayersData players, BackupKeeper backups, BackupWish wish, TimeProvider clock, ILogger<Orders> logger)
+internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, SaveVault vault, ServerIdentity identity, ServerOptions options, SettingsKeeper settings, PlayersData players, Giving giving, BackupKeeper backups, BackupWish wish, TimeProvider clock, ILogger<Orders> logger)
 {
     /// <param name="order">As typed: the order first, then what it needs.</param>
     public async Task<string> DoAsync(IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
@@ -35,6 +35,10 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
         if (order.Count > 1 && order[0] == DeskTalk.Earlier)
         {
             return await players.EarlierAsync(NameIn(order), cancellation);
+        }
+        if (order.Count > 1 && order[0] == DeskTalk.Belongings)
+        {
+            return await players.BelongingsAsync(NameIn(order), cancellation);
         }
         if (order.Count > 0 && order[0] is DeskTalk.Backups or DeskTalk.BackupNow or DeskTalk.BackupRestore)
         {
@@ -64,6 +68,12 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
                 : await MuteAsync(door, said.Name, TimeSpan.FromMinutes(int.Parse(said.Length, CultureInfo.InvariantCulture)), said.Reason, by, cancellation),
             ["unmute", _, ..] => await MuteAsync(door, NameIn(order), null, "", by, cancellation),
             ["note", _, ..] => await NoteAsync(order, by, cancellation),
+            ["unlock" or "lock" or "grant" or "take" or "withdraw", ..] when !by.IsAdmin => "Only an admin can do that.",
+            ["unlock", ..] => SplitAtComma(order) is (var whom, var hero) ? await giving.UnlockAsync(door, whom, string.Join(' ', hero), by, cancellation) : Giving.HelpHero,
+            ["lock", ..] => SplitAtComma(order) is (var whom, var hero) ? await giving.LockAsync(door, whom, string.Join(' ', hero), by, cancellation) : Giving.HelpHero,
+            ["grant", ..] => SplitAtComma(order) is (var whom, var gift) ? await giving.GrantAsync(door, whom, gift, by, cancellation) : Giving.HelpGrant,
+            ["take", ..] => SplitAtComma(order) is (var whom, var loss) ? await giving.TakeAsync(door, whom, loss, by, cancellation) : Giving.HelpTake,
+            ["withdraw", ..] => SplitAtComma(order) is (var whom, [var which]) ? await giving.WithdrawAsync(whom, which, cancellation) : "Which one? The panel shows the numbers. Such as: withdraw Silver Gecko, 12.",
             ["say", _, ..] => await SayAsync(door, NameIn(order)),
             ["newcode", _, ..] => await accounts.RenewRecoveryCodeAsync(NameIn(order), by, cancellation) is null ? Unknown(NameIn(order)) : $"{NameIn(order)} gets a new recovery code at the next visit. The old one no longer works.",
             ["earlier", _, ..] => await EarlierAsync(NameIn(order), cancellation),
@@ -200,14 +210,19 @@ internal sealed partial class Orders(OpenedDoor opened, AccountAdmin accounts, S
 
     private async Task<string> NoteAsync(IReadOnlyList<string> order, Giver by, CancellationToken cancellation)
     {
-        // A note has no number in it that would show where the name ends, so here the comma has to be there
-        var end = Enumerable.Range(1, order.Count - 1).FirstOrDefault(i => order[i].EndsWith(','), -1);
-        if (end < 0 || end == order.Count - 1)
+        if (SplitAtComma(order) is not (var name, var words))
         {
             return "Put a comma after the name, and what you want to write down behind it. Such as: note Silver Gecko, asked for help twice.";
         }
-        var (name, text) = (NameBefore(order, end + 1), string.Join(' ', order.Skip(end + 1)));
-        return await accounts.NoteAsync(name, HistoryKind.Note, text, by, cancellation) is null ? Unknown(name) : $"Written down about {name}. Only admins and moderators can read it.";
+        return await accounts.NoteAsync(name, HistoryKind.Note, string.Join(' ', words), by, cancellation) is null ? Unknown(name) : $"Written down about {name}. Only admins and moderators can read it.";
+    }
+
+    /// <summary>For orders without a number that would show where the name ends: there the comma has to be.</summary>
+    /// <returns>Null if there is none, or nothing behind it.</returns>
+    private static (string Name, IReadOnlyList<string> Words)? SplitAtComma(IReadOnlyList<string> order)
+    {
+        var end = Enumerable.Range(1, order.Count - 1).FirstOrDefault(i => order[i].EndsWith(','), -1);
+        return end < 0 || end == order.Count - 1 ? null : (NameBefore(order, end + 1), [.. order.Skip(end + 1)]);
     }
 
     /// <summary>
