@@ -165,7 +165,7 @@ internal sealed partial class JoinViewModel(JoinService service, ProfileService 
         }),
         ShowRecoveryCode = (code, cancellation) => Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var step = new RecoveryCodeStep(target.Name, code, clipboard, JoinCancelCommand);
+            var step = new RecoveryCodeStep(target.Name, code, isBack: target.Recovery is not null, clipboard, JoinCancelCommand);
             return AskAsync(step, step.Written, cancellation);
         }),
     };

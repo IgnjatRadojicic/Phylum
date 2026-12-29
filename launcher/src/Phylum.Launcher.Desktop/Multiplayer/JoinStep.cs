@@ -142,14 +142,17 @@ internal sealed partial class FleetViewModel(int id) : ObservableObject
     }
 }
 
-/// <summary>The recovery code of a new account. It is shown only here, and the game waits for it.</summary>
-internal sealed partial class RecoveryCodeStep(string server, string code, IClipboardWriter clipboard, ICommand back) : JoinStep("Your recovery code", back)
+/// <summary>The recovery code of an account. It is shown only here, and the game waits for it.</summary>
+/// <param name="isBack">The player has just got the account back, which uses up the code that did it.</param>
+internal sealed partial class RecoveryCodeStep(string server, string code, bool isBack, IClipboardWriter clipboard, ICommand back) : JoinStep("Your recovery code", back)
 {
     private readonly TaskCompletionSource _written = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public string Code => code;
 
-    public string Text { get; } = $"You have an account on {server} now. It needs no password, because your profile signs you in.";
+    public string Text { get; } = isBack
+        ? $"You have your account on {server} back. The code that you typed does not work anymore, so here is a new one."
+        : $"You have an account on {server} now. It needs no password, because your profile signs you in.";
 
     public Task Written => _written.Task;
 
