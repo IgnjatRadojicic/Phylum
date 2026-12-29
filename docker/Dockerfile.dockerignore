@@ -12,3 +12,5 @@
 !docker/prepare.sh
 **/bin
 **/obj
+**/node_modules
+launcher/src/Phylum.Panel/wwwroot

@@ -259,6 +259,9 @@ FakesAssemblies/
 .ntvs_analysis.dat
 node_modules/
 
+# Made from launcher/src/Phylum.Panel.Web
+launcher/src/Phylum.Panel/wwwroot/
+
 # TypeScript v1 declaration files
 typings/
 

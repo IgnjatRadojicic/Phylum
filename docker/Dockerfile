@@ -15,11 +15,21 @@ RUN --mount=type=cache,target=/cpm --mount=type=cache,target=/build --mount=type
     && cmake --build /build --target recap_server --parallel "$(nproc)" \
     && install -D /build/recap_server /out/recap_server
 
+# The page of the panel. Node only makes it: none of this is in a container that runs. No library may run anything of its own while it is installed
+FROM node:24-slim AS page
+WORKDIR /src/Phylum.Panel.Web
+COPY launcher/src/Phylum.Panel.Web/package.json launcher/src/Phylum.Panel.Web/package-lock.json launcher/src/Phylum.Panel.Web/.npmrc ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY launcher/src/Phylum.Launcher.Desktop/Assets /src/Phylum.Launcher.Desktop/Assets
+COPY launcher/src/Phylum.Panel.Web ./
+RUN npm run build
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS programs
 RUN apt-get update && apt-get install -y --no-install-recommends unzip
 COPY launcher /src
 WORKDIR /src
 RUN ./quic.sh
+COPY --from=page /src/Phylum.Panel/wwwroot src/Phylum.Panel/wwwroot
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet publish src/Phylum.Server -c Release -r linux-x64 --self-contained -p:DebugType=none -o /out/door \
     && dotnet publish src/Phylum.Fleet -c Release -r linux-x64 --self-contained -p:DebugType=none -o /out/fleet \

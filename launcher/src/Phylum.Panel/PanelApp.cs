@@ -1,13 +1,13 @@
-using System.Globalization;
 using System.Net;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Phylum.Panel.Accounts;
+using Phylum.Panel.Api;
 using Phylum.Panel.Server;
-using Phylum.Switch;
 
 namespace Phylum.Panel;
 
@@ -36,7 +36,7 @@ internal static class PanelApp
 
         var services = builder.Services;
         services.AddSingleton(TimeProvider.System).AddSingleton(new SwitchLine(settings.SwitchPlace)).AddSingleton<Watch>().AddHostedService(all => all.GetRequiredService<Watch>());
-        services.AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>();
+        services.AddSingleton<SetupCode>().AddSingleton<PhoneCode>().AddScoped<DiaryKeeper>().AddScoped<FirstAccount>();
         services.AddDbContext<PanelDb>(db => db.UseSqlite($"Data Source={Path.Combine(settings.Data, "panel.db")}"));
         services.AddDataProtection().SetApplicationName("Phylum.Panel").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(settings.Data, "keys")));
 
@@ -57,14 +57,17 @@ internal static class PanelApp
             cookies.ApplicationCookie!.Configure(cookie =>
             {
                 Harden(cookie.Cookie, "phylum-panel");
-                (cookie.LoginPath, cookie.AccessDeniedPath) = ("/signin", "/signin");
+                // The page asks for data, and a way to another page would be no answer to that
+                cookie.Events.OnRedirectToLogin = cookie.Events.OnRedirectToAccessDenied = context =>
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                };
                 (cookie.ExpireTimeSpan, cookie.SlidingExpiration) = (TimeSpan.FromHours(12), true);
             });
             cookies.TwoFactorUserIdCookie!.Configure(cookie => Harden(cookie.Cookie, "phylum-panel-half"));
         });
         services.AddAuthorizationBuilder().SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim(Method, BothSteps).Build());
-        services.AddAntiforgery(form => Harden(form.Cookie, "phylum-panel-form"));
-        services.AddRazorPages();
         // Otherwise a page elsewhere could have its own name lead to 127.0.0.1, and would then be one of ours for the browser
         services.Configure<HostFilteringOptions>(hosts => (hosts.AllowedHosts, hosts.AllowEmptyHosts) = (["localhost", "127.0.0.1", "[::1]"], false));
 
@@ -76,18 +79,34 @@ internal static class PanelApp
             head.ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
             head.XContentTypeOptions = "nosniff";
             head["Referrer-Policy"] = "no-referrer";
+            head["Cross-Origin-Resource-Policy"] = "same-origin";
             head.CacheControl = "no-store";
+            if (IsForeign(context.Request))
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
             await next(context);
         });
-        app.UseExceptionHandler("/problem");
-        app.UseStaticFiles();
+        app.UseExceptionHandler(fault => fault.Run(context => context.Response.WriteAsJsonAsync(new Trouble("Something went wrong. The panel's log says what: docker compose logs panel"))));
+        // The page itself has nothing secret in it. All that it shows, it asks for below
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            OnPrepareResponse = file =>
+            {
+                if (file.Context.Request.Path.StartsWithSegments("/assets", StringComparison.Ordinal))
+                {
+                    file.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";  // A new one has a new name
+                }
+            },
+        });
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
-        app.MapRazorPages();
-        app.MapGet("/live/status", async (SwitchLine line, CancellationToken cancellation) => await line.StatusAsync(cancellation) is { } status ? Results.Json(status, SwitchJson.Default.SwitchStatus) : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
-        app.MapGet("/live/log/{service}", async (string service, string? after, SwitchLine line, CancellationToken cancellation) => await line.LogAsync(service, after, cancellation) is { } part ? Results.Json(part, SwitchJson.Default.LogPart) : Results.NotFound());
-        app.MapGet("/live/hour", (Watch watch) => watch.LastHour);
+        app.MapAccounts();
+        app.MapServer();
+        app.MapFallback("/api/{**rest}", () => Results.NotFound());
+        app.MapFallbackToFile("index.html").AllowAnonymous();
 
         await using var scope = app.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<PanelDb>().Database.MigrateAsync();
@@ -98,12 +117,12 @@ internal static class PanelApp
     private static void Harden(CookieBuilder cookie, string name) =>
         (cookie.Name, cookie.HttpOnly, cookie.SameSite, cookie.SecurePolicy) = (name, true, SameSiteMode.Strict, CookieSecurePolicy.SameAsRequest);
 
-    /// <summary>For the pages.</summary>
-    public static string Ago(DateTime then, DateTime now) => (now - then) switch
-    {
-        { TotalMinutes: < 1 } => "just now",
-        { TotalHours: < 1 } time => string.Create(CultureInfo.InvariantCulture, $"{(int)time.TotalMinutes} min ago"),
-        { TotalDays: < 1 } time => string.Create(CultureInfo.InvariantCulture, $"{(int)time.TotalHours} h ago"),
-        var time => string.Create(CultureInfo.InvariantCulture, $"{(int)time.TotalDays} days ago"),
-    };
+    public static bool IsIn(ClaimsPrincipal who) => who.Identity?.IsAuthenticated == true && who.HasClaim(Method, BothSteps);
+
+    /// <summary>
+    /// An order that a page from elsewhere gives in the host's name. The cookie alone does not stop that: for a browser, all ports of this computer
+    /// are one site. But with each order it says which page it comes from, and no page can change that.
+    /// </summary>
+    private static bool IsForeign(HttpRequest request) =>
+        !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !string.Equals(request.Headers.Origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase);
 }

@@ -16,10 +16,10 @@
   <ItemGroup>
     <Compile Include="../Phylum.Switch/SwitchTalk.cs" Link="Server/SwitchTalk.cs" />
     <Content Update="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The launcher's own, so that both always look alike -->
-    <Content Include="../Phylum.Launcher.Desktop/Assets/Fonts/*" Link="wwwroot/fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../Phylum.Launcher.Desktop/Assets/phylum-logo.png" Link="wwwroot/logo.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../Phylum.Launcher.Desktop/Assets/phylum.ico" Link="wwwroot/favicon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="Phylum.Panel.Tests" />
   </ItemGroup>
+  <!-- The page itself is made in ../Phylum.Panel.Web, with "npm ci" and "npm run build", and lands in wwwroot. The Dockerfile does that -->
+  <Target Name="NeedsThePage" BeforeTargets="PrepareForPublish" Condition="!Exists('wwwroot/index.html')">
+    <Error Text="There is no page yet. In src/Phylum.Panel.Web: npm ci --ignore-scripts &amp;&amp; npm run build" />
+  </Target>
 </Project>
