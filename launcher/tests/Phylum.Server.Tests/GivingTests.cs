@@ -289,13 +289,79 @@ public sealed class GivingTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task A_fleet_that_does_not_answer_keeps_nobody_from_signing_in()
+    {
+        for (var i = 0; i < 5; ++i)
+        {
+            await GrantAsync("pick");
+        }
+        var (session, _, game) = await FleetAsync();
+        await using var ending = session;
+        using var hanging = new ManualResetEventSlim();
+        game.Changing = (_, _) =>
+        {
+            hanging.Wait(_stop.Token);
+            return null;
+        };
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await AdmitAsync(session);
+
+        Assert.InRange(watch.Elapsed.TotalSeconds, 0, 8);  // The player's launcher waits for ten
+        Assert.StartsWith("admit", game.Heard.Last(), StringComparison.Ordinal);
+        Assert.Single(game.Heard, one => one.StartsWith("change", StringComparison.Ordinal));
+        Assert.Equal(5, (await _book.OfAsync(_ana, default)).Count);
+        hanging.Set();
+    }
+
+    [Fact]
+    public async Task Something_withdrawn_that_was_done_all_the_same_counts_as_done()
+    {
+        var (session, fleet, game) = await FleetAsync();
+        await using var ending = session;
+        await AdmitAsync(session);
+        game.Changing = (save, change) =>
+        {
+            Change(fleet, save, change);
+            return null;
+        };
+        await UnlockAsync("Sage Alpha");
+        var waiting = Assert.Single(await _book.LastAsync("Ana", default));
+        Assert.StartsWith("Sage Alpha does not wait", await _giving.WithdrawAsync("Ana", $"{waiting.Id}", default), StringComparison.Ordinal);
+        Assert.Equal(ChangeState.Withdrawn, (await LastAsync()).State);
+
+        Assert.True(await session.ReleaseAsync(_ana, _stop.Token));  // They leave, and the fleet brings what they have
+
+        Assert.Equal((ChangeState.Done, ChangeAnswer.Done), await LastAsync());
+        Assert.Equal(["Unlocked Sage Alpha by Host"], await HistoryAsync());
+    }
+
+    [Fact]
+    public async Task Whoever_does_not_wait_for_the_answer_does_not_hear_that_it_failed()
+    {
+        var (session, _, game) = await FleetAsync();
+        await using var ending = session;
+        await AdmitAsync(session);
+        using var gone = new CancellationTokenSource();
+        game.Changing = (_, _) =>
+        {
+            gone.Cancel();
+            return null;
+        };
+
+        Assert.Equal("Ana gets a hero pick at the next sign-in.", await _giving.GrantAsync(_doorway, "Ana", ["pick"], Host, gone.Token));
+
+        Assert.Equal((ChangeState.Waiting, null), await LastAsync());
+    }
+
+    [Fact]
     public async Task What_waits_can_be_withdrawn()
     {
         await GrantAsync("pick");
         var waiting = Assert.Single(await _book.LastAsync("ana", default));
         Assert.Equal(("a hero pick", "GiveHeroPick", "Host", "Waiting", null), (waiting.Name, waiting.Kind, waiting.By, waiting.State, waiting.Problem));
 
-        Assert.Equal("a hero pick does not wait for Ana any more.", await _giving.WithdrawAsync("Ana", $"{waiting.Id}", default));
+        Assert.StartsWith("a hero pick does not wait for Ana any more.", await _giving.WithdrawAsync("Ana", $"{waiting.Id}", default), StringComparison.Ordinal);
         Assert.Equal("That does not wait any more.", await _giving.WithdrawAsync("Ana", $"{waiting.Id}", default));
 
         var (session, _, game) = await FleetAsync();

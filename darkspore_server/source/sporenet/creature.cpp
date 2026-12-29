@@ -578,11 +578,13 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 			return;
 		}
 
+		mLastId = creatures.attribute("last_id").as_uint();
 		for (const auto& creatureNode : creatures) {
 			std::string_view nodeName = creatureNode.name();
 			if (nodeName == "creature") {
 				auto creature = std::make_shared<Creature>();
 				creature->Read(creatureNode);
+				mLastId = std::max(mLastId, creature->GetId());
 				if (creature->IsKnown()) {
 					mCreatures.push_back(std::move(creature));
 				} else {
@@ -594,6 +596,7 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 
 	void Creatures::Write(pugi::xml_node& node) const {
 		if (auto creaturesNode = node.append_child("creatures")) {
+			creaturesNode.append_attribute("last_id").set_value(mLastId);
 			for (const auto& creature : mCreatures) {
 				if (auto creatureNode = creaturesNode.append_child("creature")) {
 					creature->Write(creatureNode);
@@ -622,14 +625,7 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 			// TODO: global ids (need a database first)
 			auto creature = std::make_shared<Creature>(templateCreature);
 			creature->SetVersion(1);
-			uint32_t lastId = 0;
-			for (const auto& other : mCreatures) {
-				lastId = std::max(lastId, other->GetId());
-			}
-			for (const auto& creatureNode : mUnknown) {
-				lastId = std::max(lastId, utils::xml_get_text_node<uint32_t>(creatureNode, "id"));
-			}
-			creature->SetId(lastId + 1);
+			creature->SetId(++mLastId);
 
 			mCreatures.push_back(std::move(creature));
 			return mCreatures.back()->GetId();

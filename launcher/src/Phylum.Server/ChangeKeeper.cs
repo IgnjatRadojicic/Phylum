@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Phylum.Fleets;
+using Phylum.Launcher.Domain.Profiles;
 using Phylum.Server.Accounts;
 
 namespace Phylum.Server;
@@ -10,6 +11,8 @@ internal sealed partial class ChangeKeeper(ChangeBook book, SaveVault vault, Tim
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(10);
 
+    private readonly Dictionary<SaveKey, Task> _going = [];
+
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         try
@@ -17,26 +20,43 @@ internal sealed partial class ChangeKeeper(ChangeBook book, SaveVault vault, Tim
             using var timer = new PeriodicTimer(Every, clock);
             while (await timer.WaitForNextTickAsync(stop))
             {
-                await TryAsync(stop);
+                await StartAsync();
             }
         }
         catch (OperationCanceledException)
         {
-            // The program ends
+            // The program ends, and with it what is still going on: the door needs the time to send everybody home
+        }
+        await Task.WhenAll(_going.Values);
+
+        async Task StartAsync()
+        {
+            foreach (var save in await FindAsync(stop))
+            {
+                // A fleet that hangs keeps only its own players waiting
+                if (!_going.TryGetValue(save, out var last) || last.IsCompleted)
+                {
+                    _going[save] = vault.CarryOutAsync(save, stop);
+                }
+            }
         }
     }
 
-    internal async Task TryAsync(CancellationToken cancellation)
+    /// <summary>Tries all of them once, and waits for that.</summary>
+    internal async Task TryAsync(CancellationToken cancellation) => await Task.WhenAll((await FindAsync(cancellation)).Select(save => vault.CarryOutAsync(save, cancellation)));
+
+    /// <returns>Those who play right now and have something waiting.</returns>
+    private async Task<IReadOnlyList<SaveKey>> FindAsync(CancellationToken cancellation)
     {
         try
         {
-            // Side by side: a fleet that hangs must not keep those in the others waiting
-            await Task.WhenAll((await book.WaitingAsync(cancellation)).Select(vault.CarryOutAsync));
+            return [.. (await book.WaitingAsync(cancellation)).Where(vault.IsLent)];
         }
 #pragma warning disable CA1031  // Such as a database that is away: PostgreSQL's says that in more than one way
         catch (Exception fault) when (!cancellation.IsCancellationRequested)
         {
             LogFailed(fault);
+            return [];
         }
 #pragma warning restore CA1031
     }

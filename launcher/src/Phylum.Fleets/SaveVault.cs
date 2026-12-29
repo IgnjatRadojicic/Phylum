@@ -32,6 +32,9 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
     private static readonly TimeSpan BetweenTaking = TimeSpan.FromMinutes(5);
 
     private readonly ConcurrentDictionary<SaveKey, Loan> _loans = [];
+
+    /// <summary>The changes for which was kept what the player had before.</summary>
+    private readonly ConcurrentDictionary<string, bool> _kept = [];
     private readonly ConcurrentDictionary<SaveKey, Gate> _gates = [];
     private readonly SaveCheck _check = new(clock);
     private readonly LookLedger _looks = new(folders, saves, room.Bytes);
@@ -161,46 +164,86 @@ internal sealed partial class SaveVault(LauncherFolders folders, ISaveStore save
         }
         _looks.Leave(save, before is null ? [] : LooksOf(before));
         Stored?.Invoke(save, SaveNumbers.Of(user));
+        await SettleStoredAsync(save, user);
     }
 
     private static List<HeroLookId> LooksOf(XElement user) => [.. ServerSave.ChangedHeroes(user).Select(hero => new HeroLookId(hero.Id, hero.Version)).Distinct()];
 
+    /// <summary>Whether any fleet has it.</summary>
+    public bool IsLent(SaveKey save) => _loans.ContainsKey(save);
+
     public bool IsLent(SaveKey save, FleetSession to) => _loans.TryGetValue(save, out var loan) && loan.Fleet == to;
 
-    /// <summary>Has the player's fleet do what the host wants to be done. Does nothing if they are in none: it is done before their next sign-in.</summary>
-    public async Task CarryOutAsync(SaveKey save)
+    /// <summary>
+    /// Has the player's fleet do what the host wants to be done. Does nothing if they are in none: it is done before their next sign-in. It can be stopped
+    /// at any time, as each change has a number: one that was done all the same is not done again.
+    /// </summary>
+    public async Task CarryOutAsync(SaveKey save, CancellationToken cancellation)
     {
-        if (changes is null)
+        if (changes is null || !_loans.ContainsKey(save))
         {
             return;
         }
         try
         {
-            using var alone = await AloneAsync(save, CancellationToken.None);
-            foreach (var change in await changes.OfAsync(save, CancellationToken.None))
+            using var alone = await AloneAsync(save, cancellation);
+            foreach (var change in await changes.OfAsync(save, cancellation))
             {
-                if (!_loans.TryGetValue(save, out var loan))
+                // Somebody may have withdrawn it while the one before was done
+                if (!_loans.TryGetValue(save, out var loan) || !await changes.IsWaitingAsync(change.Number, cancellation) || !await TryAsync(save, loan.Fleet, change, cancellation))
                 {
-                    return;
-                }
-                if (await ReadAsync(save) is { } before && !ServerSave.HasChange(before, change.Number))
-                {
-                    var isTaken = change.Kind is ChangeKind.TakeHero or ChangeKind.TakeItem;
-                    await KeepEarlierAsync(save, ServerSave.WithoutPassword(before), isTaken ? BetweenTaking : BetweenEarlier);
-                }
-                var answer = await loan.Fleet.ChangeAsync(save, change, CancellationToken.None);
-                // What a fleet says is not enough: only what is on our disk is done. It may have been refused there
-                if (answer == ChangeAnswer.Done && !(await ReadAsync(save) is { } after && ServerSave.HasChange(after, change.Number)))
-                {
-                    answer = null;
-                }
-                if (answer is { } said and not ChangeAnswer.Later)
-                {
-                    await changes.SettleAsync(save, change.Number, said, CancellationToken.None);
+                    return;  // A fleet that does not answer once is not asked for all the others: that could take minutes
                 }
             }
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // The rest waits
+        }
 #pragma warning disable CA1031  // Such as a database that is away. It waits, is tried again, and must not keep anybody from playing
+        catch (Exception fault)
+        {
+            LogNotCarriedOut(fault, save.Value);
+        }
+#pragma warning restore CA1031
+    }
+
+    /// <returns>False if the fleet did not answer.</returns>
+    private async Task<bool> TryAsync(SaveKey save, FleetSession fleet, AccountChange change, CancellationToken cancellation)
+    {
+        // Once for each change. One that waits for the end of a level is tried again and again
+        if (!_kept.ContainsKey(change.Number) && await ReadAsync(save) is { } before && !ServerSave.HasChange(before, change.Number))
+        {
+            var isTaken = change.Kind is ChangeKind.TakeHero or ChangeKind.TakeItem;
+            await KeepEarlierAsync(save, ServerSave.WithoutPassword(before), isTaken ? BetweenTaking : BetweenEarlier);
+            _kept[change.Number] = true;
+        }
+        var answer = await fleet.ChangeAsync(save, change, cancellation);
+        // What a fleet says is not enough: only what is on our disk is done. It may have been refused there
+        if (answer is null || answer == ChangeAnswer.Done && !(await ReadAsync(save) is { } after && ServerSave.HasChange(after, change.Number)))
+        {
+            return false;
+        }
+        if (answer != ChangeAnswer.Later)
+        {
+            await changes!.SettleAsync(save, change.Number, answer.Value, CancellationToken.None);
+            _kept.TryRemove(change.Number, out _);
+        }
+        return true;
+    }
+
+    /// <summary>A save can have a change in it that nobody waits for any more: the answer was lost, or somebody withdrew it at the last moment.</summary>
+    private async Task SettleStoredAsync(SaveKey save, XElement user)
+    {
+        if (changes is null || ServerSave.Changes(user).ToList() is not { Count: > 0 } numbers)
+        {
+            return;
+        }
+        try
+        {
+            await changes.SettleAllAsync(save, numbers, CancellationToken.None);
+        }
+#pragma warning disable CA1031  // Such as a database that is away. The progress is stored, and that must not count as failed
         catch (Exception fault)
         {
             LogNotCarriedOut(fault, save.Value);

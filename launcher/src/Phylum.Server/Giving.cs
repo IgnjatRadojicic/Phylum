@@ -14,15 +14,15 @@ internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault v
     public const string HelpTake = "What? Such as: take Silver Gecko, item 12. The panel shows the numbers of their items.";
     public const string HelpHero = "Which hero? Such as: unlock Silver Gecko, Blitz Alpha.";
 
-    private const string NoCatalogue = "This server does not know the names of heroes and items yet. Make the game's data once more: docs/hosting.md, \"Setting it up\".";
+    private const string NoCatalogue = "This server does not know the names of heroes and items yet. Bring the game's data once more: docs/hosting.md, \"Every day\".";
 
     private const string AfterSignIn = "Their game shows it after the next sign-in.";
 
     /// <summary>As people write them. A unique item is basic or uncommon, rare or epic as well.</summary>
     private static readonly string[] Rarities = ["basic", "uncommon", "rare", "epic"];
 
-    /// <summary>The panel waits no longer for an answer. It goes on all the same.</summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(6);
+    /// <summary>Less than whoever gives the order waits. It goes on all the same.</summary>
+    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(3);
 
     /// <param name="wanted">Such as "Blitz Alpha".</param>
     public async Task<string> UnlockAsync(IOpenDoor door, string name, string wanted, Giver by, CancellationToken cancellation)
@@ -128,7 +128,7 @@ internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault v
     /// <param name="number">As the panel shows it.</param>
     public async Task<string> WithdrawAsync(string name, string number, CancellationToken cancellation) =>
         long.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && await book.WithdrawAsync(name, id, cancellation) is { } what
-            ? $"{what} does not wait for {name} any more." : "That does not wait any more.";
+            ? $"{what} does not wait for {name} any more. If it was on its way already, the history says so in a moment." : "That does not wait any more.";
 
     private async Task<string> AskAsync(IOpenDoor door, string name, Wish wish, Giver by, CancellationToken cancellation)
     {
@@ -136,11 +136,12 @@ internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault v
         {
             return $"Too much waits for {name} already.";
         }
-        if (await accounts.SaveOfAsync(name, cancellation) is { } save)
+        // It is written down, and will happen. From here on nobody must hear that it failed, or they would ask for it a second time
+        if (await accounts.SaveOfAsync(name, CancellationToken.None) is { } save)
         {
-            await Task.WhenAny(vault.CarryOutAsync(save), Task.Delay(Patience, cancellation));
+            await Task.WhenAny(vault.CarryOutAsync(save, CancellationToken.None), Task.Delay(Patience, CancellationToken.None));
         }
-        return await book.LookAsync(id, cancellation) switch
+        return await book.LookAsync(id, CancellationToken.None) switch
         {
             (ChangeState.Done, _) => $"Done: {wish.Says}. {wish.Then}".TrimEnd(),
             (ChangeState.Refused, { } answer) => $"That did not work. {ChangeBook.Tell(answer)}.",

@@ -252,6 +252,8 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
   docker compose run --rm --no-deps door restore-backup phylum-20270103-040000.zip
   docker compose up -d
   ```
+- **The game's data once more,** such as when a new version of the server needs more of it: on the server, `docker compose down` and delete the folder `game-data` (it belongs to the server's user, so with `sudo`).
+  Then delete `phylum-game-data.tar.gz` on both computers (with Windows also `set-up-before.txt` beside the script) and run the setup script again. Progress and settings are not in that folder.
 - **A new version:** download the new package, unpack it over the old one and run the same script again. Everybody is sent home first, and settings and progress stay. Players need the same version of Phylum.
 - **Another computer:** take the newest backup along, and `backups/pictures`, and go back to it there. With the server's key in it, players' launchers know the server again.
 

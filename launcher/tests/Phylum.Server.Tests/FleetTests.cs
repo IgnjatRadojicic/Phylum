@@ -551,7 +551,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
         public async Task<ChangeAnswer?> ChangeAsync(SaveKey save, AccountChange change, CancellationToken cancellation)
         {
             await Hear($"change {change.Kind} {change.What}");
-            return Changing?.Invoke(save, change);
+            return Changing is null ? null : await Task.Run(() => Changing(save, change), CancellationToken.None);  // Beside everything else, as the real one
         }
 
         public async Task<bool> ReleaseAsync(SaveKey save, CancellationToken cancellation)

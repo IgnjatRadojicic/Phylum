@@ -158,6 +158,12 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
                             await list.WriteLineAsync(picture);
                         }
                     }
+                    // Before the progress. Something that an admin gives meanwhile is then at most given again, and the game server knows that it has it.
+                    // The other way round it would be missing, and count as given
+                    if (options.Database == DatabaseKind.Sqlite)
+                    {
+                        await AddAccountsAsync(pack, cancellation);
+                    }
                     foreach (var path in Files())
                     {
                         if (await ReadAsync(path, cancellation) is not { } content)
@@ -167,10 +173,6 @@ internal sealed partial class BackupKeeper(LauncherFolders folders, ServerOption
                         }
                         await using var entry = await pack.CreateEntry(Path.GetRelativePath(folders.Data, path).Replace('\\', '/')).OpenAsync(cancellation);
                         await entry.WriteAsync(content, cancellation);
-                    }
-                    if (options.Database == DatabaseKind.Sqlite)
-                    {
-                        await AddAccountsAsync(pack, cancellation);
                     }
                 }
                 file.Flush(flushToDisk: true);

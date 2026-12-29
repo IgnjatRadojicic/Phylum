@@ -12,7 +12,7 @@ namespace Phylum.Server.Accounts;
 /// </summary>
 internal sealed class ChangeBook(AccountStore store, TimeProvider clock) : IWaitingChanges
 {
-    /// <summary>For one player. All of them have to be done before they can sign in.</summary>
+    /// <summary>For one player. They are done one after the other.</summary>
     internal const int MostWaiting = 50;
 
     private const int MostShown = 20;
@@ -31,7 +31,7 @@ internal sealed class ChangeBook(AccountStore store, TimeProvider clock) : IWait
         }
         var row = new PlayerChange
         {
-            AccountId = id.Value, Number = change.Number, Kind = change.Kind, What = change.What, Level = change.Level, Rarity = change.Rarity, Text = change.Text, Name = what,
+            AccountId = id.Value, Number = change.Number, Kind = change.Kind, What = change.What, Level = change.Level, Rarity = change.Rarity, Text = Cut(change.Text, HistoryEntry.LongestText), Name = Cut(what, PlayerChange.LongestName),
             By = HistoryEntry.CutName(by.Name), AskedAt = clock.GetUtcNow().UtcDateTime,
         };
         db.Changes.Add(row);
@@ -66,6 +66,26 @@ internal sealed class ChangeBook(AccountStore store, TimeProvider clock) : IWait
             db.History.Add(new HistoryEntry { AccountId = row.AccountId, At = now, Kind = KindOf(row.Kind), By = row.By, Text = row.Name });
         }
         await db.SaveChangesAsync(cancellation);
+    }
+
+    public async Task<bool> IsWaitingAsync(string number, CancellationToken cancellation)
+    {
+        await using var db = store.Open();
+        return await db.Changes.AnyAsync(one => one.Number == number && one.State == ChangeState.Waiting, cancellation);
+    }
+
+    public async Task SettleAllAsync(SaveKey save, IReadOnlyList<string> numbers, CancellationToken cancellation)
+    {
+        List<string> open;
+        await using (var db = store.Open())
+        {
+            // Nearly always none. A save keeps its last numbers, and comes back every few seconds
+            open = await db.Changes.Where(one => one.Account.Save == save.Value && (one.State == ChangeState.Waiting || one.State == ChangeState.Withdrawn)).Select(one => one.Number).ToListAsync(cancellation);
+        }
+        foreach (var number in open.Where(numbers.Contains))
+        {
+            await SettleAsync(save, number, ChangeAnswer.Done, cancellation);
+        }
     }
 
     /// <returns>What it was called, or null if it does not wait any more.</returns>
@@ -107,6 +127,8 @@ internal sealed class ChangeBook(AccountStore store, TimeProvider clock) : IWait
         var saves = await db.Changes.Where(one => one.State == ChangeState.Waiting).Select(one => one.Account.Save).Distinct().ToListAsync(cancellation);
         return [.. saves.Select(text => SaveKey.TryCreate(text, out var save) ? save : null).OfType<SaveKey>()];
     }
+
+    private static string Cut(string text, int most) => text.Length <= most ? text : text[..most];
 
     private static HistoryKind KindOf(ChangeKind kind) => kind switch
     {

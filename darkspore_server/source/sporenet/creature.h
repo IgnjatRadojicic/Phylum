@@ -285,6 +285,7 @@ namespace SporeNet {
 
 		private:
 			std::vector<CreaturePtr> mCreatures;
+			uint32_t mLastId = 0; // Never given twice, or the client would take a hero for one that it still shows
 			// Heroes that this server has no template for, such as from another version or a made-up save. Nobody can play
 			// them here, but they stay in the file.
 			pugi::xml_document mUnknown;

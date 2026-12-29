@@ -48,6 +48,8 @@ order, before each sign-in, and every ten seconds while they play (`ChangeKeeper
 - **Done** is only what the save on the door's own disk has the number of. What a fleet says is not enough: it may have crashed before it brought the save, the disk may be full, or somebody broke into it.
 - As long as that is not so, the change waits and is sent again. The game server knows the number if it has done it already. So nothing is lost and nothing is done twice.
 - A refusal ends it, apart from `later`.
+- Before a sign-in it takes four seconds at most, because the player's launcher does not wait longer. The rest comes while they play.
+- With PostgreSQL the accounts are not in the server's own backups. After going back to one, what was given since then counts as done but is not in the progress.
 - For somebody who is away nothing is sent. It is done before their next sign-in, so that a hero is there at once.
 
 Tried on 2026-12-29 with the real game and a fleet that was killed by force in the middle of six items: two were done, four waited, and after the next sign-in there were six.

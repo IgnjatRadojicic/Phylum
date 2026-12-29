@@ -24,6 +24,9 @@ internal sealed partial class FleetSession : IServerSession
     private readonly ConcurrentDictionary<string, TaskCompletionSource<Socket>> _connecting;
     private readonly CancellationTokenSource _stop = new();
     /// <summary>A disk that refuses may work again a moment later, such as when somebody makes room. At the end we wait so long for that.</summary>
+    /// <summary>For what the host gives and takes. The player's launcher waits ten seconds for all of the sign-in, and the rest can come later.</summary>
+    private static readonly TimeSpan BeforeSignIn = TimeSpan.FromSeconds(4);
+
     private static readonly TimeSpan NextTry = TimeSpan.FromSeconds(1), LastTries = TimeSpan.FromSeconds(30);
 
     private readonly SaveVault _vault;
@@ -78,7 +81,10 @@ internal sealed partial class FleetSession : IServerSession
     public async Task AdmitAsync(Player player, SignInTicket ticket)
     {
         await _vault.LendAsync(player, this);
-        await _vault.CarryOutAsync(player.Save);  // Before they sign in, as the game asks for its heroes only then
+        using (var time = new CancellationTokenSource(BeforeSignIn))
+        {
+            await _vault.CarryOutAsync(player.Save, time.Token);  // Before they sign in, as the game asks for its heroes only then
+        }
         if (!await DoAsync(new FleetOrder(0, FleetAct.Admit, Save: player.Save.Value, Name: player.Name.Value, Picture: player.Picture?.Number, Ticket: ticket.Value), Patience, CancellationToken.None))
         {
             throw new IOException($"The fleet \"{Name}\" did not let {player.Name} in.");

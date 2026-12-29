@@ -90,7 +90,9 @@ internal static class ServerSave
     }
 
     /// <summary>Whether something that the host gave or took is in it (docs/hostchanges.md).</summary>
-    public static bool HasChange(XElement user, string number) => user.Elements("changes").Elements("change").Any(change => change.Value == number);
+    public static bool HasChange(XElement user, string number) => Changes(user).Contains(number);
+
+    public static IEnumerable<string> Changes(XElement user) => user.Elements("changes").Elements("change").Select(change => change.Value);
 
     private static int NumberOf(XElement user, string name) => int.TryParse(user.Element("account")?.Element(name)?.Value, out var number) ? Math.Max(number, 0) : 0;
 
