@@ -13,11 +13,14 @@ The server runs in [Docker](https://docs.docker.com/engine/install/) containers.
 - **A fleet** runs one game server for up to 16 players. It has no network at all, cannot change its own programs, and holds only copies of the saves of those who play
   there, in memory. It reaches nothing but a socket file to the door, and each fleet has its own, so none can pose as another. If one crashes, only its players go home, and it starts again by itself.
 
+- **The panel** is your page in the browser, where you look after the server. It has none of the door's files.
+- **The switch** turns the server on and off for the panel. It is the only one that may talk to Docker, so it has no network and knows no other word.
+
 With more than one fleet, players choose in the launcher where they want to go.
 
 ## What it needs
 
-- 64-bit Linux with Docker Engine 25 or newer and its compose plugin
+- 64-bit Linux with Docker Engine 28 or newer and its compose plugin. In older ones, others in the same local network could reach the panel
 - One open UDP port, 42200. No other port is for the outside
 - About 1 GB of disk, and what players bring. Measured: the door takes 80 MB of memory and a fleet 30 to 90 MB
 
@@ -34,7 +37,7 @@ With more than one fleet, players choose in the launcher where they want to go.
    If the server is another computer, it needs only the finished containers and `compose.yaml`:
 
    ```
-   docker save phylum-door phylum-fleet | gzip | ssh YOUR_SERVER "docker load && mkdir -p phylum"
+   docker save phylum-door phylum-fleet phylum-panel phylum-switch | gzip | ssh YOUR_SERVER "docker load && mkdir -p phylum"
    scp compose.yaml YOUR_SERVER:phylum/
    ```
 
@@ -120,6 +123,30 @@ outside the computer, works as always: open UDP 42200 there.
 
 **At a cloud provider,** programs on the computer can ask the provider about it at `169.254.169.254`. The fleets cannot, and the door does not need to either. This keeps it away until the next restart
 of the computer: `sudo iptables -I DOCKER-USER -d 169.254.0.0/16 -j DROP`.
+
+## The panel
+
+It is at `http://localhost:42280`, only on the computer that the server runs on. If that is a rented one, let SSH bring it to yours, and open the same address there:
+
+```
+ssh -L 42280:localhost:42280 YOUR_SERVER
+```
+
+At the first visit you make your account. It needs the code that the panel has written into its log, so that nobody else can be first:
+
+```
+docker compose logs panel
+```
+
+You also need an app for sign-in codes on your phone, such as Aegis or Google Authenticator. Keep the ten emergency codes that you get: each lets you in once without the phone.
+
+- **Off, on, restart:** for the door and all fleets together. Everybody gets their progress first. A server that you turned off stays off after a restart of the computer.
+- **The logs** of the door and each fleet, as they come.
+- **The diary** shows who did what.
+- **Password or phone lost:** `docker compose exec panel phylum-panel forget NAME` removes the account. If it was the only one, open the panel, and there is a new code in its log.
+- `PANEL_PORT` in the file `.env` changes the port.
+
+The panel cannot do more yet. For all else there are these orders:
 
 ## Every day
 
