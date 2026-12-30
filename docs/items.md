@@ -47,6 +47,10 @@ level, and two pictures.
 - **The pictures' addresses** are made for each answer. Those in the save may have another server's host and port.
 - **In a level** the client keeps looks by a single number. An edited hero's holds its version and its id; an original
   one has its noun's (`HeroPictures::LookOf`, Darkspin's formula).
+- **On the ship** the client has a list of which body belongs to which hero's number (0x661230). It lies on disk and serves
+  every player of that computer. The sign-in corrects it for the heroes of the account, but a hero just activated does
+  not replace an entry that is there (0x661a30): with numbers that counted from one, Wraith turned into another player's
+  Blitz once he had been scrolled out of sight. So each new hero gets a number of its own (`HeroNumber`).
 - The client counts an item's rarity and market status from one (0x4acc60), the messages inside a level from zero.
 
 ## The shop

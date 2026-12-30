@@ -1,6 +1,7 @@
 
 // Include
 #include "creature.h"
+#include "heronumber.h"
 #include "instance.h"
 
 #include "game/config.h"
@@ -578,13 +579,11 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 			return;
 		}
 
-		mLastId = creatures.attribute("last_id").as_uint();
 		for (const auto& creatureNode : creatures) {
 			std::string_view nodeName = creatureNode.name();
 			if (nodeName == "creature") {
 				auto creature = std::make_shared<Creature>();
 				creature->Read(creatureNode);
-				mLastId = std::max(mLastId, creature->GetId());
 				if (creature->IsKnown()) {
 					mCreatures.push_back(std::move(creature));
 				} else {
@@ -596,7 +595,6 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 
 	void Creatures::Write(pugi::xml_node& node) const {
 		if (auto creaturesNode = node.append_child("creatures")) {
-			creaturesNode.append_attribute("last_id").set_value(mLastId);
 			for (const auto& creature : mCreatures) {
 				if (auto creatureNode = creaturesNode.append_child("creature")) {
 					creature->Write(creatureNode);
@@ -619,18 +617,23 @@ stats_ability_keyvalues = 868969257!minDamage,4;868969257!maxDamage,12;402296303
 	}
 
 	uint32_t Creatures::Add(uint32_t templateId) {
-		// TODO: create unique ids for all creatures
 		auto templateCreature = SporeNet::Get().GetTemplateDatabase().Get(templateId);
 		if (templateCreature) {
-			// TODO: global ids (need a database first)
 			auto creature = std::make_shared<Creature>(templateCreature);
 			creature->SetVersion(1);
-			creature->SetId(++mLastId);
+			creature->SetId(HeroNumber::Draw([](uint32_t from, uint32_t to) { return utils::random::get(from, to); },
+				[this](uint32_t number) { return IsTaken(number); }));
 
 			mCreatures.push_back(std::move(creature));
 			return mCreatures.back()->GetId();
 		}
 		return 0;
+	}
+
+	bool Creatures::IsTaken(uint32_t number) const {
+		return Get(number) != nullptr || std::ranges::any_of(mUnknown.children(), [number](const pugi::xml_node& creature) {
+			return utils::xml_get_text_node<uint32_t>(creature, "id") == number;
+		});
 	}
 
 	void Creatures::Remove(uint32_t creatureId) {
