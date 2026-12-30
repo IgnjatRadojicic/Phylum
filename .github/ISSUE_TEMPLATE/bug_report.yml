@@ -1,51 +1,44 @@
 name: Bug report
-description: Something in Darkspore or the server is broken or behaves wrongly.
+description: Something does not work, or works differently than in the original game.
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing! This server is a work in progress, so check the
-        [known issues](https://github.com/IgnjatRadojicic/Resurrection-Capsule-Original-Lua-Cpp#known-issues)
-        and the [open bugs](https://github.com/IgnjatRadojicic/Resurrection-Capsule-Original-Lua-Cpp/labels/bug) first.
-
-        Please don't attach game files.
+        Thank you for telling us! Please look through the [open bugs](https://github.com/IgnjatRadojicic/Phylum/issues?q=is%3Aissue%20is%3Aopen%20label%3Abug) first, and write one report for each bug.
   - type: textarea
     id: what-happened
     attributes:
-      label: What happened
-      description: What went wrong? Screenshots and clips help a lot.
-      placeholder: My basic attack on the first enemy in level 1-1 does no damage.
+      label: What happened?
+      description: What did you do just before, and what did you expect instead?
+      placeholder: I sold an item in the hero editor, and after that no button worked any more. I expected to get the DNA and to go on.
     validations:
       required: true
-  - type: textarea
-    id: expected
+  - type: upload
+    id: logs
     attributes:
-      label: Expected behavior
-      description: What should have happened instead?
-      placeholder: The enemy takes damage and the ability goes on cooldown.
-    validations:
-      required: true
-  - type: textarea
-    id: used-to-be
-    attributes:
-      label: How it used to be
+      label: Your logs
       description: |
-        Optional. If you remember how this worked on the live game, describe it here,
-        and link a video, wiki page or screenshot if you have one.
-      placeholder: On the live servers this attack also knocked enemies back. See this video at 2:15.
+        In Phylum, open **Settings**, click **Save logs** and drop the file `phylum-logs.zip` here. Do it soon after the bug, because old logs are replaced after a while. Your user name, computer name, passwords and internet addresses are taken out of it.
+
+        If Phylum does not open at all, zip its log folder instead: `%LocalAppData%\Phylum\logs` on Windows, `~/.local/share/Phylum/logs` on Linux. Nothing is taken out of that one and everybody can read this page, so look into the files first.
     validations:
-      required: false
-  - type: textarea
-    id: steps
+      required: true
+      accept: ".zip"
+  - type: dropdown
+    id: area
     attributes:
-      label: Steps to reproduce
-      description: The shortest way to make it happen again.
-      placeholder: |
-        1. Start level 1-1 with...
-        2. Use...
-        3. See...
+      label: Where?
+      options:
+        - In a level (fights, abilities, enemies, loot)
+        - On the ship (heroes, editor, shop, squads)
+        - Playing with friends or on a server
+        - PvP
+        - The launcher, installing or updating
+        - The game does not start, or crashes
+        - Hosting a server
+        - Something else
     validations:
       required: true
   - type: dropdown
@@ -54,60 +47,30 @@ body:
       label: How often does it happen?
       options:
         - Every time
-        - Often
         - Sometimes
-        - Only saw it once
-    validations:
-      required: true
-  - type: dropdown
-    id: area
-    attributes:
-      label: Area
-      description: Where does the bug show up?
-      options:
-        - Combat or abilities
-        - Enemies or AI
-        - Levels or loading
-        - Heroes, squads or the editor
-        - Loot, items or the catalyst screen
-        - Menus or UI
-        - Multiplayer
-        - Server startup or login
-        - Client crash
-        - Server crash
-        - Something else
+        - I saw it once
     validations:
       required: true
   - type: input
     id: context
     attributes:
       label: Hero and level
-      description: Which hero, ability and level, if that applies.
-      placeholder: Hero name, ability name, level 1-1
+      description: If it happened in a level.
+      placeholder: Blitz Alpha, 1-2
     validations:
       required: false
-  - type: input
-    id: game-version
+  - type: upload
+    id: pictures
     attributes:
-      label: Game version
-      value: 5.3.0.103 (Steam Demo)
+      label: Pictures or a video
+      description: They help a lot if something looks wrong.
     validations:
-      required: true
-  - type: input
-    id: server-version
-    attributes:
-      label: Server commit or release
-      description: The commit hash or release you built or downloaded.
-      placeholder: e6b645f
-    validations:
-      required: true
+      required: false
+      accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm"
   - type: textarea
-    id: logs
+    id: used-to-be
     attributes:
-      label: Logs and crash details
-      description: |
-        Server console output around the problem. For a crash, include the error
-        message and any address it shows. This box is formatted as code automatically.
-      render: text
+      label: How was it in the original game?
+      description: Only if you remember it, or have a video of it.
     validations:
       required: false
