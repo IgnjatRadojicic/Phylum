@@ -2014,6 +2014,12 @@ namespace Game {
 		*/
 	}
 
+	void Instance::LetGoOfAttack(const PlayerPtr& player, const ObjectPtr& object) {
+		if (object && mLua->HasChannelledCast(object->GetId())) {
+			CancelAction(player, object);
+		}
+	}
+
 	void Instance::DropLoot(const ObjectPtr& source, const ObjectPtr& finder, uint32_t types) {
 		if (!source) {
 			return;

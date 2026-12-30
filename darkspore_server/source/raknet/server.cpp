@@ -1047,7 +1047,8 @@ namespace RakNet {
 				break;
 			}
 
-			// Cancel current action
+			// Sent when the attack button is let go after 0.35 s (0x44d3a0). By then the next swing has often begun, and
+			// the client plays it to its end: cut off here, it was seen but hurt nobody.
 			case ActionCommand::Cancel: {
 				Read<ActionCommandMovementData>(mInStream, command.movement);
 
@@ -1056,7 +1057,7 @@ namespace RakNet {
 					SendActionReject(client, *sequence, command.data.objectId);
 					mGame.GetLua().Trace(std::format("CANCEL object={} answered order {}", object->GetId(), *sequence));
 				}
-				mGame.CancelAction(player, object);
+				mGame.LetGoOfAttack(player, object);
 				break;
 			}
 

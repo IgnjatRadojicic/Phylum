@@ -324,7 +324,7 @@ namespace {
 		-- A channel set up as Sleeping Cloud's (nAbility_SleepingCloud): it needs its agent and ends
 		-- on the agent's next action.
 		ModifierCheckChannel = { ended = 0 }
-		local channel = { requiresAgent = true, handledEvents = nAbilityEventFlags.StartedNewAction }
+		local channel = { channelled = true, requiresAgent = true, handledEvents = nAbilityEventFlags.StartedNewAction }
 		nAbility.RegisterAbility("ModifierCheckChannel", channel)
 		channel[nAbilityFns.Tick] = function()
 			nThread.WaitForXSeconds(100)
@@ -564,6 +564,7 @@ namespace {
 				CheckEventAnswersEndOrKeep();
 				CheckCastEndedFromItselfEndsAtItsWait();
 				CheckReleasedAgentLeavesItRunning();
+				CheckLettingGoEndsOnlyAChannel();
 				CheckCastKeepsItsTargetPoint();
 				CheckTeleportBreaksRoot();
 				CheckChannelEndsOnNewAction();
@@ -1406,6 +1407,29 @@ namespace {
 				const auto wentOn = events.get_or("wentOn", 0) == 1;
 				Report("released-agent-leaves-the-script-running", stopped && wentOn,
 					"stopped=" + std::to_string(stopped) + " wentOn=" + std::to_string(wentOn));
+			}
+
+			// The client tells of the attack button let go, also in the middle of the next swing, which then has to land.
+			// Only a channelled cast ends on it.
+			void CheckLettingGoEndsOnlyAChannel() {
+				const auto player = mGame.GetPlayers().begin()->second;
+				const auto runsAfterLettingGo = [&](std::string_view name) {
+					auto agent = Spawn();
+					RakNet::CombatData cast {};
+					cast.abilityId = utils::hash_id(name);
+					cast.abilityRank = 1;
+					mLua.GetAbility(cast.abilityId)->FindNumberedTick();
+					mGame.UseAbility(agent, cast);
+					mGame.LetGoOfAttack(player, agent);
+					const bool runs = mLua.HasCastOf(agent->GetId(), cast.abilityId);
+					mGame.CancelAction(player, agent);
+					return runs;
+				};
+				const bool swingRuns = runsAfterLettingGo("ModifierCheckCancelled");
+				const bool channelRuns = runsAfterLettingGo("ModifierCheckChannel");
+				mState["ModifierCheckChannel"]["ended"] = 0; // Counted by CheckChannelEndsOnNewAction too
+				Report("letting-go-ends-only-a-channel", swingRuns && !channelRuns,
+					"swing=" + std::to_string(swingRuns) + " channel=" + std::to_string(channelRuns));
 			}
 
 			// A cast keeps the point it was cast at for its whole run, also after it first waits.

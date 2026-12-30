@@ -83,6 +83,9 @@ its own clock. The server's answers to a basic attack:
   (0x4d64d0). Before that it is ignored, and if the target has come in range meanwhile the hero swings and stands
   frozen for 3 s, waiting. So the answer is repeated for a moment (`PursuitReminder`).
 - **On arrival** the client sends the same click without a target; `CastPursuit` remembers whom it was for.
+- **The button is let go** after more than 0.35 s: the client sends a cancel (0x44d3a0), often when the next swing has just begun,
+  and plays that swing to its end. Only a cast whose script says `channelled` ends on it (`LetGoOfAttack`), the same flag by which
+  the client lets one cast replace another early (0x4de940). What the hero walks to is kept too.
 
 ## Turning to the target
 

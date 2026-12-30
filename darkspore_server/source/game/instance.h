@@ -382,7 +382,10 @@ namespace Game {
 			// The same as the player orders it: from too far off the hero walks there first.
 			Interaction WalkToInteract(const PlayerPtr& player, uint32_t objectId);
 			void ForgetInteraction(uint32_t heroId);
+			// Ends whatever the hero is casting.
 			void CancelAction(const PlayerPtr& player, const ObjectPtr& object);
+			// The player let go of the attack button: that ends a channelled cast, and leaves any other to finish.
+			void LetGoOfAttack(const PlayerPtr& player, const ObjectPtr& object);
 
 			// Loot
 			// types are DropType bits. The finder is the hero whose luck counts, or null.
