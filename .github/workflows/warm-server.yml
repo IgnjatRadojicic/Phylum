@@ -9,9 +9,9 @@ on:
       - .github/actions/build-server/**
       - .github/workflows/warm-server.yml
 
-concurrency:  # A newer change makes the older build useless. What it has compiled so far is kept
+concurrency:  # One at a time, and each to its end: OpenSSL is only kept then. Of those that wait, GitHub drops all but the newest
   group: warm-server
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
