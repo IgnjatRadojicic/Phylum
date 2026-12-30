@@ -36,7 +36,7 @@ if (-not (Test-Path $Phylum)) {
     $setup = Join-Path $env:TEMP 'PhylumLauncher-win-Setup.exe'
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $ProgressPreference = 'SilentlyContinue'  # Showing it makes the download many times slower
-    try { Invoke-WebRequest "$Releases/latest/download/PhylumLauncher-win-Setup.exe" -OutFile $setup -UseBasicParsing } catch { Stop-Here "That did not work: $Releases" }
+    try { Invoke-WebRequest "$Releases/download/v$((Get-Content VERSION -Raw).Trim())/PhylumLauncher-win-Setup.exe" -OutFile $setup -UseBasicParsing } catch { Stop-Here "That did not work: $Releases" }
     Start-Process $setup -Wait
     if (-not (Test-Path $Phylum)) { Stop-Here "Phylum was not installed. Get it here: $Releases" }
     Write-Host '  Close the window of Phylum if it has opened. This goes on by itself after that.'

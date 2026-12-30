@@ -230,7 +230,7 @@ get_launcher() {
 	if [ -z "$PHYLUM" ]; then
 		found Phylum "was not found here"
 		wants "  Download it now? 60 MB. It reads what the server needs out of the game" "yes" || stop "Nothing was changed."
-		curl -fL --progress-bar "$REPO/releases/latest/download/$LAUNCHER" -o "$LAUNCHER.unfinished" || stop "That did not work: $REPO/releases"
+		curl -fL --progress-bar "$REPO/releases/download/v$(cat VERSION)/$LAUNCHER" -o "$LAUNCHER.unfinished" || stop "That did not work: $REPO/releases"
 		mv "$LAUNCHER.unfinished" "$LAUNCHER"
 		PHYLUM="$PWD/$LAUNCHER"
 	fi
