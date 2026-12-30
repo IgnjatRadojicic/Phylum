@@ -39,6 +39,7 @@ public static class InfrastructureServices
         .AddSingleton<ISaveStore, ServerSaveStore>()
         .AddSingleton<ISaveBackups, Backups>()
         .AddSingleton<IProfileFile, ZipProfileFile>()
+        .AddSingleton<IDarkspinSaves, DarkspinSaves>()
         .AddSingleton<INameSuggester, RandomNameSuggester>()
         .AddSingleton<IPlayerPictures, PlayerPictures>()
         .AddSingleton<IGameDataPack, TarGameDataPack>()

@@ -10,7 +10,7 @@ using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Desktop.Profiles;
 
-internal sealed partial class ProfilesViewModel(ProfileService service, RestoreService restores, IPlayerPictures pictures, IFilePicker files) : ObservableObject, IPage
+internal sealed partial class ProfilesViewModel(ProfileService service, RestoreService restores, IPlayerPictures pictures, IDarkspinSaves darkspin, IFilePicker files) : ObservableObject, IPage
 {
     public string Title => "Profiles";
 
@@ -49,7 +49,16 @@ internal sealed partial class ProfilesViewModel(ProfileService service, RestoreS
     [ObservableProperty]
     public partial string ImportPassword { get; set; } = "";
 
-    public bool IsIdle => !IsCreating && !IsUnlocking;
+    /// <summary>Whether this computer has profiles of Darkspin. Without any, nothing here mentions it.</summary>
+    [ObservableProperty]
+    public partial bool HasDarkspin { get; private set; }
+
+    /// <summary>Its profiles, while the player chooses from them. Null otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial IReadOnlyList<DarkspinItem>? FromDarkspin { get; private set; }
+
+    public bool IsIdle => !IsCreating && !IsUnlocking && FromDarkspin is null;
 
     [ObservableProperty]
     public partial string NewName { get; set; } = "";
@@ -185,6 +194,35 @@ internal sealed partial class ProfilesViewModel(ProfileService service, RestoreS
         }
     }
 
+    /// <summary>Once the game is found: that is where Darkspin keeps them.</summary>
+    [RelayCommand]
+    private async Task LookForDarkspin() => HasDarkspin = await darkspin.AreThereAsync(CancellationToken.None);
+
+    [RelayCommand]
+    private async Task OpenDarkspin()
+    {
+        var found = await darkspin.ReadAsync(CancellationToken.None);
+        IsProblem = !found.IsSuccess;
+        Message = found switch
+        {
+            { Error: { } error } => Explain(error),
+            { Value.Length: 0 } => "No profile in Darkspin has finished the tutorial yet, so there is nothing to import.",
+            _ => null,
+        };
+        FromDarkspin = found.Value is { Length: > 0 } profiles
+            ? [.. profiles.Select(profile => new DarkspinItem(profile.Name, SaveTexts.Of(profile.Contents), ImageOf(profile.Picture ?? ProfilePicture.All[0]), new AsyncRelayCommand(() => TakeAsync(profile))))]
+            : null;
+    }
+
+    [RelayCommand]
+    private void CloseDarkspin() => FromDarkspin = null;
+
+    private async Task TakeAsync(DarkspinProfile found)
+    {
+        FromDarkspin = null;
+        await ShowAsync(await service.AddAsync(found), p => $"{p.Name} is imported. Your profile in Darkspin stays as it is.");
+    }
+
     private async Task ShowAsync(Result<Profile, ProfileError> result, Func<Profile, string> success)
     {
         IsProblem = !result.IsSuccess;
@@ -235,6 +273,8 @@ internal sealed partial class ProfilesViewModel(ProfileService service, RestoreS
         ProfileError.InUse => "A profile cannot be deleted while the game runs or your server is open. Close it first.",
         ProfileError.UnreadableFile => "This is not a Phylum profile, or the file is damaged.",
         ProfileError.PasswordNeeded => "This file has a password.",
+        ProfileError.DarkspinUnreadable => "Darkspin's saves could not be read. Close Darkspin and the game, then try again.",
+        ProfileError.DarkspinUnknown => "This version of Darkspin saves in a way that Phylum does not know yet. Nothing was imported.",
         ProfileError.WrongPassword => "The password is wrong, or the file is damaged.",
         _ => throw new ArgumentOutOfRangeException(nameof(error), error, null),
     };

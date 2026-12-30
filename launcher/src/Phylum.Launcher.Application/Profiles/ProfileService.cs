@@ -130,15 +130,30 @@ public sealed class ProfileService(IProfileStore profiles, ISaveStore saves, IPr
             return ProfileError.AlreadyHere;
         }
         var profile = new Profile(exported.Id, roster.FreeName(exported.Name), exported.Key, save, exported.Picture);
+        await AddAsync(roster, profile, exported.Progress, exported.Looks ?? [], cancellation);
+        return profile;
+    }
+
+    /// <summary>Makes a new profile of one from Darkspin. That one stays as it is, and the two know nothing of each other afterwards.</summary>
+    public async Task<Profile> AddAsync(DarkspinProfile found, CancellationToken cancellation = default)
+    {
+        var roster = await profiles.LoadAsync(cancellation);
+        var name = ProfileName.TryCreate(found.Name, out var valid) ? valid : names.Suggest();
+        var profile = Profile.Create(roster.FreeName(name)) with { Picture = found.Picture };
+        await AddAsync(roster, profile, found.Progress, found.Looks, cancellation);
+        return profile;
+    }
+
+    private async Task AddAsync(ProfileRoster roster, Profile profile, byte[]? progress, IReadOnlyList<HeroLook> looks, CancellationToken cancellation)
+    {
         roster.Add(profile);
         // The progress first: if storing the roster then fails, the save still finds its way back (AdoptSavesAsync)
-        if (exported.Progress is not null)
+        if (progress is not null)
         {
-            await saves.KeepCopyAsync(save, cancellation);  // There can be one that has lost its profile
-            await saves.WriteAsync(save, await saves.TakeLooksAsync(exported.Progress, exported.Looks ?? [], cancellation), cancellation);
+            await saves.KeepCopyAsync(profile.Save, cancellation);  // There can be one that has lost its profile
+            await saves.WriteAsync(profile.Save, await saves.TakeLooksAsync(progress, looks, cancellation), cancellation);
         }
         await profiles.SaveAsync(roster, cancellation);
-        return profile;
     }
 
     /// <summary>Gives every save without a profile one, and returns the new ones.</summary>

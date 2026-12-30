@@ -19,4 +19,10 @@ public enum ProfileError
 
     /// <summary>The password is wrong, or the file was changed after it was made.</summary>
     WrongPassword,
+
+    /// <summary>Its file is damaged, or it was just being written.</summary>
+    DarkspinUnreadable,
+
+    /// <summary>The file is whole, but from a version of Darkspin that keeps it in another way.</summary>
+    DarkspinUnknown,
 }

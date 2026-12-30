@@ -44,6 +44,7 @@ internal sealed partial class MainViewModel : ObservableObject
             if (change.PropertyName == nameof(SetupViewModel.Game))
             {
                 profiles.LoadPicturesCommand.Execute(null);  // The setup is through, and has written them
+                profiles.LookForDarkspinCommand.Execute(null);
             }
             if (change.PropertyName == nameof(SetupViewModel.State))
             {

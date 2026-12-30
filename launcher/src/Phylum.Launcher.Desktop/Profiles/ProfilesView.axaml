@@ -65,7 +65,36 @@
       <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsIdle}">
         <Button Classes="plain" Content="New profile" Command="{Binding StartCreateCommand}" />
         <Button Classes="plain" Content="Import" Command="{Binding ImportCommand}" />
+        <Button Classes="plain" Content="Import from Darkspin" Command="{Binding OpenDarkspinCommand}" IsVisible="{Binding HasDarkspin}" />
       </StackPanel>
+      <Border Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="20,16"
+              IsVisible="{Binding FromDarkspin, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <Button DockPanel.Dock="Bottom" Classes="plain" Content="Cancel" Margin="0,14,0,0" Command="{Binding CloseDarkspinCommand}" />
+          <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,10">
+            <TextBlock Classes="strong" Text="Import from Darkspin" />
+            <TextBlock Classes="quiet" Text="Each becomes a new profile here. Nothing changes in Darkspin." />
+          </StackPanel>
+          <ScrollViewer MaxHeight="230">
+            <ItemsControl ItemsSource="{Binding FromDarkspin}" Margin="0,0,16,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="profiles:DarkspinItem">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="0,8">
+                    <Border Width="52" Height="52" CornerRadius="4" ClipToBounds="True" Background="Black">
+                      <Image Source="{Binding Image}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="quiet" Text="{Binding Contents}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="plain" Content="Import" Command="{Binding Take}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
     </StackPanel>
     <ScrollViewer Container.Name="page" Container.Sizing="Width">
       <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,20,0">
