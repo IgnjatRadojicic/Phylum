@@ -23,7 +23,7 @@ To play with a friend, click **Open to friends** and send them the code. You bot
 
 ## If something breaks
 
-Open an [issue](https://github.com/IgnjatRadojicic/Phylum/issues) and add the file from **Settings > Save logs**. Your user name, computer name and passwords are taken out of it.
+Open an [issue](https://github.com/IgnjatRadojicic/Phylum/issues) and add the file from **Settings > Save logs**. Your user name, computer name and passwords are taken out of it. For a quick question, ask on our [Discord](https://discord.gg/q3xqKURcsz).
 
 ## More
 
