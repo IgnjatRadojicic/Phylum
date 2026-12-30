@@ -14,8 +14,7 @@
 namespace Game {
 	// Config
 	enum ConfigKey {
-		CONFIG_SKIP_LAUNCHER = 0,
-		CONFIG_VERSION_LOCKED,
+		CONFIG_VERSION_LOCKED = 0,
 		CONFIG_SINGLEPLAYER_ONLY,
 		CONFIG_SERVER_HOST,
 		CONFIG_SERVER_WEB_NAME, // Where the game looks for the web part, always on port 80. Empty for SERVER_HOST
@@ -32,7 +31,6 @@ namespace Game {
 		CONFIG_STORAGE_PATH,
 		CONFIG_WWW_STATIC_PATH,
 		CONFIG_DARKSPORE_INDEX_PAGE_PATH,
-		CONFIG_TEMPLATE_CREATURE_PATH,
 		CONFIG_TEMPLATE_CREATURE_PARTS_PATH,
 		CONFIG_TEST_MOB_HEALTH,
 		// 1 lets casts cost no mana, until orbs refill it as in the game

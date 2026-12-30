@@ -1,6 +1,5 @@
 using System.Formats.Tar;
 using System.IO.Compression;
-using System.Text.Json;
 using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Setup;
@@ -66,15 +65,13 @@ public sealed class HostFilesTests : IDisposable
         await AssertCatalogueAsync(HostCatalogue.FolderOf(_folders.Folders));
     }
 
-    /// <summary>The server knows the heroes by the names in this file, and the door by those in the catalogue.</summary>
+    /// <summary>The server reads the same names and numbers from the game (herolist_test.cpp).</summary>
     private static async Task AssertCatalogueAsync(string folder)
     {
         var catalogue = (await GameCatalogue.LoadAsync(folder, default))!;
 
-        using var templates = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "creature_templates.json")));
-        var known = (templates.RootElement.ValueKind == JsonValueKind.Array ? templates.RootElement : templates.RootElement.EnumerateObject().First().Value).EnumerateArray()
-            .Select(one => (one.GetProperty("id").GetUInt32(), one.GetProperty("name").GetString()!));
-        Assert.Equal(known.Order(), catalogue.Heroes.Select(hero => (hero.Noun, hero.Name)).Order());
+        Assert.Equal(100, catalogue.Heroes.Count);
+        Assert.Contains(catalogue.Heroes, hero => hero is { Noun: 1667741389, Name: "Blitz Alpha" });
         Assert.All(catalogue.Heroes, hero => Assert.True(File.Exists(Path.Combine(folder, "heroes", $"{hero.Noun}.png")), hero.Name));
 
         Assert.Equal(2408, catalogue.Items.Count);

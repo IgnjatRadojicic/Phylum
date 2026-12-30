@@ -40,7 +40,6 @@ internal static class ServerConfig
         var (ports, levels) = ChoosePorts(size.Levels);
         var values = new Dictionary<string, string>
         {
-            ["SKIP_LAUNCHER"] = "true",  // The game's own start page, which would ask for one more click
             ["SINGLEPLAYER_ONLY"] = "true",
             ["SERVER_HOST"] = "127.0.0.1",
             ["STORAGE_PATH"] = "storage/",

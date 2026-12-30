@@ -491,27 +491,11 @@ namespace Game {
 			}
 		});
 
-		router->add("/bootstrap/launcher/", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {
+		// The game opens its launcher's page here before it starts. Ours starts it at once.
+		router->add("/bootstrap/launcher/", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [](HTTP::Session&, HTTP::Response& response) {
 			response.result() = boost::beast::http::status::ok;
-			auto& request = session.get_request();
-			auto version = request.uri.parameter("version");
-
-			if (Config::GetBool(CONFIG_SKIP_LAUNCHER)) {
-				response.set(boost::beast::http::field::content_type, "text/html");
-				response.body() = skipLauncherScript;
-			} else {
-				std::string path = std::format(
-					"{}bootstrap/launcher/wrapper.html",
-					Config::Get(CONFIG_WWW_STATIC_PATH)
-				);
-
-				response.version() |= 0x1000'0000;
-				response.body() = std::move(path);
-			}
-		});
-
-		router->add("/bootstrap/launcher/([/a-zA-Z0-9\\-_.]*)", { boost::beast::http::verb::get, boost::beast::http::verb::post }, [this](HTTP::Session& session, HTTP::Response& response) {
-			responseWithFileInStorage(session, response, Config::Get(CONFIG_WWW_STATIC_PATH));
+			response.set(boost::beast::http::field::content_type, "text/html");
+			response.body() = skipLauncherScript;
 		});
 
 		// Game

@@ -43,8 +43,8 @@ namespace Game {
 				mRules[name.substr(rule.size())] = value;
 				return;
 			}
-			if (name == "SKIP_LAUNCHER") {
-				mConfig[CONFIG_SKIP_LAUNCHER] = value;
+			if (name == "SKIP_LAUNCHER" || name == "TEMPLATE_CREATURE_PATH") {
+				// Older config files still have them
 			} else if (name == "VERSION_LOCKED") {
 				mConfig[CONFIG_VERSION_LOCKED] = value;
 			} else if (name == "SINGLEPLAYER_ONLY") {
@@ -79,8 +79,6 @@ namespace Game {
 				mConfig[CONFIG_WWW_STATIC_PATH] = value;
 			} else if (name == "DARKSPORE_INDEX_PAGE_PATH") {
 				mConfig[CONFIG_DARKSPORE_INDEX_PAGE_PATH] = value;
-			} else if (name == "TEMPLATE_CREATURE_PATH") {
-				mConfig[CONFIG_TEMPLATE_CREATURE_PATH] = value;
 			} else if (name == "TEST_MOB_HEALTH") {
 				mConfig[CONFIG_TEST_MOB_HEALTH] = value;
 			} else if (name == "TEST_FREE_MANA") {
@@ -140,7 +138,6 @@ namespace Game {
 			}
 		};
 
-		mConfig[CONFIG_SKIP_LAUNCHER] = "false";
 		mConfig[CONFIG_VERSION_LOCKED] = "false";
 		mConfig[CONFIG_SINGLEPLAYER_ONLY] = "true";
 		mConfig[CONFIG_SERVER_HOST] = "127.0.0.1";
@@ -158,7 +155,6 @@ namespace Game {
 		mConfig[CONFIG_STORAGE_PATH] = "storage/";
 		mConfig[CONFIG_WWW_STATIC_PATH] = "data/www/static/";
 		mConfig[CONFIG_DARKSPORE_INDEX_PAGE_PATH] = "index.html";
-		mConfig[CONFIG_TEMPLATE_CREATURE_PATH] = "data/creature_templates.json";
 		mConfig[CONFIG_TEMPLATE_CREATURE_PARTS_PATH] = "data/creature_parts_templates.json";
 		mConfig[CONFIG_TEST_MOB_HEALTH] = "0";
 		mConfig[CONFIG_TEST_FREE_MANA] = "0";
@@ -248,7 +244,6 @@ namespace Game {
 	void Config::GenerateDefault(const std::string& path) {
 		const auto value_to_string = [](ConfigKey value) {
 			switch (value) {
-				case CONFIG_SKIP_LAUNCHER: return "SKIP_LAUNCHER";
 				case CONFIG_VERSION_LOCKED: return "VERSION_LOCKED";
 				case CONFIG_SINGLEPLAYER_ONLY: return "SINGLEPLAYER_ONLY";
 				case CONFIG_SERVER_HOST: return "SERVER_HOST";
@@ -266,7 +261,6 @@ namespace Game {
 				case CONFIG_STORAGE_PATH: return "STORAGE_PATH";
 				case CONFIG_WWW_STATIC_PATH: return "WWW_STATIC_PATH";
 				case CONFIG_DARKSPORE_INDEX_PAGE_PATH: return "DARKSPORE_INDEX_PAGE_PATH";
-				case CONFIG_TEMPLATE_CREATURE_PATH: return "TEMPLATE_CREATURE_PATH";
 				case CONFIG_TEMPLATE_CREATURE_PARTS_PATH: return "TEMPLATE_CREATURE_PARTS_PATH";
 				case CONFIG_TEST_MOB_HEALTH: return "TEST_MOB_HEALTH";
 				case CONFIG_TEST_FREE_MANA: return "TEST_FREE_MANA";

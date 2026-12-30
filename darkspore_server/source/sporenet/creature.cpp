@@ -166,42 +166,15 @@ namespace SporeNet {
 	*/
 
 	// TemplateCreature
-	void TemplateCreature::Read(const pugi::xml_node& node) {
-		mNoun = utils::hash_id(node.attribute("noun").as_string());
+	// The number of a hero's description, the same in every hero's table of texts.
+	constexpr const char* description = "0x0acaf252";
 
-		mNameLocaleId = utils::xml_get_text_node(node, "name_locale_id");
-		mTextLocaleId = utils::xml_get_text_node(node, "text_locale_id");
-
-		mName = utils::xml_get_text_node(node, "name");
-		from_string(utils::xml_get_text_node(node, "type_a"), mType);
-		mBaseWeaponDamageMin = utils::xml_get_text_node<double>(node, "weapon_min_damage");
-		mBaseWeaponDamageMax = utils::xml_get_text_node<double>(node, "weapon_max_damage");
-		mGearScore = utils::xml_get_text_node<float>(node, "gear_score");
-		from_string(utils::xml_get_text_node(node, "class"), mClass);
-		from_string(utils::xml_get_text_node(node, "creature_parts"), mEquipableParts);
-
-		mAbility[0] = utils::hash_id(utils::xml_get_text_node(node, "ability_basic"));
-		mAbility[1] = utils::hash_id(utils::xml_get_text_node(node, "ability_special_1"));
-		mAbility[2] = utils::hash_id(utils::xml_get_text_node(node, "ability_special_2"));
-		mAbility[3] = utils::hash_id(utils::xml_get_text_node(node, "ability_random"));
-		mAbility[4] = utils::hash_id(utils::xml_get_text_node(node, "ability_passive"));
-
-		// parse stats
-		const auto& statsString = utils::xml_get_text_node(node, "stats_template");
-
-		mStats.clear();
-		for (const auto& statString : utils::explode_string(statsString, ';')) {
-			if (statString.empty()) {
-				continue;
-			}
-
-			const auto& statData = utils::explode_string(statString, ',');
-
-			decltype(auto) stat = mStats.emplace_back();
-			stat.statName = statData[0];
-			stat.maxValue = utils::to_number<uint32_t>(statData[1]);
-			stat.currentValue = utils::to_number<uint32_t>(statData[2]);
-		}
+	TemplateCreature::TemplateCreature(const HeroKind& hero)
+		: mNameLocaleId(hero.nameTextId), mTextLocaleId(description), mName(hero.name), mNoun(hero.noun) {
+		constexpr std::array types { CreatureType::Cyber, CreatureType::Chrono, CreatureType::Bio, CreatureType::Plasma, CreatureType::Necro };
+		constexpr std::array classes { CreatureClass::Sentinel, CreatureClass::Ravager, CreatureClass::Tempest };
+		mType = hero.element < types.size() ? types[hero.element] : CreatureType::Unknown;
+		mClass = hero.heroClass < classes.size() ? classes[hero.heroClass] : CreatureClass::Unknown;
 	}
 
 	void TemplateCreature::WriteApi(pugi::xml_node& node, bool include_abilities) const {
@@ -241,93 +214,6 @@ namespace SporeNet {
 		}
 	}
 
-	void TemplateCreature::ReadJson(rapidjson::Value& object) {
-		if (!object.IsObject()) return;
-		mNoun = utils::json::GetUint(object, "id");
-
-		mNameLocaleId = utils::json::GetString(object, "nameLocaleId");
-		mTextLocaleId = utils::json::GetString(object, "descLocaleId");
-
-		mName = utils::json::GetString(object, "name");
-		from_string(utils::json::GetString(object, "elementType"), mType);
-
-		mBaseWeaponDamageMin = utils::json::GetDouble(object, "weaponMinDamage");
-		mBaseWeaponDamageMax = utils::json::GetDouble(object, "weaponMaxDamage");
-		mGearScore = utils::json::GetDouble(object, "gearScore");
-
-		from_string(utils::json::GetString(object, "classType"), mClass);
-		from_string(utils::json::GetString(object, "classType"), mEquipableParts); // TODO: Should be a separate property?
-
-		//statsTemplateAbility = utils::json::GetString(object, "statsTemplateAbility");
-		//statsTemplateAbilityKeyvalues = utils::json::GetString(object, "statsTemplateAbilityKeyvalues");
-
-		// hasFeet  = utils::json::GetBool(object, "hasFeet");
-		// hasHands = utils::json::GetBool(object, "hasHands");
-
-		mAbility[0] = utils::json::GetUint64(object, "abilityBasic");
-		mAbility[1] = utils::json::GetUint64(object, "abilitySpecial1");
-		mAbility[2] = utils::json::GetUint64(object, "abilitySpecial2");
-		mAbility[3] = utils::json::GetUint64(object, "abilityRandom");
-		mAbility[4] = utils::json::GetUint64(object, "abilityPassive");
-
-		// parse stats
-		const auto& statsString = utils::json::GetString(object, "statsTemplate");
-
-		mStats.clear();
-		for (const auto& statString : utils::explode_string(statsString, ';')) {
-			if (statString.empty()) {
-				continue;
-			}
-
-			const auto& statData = utils::explode_string(statString, ',');
-
-			decltype(auto) stat = mStats.emplace_back();
-			stat.statName = statData[0];
-			stat.maxValue = utils::to_number<uint32_t>(statData[1]);
-			stat.currentValue = utils::to_number<uint32_t>(statData[2]);
-		}
-	}
-
-	rapidjson::Value TemplateCreature::WriteJson(rapidjson::Document::AllocatorType& allocator) const {
-		rapidjson::Value object = utils::json::NewObject();
-		utils::json::Set(object, "id", mNoun, allocator);
-		
-		utils::json::Set(object, "nameLocaleId", mNameLocaleId, allocator);
-		utils::json::Set(object, "descLocaleId", mTextLocaleId, allocator);
-
-		utils::json::Set(object, "name", mName, allocator);
-		utils::json::Set(object, "elementType", to_string(mType), allocator);
-		
-		utils::json::Set(object, "weaponMinDamage", mBaseWeaponDamageMin, allocator);
-		utils::json::Set(object, "weaponMaxDamage", mBaseWeaponDamageMax, allocator);
-		utils::json::Set(object, "gearScore", mGearScore, allocator);
-
-		utils::json::Set(object, "classType", to_string(mClass), allocator);
-		// utils::json::Set(object, "classType", to_string(mEquipableParts), allocator); // TODO: Should be a separate property?
-
-		{
-			std::string statsString;
-			for (const auto& stat : mStats) {
-				statsString += stat.statName + ',' + std::to_string(stat.maxValue) + ',' + std::to_string(stat.currentValue) + ';';
-			}
-			utils::json::Set(object, "statsTemplate", statsString, allocator);
-		}
-		
-		//utils::json::Set(object, "statsTemplateAbility", statsTemplateAbility, allocator);
-		//utils::json::Set(object, "statsTemplateAbilityKeyvalues", statsTemplateAbilityKeyvalues, allocator);
-
-		// utils::json::Set(object, "hasFeet",  hasFeet,  allocator);
-		// utils::json::Set(object, "hasHands", hasHands, allocator);
-
-		utils::json::Set(object, "abilityBasic",    mAbility[0], allocator);
-		utils::json::Set(object, "abilitySpecial1", mAbility[1], allocator);
-		utils::json::Set(object, "abilitySpecial2", mAbility[2], allocator);
-		utils::json::Set(object, "abilityRandom",   mAbility[3], allocator);
-		utils::json::Set(object, "abilityPassive",  mAbility[4], allocator);
-
-		return object;
-	}
-
 	const std::string& TemplateCreature::GetName() const {
 		return mName;
 	}
@@ -354,17 +240,12 @@ namespace SporeNet {
 
 	// TemplateDatabase
 	void TemplateDatabase::Load() {
-		const auto& templateCreaturePath = Game::Config::Get(Game::ConfigKey::CONFIG_TEMPLATE_CREATURE_PATH);
-		if (!std::filesystem::exists(templateCreaturePath)) {
-			std::cout << "File not found: " << templateCreaturePath << std::endl;
-			return;
+		const auto folder = std::filesystem::path("data/serverdata/playerclass");
+		for (const auto& hero : ReadHeroes(folder)) {
+			mTemplateCreatures.try_emplace(hero.name, std::make_shared<TemplateCreature>(hero));
 		}
-
-		auto templatesList = utils::json::FromFile(templateCreaturePath);
-		for (auto& templateNode : templatesList.GetArray()) {
-			TemplateCreaturePtr templateCreature = std::make_shared<TemplateCreature>();
-			templateCreature->ReadJson(templateNode);
-			mTemplateCreatures.try_emplace(templateCreature->GetName(), templateCreature);
+		if (mTemplateCreatures.empty()) {
+			std::cout << "No heroes in " << folder << std::endl;
 		}
 	}
 

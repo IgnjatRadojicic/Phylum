@@ -132,7 +132,7 @@ Every detail that is left in the single player game, not only the balance.
 - [ ] "Network connection was lost" in the chat after login
 - [ ] Decide whether the full 5.3.0.127 game is needed
 - [x] Remove the hero pictures and the two large game lists from this repository
-- [ ] Look at the game data still in `res/data` (`creature_templates.json`, pictures and a font of the login pages)
+- [x] Remove the game data that was still in `res/data` (the list of heroes, the old launcher's pages, pictures and a font)
 - [ ] Update the setup guide for a first-time player
 
 Done when: someone else can follow the README and finish the campaign.

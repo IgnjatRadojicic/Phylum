@@ -3,6 +3,7 @@
 #define _SPORENET_CREATURE_HEADER
 
 // Include
+#include "herolist.h"
 #include "herolook.h"
 
 #include <cstdint>
@@ -20,47 +21,6 @@
 
 // SporeNet
 namespace SporeNet {
-	// Creature template IDs
-	enum class CreatureID : uint64_t {
-		BlitzAlpha = 1667741389,
-		SageAlpha = 749013658,
-		WraithAlpha = 3591937345,
-		GoliathAlpha = 3376462303,
-		ZrinAlpha = 576185321,
-		AraknaAlpha = 2128242117,
-		VexAlpha = 3618328019,
-		ViperAlpha = 1237326306,
-		LuminAlpha = 963807461,
-		JinxAlpha = 3914325063,
-		Srs42Alpha = 3524487169,
-		MagnosAlpha = 2954534111,
-		ArborusAlpha = 1770764384,
-		TitanAlpha = 3068979135,
-		MaldriAlpha = 3911756266,
-		RevenantAlpha = 38011465583,
-		KrelAlpha = 1392397193,
-		AndromedaAlpha = 3877795735,
-		MeditronAlpha = 1557965449,
-		SavageAlpha = 3660811270,
-		BlitzBeta = 454054015,
-		SageBeta = 1986637994,
-		WraithBeta = 4201941707,
-		ZrinBeta = 2530835539,
-		GoliathBeta = 3948469269,
-		ViperBeta = 3600769362,
-		SeraphXSDelta = 4234304479,
-		SeraphXSGamma = 2464059380,
-		SeraphXSAlpha = 820281267,
-		SeraphXSBeta = 2726720353,
-		VexBeta = 3918493889,
-		LuminBeta = 1475341687,
-		AraknaBeta = 818452503,
-		SRS42Beta = 2445894411,
-		MagnosBeta = 3639041301,
-		JinxBeta = 1442915581,
-		TorkAlpha = 1957997466,
-	};
-
 	enum class CreatureType : uint16_t {
 		Bio,
 		Cyber,
@@ -146,11 +106,9 @@ namespace SporeNet {
 	// TemplateCreature
 	class TemplateCreature {
 		public:
-			void Read(const pugi::xml_node& node);
-			void WriteApi(pugi::xml_node& node, bool include_abilities) const;
+			explicit TemplateCreature(const HeroKind& hero);
 
-			void ReadJson(rapidjson::Value& object);
-			rapidjson::Value WriteJson(rapidjson::Document::AllocatorType& allocator) const;
+			void WriteApi(pugi::xml_node& node, bool include_abilities) const;
 
 			const std::string& GetName() const;
 			const std::string& GetNameTextId() const { return mNameLocaleId; }
@@ -167,21 +125,21 @@ namespace SporeNet {
 			std::vector<AbilityStat> mAbilityStats;
 			std::vector<Stats> mStats;
 
-			std::array<uint32_t, 5> mAbility;
+			std::array<uint32_t, 5> mAbility {};
 
 			std::string mNameLocaleId;
 			std::string mTextLocaleId;
 			std::string mName;
 
-			double mBaseWeaponDamageMin = 1.f;
-			double mBaseWeaponDamageMax = 1.f;
+			double mBaseWeaponDamageMin = 0.f;
+			double mBaseWeaponDamageMax = 0.f;
 			float mGearScore = 0.f;
 
 			uint32_t mNoun;
 
 			CreatureType mType = CreatureType::All;
 			CreatureClass mClass = CreatureClass::All;
-			CreatureParts mEquipableParts = CreatureParts::All;
+			CreatureParts mEquipableParts = CreatureParts::Unknown;
 	};
 
 	using TemplateCreaturePtr = std::shared_ptr<TemplateCreature>;

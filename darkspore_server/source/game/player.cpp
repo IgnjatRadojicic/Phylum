@@ -82,7 +82,7 @@ namespace Game {
 	}
 
 	uint32_t Player::GetAbilityId(uint8_t creatureIndex, uint8_t abilityIndex) const {
-		// creature_templates.json has no ability data, the real ids live in the player classes.
+		// The hero list has no ability data, the real ids live in the player classes.
 		// specialAbility1 is the basic attack on every hero class.
 		switch (abilityIndex) {
 			case 0: case 2: case 3: {

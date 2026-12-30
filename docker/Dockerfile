@@ -61,8 +61,8 @@ CMD ["run"]
 FROM base AS fleet
 COPY --from=programs /out/fleet /opt/phylum
 COPY --from=game-server /out/recap_server /opt/phylum/server/recap_server
-# Without the pages that show art of the game: nobody needs them here
-COPY --exclude=www/static/assets --exclude=www/static/bootstrap --exclude=www/static/web/sporelabsgame/register --exclude=serverdata darkspore_server/res/data /opt/phylum/server/data
+# Nobody registers here: the launcher signs in
+COPY --exclude=www/static/assets --exclude=www/static/web/sporelabsgame/register --exclude=serverdata darkspore_server/res/data /opt/phylum/server/data
 ENV PHYLUM_DATA=/var/lib/phylum PHYLUM_DOOR=/run/door/door.sock PHYLUM_GAME_DATA=/game-data
 USER fleet:phylum
 ENTRYPOINT ["/opt/phylum/phylum-fleet"]
