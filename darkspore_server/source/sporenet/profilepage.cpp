@@ -75,10 +75,9 @@ namespace SporeNet {
 		xml_add_text_node(response, "gear_score", std::format("{:.0f}", hero.gearScore));
 		xml_add_text_node(response, "stats", details.stats);
 		xml_add_text_node(response, "stats_template", details.stats);
-		// The numbers in the abilities' texts. The game knows them for the player's own heroes; no others are asked for yet.
-		xml_add_text_node(response, "stats_template_ability", "0!0!0;");
-		xml_add_text_node(response, "stats_template_ability_keyvalues", "0!0,0;");
-		xml_add_text_node(response, "stats_ability_keyvalues", "0!0,0;");
+		xml_add_text_node(response, "stats_template_ability", details.abilityShown);
+		xml_add_text_node(response, "stats_template_ability_keyvalues", details.abilityValues);
+		xml_add_text_node(response, "stats_ability_keyvalues", details.abilityValues);
 		xml_add_text_node(response, "creature_parts", details.slots);
 
 		constexpr std::array places { "ability_basic", "ability_special_1", "ability_special_2", "ability_random", "ability_passive" };

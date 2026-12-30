@@ -287,6 +287,16 @@ namespace {
 		};
 	}
 
+	// One that the player may still activate: the page knows it by its kind, and it wears nothing.
+	SporeNet::ProfileHero DescribeKind(const SporeNet::TemplateCreature& kind) {
+		const auto picture = std::format("http://{}:{}/template_png/{}_thumb.png",
+			Game::Config::Get(Game::CONFIG_SERVER_HOST), Game::Config::Get(Game::CONFIG_SERVER_HTTP_PORT), kind.GetNoun());
+		return {
+			.id = kind.GetNoun(), .nameKey = SporeNet::ProfilePage::TextKey(kind.GetName(), kind.GetNameTextId()),
+			.type = to_string(kind.GetType()), .heroClass = to_string(kind.GetClass()), .largePicture = picture, .smallPicture = picture
+		};
+	}
+
 	// Each edit leaves two pictures on the disk.
 	bool MayEditHero(const SporeNet::User& user) {
 		constexpr uint64_t hour = 60 * 60 * 1000;
@@ -656,16 +666,8 @@ namespace Game {
 					path = std::format("{}avatar_png/{}.png", Config::Get(CONFIG_WWW_STATIC_PATH), user->get_account().avatarId);
 				}
 			} else {
-				auto template_id = request.uri.parameter<uint32_t>("template_id");
-				auto size = request.uri.parameter("size");
-
-				std::stringstream stream;
-				stream << storagePath;
-				stream << "template_png/";
-				stream << size << "/";
-				stream << "0x" << std::setfill('0') << std::setw(8) << std::hex << template_id << std::dec << ".png";
-
-				path = stream.str();
+				// The page of a hero still to be activated asks for its kind's (scripts/hero_pictures.py), in a size we have only one of.
+				path = std::format("{}template_png/{}_thumb.png", Config::Get(CONFIG_WWW_STATIC_PATH), request.uri.parameter<uint32_t>("template_id"));
 			}
 
 			if (!std::filesystem::exists(path)) {
@@ -1813,8 +1815,13 @@ namespace Game {
 			bool include_abilities = request.uri.parameter<bool>("include_abilities");
 
 			auto templateCreature = SporeNet::Get().GetTemplateDatabase().Get(request.uri.parameter<uint32_t>("id"));
-			if (templateCreature) {
-				templateCreature->WriteApi(docResponse, include_abilities);
+			if (templateCreature && include_abilities) {
+				// Only the page of a hero wants them
+				const auto description = SporeNet::ProfilePage::TextKey(templateCreature->GetName(), templateCreature->GetDescriptionTextId());
+				SporeNet::ProfilePage::WriteDetails(docResponse,
+					DescribeHeroPage(DescribeKind(*templateCreature), templateCreature->GetNoun(), description, 0, {}));
+			} else if (templateCreature) {
+				templateCreature->WriteApi(docResponse, false);
 			} else {
 				// Unknown creature.
 			}

@@ -50,7 +50,8 @@ TEST_CASE("a player without heroes still has the lists") {
 }
 
 TEST_CASE("the page of one hero finds all it reads, even of a hero with nothing on it") {
-	SporeNet::HeroDetails details { .hero = blitz, .descriptionKey = "0xdf75b8ce!0x0acaf252", .owner = 5, .stats = "STR,0,0;", .slots = "all" };
+	SporeNet::HeroDetails details { .hero = blitz, .descriptionKey = "0xdf75b8ce!0x0acaf252", .owner = 5, .stats = "STR,0,0;",
+		.abilityValues = "0!0,0;", .abilityShown = "0!0!0;", .slots = "all" };
 	details.items.push_back({ .slot = "weapon", .level = 3, .classTypes = "all", .scienceTypes = "bio,plasma", .rarity = 9 });
 	pugi::xml_document answer;
 	auto response = answer.append_child("response");

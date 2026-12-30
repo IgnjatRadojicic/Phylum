@@ -174,7 +174,8 @@ add_executable(recap_tests
     tests/playerstats_test.cpp
     tests/leaderboard_test.cpp
     tests/profilepage_test.cpp
-    tests/abilitytexts_test.cpp
+    tests/abilityscripts_test.cpp
+    tests/heronumbers_test.cpp
     tests/itemstattext_test.cpp
     tests/authtoken_test.cpp
     tests/signintickets_test.cpp
@@ -281,7 +282,8 @@ add_executable(recap_tests
     source/game/partysteps.cpp
     source/game/partystrength.cpp
     source/game/scriptsource.cpp
-    source/game/abilitytexts.cpp
+    source/game/abilityscripts.cpp
+    source/game/heronumbers.cpp
     source/game/itemstattext.cpp
     source/game/playerlevels.cpp
     source/game/itemstats.cpp

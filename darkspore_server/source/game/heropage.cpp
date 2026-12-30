@@ -1,12 +1,15 @@
 
 // Include
 #include "heropage.h"
-#include "abilitytexts.h"
+#include "abilityscripts.h"
 #include "equippeditems.h"
+#include "heronumbers.h"
 #include "itemroller.h"
 #include "itemstattext.h"
 #include "noun.h"
 
+#include <algorithm>
+#include <array>
 #include <format>
 #include <utility>
 
@@ -22,11 +25,32 @@ namespace {
 
 	SporeNet::ProfileAbility Describe(uint32_t ability) {
 		SporeNet::ProfileAbility described { .id = ability };
-		if (const auto* text = Game::AbilityTexts::Instance().Find(ability)) {
+		if (const auto* text = Game::AbilityScripts::Instance().Find(ability)) {
 			described.nameKey = std::format("{:#010x}!{:#010x}", text->table, text->name);
 			described.descriptionKey = std::format("{:#010x}!{:#010x}", text->table, text->description);
 		}
 		return described;
+	}
+
+	Game::HeroBase BaseOf(const Game::PlayerClass& heroClass) {
+		namespace Key = Game::ClassAttribute;
+		constexpr std::array mainStats { "Strength", "Dexterity", "Mind" }; // As PrimaryAttribute counts
+		const auto mainStat = static_cast<size_t>(heroClass.GetPrimaryAttribute());
+		Game::HeroBase base {
+			.weaponMin = heroClass.GetWeaponMinDamage(), .weaponMax = heroClass.GetWeaponMaxDamage(),
+			.mainStat = mainStat < mainStats.size() ? mainStats[mainStat] : ""
+		};
+		if (const auto& attributes = heroClass.GetAttributes()) {
+			base.strength = attributes->GetBaseAttribute(Key::Strength);
+			base.dexterity = attributes->GetBaseAttribute(Key::Dexterity);
+			base.mind = attributes->GetBaseAttribute(Key::Mind);
+			base.health = attributes->GetBaseAttribute(Key::Health);
+			base.mana = attributes->GetBaseAttribute(Key::Mana);
+			base.physicalDefense = attributes->GetBaseAttribute(Key::PhysicalDefense);
+			base.energyDefense = attributes->GetBaseAttribute(Key::EnergyDefense);
+			base.critical = attributes->GetBaseAttribute(Key::Critical);
+		}
+		return base;
 	}
 
 	const char* SlotName(Game::ItemSlot slot) {
@@ -58,7 +82,8 @@ namespace Game {
 		const SporeNet::Parts& parts) {
 		SporeNet::HeroDetails details {
 			.hero = hero, .descriptionKey = std::move(descriptionKey), .owner = owner,
-			.stats = "STR,0,0;DEX,0,0;MIND,0,0;HLTH,0,0;MANA,0,0;PDEF,0,0;EDEF,0,0;CRTR,0,0;", .slots = "all"
+			.stats = "STR,0,0;DEX,0,0;MIND,0,0;HLTH,0,0;MANA,0,0;PDEF,0,0;EDEF,0,0;CRTR,0,0;", .abilityValues = "0!0,0;",
+			.abilityShown = "0!0!0;", .slots = "all"
 		};
 		const auto asset = NounDatabase::Instance().Get(noun);
 		const auto heroClass = asset ? asset->GetPlayerClassData() : nullptr;
@@ -75,6 +100,13 @@ namespace Game {
 			Describe(heroClass->GetAbility(PlayerAbility::Passive)), Describe(heroClass->GetAbility(PlayerAbility::Special3)),
 			Describe(heroClass->GetPassiveModifier())
 		};
+		std::array<uint32_t, 5> abilityIds {};
+		std::ranges::transform(details.abilities, abilityIds.begin(), &SporeNet::ProfileAbility::id);
+		const HeroNumbers numbers(BaseOf(*heroClass), AbilityScripts::Instance());
+		details.stats = numbers.GetStats();
+		details.abilityValues = numbers.GetValues(abilityIds);
+		details.abilityShown = numbers.GetShown(abilityIds);
+
 		for (const auto& part : parts) {
 			if (part.GetEquippedToCreatureId() != hero.id || hero.id == 0) {
 				continue;

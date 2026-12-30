@@ -39,11 +39,22 @@ A click on a hero opens `creatureprofile.html`, which asks for `api.creature.get
 `include_parts`. `DescribeHeroPage` puts the answer together, `ProfilePage::WriteDetails` writes it.
 
 - **Abilities:** the page wants the table and number of each ability's name. Only the abilities' scripts say them, and
-  those run in a level. `AbilityTexts` runs them once in a Lua state of its own, where all else they ask for leads nowhere.
+  those run in a level. `AbilityScripts` runs them once in a Lua state of its own, where all else they ask for leads nowhere.
   One that names no table has its text in the shared one, 0x46a91a19. All 500 names of the 100 heroes were checked
   against the game's own texts.
 - **Items:** `png_key` is the loot table's `rigblockPngKey`; the pictures are in the game itself.
 - **Values:** for the player's own heroes the page takes them from the game (`creator_id` is the player's own number).
+
+A hero still to be activated has the same page, asked for with `api.creature.getTemplate`. For the player's own heroes the
+game works the numbers out itself; here they must be in the answer, or the page stays empty. `HeroNumbers` makes them the
+same way:
+
+- **Which:** the game takes the names between `~` in a description and asks the script's `TranslateToken` for each
+  (0x4ce8c0, 0x43a9d0). The server does not have the texts, so it asks for all 121 names the heroes' texts use, and sends those
+  the script knows. `LifePlague.damage` is the number of another ability.
+- **How they grow:** damage and healing by the main stat and the ability's coefficient (0x9e5b10, 0x9e5550), pets' damage too. A
+  basic attack does no less than the weapon. The least is rounded, a half to the even number, the most rounded up.
+- **Beside the name** stands what `primaryAttributeStat` says, damage if it says nothing (0x4cece0).
 
 ## When the page stays empty under Wine
 

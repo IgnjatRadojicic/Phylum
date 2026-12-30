@@ -53,6 +53,8 @@ namespace SporeNet {
 		std::string descriptionKey;
 		int64_t owner = 0; // The page takes the values of the player's own heroes from the game itself
 		std::string stats;
+		std::string abilityValues; // The numbers in the abilities' descriptions, and which of them stands beside each name
+		std::string abilityShown;
 		float weaponMin = 0;
 		float weaponMax = 0;
 		std::string slots; // "all", "no_hands" or "no_feet"
