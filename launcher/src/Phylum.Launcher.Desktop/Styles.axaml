@@ -51,6 +51,9 @@
     <Setter Property="BorderBrush" Value="#BDF55A" />
   </Style>
 
+  <!-- What opens above a page is a window of its own, which does not take the font from ours -->
+  <Style Selector="PopupRoot, OverlayPopupHost"><Setter Property="FontFamily" Value="{StaticResource Text}" /></Style>
+
   <!-- In a large window a page stays in the middle, no wider than one can read -->
   <Style Selector=":is(Panel).page">
     <Setter Property="MaxWidth" Value="980" />

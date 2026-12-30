@@ -38,6 +38,7 @@ internal sealed partial class MainViewModel : ObservableObject
         _guide = guide;
         Pages = [play, friends, multiplayer, profiles, guide, settings];
         CurrentPage = play;
+        play.ProfilesWanted += () => CurrentPage = profiles;
         setup.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(SetupViewModel.Game))

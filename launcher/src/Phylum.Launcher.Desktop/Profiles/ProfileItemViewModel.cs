@@ -58,7 +58,7 @@ internal sealed partial class ProfileItemViewModel(Profile profile, CampaignProg
     public bool IsIdle => !IsRenaming && !IsExporting && !IsDeleting;
 
     [RelayCommand]
-    private Task Use() => owner.UseAsync(Id);
+    private Task Use() => IsCurrent ? Task.CompletedTask : owner.UseAsync(Id);
 
     [RelayCommand]
     private void TogglePictures() => (IsChoosingPicture, IsChoosingBackup) = (!IsChoosingPicture, false);

@@ -24,6 +24,28 @@
     <Style Selector="TextBlock.name">
       <Setter Property="FontSize" Value="52" />
     </Style>
+    <Style Selector="Button.player, Button.choice">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="10" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.player:pointerover /template/ ContentPresenter, Button.choice:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+    </Style>
+    <!-- A pressed button shrinks a little, and the list would open as small as that -->
+    <Style Selector="Button.player:pressed"><Setter Property="RenderTransform" Value="none" /></Style>
+    <Style Selector="Button.player:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+    </Style>
+    <Style Selector="Button.player:disabled Path"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="FlyoutPresenter.profiles">
+      <Setter Property="Background" Value="{StaticResource Side}" />
+      <Setter Property="BorderBrush" Value="#38505F" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="Padding" Value="6" />
+    </Style>
     <!-- In a narrow window the buttons go below the name, which has no room beside them -->
     <ContainerQuery Name="page" Query="max-width:860">
       <Style Selector="Panel.actions">
@@ -35,7 +57,7 @@
       <Style Selector="TextBlock.name">
         <Setter Property="FontSize" Value="36" />
       </Style>
-      <Style Selector="StackPanel.player">
+      <Style Selector="Button.player">
         <Setter Property="Grid.ColumnSpan" Value="2" />
       </Style>
     </ContainerQuery>
@@ -53,14 +75,45 @@
     </Panel>
     <Border Grid.Row="1" Background="{StaticResource Ground}" Padding="48,20">
       <Grid ColumnDefinitions="*,480" ColumnSpacing="24" RowDefinitions="Auto,Auto" MaxWidth="1400">
-        <StackPanel Classes="player" Orientation="Horizontal" Spacing="14" DataContext="{Binding Profiles.Current}"
-                    IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}">
-          <profiles:ProfileImage Width="56" Height="56" />
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock Classes="strong" Text="{Binding Name}" />
-            <TextBlock Classes="quiet" Text="{Binding Progress}" />
+        <!-- Not while the game runs: it is to show who is playing -->
+        <Button Name="Player" Classes="player" Margin="-10" HorizontalAlignment="Left" VerticalAlignment="Center" IsEnabled="{Binding !PlayCommand.IsRunning}"
+                AutomationProperties.Name="Switch profile" IsVisible="{Binding Profiles.Current, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <Button.Flyout>
+            <controls:ZoomedFlyout Placement="TopEdgeAlignedLeft" FlyoutPresenterClasses="profiles">
+              <StackPanel Width="340" Button.Click="CloseProfiles">
+                <ScrollViewer MaxHeight="304">
+                  <ItemsControl ItemsSource="{Binding Profiles.Items}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="profiles:ProfileItemViewModel">
+                        <Button Classes="choice" HorizontalAlignment="Stretch" Command="{Binding UseCommand}" AutomationProperties.Name="{Binding Name}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                            <profiles:ProfileImage Width="44" Height="44" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                              <TextBlock Classes="quiet" FontSize="14" Text="{Binding Progress}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="In use" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource AccentText}"
+                                       VerticalAlignment="Center" IsVisible="{Binding IsCurrent}" />
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <Rectangle Height="1" Fill="{StaticResource Line}" Margin="0,6" />
+                <Button Classes="choice" HorizontalAlignment="Stretch" Content="Manage profiles" FontSize="15" FontWeight="SemiBold" Command="{Binding ManageProfilesCommand}" />
+              </StackPanel>
+            </controls:ZoomedFlyout>
+          </Button.Flyout>
+          <StackPanel Orientation="Horizontal" Spacing="14">
+            <profiles:ProfileImage Width="56" Height="56" DataContext="{Binding Profiles.Current}" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Classes="strong" Text="{Binding Profiles.Current.Name}" />
+              <TextBlock Classes="quiet" Text="{Binding Profiles.Current.Progress}" />
+            </StackPanel>
+            <Path Data="M 0,6 L 6,0 L 12,6" Stroke="{StaticResource Quiet}" StrokeThickness="2" VerticalAlignment="Center" Margin="4,0" />
           </StackPanel>
-        </StackPanel>
+        </Button>
         <Panel Classes="actions">
           <setup:SetupBar DataContext="{Binding Setup}" VerticalAlignment="Center"
                           IsVisible="{Binding State, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static setup:SetupState.Running}}" />

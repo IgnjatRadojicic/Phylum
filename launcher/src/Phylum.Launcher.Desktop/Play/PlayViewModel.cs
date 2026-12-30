@@ -47,6 +47,12 @@ internal sealed partial class PlayViewModel : ObservableObject, IPage
     [ObservableProperty]
     public partial bool IsProblem { get; private set; }
 
+    /// <summary>The player wants to see all that can be done with profiles.</summary>
+    public event Action? ProfilesWanted;
+
+    [RelayCommand]
+    private void ManageProfiles() => ProfilesWanted?.Invoke();
+
     /// <summary>Runs until the game is closed and everything is saved. The command cannot be used again before that.</summary>
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task Play()
