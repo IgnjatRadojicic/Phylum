@@ -1,0 +1,101 @@
+name: Build the server
+description: >
+  Builds recap_server for the system it runs on, and does nothing twice. The libraries, with OpenSSL already built, are kept until one of them or
+  the compiler changes. For our own code, sccache keeps what the compiler made of each file, and gives it back for the same content and options.
+
+outputs:
+  program:
+    description: Where the finished server is
+    value: ${{ steps.place.outputs.program }}
+
+runs:
+  using: composite
+  steps:
+    - name: Find out what the kept libraries depend on
+      id: place
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = Windows ]; then
+          studio="$("$(cygpath 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe')" -latest -property installationPath | tr -d '\r')"
+          compiler="$(tr -d '\r\n ' < "$studio/VC/Auxiliary/Build/Microsoft.VCToolsVersion.default.txt")"
+          echo "studio=$studio" >> "$GITHUB_OUTPUT"
+          echo "CPM_SOURCE_CACHE=D:/cpm" >> "$GITHUB_ENV"  # Short, because Windows has a limit for paths
+          echo "program=darkspore_server/build/recap_server.exe" >> "$GITHUB_OUTPUT"
+        else
+          compiler="$(gcc-13 -dumpfullversion)"
+          echo "CPM_SOURCE_CACHE=/tmp/cpm" >> "$GITHUB_ENV"
+          echo "program=darkspore_server/build/recap_server" >> "$GITHUB_OUTPUT"
+        fi
+        echo "compiler=$compiler" >> "$GITHUB_OUTPUT"
+        # Only the lines about libraries: the rest of the file changes with every new test
+        cd darkspore_server
+        libraries="$( (awk '/^CPMAddPackage\(/,/\)\r?$/' CMakeLists.txt; cat cmake/get_cpm.cmake cmake/patches/*) | tr -d '\r' | sha256sum | cut -c1-16)"
+        echo "libraries=$libraries" >> "$GITHUB_OUTPUT"
+    - name: Reuse the downloaded libraries  # One comes from the Internet Archive, which is not always there
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.CPM_SOURCE_CACHE }}
+        key: cpm-${{ runner.os }}-${{ steps.place.outputs.libraries }}
+        restore-keys: cpm-${{ runner.os }}-  # An older one will do, also from the other builds: each library is kept under its own version
+    - name: Reuse the finished OpenSSL
+      id: openssl
+      uses: actions/cache@v4
+      with:
+        path: darkspore_server/build/_deps/openssl-source-build
+        key: openssl-${{ runner.os }}-${{ steps.place.outputs.compiler }}-${{ steps.place.outputs.libraries }}-${{ hashFiles('.github/actions/build-server/action.yml') }}
+    # Otherwise all of it is built again: its script deletes a build of which it does not know the sources, and these may have been unpacked later
+    - name: Say what it was built from, and that it is newer
+      if: steps.openssl.outputs.cache-hit == 'true'
+      id: known
+      shell: bash
+      run: |
+        cd darkspore_server/build/_deps/openssl-source-build
+        echo "options=$(sed 's/^/-D/' built-from.txt | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+        touch built-from.txt  # One time for all, or the parts look older than each other
+        find . -type f -exec touch -r built-from.txt {} +
+    # Both by commit or version: a tag can be moved, and these could change the server
+    - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba  # v0.0.11
+      with:
+        version: v0.20.1
+    - name: Build
+      if: runner.os != 'Windows'
+      shell: bash
+      working-directory: darkspore_server
+      env:
+        SCCACHE_GHA_ENABLED: 'true'
+        LDFLAGS: -Wl,--copy-dt-needed-entries
+        CC: gcc-13  # Newer ones refuse the server's Lua library, sol2
+        CXX: g++-13
+        KNOWN: ${{ steps.known.outputs.options }}
+      run: |
+        cmake . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations -Wno-narrowing" \
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache $KNOWN
+        cmake --build build --target recap_server
+        sccache --show-stats
+    - name: Build
+      if: runner.os == 'Windows'
+      shell: pwsh
+      working-directory: darkspore_server
+      env:
+        SCCACHE_GHA_ENABLED: 'true'
+        CC: cl  # There are others on the machine, which CMake would find first
+        CXX: cl
+        STUDIO: ${{ steps.place.outputs.studio }}
+        KNOWN: ${{ steps.known.outputs.options }}
+      run: |
+        # What Microsoft's compiler needs around it. Visual Studio's own projects bring that along, but cannot use sccache
+        cmd /c "`"$env:STUDIO\VC\Auxiliary\Build\vcvars64.bat`" > nul && set" | ForEach-Object {
+          $name, $value = $_ -split '=', 2
+          if ($name) { Set-Item "env:$name" $value }
+        }
+        $options = @("-DOPENSSL_TARGET_PLATFORM=VC-WIN64A")  # It finds that out by itself in Visual Studio's projects only
+        $options += -split $env:KNOWN
+        cmake . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache @options
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        cmake --build build --target recap_server
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        sccache --show-stats
+    - name: Remember what OpenSSL was built from
+      shell: bash
+      working-directory: darkspore_server/build
+      run: grep -E '^(openssl-source_SOURCE_DIR_OLD|OPENSSL_MAKEFILE):' CMakeCache.txt | tr -d '\r' > _deps/openssl-source-build/built-from.txt

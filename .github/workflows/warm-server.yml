@@ -1,0 +1,38 @@
+name: Keep the server's build fast
+
+# Builds the server as a release does, so that a release finds most of it done: only what is built on main can be reused from everywhere
+on:
+  push:
+    branches: [main]
+    paths:
+      - darkspore_server/**
+      - .github/actions/build-server/**
+      - .github/workflows/warm-server.yml
+
+concurrency:  # A newer change makes the older build useless. What it has compiled so far is kept
+  group: warm-server
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  server-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install what the build needs
+        run: |
+          sudo apt-get update
+          sudo apt-get -y install g++-13 libfindbin-libs-perl build-essential
+      - uses: ./.github/actions/build-server
+
+  server-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2  # v1.44.6. By commit: a tag can be moved, and this one could change the server
+        with:
+          perl-version: '5.30'
+      - uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b  # v1.5.2
+      - uses: ./.github/actions/build-server

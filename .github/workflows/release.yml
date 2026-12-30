@@ -15,63 +15,34 @@ permissions:
 jobs:
   server-linux:
     runs-on: ubuntu-24.04
-    env:
-      CPM_SOURCE_CACHE: /tmp/cpm  # Where the build keeps the libraries it downloads
     steps:
       - uses: actions/checkout@v5
-      - name: Reuse the server's libraries  # One comes from the Internet Archive, which is not always there
-        uses: actions/cache@v4
-        with:
-          path: /tmp/cpm
-          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
-          restore-keys: cpm-${{ runner.os }}-  # An older one will do: each library is kept under its own version. Their sites are down at times
       - name: Install what the build needs
         run: |
           sudo apt-get update
-          sudo apt-get -y install g++-13 cmake libfindbin-libs-perl build-essential
-      - name: Build
-        working-directory: darkspore_server
-        env:
-          LDFLAGS: -Wl,--copy-dt-needed-entries
-          CC: gcc-13  # Newer ones refuse the server's Lua library, sol2
-          CXX: g++-13
-        run: |
-          cmake . -B build -DCMAKE_INSTALL_PREFIX=./dist -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS="-Wno-deprecated-declarations -Wno-narrowing"
-          cmake --build build --target recap_server --parallel 4  # Without a number it starts all at once and runs out of memory
-          cmake -DCOMPONENT=recap_server -Pbuild/cmake_install.cmake
+          sudo apt-get -y install g++-13 libfindbin-libs-perl build-essential
+      - uses: ./.github/actions/build-server
+        id: server
       - uses: actions/upload-artifact@v4
         with:
           name: server-linux
-          path: darkspore_server/dist/bin/recap_server
+          path: ${{ steps.server.outputs.program }}
           if-no-files-found: error
 
   server-windows:
     runs-on: windows-2022
-    env:
-      CPM_SOURCE_CACHE: D:/cpm  # Short, because Windows has a limit for paths
     steps:
       - uses: actions/checkout@v5
-      - name: Reuse the server's libraries  # One comes from the Internet Archive, which is not always there
-        uses: actions/cache@v4
-        with:
-          path: D:/cpm
-          key: cpm-${{ runner.os }}-${{ hashFiles('darkspore_server/CMakeLists.txt', 'darkspore_server/cmake/**') }}
-          restore-keys: cpm-${{ runner.os }}-  # An older one will do: each library is kept under its own version. Their sites are down at times
       - uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2  # v1.44.6. By commit: a tag can be moved, and this one could change the server
         with:
           perl-version: '5.30'
       - uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b  # v1.5.2
-      - name: Build
-        working-directory: darkspore_server
-        run: |
-          cmake . -B build -G "Visual Studio 17 2022"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # --parallel is for whole projects. The settings after it also compile the files of one project side by side
-          cmake --build build --config Release --target recap_server --parallel 4 -- /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true
+      - uses: ./.github/actions/build-server
+        id: server
       - uses: actions/upload-artifact@v4
         with:
           name: server-windows
-          path: darkspore_server/build/Release/recap_server.exe
+          path: ${{ steps.server.outputs.program }}
           if-no-files-found: error
 
   # Beside the servers, so that a fault in the launcher shows at once. On both systems, because files behave differently
