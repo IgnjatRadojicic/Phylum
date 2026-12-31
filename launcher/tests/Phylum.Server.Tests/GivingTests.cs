@@ -41,7 +41,8 @@ public sealed class GivingTests : IAsyncLifetime, IDisposable
         var pictures = Directory.CreateDirectory(Path.Combine(_folder, "pictures")).FullName;
         File.WriteAllBytes(Path.Combine(pictures, GameCatalogue.FileName), JsonSerializer.SerializeToUtf8Bytes(new GameCatalogue(
             [new CatalogueHero(Blitz, "Blitz Alpha", "Plasma", "Ravager"), new CatalogueHero(Sage, "Sage Alpha", "Bio", "Tempest")],
-            [new CatalogueItem(268, "Thermic Spur", "Offense", ["Plasma"], ["Ravager"], 5, 100, false, 1), new CatalogueItem(10300, "Bone Mantle", "Defense", ["Necro"], ["Sentinel"], 60, 1000, true, 2)]),
+            [new CatalogueItem(268, "Thermic Spur", "Offense", ["Plasma"], ["Ravager"], 5, 100, false, 1), new CatalogueItem(10300, "Bone Mantle", "Defense", ["Necro"], ["Sentinel"], 60, 1000, true, 2)],
+            [new CatalogueName(10270, "Zelem's", "Maldri", "Quantum", ["Ravager"], 31)]),
             CatalogueJson.Default.GameCatalogue));
         _giving = new Giving(new AccountAdmin(_accounts, TimeProvider.System), _book, _door.Vault, new Catalogue(pictures));
     }
@@ -160,6 +161,29 @@ public sealed class GivingTests : IAsyncLifetime, IDisposable
         Assert.Equal("Done: Ana gets Thermic Spur (rare, level 30).", await GrantAsync("item", "268", "30", "rare"));
 
         Assert.Equal(1, HeroesIn(_door, "Sage Alpha"));
+    }
+
+    [Fact]
+    public async Task A_unique_item_is_granted_by_its_name()
+    {
+        var (session, _, game) = await FleetAsync();
+        await using var ending = session;
+        await AdmitAsync(session);
+
+        Assert.Equal("Done: Ana gets Zelem's item for Maldri (unique, rare, level 40).", await GrantAsync("named", "10270", "40", "rare"));
+        Assert.StartsWith("change GiveNamedItem 10270", game.Heard.Last(one => one.StartsWith("change", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Equal(["Granted Zelem's item for Maldri (unique, rare, level 40) by Host"], await HistoryAsync());
+    }
+
+    [Theory]
+    [InlineData("There is no name with the number 10271.", "10271", "40", "rare")]
+    [InlineData("Zelem's comes with a level from 31 to 400.", "10270", "30", "rare")]
+    [InlineData("The rarity of a unique item is one of these: uncommon, rare, epic.", "10270", "40", "basic")]
+    public async Task A_name_is_checked_before_anything_is_written_down(string answer, params string[] what)
+    {
+        Assert.Equal(answer, await GrantAsync(["named", .. what]));
+        await using var db = _accounts.Open();
+        Assert.False(await db.Changes.AnyAsync());
     }
 
     [Fact]
@@ -412,7 +436,7 @@ public sealed class GivingTests : IAsyncLifetime, IDisposable
 
         Assert.Equal((2, 60), (owned.Picks, owned.Room));
         Assert.Equal([new OwnedHero("Blitz Alpha", false)], owned.Heroes);
-        Assert.Equal([new OwnedItem(7, 268, 20, 0, null), new OwnedItem(8, 268, 21, 0, "Blitz Alpha")], owned.Items);
+        Assert.Equal([new OwnedItem(7, 268, 0, 20, 0, null), new OwnedItem(8, 268, 0, 21, 0, "Blitz Alpha")], owned.Items);
         Assert.Equal("Blitz Alpha", SaveNumbers.Of(XElement.Load(_door.PathOf(_ana))).Hero);
     }
 }

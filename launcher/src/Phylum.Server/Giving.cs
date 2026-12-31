@@ -10,7 +10,7 @@ namespace Phylum.Server;
 /// <summary>The orders "unlock", "lock", "grant", "take" and "withdraw". Only for an admin.</summary>
 internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault vault, Catalogue catalogue)
 {
-    public const string HelpGrant = "What? Such as: grant Silver Gecko, pick. Or: grant Silver Gecko, item 268 30 rare. The panel shows the numbers of the items.";
+    public const string HelpGrant = "What? Such as: grant Silver Gecko, pick. Or: grant Silver Gecko, item 268 30 rare. Or a unique one by its name: grant Silver Gecko, named 10270 40 rare. The panel shows the numbers.";
     public const string HelpTake = "What? Such as: take Silver Gecko, item 12. The panel shows the numbers of their items.";
     public const string HelpHero = "Which hero? Such as: unlock Silver Gecko, Blitz Alpha.";
 
@@ -76,6 +76,10 @@ internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault v
             return await AskAsync(door, name, new Wish(ChangeKind.GiveHeroPick, "a hero pick", "An admin granted you a hero pick: you can activate one more hero.", $"{name} gets a hero pick",
                 "Their game shows it after a level or the next sign-in."), by, cancellation);
         }
+        if (what is ["named", ..])
+        {
+            return await GrantNamedAsync(door, name, what, by, cancellation);
+        }
         if (what is not ["item", var number, var levelText, var rarityText])
         {
             return HelpGrant;
@@ -103,6 +107,35 @@ internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault v
             item.IsUnique ? Math.Max(1, rarity) + 3 : rarity), by, cancellation);
     }
 
+    /// <summary>The game server does not look at the level of the name, because it can be kept from dropping there. So that is checked here.</summary>
+    private async Task<string> GrantNamedAsync(IOpenDoor door, string name, IReadOnlyList<string> what, Giver by, CancellationToken cancellation)
+    {
+        if (what is not [_, var number, var levelText, var rarityText])
+        {
+            return HelpGrant;
+        }
+        if (await catalogue.GetAsync(cancellation) is not { Names: { } names })
+        {
+            return NoCatalogue;
+        }
+        if (!int.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var suffix) || names.FirstOrDefault(one => one.Suffix == suffix) is not { } wanted)
+        {
+            return $"There is no name with the number {number}.";
+        }
+        if (!int.TryParse(levelText, NumberStyles.None, CultureInfo.InvariantCulture, out var level) || level < wanted.From || level > SaveCheck.HighestItemLevel)
+        {
+            return $"{wanted.Name} comes with a level from {wanted.From} to {SaveCheck.HighestItemLevel}.";
+        }
+        const int basic = 0, basicUnique = 3;
+        var rarity = Array.IndexOf(Rarities, rarityText);
+        if (rarity <= basic)
+        {
+            return $"The rarity of a unique item is one of these: {string.Join(", ", Rarities[1..])}.";
+        }
+        var called = $"{wanted.Name} item for {wanted.Hero} (unique, {rarityText}, level {level})";
+        return await AskAsync(door, name, new Wish(ChangeKind.GiveNamedItem, called, $"An admin granted you {called}.", $"{name} gets {called}", "", (uint)suffix, level, rarity + basicUnique), by, cancellation);
+    }
+
     public async Task<string> TakeAsync(IOpenDoor door, string name, IReadOnlyList<string> what, Giver by, CancellationToken cancellation)
     {
         if (await accounts.SaveOfAsync(name, cancellation) is not { } save)
@@ -121,7 +154,9 @@ internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault v
         {
             return $"{item.WornBy} wears it. Only what lies in the bag can be taken.";
         }
-        var called = $"{(await catalogue.GetAsync(cancellation))?.Items.FirstOrDefault(one => one.Id == item.Part)?.Name ?? $"item {item.Part}"} (level {item.Level})";
+        var known = await catalogue.GetAsync(cancellation);
+        var first = known?.Names?.FirstOrDefault(one => one.Suffix == item.Suffix) is { } named ? named.Name + " " : "";
+        var called = $"{first}{known?.Items.FirstOrDefault(one => one.Id == item.Part)?.Name ?? $"item {item.Part}"} (level {item.Level})";
         return await AskAsync(door, name, new Wish(ChangeKind.TakeItem, called, $"An admin took {called} from you.", $"{called} is taken from {name}", "They may still see it for a while, but cannot use it.", (uint)id), by, cancellation);
     }
 

@@ -26,8 +26,23 @@ export interface CatalogueItemDto {
 	picture: number;
 }
 
+/** A unique item that goes by its name. The name decides what it does. */
+export interface CatalogueNameDto {
+	suffix: number;
+	name: string;
+	/** Whose ability it changes. */
+	hero: string;
+	genesis: Genesis;
+	/** Empty: every class. */
+	classes: HeroClass[];
+	/** The lowest item level. */
+	from: number;
+}
+
 /** All heroes and items of the game. */
 export interface CatalogueDto {
 	heroes: CatalogueHeroDto[];
 	items: CatalogueItemDto[];
+	/** Not there if the server's catalogue is older than these items. */
+	names?: CatalogueNameDto[] | null;
 }

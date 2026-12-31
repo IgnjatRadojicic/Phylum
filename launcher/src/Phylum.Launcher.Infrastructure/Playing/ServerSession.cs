@@ -90,7 +90,9 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
             ChangeKind.TakeHero => FormattableString.Invariant($"take-hero {change.What}"),
             ChangeKind.GiveItem => FormattableString.Invariant($"give-item {change.What} {change.Level} {change.Rarity}"),
             ChangeKind.TakeItem => FormattableString.Invariant($"take-item {change.What}"),
-            _ => "give-pick",
+            ChangeKind.GiveNamedItem => FormattableString.Invariant($"give-named {change.What} {change.Level} {change.Rarity}"),
+            ChangeKind.GiveHeroPick => "give-pick",
+            _ => throw new ArgumentOutOfRangeException(nameof(change), change.Kind, null),
         };
         return await AskAsync(answer => $"change {save.Value} {answer} {change.Number} {what} {Announcement.Clean(change.Text)}", cancellation) switch
         {

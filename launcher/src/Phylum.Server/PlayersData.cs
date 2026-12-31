@@ -31,7 +31,7 @@ internal sealed class PlayersData(OpenedDoor opened, AccountAdmin accounts, Play
     {
         var owned = await accounts.SaveOfAsync(name, cancellation) is { } save ? await vault.BelongingsAsync(save) : null;
         return JsonSerializer.Serialize(new BelongingsAnswer(owned is null ? null : [.. owned.Heroes.Select(hero => new HeroView(hero.Name, hero.IsInSquad))], owned?.Picks ?? 0, owned?.Room ?? 0,
-            [.. (owned?.Items ?? []).Select(item => new ItemView(item.Number, item.Part, item.Level, item.Rarity, item.WornBy))], await changes.LastAsync(name, cancellation)), DeskJson.Default.BelongingsAnswer);
+            [.. (owned?.Items ?? []).Select(item => new ItemView(item.Number, item.Part, item.Suffix, item.Level, item.Rarity, item.WornBy))], await changes.LastAsync(name, cancellation)), DeskJson.Default.BelongingsAnswer);
     }
 
     /// <returns>A list of <see cref="EarlierView"/> as JSON.</returns>

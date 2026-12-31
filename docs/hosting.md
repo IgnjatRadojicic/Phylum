@@ -223,7 +223,7 @@ Put `docker compose exec door phylum-server` before each of these, in the folder
 | `unban NAME` | Takes all bans back. Whoever was kicked can come back at once |
 | `mute NAME, MINUTES REASON` | They write nothing in the chat for so long, also after coming back. The reason is only for you. `unmute NAME` ends it |
 | `unlock NAME, HERO` | Such as `unlock Silver Gecko, Blitz Alpha`. `lock` takes the hero from them again |
-| `grant NAME, pick` | The player chooses a hero, as after a level up. `grant NAME, item NUMBER LEVEL RARITY` gives an item: the panel is easier for that |
+| `grant NAME, pick` | The player chooses a hero, as after a level up. `grant NAME, item NUMBER LEVEL RARITY` gives an item, `grant NAME, named NUMBER LEVEL RARITY` one of the 30 newer unique items by its name: the panel is easier for both |
 | `take NAME, item NUMBER` | Takes one of their items. The panel shows them |
 | `note NAME, TEXT` | Writes something down on the player's page in the panel. Players cannot read it |
 | `earlier NAME` | What somebody had before their last visits, with numbers |

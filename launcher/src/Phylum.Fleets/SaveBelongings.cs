@@ -22,7 +22,7 @@ internal sealed record SaveBelongings(IReadOnlyList<OwnedHero> Heroes, int Picks
         var names = heroes.GroupBy(hero => hero.Id).ToDictionary(same => same.Key, same => same.First().Name);
         return new SaveBelongings([.. heroes.Select(hero => new OwnedHero(hero.Name, hero.IsInSquad))], Whole(account, "creature_rewards"), Whole(account, "unlock_inventory"),
             [.. user.Elements("parts").Elements("part").Where(item => (item.Element("market_status")?.Value ?? NotSold) == NotSold)
-                .Select(item => new OwnedItem(Whole(item, "id"), Whole(item, "rigblock_asset_id"), Whole(item, "level"), Whole(item, "rarity"), names.GetValueOrDefault(Whole(item, "creature_id"))))]);
+                .Select(item => new OwnedItem(Whole(item, "id"), Whole(item, "rigblock_asset_id"), Whole(item, "suffix_asset_id"), Whole(item, "level"), Whole(item, "rarity"), names.GetValueOrDefault(Whole(item, "creature_id"))))]);
     }
 
     /// <summary>The hero that goes first in the player's squad, for their picture. Null without one.</summary>
@@ -44,5 +44,6 @@ internal sealed record OwnedHero(string Name, bool IsInSquad);
 
 /// <param name="Number">Which of the player's items it is.</param>
 /// <param name="Part">What it is: the number of its body part.</param>
+/// <param name="Suffix">Its first name, which says what a unique item does.</param>
 /// <param name="WornBy">Null: it lies in the bag.</param>
-internal sealed record OwnedItem(int Number, int Part, int Level, int Rarity, string? WornBy);
+internal sealed record OwnedItem(int Number, int Part, int Suffix, int Level, int Rarity, string? WornBy);

@@ -137,7 +137,7 @@ internal sealed record HeroView(string Name, bool IsInSquad);
 /// <param name="Number">For the order "take".</param>
 /// <param name="Part">What it is, as in the catalogue.</param>
 /// <param name="WornBy">Null: it lies in the bag.</param>
-internal sealed record ItemView(int Number, int Part, int Level, int Rarity, string? WornBy);
+internal sealed record ItemView(int Number, int Part, int Suffix, int Level, int Rarity, string? WornBy);
 
 /// <param name="Id">For the order "withdraw".</param>
 /// <param name="Problem">Why it was refused.</param>

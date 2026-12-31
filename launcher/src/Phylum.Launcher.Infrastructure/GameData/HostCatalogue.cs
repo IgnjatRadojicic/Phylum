@@ -8,6 +8,7 @@ using Phylum.Launcher.Application.Guide;
 using Phylum.Launcher.Domain.Games;
 using Phylum.Launcher.Domain.Guide;
 using Phylum.Launcher.Infrastructure.Files;
+using Phylum.Launcher.Infrastructure.GameData.NewItems;
 using Phylum.Launcher.Infrastructure.Guide;
 
 namespace Phylum.Launcher.Infrastructure.GameData;
@@ -15,7 +16,7 @@ namespace Phylum.Launcher.Infrastructure.GameData;
 /// <summary>Builds on what the setup has unpacked.</summary>
 internal sealed class HostCatalogue(LauncherFolders folders, GameService games, IGameBookReader book) : IHostCatalogue
 {
-    private const int Form = 1;
+    private const int Form = 2;
 
     /// <summary>The game's folder with the pictures of items.</summary>
     private const uint ItemPictures = 0x100D977C;
@@ -39,7 +40,7 @@ internal sealed class HostCatalogue(LauncherFolders folders, GameService games, 
         {
             Directory.Delete(folder, recursive: true);  // Pictures of another version
         }
-        var catalogue = await Task.Run(() => new GameCatalogue(WriteHeroes(read.Heroes, folder), WriteItems(game, folder, cancellation)), cancellation);
+        var catalogue = await Task.Run(() => new GameCatalogue(WriteHeroes(read.Heroes, folder), WriteItems(game, folder, cancellation), NewNames()), cancellation);
         await SafeFile.WriteAsync(Path.Combine(folder, GameCatalogue.FileName), JsonSerializer.SerializeToUtf8Bytes(catalogue, CatalogueJson.Default.GameCatalogue), cancellation);
         await mark.WriteAsync(game, cancellation);
     }
@@ -83,8 +84,28 @@ internal sealed class HostCatalogue(LauncherFolders folders, GameService games, 
                 [.. NamesIn(item, "scienceTypes").Select(one => one.Equals(OldQuantum, StringComparison.OrdinalIgnoreCase) ? nameof(Genesis.Quantum) : one)], [.. NamesIn(item, "classTypes")],
                 Whole(item, "minLevel"), Whole(item, "maxLevel"), Text(item, "isUnique") == "true", picture));
         }
-        return [.. items.OrderBy(item => item.Name, StringComparer.Ordinal).ThenBy(item => item.Id)];
+        return [.. SecondWeaponsFirst(items).OrderBy(item => item.Name, StringComparer.Ordinal).ThenBy(item => item.Id)];
     }
+
+    /// <summary>Each hero has a pair of unique weapons. The game keeps the second from dropping, our server the first (HiddenWeapons).</summary>
+    private static IEnumerable<CatalogueItem> SecondWeaponsFirst(List<CatalogueItem> items)
+    {
+        const int firstPair = 10786, lastPair = 10834;
+        var levels = items.ToDictionary(item => item.Id, item => item.From);
+        return items.Select(item => item.Id is >= firstPair and <= lastPair + 1 && levels.TryGetValue(item.Id % 2 == 0 ? item.Id + 1 : item.Id - 1, out var other)
+            ? item with { From = other } : item);
+    }
+
+    private static List<CatalogueName> NewNames()
+    {
+        var list = NewItemList.Read();
+        var names = list.Languages["en-us"].Names;
+        var heroes = list.Abilities.ToDictionary(ability => ability.Name, ability => ability.Hero);
+        return [.. list.Items.Select(item => new CatalogueName(item.Number, names[item.Number], heroes[item.Ability], item.Science == OldQuantum ? nameof(Genesis.Quantum) : Capital(item.Science),
+            item.Class.Length > 0 ? [Capital(item.Class)] : [], (int)item.Level))];
+    }
+
+    private static string Capital(string word) => char.ToUpperInvariant(word[0]) + word[1..];
 
     private static string Text(XElement parent, string name) => parent.Element(name)?.Value.Trim() ?? "";
 

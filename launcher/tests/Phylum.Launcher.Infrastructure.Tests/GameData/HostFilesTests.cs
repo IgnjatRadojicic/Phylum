@@ -75,6 +75,8 @@ public sealed class HostFilesTests : IDisposable
         Assert.All(catalogue.Heroes, hero => Assert.True(File.Exists(Path.Combine(folder, "heroes", $"{hero.Noun}.png")), hero.Name));
 
         Assert.Equal(2408, catalogue.Items.Count);
+        Assert.Equal((999, 131), (catalogue.Items.Single(item => item.Id == 10824).From, catalogue.Items.Single(item => item.Id == 10825).From)); // Vex's pair of weapons
+        Assert.Equal(30, catalogue.Names!.Count);
         Assert.All(catalogue.Items, item => Assert.True(File.Exists(Path.Combine(folder, "items", $"{item.Picture}.png")), item.Name));
         Assert.DoesNotContain(catalogue.Items, item => item.Name.StartsWith("Item ", StringComparison.Ordinal) || item.Genesis.Count == 0 || item.Classes.Count == 0);
         Assert.Equal(["Defense", "Foot", "Grasper", "Offense", "Utility", "Weapon"], catalogue.Items.Select(item => item.Slot).Distinct().Order());

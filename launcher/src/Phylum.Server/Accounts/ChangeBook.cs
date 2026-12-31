@@ -135,7 +135,8 @@ internal sealed class ChangeBook(AccountStore store, TimeProvider clock) : IWait
         ChangeKind.GiveHero => HistoryKind.Unlocked,
         ChangeKind.TakeHero => HistoryKind.Locked,
         ChangeKind.TakeItem => HistoryKind.Taken,
-        _ => HistoryKind.Granted,
+        ChangeKind.GiveHeroPick or ChangeKind.GiveItem or ChangeKind.GiveNamedItem => HistoryKind.Granted,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 
     /// <summary>Why it was not done.</summary>

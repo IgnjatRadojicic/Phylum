@@ -11,11 +11,14 @@ public enum ChangeKind
     GiveHeroPick,
     GiveItem,
     TakeItem,
+
+    /// <summary>A unique item that is known by its name, on any part that goes with it.</summary>
+    GiveNamedItem,
 }
 
 /// <summary>Something that the host gives to a player or takes from them. Only the game server can do it (docs/hostchanges.md).</summary>
 /// <param name="Number">It is written into the save together with the change. So the same one can be sent again and again until it is known to be done.</param>
-/// <param name="What">A hero's noun, the body part of an item to give, or the number of the player's item to take.</param>
+/// <param name="What">A hero's noun, the body part or the name (suffix) of an item to give, or the number of the player's item to take.</param>
 /// <param name="Level">Of an item to give. The same for <paramref name="Rarity"/>, from 0 to 6.</param>
 /// <param name="Text">What the player reads in the chat.</param>
 public sealed record AccountChange(string Number, ChangeKind Kind, uint What, int Level, int Rarity, string Text)

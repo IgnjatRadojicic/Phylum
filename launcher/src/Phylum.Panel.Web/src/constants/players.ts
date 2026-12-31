@@ -35,4 +35,4 @@ export const HISTORY_LABELS: Record<HistoryKind, string> = {
 	Taken: 'Item taken',
 };
 
-export const CHANGE_LABELS: Record<ChangeKind, string> = { GiveHero: 'Unlock', TakeHero: 'Lock', GiveHeroPick: 'Grant', GiveItem: 'Grant', TakeItem: 'Take' };
+export const CHANGE_LABELS: Record<ChangeKind, string> = { GiveHero: 'Unlock', TakeHero: 'Lock', GiveHeroPick: 'Grant', GiveItem: 'Grant', TakeItem: 'Take', GiveNamedItem: 'Grant' };

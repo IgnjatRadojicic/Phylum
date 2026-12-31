@@ -118,13 +118,15 @@ export interface OwnedItemDto {
 	number: number;
 	/** What it is, as in the catalogue. */
 	part: number;
+	/** Its first name, for a unique item that goes by it. */
+	suffix: number;
 	level: number;
 	rarity: number;
 	/** Null: it lies in the bag. */
 	wornBy: string | null;
 }
 
-export type ChangeKind = 'GiveHero' | 'TakeHero' | 'GiveHeroPick' | 'GiveItem' | 'TakeItem';
+export type ChangeKind = 'GiveHero' | 'TakeHero' | 'GiveHeroPick' | 'GiveItem' | 'TakeItem' | 'GiveNamedItem';
 
 /** Something that an admin gave or took, or wanted to. */
 export interface ChangeDto {

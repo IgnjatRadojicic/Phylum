@@ -70,7 +70,7 @@ internal sealed class DoorOfATest : IAsyncDisposable
                 }
                 else if (order[0] == DeskTalk.Belongings)
                 {
-                    answer = JsonSerializer.Serialize(new BelongingsAnswer([new HeroView("Blitz Alpha", true)], 2, 60, [new ItemView(7, 268, 20, 2, null)],
+                    answer = JsonSerializer.Serialize(new BelongingsAnswer([new HeroView("Blitz Alpha", true)], 2, 60, [new ItemView(7, 268, 0, 20, 2, null)],
                         [new ChangeView(3, "Sage Alpha", "GiveHero", "Host", DateTime.UtcNow, "Waiting", null)]), DeskJson.Default.BelongingsAnswer);
                 }
                 else if (order[0] == DeskTalk.Earlier)

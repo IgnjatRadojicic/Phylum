@@ -22,7 +22,7 @@ export const COMMANDS: Command[] = [
 	{ name: 'note', needs: 'NAME, TEXT', does: "Writes something down on the player's page. Players cannot read it" },
 	{ name: 'unlock', needs: 'NAME, HERO', does: 'Unlocks a hero for somebody, such as Blitz Alpha. Only for admins, like the three below' },
 	{ name: 'lock', needs: 'NAME, HERO', does: 'Takes the hero from them again' },
-	{ name: 'grant', needs: 'NAME, WHAT', does: '"pick" for a hero of their choice, or "item NUMBER LEVEL RARITY"' },
+	{ name: 'grant', needs: 'NAME, WHAT', does: '"pick" for a hero of their choice, "item NUMBER LEVEL RARITY", or "named NUMBER LEVEL RARITY" for a unique item by its name' },
 	{ name: 'take', needs: 'NAME, item NUMBER', does: "Takes an item. The player's page shows the numbers" },
 	{ name: 'say', needs: 'TEXT', does: 'Everybody who is here reads it in the chat' },
 	{ name: 'earlier', needs: 'NAME', does: 'What somebody had before their last visits, with numbers' },
