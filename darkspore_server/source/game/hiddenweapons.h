@@ -10,8 +10,8 @@
 // Game
 namespace Game {
 	// HiddenWeapons
-	// Each hero has a finished unique weapon that the game keeps from dropping with a level nobody reaches. Here it drops
-	// beside the one that always did.
+	// Each hero has two unique weapons that differ only in name and look, and the game keeps the second from dropping with a
+	// level nobody reaches. Here the second drops in place of the first. Weapons that a player has already stay.
 	struct HiddenWeapons {
 		static void Offer(std::vector<ItemPiece>& parts); // Sorted by number
 	};

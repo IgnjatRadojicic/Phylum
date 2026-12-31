@@ -3,11 +3,12 @@
 #include "hiddenweapons.h"
 
 #include <iterator>
+#include <utility>
 
 // Game
 namespace Game {
 	void HiddenWeapons::Offer(std::vector<ItemPiece>& parts) {
-		// In pairs, one for each hero: first the weapon that drops, then the hidden one. It gets the other's level.
+		// In pairs, one for each hero: first the weapon that drops, then the hidden one. They change places.
 		constexpr uint16_t firstPair = 10786;
 		constexpr uint16_t lastPair = 10834;
 		constexpr uint32_t neverDrops = 999;
@@ -19,7 +20,7 @@ namespace Game {
 			}
 			const bool isPair = part->id >= firstPair && part->id <= lastPair && part->id % 2 == 0 && hidden->id == part->id + 1;
 			if (isPair && hidden->minLevel == neverDrops) {
-				hidden->minLevel = part->minLevel;
+				std::swap(hidden->minLevel, part->minLevel);
 			}
 		}
 	}
