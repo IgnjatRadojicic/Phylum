@@ -1,6 +1,7 @@
 
 // Include
 #include "itemroller.h"
+#include "hiddenweapons.h"
 #include "itemvalues.h"
 
 #include "sporenet/partprice.h"
@@ -121,7 +122,11 @@ namespace Game {
 	}
 
 	const ItemTables& ItemTables::Instance() {
-		static const ItemTables tables { ReadPieces("rigblock"), ReadPieces("prefix"), ReadPieces("suffix") };
+		static const ItemTables tables = [] {
+			ItemTables read { ReadPieces("rigblock"), ReadPieces("prefix"), ReadPieces("suffix") };
+			HiddenWeapons::Offer(read.parts);
+			return read;
+		}();
 		return tables;
 	}
 

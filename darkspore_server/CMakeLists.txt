@@ -160,6 +160,7 @@ add_executable(recap_tests
     tests/jumpwatch_test.cpp
     tests/cashout_test.cpp
     tests/drops_test.cpp
+    tests/hiddenweapons_test.cpp
     tests/playerlevels_test.cpp
     tests/itemstats_test.cpp
     tests/herogear_test.cpp
@@ -402,6 +403,7 @@ add_executable(recap_tests
     source/game/cashoutrules.cpp
     source/game/chainrun.cpp
     source/game/gravityfield.cpp
+    source/game/hiddenweapons.cpp
     source/game/itemroller.cpp
     source/game/itemlevel.cpp
     source/game/dropodds.cpp

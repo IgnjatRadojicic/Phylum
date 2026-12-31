@@ -27,6 +27,8 @@ The finder's `CrystalFind`, `LootFind` and `DNADropped` raise these; the finder 
 - **Which:** first the type of part, each as likely (feet from 3-1, hands from 5-1), then the science, then any
   part that fits the level, then its suffix and prefixes. A basic item needs a suffix marked basic. When no piece fits
   there is no item, as in the client.
+- **Unique weapons:** each hero has two that drop from item level 131 on (Skar 141, Orion 151). The game's data
+  lets only the first drop and keeps the second back with level 999. Here both drop (`HiddenWeapons`), by the project owner's choice.
 - **The tutorial:** its obelisks and enemies drop items of level 5, with the types of 1-1 and of any science.
   Approximate: the client's sum gives 4 there at most for a plain item, and no part starts below 5. The game's own
   words ask for them: "Obelisks contain items that can be equipped in the Editor".
