@@ -15,6 +15,11 @@ each one with the real scripts.
 | Gravity Storm (Andromeda) | Lifts everybody | Not those immune to knockback and pull | Hotfix of 17 June 2011 |
 | Soul Link | A second one is refused | It renews the first | Notes of 5.3.0.109 |
 
+**What EA's server did beside the scripts:** the pick-ups of goal crystals, catalysts and resurrection capsules name an animation
+(`pickup_quest_crystal`, `pickup_catalyst`, `pickup`) and hold the hero for a second, but do not play it. The other eight interactions
+play theirs. The film of 1-1 (8:14) shows the hero reaching down for the goal crystal, so the server plays it for these three.
+For the other two we have no clear picture; Darkspin plays it for the catalyst as well.
+
 The hotfix of 17 June 2011 is known from a collection of old notes only; its own page was not found again.
 
 **Left as it is:** Expunge (Viper) is marked as physical and as energy damage, so bonuses of both kinds count. Nothing of EA's

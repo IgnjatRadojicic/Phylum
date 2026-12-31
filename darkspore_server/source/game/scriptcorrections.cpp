@@ -37,7 +37,21 @@ namespace Game {
 			end
 		}
 
+		-- Three pick-ups name their animation and hold the hero for it, but do not play it. All other interactions do
+		-- themselves. In the original it was seen (film of 1-1, 8:14), so EA's server played it.
+		local function playsItsAnimation(ability)
+			local takes = ability[2]
+			ability[2] = function(...)
+				nGameObject.SetAnimationState(nAbility.GetAgentID(), ability.animationstate)
+				return takes(...)
+			end
+		end
+
 		local functions = {
+			PickUpQuestCrystal = playsItsAnimation,
+			PickUpCrystal = playsItsAnimation,
+			PickUpResurrectOrb = playsItsAnimation,
+
 			-- Fiery Eruption: only one enemy got the damage that comes "immediately". All get it who stand there then
 			-- (hotfix of 17 June 2011).
 			FireTempestSupport = function(ability)

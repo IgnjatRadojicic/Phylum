@@ -1200,6 +1200,19 @@ namespace {
 					local all = hit[1] == 1 and hit[2] == 1 and hit[3] == 1 and hit[4] == nil
 					return works and all and "good" or tostring(why) .. " hits=" .. table.concat({ hit[1] or 0, hit[2] or 0, hit[3] or 0, hit[4] or 0 }, ",")
 				)lua");
+				check("pick-ups-show-the-hero-reaching", R"lua(
+					local animate, agent = nGameObject.SetAnimationState, nAbility.GetAgentID
+					local wrong = {}
+					for name, animation in pairs({ PickUpQuestCrystal = "pickup_quest_crystal", PickUpCrystal = "pickup_catalyst", PickUpResurrectOrb = "pickup" }) do
+						local shown
+						nGameObject.SetAnimationState = function(id, state) shown = id == 7 and state end
+						nAbility.GetAgentID = function() return 7 end
+						pcall(nAbility.scripts[name][2]) -- There is nothing to take
+						if shown ~= nUtil.SPID(animation) then wrong[#wrong + 1] = name .. "=" .. tostring(shown) end
+					end
+					nGameObject.SetAnimationState, nAbility.GetAgentID = animate, agent
+					return #wrong == 0 and "good" or table.concat(wrong, " ")
+				)lua");
 
 				const auto target = Spawn();
 				const sol::protected_function canLift = mState["nModifier"]["registered"][utils::hash_id("GravityStormModifier")]["CanUseModifier"];
