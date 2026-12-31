@@ -39,7 +39,8 @@ public sealed class LinuxProgramsTests : IDisposable
 
     private async Task<string> RunAsync()
     {
-        var start = new LinuxPrograms(new SteamLibraries(new OneSteam(_steam))).WindowsProgram("/our folder/PhylumStart.exe", "/game/DarksporeBin/Darkspore.exe", Home)!;
+        var start = new LinuxPrograms(new SteamLibraries(new OneSteam(_steam))).WindowsProgram("/our folder/PhylumStart.exe", "/game/DarksporeBin/Darkspore.exe", Home, "/more data")!;
+        Assert.Equal(["/more data"], start.Environment["STEAM_COMPAT_MOUNTS"]!.Split(':').Where(mount => mount.StartsWith("/more", StringComparison.Ordinal)));
         (start.RedirectStandardInput, start.RedirectStandardOutput) = (true, true);
         using var process = Process.Start(start)!;
         await process.StandardInput.WriteAsync("account ticket\n");

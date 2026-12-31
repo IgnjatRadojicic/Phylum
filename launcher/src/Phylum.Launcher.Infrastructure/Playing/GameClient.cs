@@ -104,7 +104,7 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
     }
 
     private ProcessStartInfo? StartOf(GameInstallation game) =>
-        platform.WindowsProgram(Path.Combine(_helper, Starter), Path.Combine(game.Folder, "DarksporeBin", "Darkspore.exe"), Path.Combine(folders.Data, "wine"));
+        platform.WindowsProgram(Path.Combine(_helper, Starter), Path.Combine(game.Folder, "DarksporeBin", "Darkspore.exe"), Path.Combine(folders.Data, "wine"), folders.MoreGameData);
 
     private static async Task AnswerAsync(Process process, string answer)
     {

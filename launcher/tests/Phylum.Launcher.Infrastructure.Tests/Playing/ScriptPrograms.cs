@@ -15,7 +15,7 @@ internal sealed class ScriptPrograms : IPlatformPrograms
 
     public string WindowsPath(string folder) => folder;
 
-    public ProcessStartInfo? WindowsProgram(string program, string file, string home) =>
+    public ProcessStartInfo? WindowsProgram(string program, string file, string home, string folder) =>
         Game is { } script ? new ProcessStartInfo("/bin/sh", ["-c", script]) : null;
 
     public void AskToEnd(Process process) => throw new NotSupportedException();

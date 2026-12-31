@@ -13,7 +13,8 @@ public interface IPlatformPrograms
 
     /// <summary>How to run a Windows program with one file to work on, or null if this computer cannot.</summary>
     /// <param name="home">A folder for what it takes to run it.</param>
-    ProcessStartInfo? WindowsProgram(string program, string file, string home);
+    /// <param name="folder">One more folder that it reads.</param>
+    ProcessStartInfo? WindowsProgram(string program, string file, string home, string folder);
 
     /// <summary>A folder of this computer as a Windows program that we start has to call it.</summary>
     string WindowsPath(string folder);

@@ -21,7 +21,7 @@ internal sealed partial class WindowsPrograms : IPlatformPrograms
         return new("cmd.exe", $"""/d /s /c ""{program}" --launcher > "{log}" 2>&1" """) { CreateNoWindow = true };
     }
 
-    public ProcessStartInfo? WindowsProgram(string program, string file, string home) => new(program, [file]);
+    public ProcessStartInfo? WindowsProgram(string program, string file, string home, string folder) => new(program, [file]);
 
     public string WindowsPath(string folder) => folder;
 
