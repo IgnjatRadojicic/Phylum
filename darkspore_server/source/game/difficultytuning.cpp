@@ -1,6 +1,7 @@
 
 // Include
 #include "difficultytuning.h"
+#include "databalance.h"
 
 #include <pugixml.hpp>
 
@@ -54,7 +55,9 @@ namespace Game {
 				std::cout << "Cannot read " << path << std::endl;
 				return DifficultyTuning();
 			}
-			return FromXml(document.child("difficultytuning"));
+			const auto root = document.child("difficultytuning");
+			root.child("StarModeEliteChanceAdd").text().set(DataBalance::extraEliteChance);
+			return FromXml(root);
 		}();
 		return tuning;
 	}

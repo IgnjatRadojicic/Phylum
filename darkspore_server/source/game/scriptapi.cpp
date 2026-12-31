@@ -11,6 +11,7 @@
 #include "object.h"
 #include "objectmanager.h"
 #include "simstep.h"
+#include "scriptbalance.h"
 #include "scriptcorrections.h"
 #include "scriptvariants.h"
 #include "scriptgaps.h"
@@ -44,6 +45,7 @@ namespace {
 		nModifier.registered = {}
 		function nModifier.RegisterModifier(name, modifier)
 			ScriptCorrections.OnRegister(name, modifier)
+			ScriptBalance.OnRegister(name, modifier)
 			ScriptVariants.OnRegister(name, modifier)
 			nModifier.registered[nUtil.SPID(name)] = modifier
 		end
@@ -232,6 +234,7 @@ namespace {
 		local registerAbility = nAbility.RegisterAbility
 		function nAbility.RegisterAbility(name, ability)
 			ScriptCorrections.OnRegister(name, ability)
+			ScriptBalance.OnRegister(name, ability)
 			ScriptVariants.OnRegister(name, ability)
 			nAbility.scripts[name] = ability
 			-- The client's RegisterAbility and RegisterModifier are one function (0xa67d70) with one
@@ -2684,6 +2687,7 @@ namespace Game {
 		LoadBuffer(vectorApi);
 		LoadBuffer(watchApi);
 		LoadBuffer(scriptCorrections);
+		LoadBuffer(scriptBalance);
 		LoadBuffer(scriptVariants);
 	}
 }

@@ -1,5 +1,7 @@
 # Corrections to EA's scripts
 
+Numbers that are no mistake, but that we chose differently, are in [balance.md](balance.md).
+
 The server plays the scripts of 5.3.0.103 as they are, with their quirks. These are the exceptions, by the project owner's
 choice: mistakes that EA put right itself soon after, or where its own text says something else. The script files are not
 changed. `ScriptCorrections` lays the corrections over them once they are loaded, and `--check-scripts modifiers` tries
@@ -7,7 +9,6 @@ each one with the real scripts.
 
 | What | In the script | Now | Why |
 | --- | --- | --- | --- |
-| Orcus' shield in Apocalypse | Lets nothing through | Lets 10% through | Hotfix of 17 June 2011 |
 | Fiery Eruption (Char) | One enemy gets the first, strong hit | All who stand there at that moment | Its text, hotfix of 17 June 2011 |
 | Chrono Flux (Orion) | Cooldowns shrink to 33% | They shrink by 33% | Its text, hotfix of 17 June 2011 |
 | Brutal Assault (Savage) | Marked as energy damage | Physical | Notes of 5.3.0.109 |

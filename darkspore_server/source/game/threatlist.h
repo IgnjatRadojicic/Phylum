@@ -4,6 +4,7 @@
 // Include
 #include <cstdint>
 #include <functional>
+#include <unordered_map>
 #include <vector>
 
 // Game
@@ -18,6 +19,7 @@ namespace Game {
 			static constexpr float noticed = 5.f;
 
 			// increase and decrease are the target's AggroIncrease and AggroDecrease.
+			// Less than nothing takes threat away again, as the end of a taunt does. Who is on the list stays there.
 			void Add(uint32_t target, float amount, float increase, float decrease);
 
 			// The new target takes the old one's place, as when a player swaps heroes.
@@ -38,9 +40,11 @@ namespace Game {
 			};
 
 			const Entry* Find(uint32_t target) const;
+			void Take(uint32_t target, float threat);
 
 		private:
 			std::vector<Entry> mEntries;
+			std::unordered_map<uint32_t, uint32_t> mHeirs; // Who took whose place
 	};
 }
 

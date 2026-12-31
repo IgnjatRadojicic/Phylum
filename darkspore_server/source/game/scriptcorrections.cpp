@@ -9,11 +9,6 @@ namespace Game {
 		ScriptCorrections.IsUtility = 2 ^ 20 -- A mark of our own, on what is no ability of a hero
 
 		local values = {
-			-- Orcus' shield let nothing through at all in Apocalypse (hotfix of 17 June 2011: 90%).
-			VerdanthBossDamageReductionModifier = function(shield)
-				shield.damageReductionPercent[3] = 0.9
-			end,
-
 			-- Chrono Flux: its text says cooldowns get 33% shorter, but they are scaled to 33% (hotfix of 17 June 2011).
 			LightspeedTempestSupport = function(ability)
 				ability.cooldownScale = 1 - ability.cooldownScale

@@ -1308,6 +1308,55 @@ namespace {
 				)lua");
 			}
 
+			// docs/balance.md
+			void CheckBalance(const auto& check) {
+				check("tork-heals-by-what-he-cleansed", R"lua(
+					local spores, heal, said = nAbility.scripts.Sporogenesis, nModifier.registered[nUtil.SPID("SporogenesisHot")], {}
+					for _, debuffs in ipairs({ 0, 1, 3, 6 }) do
+						local own, asked, healed, ended = {}, 0, {}, 0
+						local answer = Pretend({ { nAbility, "GetAgentID", function() return 1 end }, { nAbility, "GetAgentAttributeSnapshot", function() return 0 end },
+							{ nAbility, "GetRank", function() return 1 end }, { nModifier, "GetInitiatorAttributeSnapshot", function() return 0 end },
+							{ nGameObject, "SetAnimationState", function() end }, { nGameObject, "GetPosition", function() return 0, 0, 0 end }, { nGameObject, "GetTeam", function() return 1 end },
+							{ nGameObject, "ValidateFriendlyTarget", function() return true end }, { nObjectManager, "GetObjectsInRadius", function(_, _, _, radius) return radius == 8 and { 7 } or {} end },
+							{ nThread, "WaitUntilTime", function() end }, { nThread, "WaitForXSeconds", function() end }, { nEvent, "Notify", function() end },
+							{ nModifier, "GetModifiersMatchingDescriptor", function() local list = {} for i = 1, debuffs do list[i] = i end return list end },
+							{ nModifier, "MarkForDelete", function() ended = ended + 1 end },
+							{ nModifier, "RequestModifier", function(friend) assert(friend == 7) asked = asked + 1 return 9 end },
+							{ nModifier, "CallFunctionInContext", function(id, note) assert(id == 9) note() end },
+							{ nThreadData, "CreatePrivateTable", function() own = {} return own end }, { nThreadData, "GetPrivateTable", function() return own end },
+							{ nGameObject, "HealDamage", function(_, _, amount) healed[#healed + 1] = amount[1] end } }, function()
+								spores[nAbilityFns.Tick]()
+								if asked > 0 then heal[nAbilityFns.Tick]() end
+								return "ran"
+							end)
+						said[#said + 1] = answer == "ran" and ended == debuffs and #healed .. "x" .. (healed[1] or 0) or tostring(answer)
+					end
+					local all = table.concat(said, " ")
+					return all == "0x0 5x3 5x9 5x12" and "good" or all
+				)lua");
+				check("balance-values-are-in-place", R"lua(
+					local function script(name) return nModifier.registered[nUtil.SPID(name)] end
+					local wrong = {}
+					local function want(name, value, is) if value ~= is then wrong[#wrong + 1] = name .. "=" .. tostring(value) end end
+					want("jinx", script("VoodooTempestWeaken").physicalDamageIncrease[1], 0.25)
+					for _, name in ipairs({ "ChargedFistTaunt", "Modifier_TCShieldedSentinelActive_Taunt", "TauntModifier", "CitadelSpecificTwo_TauntModifier" }) do want(name, script(name).aggro, 10000000) end
+					want("titan", script("TCShieldedSentinelPassive").shieldDefScale[3], 0.333)
+					want("arborus", script("EntanglingRush").hitGap, 3)
+					want("slam", script("VerdanthBoss_GroundSlam").cooldown[3], 20)
+					want("orcus", script("VerdanthBossMelee").damage[3][2], 30)
+					want("minion", script("VerdanthBossMinionMelee").damage[2][1], 4)
+					want("citadel", script("CitadelBossPassive").spawnChancePerTick[3], 0.25)
+					want("stun", script("CitadelSpecialTwo_StunModifier").duration[3], 2)
+					want("scope", script("ScopeBurn").tickDamage[3][1], 7)
+					want("cast", script("CastScopeBurn").cooldown[1], 8)
+					want("firebomb", script("ScaldronBasicFirebomb_FirebombDot").maxStackCount[3], 3)
+					want("firebomb-time", math.floor(script("ScaldronBasicFirebomb_FirebombDot").duration * 10 + 0.5), 81)
+					want("thorns", script("Thorns_NPCAffixModifier").damageReflectionPercent[3], 40)
+					want("thorns-mark", nBit.And(script("Thorns_NPCAffixModifier").descriptors, 2 ^ 19), 2 ^ 19)
+					return #wrong == 0 and "good" or table.concat(wrong, " ")
+				)lua");
+			}
+
 			// With the game's own scripts, as they are once everything is loaded (docs/corrections.md).
 			void CheckScriptCorrections() {
 				const auto check = [this](const char* name, const char* script) {
@@ -1323,7 +1372,7 @@ namespace {
 				};
 				check("orcus-shield-lets-a-tenth-through", R"lua(
 					local percent = nModifier.registered[nUtil.SPID("VerdanthBossDamageReductionModifier")].damageReductionPercent
-					return percent[2] < 0.95 and percent[3] == 0.9 and "good" or tostring(percent[3])
+					return percent[1] == 0.75 and percent[2] == 0.8 and percent[3] == 0.9 and "good" or tostring(percent[3])
 				)lua");
 				check("chrono-flux-takes-a-third-off", R"lua(
 					local scale = nAbility.scripts.LightspeedTempestSupport.cooldownScale
@@ -1383,6 +1432,7 @@ namespace {
 
 				CheckVariants(check);
 				CheckMoreCorrections(check);
+				CheckBalance(check);
 
 				const auto target = Spawn();
 				const sol::protected_function canLift = mState["nModifier"]["registered"][utils::hash_id("GravityStormModifier")]["CanUseModifier"];

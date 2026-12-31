@@ -517,6 +517,7 @@ namespace Game {
 			Trace(std::format("ERROR loot rules: {}", error.what()));
 			return {};
 		}
+		mState["ScriptBalance"]["OnLootRules"].get<sol::function>()(mState["nLootRules"]);
 		// nLootRules[1]: items, percent of rare or better, percent of epic. Medals not won count for
 		// nothing, and the last number adds to the medals' share; nothing says what gave it.
 		const sol::protected_function rules = mState["nLootRules"][1];
@@ -594,7 +595,7 @@ namespace Game {
 		}
 		std::cout << "Game ability scripts: " << mAbilities.size() << " registered, " << failed << " failed." << std::endl;
 
-		for (const auto* const laidOver : { "ScriptCorrections", "ScriptVariants" }) {
+		for (const auto* const laidOver : { "ScriptCorrections", "ScriptBalance", "ScriptVariants" }) {
 			if (const sol::protected_function_result result = mState[laidOver]["OnLoaded"].get<sol::protected_function>()(); !result.valid()) {
 				const sol::error error = result;
 				std::cout << laidOver << ": " << error.what() << std::endl;

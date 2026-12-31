@@ -11,7 +11,12 @@ namespace Game {
 	}
 
 	void ThreatList::Add(uint32_t target, float amount, float increase, float decrease) {
-		const float threat = std::max(amount * (1 + increase) * (1 - decrease), smallestThreat);
+		const float weighed = amount * (1 + increase) * (1 - decrease);
+		if (amount < 0) {
+			Take(target, -weighed);
+			return;
+		}
+		const float threat = std::max(weighed, smallestThreat);
 		const auto entry = std::ranges::find(mEntries, target, &Entry::target);
 		if (entry != mEntries.end()) {
 			entry->threat += threat;
@@ -20,11 +25,23 @@ namespace Game {
 		}
 	}
 
+	void ThreatList::Take(uint32_t target, float threat) {
+		// A hero who taunted and was swapped out left his threat to the next one.
+		for (auto heir = mHeirs.find(target); !Contains(target) && heir != mHeirs.end(); heir = mHeirs.find(target)) {
+			target = heir->second;
+		}
+		if (const auto entry = std::ranges::find(mEntries, target, &Entry::target); entry != mEntries.end()) {
+			entry->threat = std::max(entry->threat - threat, smallestThreat);
+		}
+	}
+
 	void ThreatList::Replace(uint32_t from, uint32_t to) {
 		const auto entry = std::ranges::find(mEntries, from, &Entry::target);
 		if (from == to || entry == mEntries.end()) {
 			return;
 		}
+		mHeirs.erase(to); // Whoever comes back is no longer replaced, so there is no circle
+		mHeirs[from] = to;
 		const float threat = entry->threat;
 		if (const auto known = std::ranges::find(mEntries, to, &Entry::target); known != mEntries.end()) {
 			known->threat += threat;

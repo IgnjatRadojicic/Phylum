@@ -162,6 +162,7 @@ add_executable(recap_tests
     tests/drops_test.cpp
     tests/hiddenweapons_test.cpp
     tests/abilityitems_test.cpp
+    tests/databalance_test.cpp
     tests/playerlevels_test.cpp
     tests/itemstats_test.cpp
     tests/herogear_test.cpp
@@ -406,6 +407,7 @@ add_executable(recap_tests
     source/game/gravityfield.cpp
     source/game/hiddenweapons.cpp
     source/game/abilityitems.cpp
+    source/game/databalance.cpp
     source/game/itemroller.cpp
     source/game/itemlevel.cpp
     source/game/dropodds.cpp

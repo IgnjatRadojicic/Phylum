@@ -166,7 +166,8 @@ namespace Game {
 		IgnoreDifficulty	= 1 << 15,
 		IsSelfResurrect		= 1 << 16,
 		IsInteract			= 1 << 17,
-		IsThorns			= 1 << 18
+		IsThorns			= 1 << 18,
+		IgnoreDamageBuff	= 1 << 19
 	};
 
 	enum class InterfaceType : uint32_t {

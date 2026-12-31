@@ -85,3 +85,12 @@ TEST_CASE("Resonance adds the chances to dodge and to resist to every physical a
 	CHECK(of({ Descriptors::IsPhysicalDamage, Descriptors::IsBasic }) == doctest::Approx(1.35f));
 	CHECK(of({ Descriptors::IsEnergyDamage }) == doctest::Approx(1.f));
 }
+
+TEST_CASE("what ignores damage buffs leaves out only those") {
+	AttackerBonuses bonuses;
+	bonuses.damageBuff = 0.5f;
+	bonuses.areaDamage = 0.25f;
+	const auto thorns = Flags({ Descriptors::IsAoE, Descriptors::IgnoreDamageBuff });
+	CHECK(AttackerDamage::Multiplier(bonuses, thorns, DamageType::Life, DamageSource::Physical) == doctest::Approx(1.25f));
+	CHECK(AttackerDamage::Multiplier(bonuses, Flags({ Descriptors::IsAoE }), DamageType::Life, DamageSource::Physical) == doctest::Approx(1.75f));
+}

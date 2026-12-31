@@ -21,7 +21,9 @@ namespace Game {
 		if (basic) {
 			multiplier += (bonuses.physicalDefense + bonuses.energyDefense) * bonuses.defenseBoostBasicDamage;
 		}
-		multiplier += bonuses.damageBuff;
+		if (!Has(descriptors, Descriptors::IgnoreDamageBuff)) {
+			multiplier += bonuses.damageBuff;
+		}
 
 		// Generic damage has no type bonus (the client's switch covers the five types only).
 		if (const auto index = static_cast<size_t>(type); index < bonuses.typeDamage.size()) {

@@ -1,6 +1,7 @@
 
 // Include
 #include "noun.h"
+#include "databalance.h"
 #include "gamefile.h"
 #include "config.h"
 
@@ -1357,11 +1358,12 @@ namespace Game {
 				if (auto parse_result = document.load_file(path.c_str())) {
 					auto data = std::make_shared<ClassAttributes>();
 					if (auto rootNode = document.child("classattributes")) {
-						data->Read(rootNode);
-
 						auto name = path.stem().string();
 						data->mId = GameFile::GetAssetId(name);
 						data->mPath = name;
+
+						DataBalance::ApplyToClassAttributes(data->mId, rootNode);
+						data->Read(rootNode);
 
 						mClassAttributes.try_emplace(data->mId, data);
 					}
