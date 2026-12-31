@@ -2688,6 +2688,8 @@ namespace Game {
 		LoadBuffer(watchApi);
 		LoadBuffer(scriptCorrections);
 		LoadBuffer(scriptBalance);
-		LoadBuffer(scriptVariants);
+		for (const auto* const script : { scriptVariants, scriptVariantsBio, scriptVariantsCyber, scriptVariantsNecro, scriptVariantsPlasma, scriptVariantsQuantum }) {
+			LoadBuffer(script);
+		}
 	}
 }

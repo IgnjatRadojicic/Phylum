@@ -35,11 +35,23 @@ namespace {
 		Raises(10240, "LightningRogueSupport", 5), Raises(10241, "LightningRogueSupport", 7),
 		Raises(10242, "Ghostform", 5), Raises(10243, "Ghostform", 7),
 		Raises(10244, "BinarySentinelSupport", 5), Raises(10245, "BinarySentinelSupport", 7),
-		// New ones (AbilityItems). What the ranks do is in ScriptVariants.
+		// New ones (AbilityItems). What the ranks do is in ScriptVariants. EA has Tork's two for "SleepingCloud", which their text
+		// does not describe.
 		Raises(10246, "VoodooTempestSupport", 5), Raises(10247, "VoodooTempestSupport", 7),
+		Raises(10248, "TurretTrap", 5), Raises(10249, "TurretTrap", 7),
+		Raises(10250, "TimeRavagerSupport", 5), Raises(10251, "TimeRavagerSupport", 7),
 		Raises(10252, "ArborealMight", 5), Raises(10253, "ArborealMight", 7),
+		Raises(10254, "PlasmaSentinelSupport", 5), Raises(10255, "PlasmaSentinelSupport", 7),
+		Raises(10256, "LightningTempest_Support", 5), Raises(10257, "LightningTempest_Support", 7),
+		Raises(10258, "SummonBeast", 5), Raises(10259, "SummonBeast", 7),
+		Raises(10260, "EnergySentinelActive", 5), Raises(10261, "EnergySentinelActive", 7),
+		Raises(10262, "ShadowRavagerSupport", 5), Raises(10263, "ShadowRavagerSupport", 7),
+		Raises(10264, "FireTempestSupport", 5), Raises(10265, "FireTempestSupport", 7),
+		Raises(10266, "SoulRavagerSupport", 5), Raises(10267, "SoulRavagerSupport", 7),
 		Raises(10268, "LightspeedTempestSupport", 5), Raises(10269, "LightspeedTempestSupport", 7),
-		Raises(10270, "QuantumState", 5), Raises(10271, "QuantumState", 7)
+		Raises(10270, "QuantumState", 5), Raises(10271, "QuantumState", 7),
+		Raises(10272, "Sporogenesis", 5), Raises(10273, "Sporogenesis", 7),
+		Raises(10274, "FieldMedicSupport", 5), Raises(10275, "FieldMedicSupport", 7)
 	};
 }
 

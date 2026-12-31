@@ -18,6 +18,7 @@
 #include "sporenet/user.h"
 
 #include "utils/functions.h"
+#include "variantcheck.h"
 
 #include <format>
 #include <algorithm>
@@ -1156,8 +1157,11 @@ namespace {
 					std::format("hero={:.1f} from-ally={:.1f} ally={:.1f}", toHero, fromAlly, toAlly));
 			}
 
-			// Maldri's two items (docs/variants.md), with the script's own functions and a world that only notes what happens.
+			// The heroes' new items (docs/variants.md), with the script's own functions and a world that only notes what happens.
 			void CheckVariants(const auto& check) {
+				for (const auto& [name, script] : Game::VariantChecks()) {
+					check(name, script);
+				}
 				check("probability-assault-throws-enemies-around", R"lua(
 					local assault = nModifier.registered[nUtil.SPID("QuantumStateModifier")]
 					local kept, moved, rank = {}, {}, 1

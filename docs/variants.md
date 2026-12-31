@@ -1,7 +1,7 @@
 # New variants of abilities
 
 A hero's ability can have two variants, each from a unique item. The game has them for ten heroes ([items.md](items.md)).
-The other fifteen get theirs here, one hero at a time.
+The other fifteen get theirs here.
 
 They are off. This turns them on in the server's `config.xml`:
 
@@ -18,20 +18,38 @@ They are off. This turns them on in the server's `config.xml`:
 - **The rank** comes from `ItemPower`: 5 for one variant, 7 for the other.
 - **What a rank does** is in `ScriptVariants`, our own code laid over the game's script once it is loaded. The game's
   scripts are not changed. They have pairs of values, the second for the arena it seems, as stuns take half as long
-  there. The server does not use the second yet.
+  there. The server does not use the second yet. `ScriptVariants` has a file for each genesis.
+- **For friends without the file** only effects go out that every client has.
 
 ## The items
 
-Each has its hero's genesis and class, and is worn in the offense slot. The number is the item level it drops from.
+Names, levels, bonuses and what each does are the game's own. Each has its hero's genesis and class (Lumin's have no class)
+and is worn in the offense slot. The number is the item level it drops from.
 
 | Hero, ability | Rank 5 | Rank 7 |
 |---|---|---|
+| Arakna, Essence Volley | **Chagash's** (21): one shot that explodes 4 around it, 1 more for each soul | **Zejar's** (41): each shot takes the last buff of whom it hits, and Arakna gets it |
 | Arborus, Arboreal Might | **Gunta's** (31): each stack gives 5% health and no damage | **Sukoba's** (41): 15% damage a stack, three stacks at most (10% and five without an item) |
+| Char, Fiery Eruption | **Rygia's** (31): physical damage | **Tinder's** (41): one blast, and who stands in it burns for 4 a second, 4 seconds |
+| Goliath, Arc Weld | **Voltari's** (21): leaps up to 12 instead of 7 | **Mjolnir's** (41): from the first enemy five arcs at once to others within 7 |
 | Jinx, Curse of Weakness | **Nashak's** (31): enemies take 50% more damage and deal as much as before | **Vakra's** (41): they deal half, and take no more than before |
+| Lumin, Chain Lightning | **Amalek's** (31): one enemy, 10 to 20 damage and a shock of 3 seconds, every 5 seconds | **Daneon's** (41): 5 to 15 damage, and 20% more energy damage taken for 3 seconds |
 | Maldri, Probability Assault | **Zelem's** (31): when it ends, enemies within 5 of him stand 5 to 15 away from him | **Nexun's** (41): a critical hit of his sets off three different effects, any other hit one |
+| Meditron, Reconstruct | **Surjon's** (21): at the end the friend loses all debuffs | **Ardale's** (31): the friend takes 25% less damage for 5 seconds |
 | Orion, Chrono Flux | **Gantar's** (41): takes the target's buffs, and Orion gets each once at its highest rank | **Tachyon's** (41): friends within 10 of the target get Orion's haste |
+| Savage, Savage Ally | **Oklob's** (31): the beast has 50% more health and 25% less strength, dexterity and mind | **Prinnia's** (41): the beast also hits a second enemy before it, within 6, for half the damage |
+| Seraph-XS, Auto Turret | **Inoton's** (31): a beam that stays on its enemy, 3 to 5 damage each second | **Zaeto's** (41): homing missiles, 3 to 5 damage |
+| Skar, Shadow Cloak | **Hajish's** (31): he loses his last debuff | **Skrae's** (41): enemies within 4 are frightened for a second |
+| Tork, Sporogenesis | **Torkun's** (41): the cloud reaches 12 instead of 8 | **Dilke's** (51): heals 4 for each debuff instead of 3 |
+| Vex, Chrono Blink | **Prenara's** (31): 12 to 18 damage, and enemies stand still for only a quarter of a second | **Ilumina's** (41): he blinks back at once |
+| Zrin, Plasma Column | **Zerak's** (21): his pets get a column as well; all burn for 6 seconds and half as much | **Sikar's** (41): burns twice as often, half as much each time |
 
 - **Chrono Flux:** with either item cooldowns do not get shorter.
 - **Probability Assault:** bosses are moved as well. `DealtDamage` and `TookDamage` say in GUID 8 whether the hit was critical. An
   effect after a banishing one does not land, as nothing touches the banished.
-- `--check-scripts modifiers` tries each with the game's script (`...-items-...`, `probability-assault-...`).
+- **Where they are not quite the original:** effects and objects that the client does not have are replaced by the most
+  similar it has. Daneon's uses the weakness of Lumin's basic attack, so the two share their limit. Zaeto's missiles
+  are fired at enemies within 10, as the turret looks for them with its usual shot.
+- **On purpose not the original:** Tork's two raise Sporogenesis, not Sleeping Cloud. Rygia's does physical damage, as
+  its text says, and not energy damage.
+- `--check-scripts modifiers` tries each with the game's script (`VariantChecks`).

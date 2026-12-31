@@ -21,7 +21,7 @@ namespace {
 		ItemTables tables;
 		tables.parts = { { .id = 1, .minLevel = 1, .maxLevel = 1000, .isUnique = true, .partTypes = { "offense" }, .scienceTypes = { "chrono" } } };
 		tables.suffixes = { { .id = 10211, .minLevel = 1, .maxLevel = 1000, .isUnique = true, .partTypes = { "offense" }, .scienceTypes = { "plasma" } },
-			{ .id = 10275, .minLevel = 1, .maxLevel = 1000, .isUnique = true, .partTypes = { "offense" }, .scienceTypes = { "plasma" } } };
+			{ .id = 10245, .minLevel = 1, .maxLevel = 1000, .isUnique = true, .partTypes = { "offense" }, .scienceTypes = { "plasma" } } };
 		AbilityItems::Add(tables.suffixes, drop);
 		return tables;
 	}
@@ -36,7 +36,7 @@ TEST_CASE("The new ability items drop only if the server is told so, each from i
 	const auto tables = Tables(true);
 	CHECK_FALSE(Roll(tables, 30));
 	REQUIRE(Roll(tables, 31));
-	CHECK(Roll(tables, 31)->suffix == 10270); // The only one for this science from that level
+	CHECK(Roll(tables, 31)->suffix == 10250); // The first of the two for this science from that level
 }
 
 TEST_CASE("A new ability item is known and counts, dropping or not") {

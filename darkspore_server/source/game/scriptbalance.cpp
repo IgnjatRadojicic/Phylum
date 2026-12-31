@@ -77,7 +77,7 @@ namespace Game {
 					nEvent.Notify({ asset = spores.effect, objectId = tork })
 					local x, y, z = nGameObject.GetPosition(tork)
 					local team = nGameObject.GetTeam(tork)
-					for _, friend in ipairs(nObjectManager.GetObjectsInRadius(x, y, z, spores.cloudRadius, nSporeLabs.damageableObjectTypes)) do
+					for _, friend in ipairs(nObjectManager.GetObjectsInRadius(x, y, z, nAbility.GetRankedValue(spores.cloudRadius), nSporeLabs.damageableObjectTypes)) do
 						if nGameObject.ValidateFriendlyTarget(team, friend) then
 							sporesTouch(tork, snapshot, friend)
 						end
