@@ -30,7 +30,7 @@ internal static class AssetCatalogue
         }
         var entries = catalogue.AsSpan(8, EntrySize * count);
         var texts = catalogue.AsSpan((int)textsStart);
-        var (pattern, about) = Find(entries, texts, like);
+        var (pattern, afterName) = Find(entries, texts, like);
 
         using var extended = new MemoryStream();
         extended.Write(catalogue.AsSpan(0, 4));
@@ -43,24 +43,32 @@ internal static class AssetCatalogue
         extended.Write(texts);
         foreach (var name in names)
         {
-            extended.Write(Encoding.ASCII.GetBytes($"{name}\0{about}\0"));
+            extended.Write(Encoding.ASCII.GetBytes($"{name}\0"));
+            extended.Write(afterName);
         }
         return extended.ToArray();
     }
 
     /// <summary>The texts follow in the order of the entries, without their places. So the way to one leads past all before it.</summary>
-    private static (byte[] Entry, string About) Find(ReadOnlySpan<byte> entries, ReadOnlySpan<byte> texts, string like)
+    /// <returns>The entry, and what follows its name among the texts. The entry says how much that is, so a copy needs all of it.</returns>
+    private static (byte[] Entry, byte[] AfterName) Find(ReadOnlySpan<byte> entries, ReadOnlySpan<byte> texts, string like)
     {
-        (byte[], string)? found = null;
+        (byte[], byte[])? found = null;
         for (var rest = entries; rest.Length > 0; rest = rest[EntrySize..])
         {
             var entry = rest[..EntrySize];
-            var own = new List<string>();
+            string? name = null;
+            var afterName = texts;
             foreach (var at in TextsAt)
             {
                 if (Number(entry[at..]) != 0)
                 {
-                    own.Add(TakeText(ref texts));
+                    var text = TakeText(ref texts);
+                    if (name is null)
+                    {
+                        name = text;
+                        afterName = texts;
+                    }
                 }
             }
             if (Number(entry[ListAt..]) != 0)
@@ -76,9 +84,9 @@ internal static class AssetCatalogue
                     }
                 }
             }
-            if (own is [var name, var about] && name.Equals(like, StringComparison.OrdinalIgnoreCase))
+            if (like.Equals(name, StringComparison.OrdinalIgnoreCase))
             {
-                found = (entry.ToArray(), about);
+                found = (entry.ToArray(), afterName[..^texts.Length].ToArray());
             }
         }
         return texts.IsEmpty && found is { } pattern ? pattern : throw Unknown();

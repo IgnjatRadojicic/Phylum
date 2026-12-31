@@ -95,6 +95,9 @@ public sealed partial class NewItemsTests : IDisposable
         using (var package = new DbpfReader(Main))
         {
             Assert.Equal(35 + NewItemList.Read().Looks.Count, package.Entries.Count);
+            // The game closes at a list that does not go up. Each new name has to be found in it, and nothing may be left over
+            var catalogue = package.ReadEntry(package.Entries.Single(entry => entry.Key == AssetCatalogue.Key))!;
+            Assert.All(NewItemList.Read().Looks.Keys, look => AssetCatalogue.Extend(catalogue, look, []));
         }
         if (Environment.GetEnvironmentVariable("PHYLUM_KEEP_ITEMS") is { Length: > 0 } keep)
         {
