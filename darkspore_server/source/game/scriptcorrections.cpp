@@ -8,6 +8,17 @@ namespace Game {
 		ScriptCorrections = {}
 		ScriptCorrections.IsUtility = 2 ^ 20 -- A mark of our own, on what is no ability of a hero
 
+		-- Runs a function of the game's with some of what it looks up replaced, for it alone: others = { nEvent = { Notify = ... } }.
+		function ScriptCorrections.Hear(run, others)
+			local usual = getfenv(run)
+			local heard = setmetatable({}, { __index = usual, __newindex = usual })
+			for place, functions in pairs(others) do
+				rawset(heard, place, setmetatable(functions, { __index = function(_, name) return usual[place][name] end }))
+			end
+			return setfenv(run, heard)
+		end
+		local hear = ScriptCorrections.Hear
+
 		local values = {
 			-- Chrono Flux: its text says cooldowns get 33% shorter, but they are scaled to 33% (hotfix of 17 June 2011).
 			LightspeedTempestSupport = function(ability)
@@ -84,7 +95,11 @@ namespace Game {
 			-- Fiery Eruption: only one enemy got the damage that comes "immediately". All get it who stand there then
 			-- (hotfix of 17 June 2011).
 			FireTempestSupport = function(ability)
-				local onDamage = ability.OnDamage
+				local onDamage, damageTicks = ability.OnDamage, ability.damageTicks
+				function ability.damageTicks(char, eruption, self, x, y, z, rank, team, cast)
+					cast.eruptedAt = nGameSimulator.GetGameTime()
+					return damageTicks(char, eruption, self, x, y, z, rank, team, cast)
+				end
 				function ability.OnDamage(agent, target, snapshot, team, rank, cast)
 					local now = nGameSimulator.GetGameTime()
 					cast.eruptedAt = cast.eruptedAt or now
@@ -162,8 +177,85 @@ namespace Game {
 					nGameObject.SetIsVisible(agent, true)
 					nGameObject.SetStealthType(agent, nStealthTypes.None)
 				end
+			end,
+
+			-- Orcus waited without end for minions that could not come to him. After 25 seconds he goes on, and the first of
+			-- them that still lives need not come any more.
+			Consume = function(ability)
+				local timeout, waitsSince = 25, {}
+				local tick, stop = ability[nAbilityFns.Tick], ability[nAbilityFns.Deactivate]
+				hear(tick, { nObjectManager = { GetObjectsOfOwner = function(orcus)
+					local now = nGameSimulator.GetGameTime()
+					waitsSince[orcus] = waitsSince[orcus] or now -- He asks a first time to call them
+					return now - waitsSince[orcus] > timeout and {} or nObjectManager.GetObjectsOfOwner(orcus)
+				end } })
+				ability[nAbilityFns.Tick] = function()
+					waitsSince[nAbility.GetAgentID()] = nil
+					tick()
+				end
+				ability[nAbilityFns.Deactivate] = function()
+					stop()
+					for _, minion in ipairs(nObjectManager.GetObjectsOfOwner(nAbility.GetAgentID())) do
+						if nGameObject.IsAlive(minion) then
+							local follows = nModifier.GetFirstModifierByGUID(minion, ability.followModifier)
+							if follows ~= kObjIDNone then
+								nModifier.MarkForDelete(minion, follows)
+							end
+							break
+						end
+					end
+				end
+			end,
+
+			-- A health obelisk held the hero until its orbs had fallen, a second longer than his part takes.
+			InteractHealthObelisk = function(ability)
+				hear(ability[nAbilityFns.Tick], { nGameObject = { SetGraphicsState = function(...)
+					nAbility.ReleaseAgent()
+					return nGameObject.SetGraphicsState(...)
+				end } })
+			end,
+
+			-- An elite that rises again did so even where something keeps the dead from rising.
+			Persistent_NPCAffixModifier = function(modifier)
+				local handle = modifier[nAbilityFns.HandleEvent]
+				modifier[nAbilityFns.HandleEvent] = function(event)
+					local isRemoval = nAbility.GetAbilityEventType(event) == nAbilityEventFlags.ModifierInstanceRemoved
+					return isRemoval and nGameObject.IsModifierActive(nModifier.GetMyAgentID(), nUtil.SPID("DontResurrectModifier")) or handle(event)
+				end
+			end,
+
+			-- Gravity Storm's whirl stayed for its whole time when she was interrupted.
+			GravityStormEffectModifier = function(modifier)
+				modifier[nAbilityFns.HandleEvent] = function(event)
+					if nAbility.GetAbilityEventType(event) == nAbilityEventFlags.InterruptModifier then
+						modifier.ShutdownEffect()
+					end
+					return true
+				end
 			end
 		}
+
+		-- The last hero standing is not caged: a dead one counts as locked away, too.
+		local function spareTheLastHero()
+			local mayCage = nTargetUtils.CanCageTarget
+			function nTargetUtils.CanCageTarget(cager, target)
+				if not mayCage(cager, target) then
+					return false
+				end
+				local heroes, gone = nPlayer.GetPlayerControlledObjects(), 0
+				for _, hero in ipairs(heroes) do
+					gone = gone + (nAttribute.GetAttributeValue(hero, nAttributeType.OnLockdown) ~= 0 and 1 or 0) + (nGameObject.IsAlive(hero) and 0 or 1)
+				end
+				return gone <= #heroes - 2
+			end
+		end
+
+		-- Who eats the dead leaves those alone that nothing can target.
+		local function eatOnlyWhatCanBeTargeted()
+			hear(nCondition_ShouldConsumeCorpse[1], { nGameObject = { IsCorpseFadingAway = function(corpse)
+				return not nGameObject.GetIsTargetable(corpse) or nGameObject.IsCorpseFadingAway(corpse)
+			end } })
+		end
 
 		function ScriptCorrections.OnRegister(name, script)
 			if values[name] then
@@ -177,6 +269,12 @@ namespace Game {
 				if script then
 					correct(script)
 				end
+			end
+			if nTargetUtils then
+				spareTheLastHero()
+			end
+			if nCondition_ShouldConsumeCorpse then
+				eatOnlyWhatCanBeTargeted()
 			end
 		end
 	)lua";

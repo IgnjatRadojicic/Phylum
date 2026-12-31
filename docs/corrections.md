@@ -9,7 +9,7 @@ each one with the real scripts.
 
 | What | In the script | Now | Why |
 | --- | --- | --- | --- |
-| Fiery Eruption (Char) | One enemy gets the first, strong hit | All who stand there at that moment | Its text, hotfix of 17 June 2011 |
+| Fiery Eruption (Char) | One enemy gets the first, strong hit | All who stand there at that moment, and nobody who comes later | Its text, hotfix of 17 June 2011 |
 | Chrono Flux (Orion) | Cooldowns shrink to 33% | They shrink by 33% | Its text, hotfix of 17 June 2011 |
 | Brutal Assault (Savage) | Marked as energy damage | Physical | Notes of 5.3.0.109 |
 | Proximity Mine | Not marked as area damage | Marked | Notes of 5.3.0.109 |
@@ -21,6 +21,12 @@ each one with the real scripts.
 | Ghostform's speed (Wraith) | Its light goes out as soon as it is lit | It stays while the speed lasts | |
 | Shocks of Zrin, Stalkers and webbed lightning, Psistorm's silence, the rocket's slowing | Do not say what kind of control they are | They do | [Controls wear off](modifiers.md) by kind |
 | Pipe Bomb (Seraph-XS), the Citadel's discharge | Not marked as energy damage | Marked | As Proximity Mine |
+| Orcus calls his minions to eat them | He waits without end for one that cannot come | 25 seconds at most | |
+| Health obelisk | Holds the hero until the orbs have fallen | Lets go after 0.4 s, his part of it | |
+| Cages | The last hero standing can be caged when the others are dead | Not any more | A dead hero counts as locked away |
+| Elites that rise again | Rise where something keeps the dead from rising | Stay down | |
+| Eaters of the dead | Also go for corpses that nothing can target | Leave them | |
+| Gravity Storm (Andromeda), interrupted | Its whirl stays | It ends | |
 | Nocturna's stealthy enemies | Their passive only shows them again | It hides them first | |
 
 **What EA's server did beside the scripts:** the pick-ups of goal crystals, catalysts and resurrection capsules name an animation
