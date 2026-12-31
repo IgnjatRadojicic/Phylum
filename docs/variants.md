@@ -20,13 +20,18 @@ They are off. This turns them on in the server's `config.xml`:
   scripts are not changed. They have pairs of values, the second for the arena it seems, as stuns take half as long
   there. The server does not use the second yet.
 
-## Maldri: Probability Assault
+## The items
 
-| Item | Rank | What it does |
+Each has its hero's genesis and class, and is worn in the offense slot. The number is the item level it drops from.
+
+| Hero, ability | Rank 5 | Rank 7 |
 |---|---|---|
-| Zelem's, from level 31 | 5 | When it ends, enemies within 5 of him stand 5 to 15 away from him |
-| Nexun's, from level 41 | 7 | A critical hit of his sets off three different effects, any other hit one |
+| Arborus, Arboreal Might | **Gunta's** (31): each stack gives 5% health and no damage | **Sukoba's** (41): 15% damage a stack, three stacks at most (10% and five without an item) |
+| Jinx, Curse of Weakness | **Nashak's** (31): enemies take 50% more damage and deal as much as before | **Vakra's** (41): they deal half, and take no more than before |
+| Maldri, Probability Assault | **Zelem's** (31): when it ends, enemies within 5 of him stand 5 to 15 away from him | **Nexun's** (41): a critical hit of his sets off three different effects, any other hit one |
+| Orion, Chrono Flux | **Gantar's** (41): takes the target's buffs, and Orion gets each once at its highest rank | **Tachyon's** (41): friends within 10 of the target get Orion's haste |
 
-- Bosses are moved as well.
-- `DealtDamage` and `TookDamage` say in GUID 8 whether the hit was critical.
-- `--check-scripts modifiers` tries both with the game's script (`probability-assault-...`).
+- **Chrono Flux:** with either item cooldowns do not get shorter.
+- **Probability Assault:** bosses are moved as well. `DealtDamage` and `TookDamage` say in GUID 8 whether the hit was critical. An
+  effect after a banishing one does not land, as nothing touches the banished.
+- `--check-scripts modifiers` tries each with the game's script (`...-items-...`, `probability-assault-...`).

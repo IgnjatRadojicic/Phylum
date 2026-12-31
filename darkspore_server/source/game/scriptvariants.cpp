@@ -17,9 +17,43 @@ namespace Game {
 			end
 		end
 
+		-- The values of ranks 5 to 8, behind the first four
+		local function lastRanks(script, name, five, six, seven, eight)
+			local pair = script[name]
+			script[name] = { pair[1], pair[2], pair[1], pair[2], five, six, seven, eight }
+		end
+
 		local values = {
+			-- Maldri
 			QuantumState = function(ability)
 				eightRanks(ability, { "manaCost", "duration", "cooldown", "manaCoefficient", "slowDuration", "stunDuration", "banishDuration", "aoeDamage" })
+			end,
+
+			-- Jinx: rank 5 only makes enemies take more damage, rank 7 only makes them deal less.
+			VoodooTempestSupport = function(ability)
+				eightRanks(ability, { "manaCost", "cooldown", "range", "manaCoefficient", "radius" })
+			end,
+			VoodooTempestWeaken = function(curse)
+				eightRanks(curse, { "duration" })
+				lastRanks(curse, "damageBuff", 0, 0, -0.5, -0.33)
+				lastRanks(curse, "physicalDamageIncrease", 0.5, 0.25, 0, 0)
+				lastRanks(curse, "energyDamageIncrease", 0.5, 0.25, 0, 0)
+			end,
+
+			-- Arborus: rank 5 gives health and no damage, rank 7 more damage at once and fewer times.
+			ArborealMight = function(ability)
+				eightRanks(ability, { "manaCost", "cooldown", "manaCoefficient" })
+			end,
+			ArborealMightModifier = function(might)
+				eightRanks(might, { "duration", "damagePercentReduction", "nearbyDeathDistance" })
+				lastRanks(might, "maxStackCount", 5, 2, 3, 1)
+				lastRanks(might, "damagePercentBuff", 0, 0, 0.15, 0.33)
+				might.healthPercentBuff = { 0, 0, 0, 0, 0.05, 0.1, 0, 0 }
+			end,
+
+			-- Orion
+			LightspeedTempestSupport = function(ability)
+				eightRanks(ability, { "manaCost", "cooldown", "range", "manaCoefficient", "speed" })
 			end
 		}
 
@@ -90,6 +124,81 @@ namespace Game {
 						end
 						coroutine.yield()
 					end
+				end
+			end,
+
+			-- Arboreal Might: the health of rank 5 grows with each stack, as the damage does.
+			ArborealMightModifier = function(might)
+				local start, handle = might[nAbilityFns.Activate], might[nAbilityFns.HandleEvent]
+				local function giveHealth(stacks)
+					local own, agent = nThreadData.GetPrivateTable(), nAbility.GetAgentID()
+					local share = nAbility.GetRankedValue(might.healthPercentBuff)
+					if share > 0 and own.healthStacks ~= stacks then
+						if own.healthMod then
+							nAttribute.RemoveAttributeModifier(agent, own.healthMod)
+						end
+						own.healthMod = nAttribute.AddAttributeModifier(agent, nAttributeType.MaxHealth, share * stacks, nAttributeOp.kPercentChange)
+						own.healthStacks = stacks
+					end
+				end
+
+				might[nAbilityFns.Activate] = function()
+					start()
+					giveHealth(1)
+				end
+				might[nAbilityFns.HandleEvent] = function(event)
+					local goesOn = handle(event)
+					if nAbility.GetAbilityEventType(event) == nAbilityEventFlags.StackModifier then
+						giveHealth(nModifier.GetMyStackCount())
+					end
+					return goesOn
+				end
+			end,
+
+			-- Chrono Flux (Orion): in place of shorter cooldowns, rank 5 takes the target's buffs and gives each to Orion once, at its
+			-- highest rank. Rank 7 makes the friends around the target faster.
+			LightspeedTempestSupport = function(ability)
+				local shorten, haste = ability.hitTargetCallback, nUtil.SPID("LightSpeedHaste")
+
+				local function steal(orion, target)
+					local best = {}
+					for _, buff in ipairs(nModifier.GetModifiersMatchingDescriptor(target, nDescriptors.IsBuff)) do
+						local guid, rank = nModifier.GetModifierGUID(buff), nModifier.GetRank(buff)
+						if not best[guid] or rank > best[guid] then
+							best[guid] = rank
+							nModifier.RequestModifier(orion, orion, guid, nModifier.GetInitiatorAttributeSnapshot(buff), rank)
+						end
+						nModifier.MarkForDelete(target, buff)
+					end
+				end
+
+				local function hasten(orion, shot, rank)
+					local x, y, z = nGameObject.GetPosition(shot)
+					local radius = GetRankedValueHelper(ability.cooldownResetRadius, rank) * (1 + nAttribute.GetAttributeValue(orion, nAttributeType.AoERadius))
+					local team, snapshot = nGameObject.GetTeam(shot), nGameObject.GetAttributeSnapshot(shot)
+					for _, friend in ipairs(nObjectManager.GetObjectsInRadius(x, y, z, radius)) do
+						if nSporeLabs.CanBeDamaged(friend) and nGameObject.ValidateFriendlyTarget(team, friend) then
+							nModifier.RequestModifier(friend, orion, haste, snapshot, rank)
+						end
+					end
+				end
+
+				ability.hitTargetCallback = function(shot, orion, target, a, b, c, d, rank, ...)
+					if rank < 5 then
+						return shorten(shot, orion, target, a, b, c, d, rank, ...)
+					end
+					if not nGameObject.IsAlive(target) then
+						return false
+					end
+					if nGameObject.GetType(target) == kType_Creature and nGameObject.ValidateHostileTarget(nGameObject.GetTeam(shot), target) then
+						nAbility_Projectile_Template.StandardDamage(shot, orion, target, a, b, c, d, rank, ...)
+					end
+					if rank < 7 then
+						steal(orion, target)
+					else
+						hasten(orion, shot, rank)
+					end
+					return true
 				end
 			end
 		}

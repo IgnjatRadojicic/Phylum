@@ -36,7 +36,7 @@ TEST_CASE("The new ability items drop only if the server is told so, each from i
 	const auto tables = Tables(true);
 	CHECK_FALSE(Roll(tables, 30));
 	REQUIRE(Roll(tables, 31));
-	CHECK(Roll(tables, 31)->suffix == 10270);
+	CHECK(Roll(tables, 31)->suffix == 10270); // The only one for this science from that level
 }
 
 TEST_CASE("A new ability item is known and counts, dropping or not") {
@@ -51,11 +51,26 @@ TEST_CASE("A new ability item is known and counts, dropping or not") {
 	CHECK(Game::FindItemPower(10270)->ability == utils::hash_id("QuantumState"));
 	CHECK(Game::FindItemPower(10270)->rank == 5);
 	CHECK(Game::FindItemPower(10271)->rank == 7);
+
+	// Each new suffix has a power, and a pair of them the two ranks of one ability
+	std::vector<ItemPiece> added;
+	AbilityItems::Add(added, true);
+	REQUIRE(added.size() % 2 == 0);
+	for (size_t i = 0; i < added.size(); i += 2) {
+		const auto* const first = Game::FindItemPower(added[i].id);
+		const auto* const second = Game::FindItemPower(added[i + 1].id);
+		REQUIRE(first);
+		REQUIRE(second);
+		CHECK(first->ability == second->ability);
+		CHECK(first->rank == 5);
+		CHECK(second->rank == 7);
+	}
 }
 
 TEST_CASE("Data that has the items already keeps its own") {
 	std::vector<ItemPiece> suffixes { { .id = 10270, .minLevel = 7 } };
 	AbilityItems::Add(suffixes, true);
-	REQUIRE(suffixes.size() == 2);
-	CHECK(suffixes[0].minLevel == 7);
+	const auto* const kept = ItemTables::Find(suffixes, 10270);
+	REQUIRE(kept);
+	CHECK(kept->minLevel == 7);
 }

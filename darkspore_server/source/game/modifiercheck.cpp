@@ -1219,6 +1219,62 @@ namespace {
 					local all = table.concat(said, " ")
 					return works and all == "1 1 1 3 3 1" and "good" or tostring(why) .. " " .. all
 				)lua");
+				check("jinx-items-split-the-curse", R"lua(
+					local curse, said = nModifier.registered[nUtil.SPID("VoodooTempestWeaken")], {}
+					for _, rank in ipairs({ 1, 5, 7 }) do
+						local given = {}
+						Pretend({ { nAbility, "GetRank", function() return rank end }, { nModifier, "GetMyAgentID", function() return 1 end }, { nThread, "WaitForever", function() end },
+							{ nAttribute, "AddAttributeModifier", function(_, kind, value) given[kind] = value end } }, curse[nAbilityFns.Tick])
+						said[#said + 1] = string.format("%d:%g/%g/%g", rank, given[nAttributeType.DamageBuff] or 9, given[nAttributeType.PhysicalDamageIncrease] or 9, given[nAttributeType.EnergyDamageIncrease] or 9)
+					end
+					local all = table.concat(said, " ")
+					return all == "1:-0.33/0.25/0.25 5:0/0.5/0.5 7:-0.5/0/0" and nAbility.scripts.VoodooTempestSupport.cooldown[7] == 20 and "good" or all
+				)lua");
+				check("arborus-items-health-or-fewer-stacks", R"lua(
+					local might, said = nModifier.registered[nUtil.SPID("ArborealMightModifier")], {}
+					for _, rank in ipairs({ 1, 5, 7 }) do
+						local own, stacks, mods, nextId = {}, 1, {}, 0
+						local answer = Pretend({ { nAbility, "GetRank", function() return rank end }, { nAbility, "GetAgentID", function() return 1 end },
+							{ nThreadData, "CreatePrivateTable", function() return own end }, { nThreadData, "GetPrivateTable", function() return own end },
+							{ nGameObject, "AddEffect", function() end }, { nModifier, "IncrementStackCount", function() stacks = stacks + 1 return true end },
+							{ nModifier, "GetMyStackCount", function() return stacks end }, { nModifier, "ResetDuration", function() end },
+							{ nAbility, "GetAbilityEventType", function() return nAbilityEventFlags.StackModifier end },
+							{ nAttribute, "RemoveAttributeModifier", function(_, id) mods[id] = nil end },
+							{ nAttribute, "AddAttributeModifier", function(_, kind, value, op) nextId = nextId + 1 mods[nextId] = { kind, value, op } return nextId end } }, function()
+								might[nAbilityFns.Activate]()
+								might[nAbilityFns.HandleEvent]({})
+								might[nAbilityFns.HandleEvent]({})
+								return "ran"
+							end)
+						local sum = {}
+						for _, mod in pairs(mods) do sum[mod[1]] = (sum[mod[1]] or 0) + mod[2] end
+						said[#said + 1] = string.format("%d:%g/%g/%d%s", rank, sum[nAttributeType.DamageBuff] or 0, sum[nAttributeType.MaxHealth] or 0, might.maxStackCount[rank], answer == "ran" and "" or tostring(answer))
+					end
+					local all = table.concat(said, " ")
+					return all == "1:0.3/0/5 5:0/0.15/5 7:0.45/0/3" and "good" or all
+				)lua");
+				check("orion-items-steal-or-hasten", R"lua(
+					local flux, said = nAbility.scripts.LightspeedTempestSupport, {}
+					local haste = nUtil.SPID("LightSpeedHaste")
+					for _, rank in ipairs({ 1, 5, 7 }) do
+						local shortened, given, ended, damage = 0, {}, 0, 0
+						local answer = Pretend({ { nGameObject, "GetTeam", function() return 1 end }, { nGameObject, "GetAttributeSnapshot", function() return 0 end }, { nGameObject, "IsAlive", function() return true end },
+							{ nGameObject, "GetType", function() return kType_Creature end }, { nGameObject, "GetPosition", function() return 0, 0, 0 end },
+							{ nGameObject, "ValidateHostileTarget", function(_, id) return id == 9 end }, { nGameObject, "ValidateFriendlyTarget", function(_, id) return id < 9 end },
+							{ nSporeLabs, "CanBeDamaged", function() return true end }, { nAttribute, "GetAttributeValue", function() return 0 end },
+							{ nObjectManager, "GetObjectsInRadius", function(_, _, _, radius) return radius == 10 and { 1, 2, 9 } or {} end },
+							{ nAbility, "ScaleCooldownTime", function() shortened = shortened + 1 end }, { nAbility_Projectile_Template, "StandardDamage", function() damage = damage + 1 end },
+							{ nModifier, "GetModifiersMatchingDescriptor", function() return { 11, 12, 13 } end }, { nModifier, "GetModifierGUID", function(id) return id == 13 and 200 or 100 end },
+							{ nModifier, "GetRank", function(id) return id - 10 end }, { nModifier, "GetInitiatorAttributeSnapshot", function() return 0 end },
+							{ nModifier, "MarkForDelete", function(from) assert(from == 9) ended = ended + 1 end },
+							{ nModifier, "RequestModifier", function(to, from, guid, _, at) assert(from == 1) given[#given + 1] = to .. "=" .. (guid == haste and "haste" or guid) .. "@" .. at end } }, function()
+								return flux.hitTargetCallback(5, 1, 9, 0, 0, 0, 0, rank, 0, 0)
+							end)
+						said[#said + 1] = rank .. ":" .. damage .. "/" .. shortened .. "/" .. ended .. "/" .. table.concat(given, "+") .. (answer == true and "" or tostring(answer))
+					end
+					local all = table.concat(said, " ")
+					return all == "1:1/2/0/ 5:1/0/3/1=100@1+1=100@2+1=200@3 7:1/0/0/1=haste@7+2=haste@7" and "good" or all
+				)lua");
 				check("probability-assault-has-eight-ranks", R"lua(
 					local ability = nAbility.scripts.QuantumState
 					local same = ability.cooldown[7] == 20 and ability.stunDuration[5] == 1 and ability.stunDuration[6] == 0.5 and ability.duration[8] == 8
@@ -1240,7 +1296,6 @@ namespace {
 			}
 
 			void CheckMoreCorrections(const auto& check) {
-				LoadPretend();
 				check("maldri-weak-blow-is-weak-throughout", R"lua(
 					local strike, rolls = nAbility.scripts.QuantumStrike, 1
 					local function blow(roll)
@@ -1430,6 +1485,7 @@ namespace {
 					return #wrong == 0 and "good" or table.concat(wrong, " ")
 				)lua");
 
+				LoadPretend();
 				CheckVariants(check);
 				CheckMoreCorrections(check);
 				CheckBalance(check);

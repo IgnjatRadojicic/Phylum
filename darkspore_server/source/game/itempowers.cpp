@@ -36,6 +36,9 @@ namespace {
 		Raises(10242, "Ghostform", 5), Raises(10243, "Ghostform", 7),
 		Raises(10244, "BinarySentinelSupport", 5), Raises(10245, "BinarySentinelSupport", 7),
 		// New ones (AbilityItems). What the ranks do is in ScriptVariants.
+		Raises(10246, "VoodooTempestSupport", 5), Raises(10247, "VoodooTempestSupport", 7),
+		Raises(10252, "ArborealMight", 5), Raises(10253, "ArborealMight", 7),
+		Raises(10268, "LightspeedTempestSupport", 5), Raises(10269, "LightspeedTempestSupport", 7),
 		Raises(10270, "QuantumState", 5), Raises(10271, "QuantumState", 7)
 	};
 }
