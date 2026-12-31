@@ -12,6 +12,7 @@ values are for Onslaught, Invasion and Apocalypse.
 | Sporogenesis (Tork) | Heals 6 a second | 3 for each debuff it removes, 12 at most, nothing without one |
 | Shield in Overdrive (Titan) | 30, and a quarter of the energy resistance above 100 | 25, and a third |
 | Entangling Rush (Arborus) | Hits from 2 away | 3 |
+| Dazing Shot (Titan) with the item of rank 7 | Enemies near the target get half the bonus of his stats | The full bonus |
 | Taunts | Worth 100 threat, Titan's 1,000 | The taunting hero comes first, whatever others did |
 
 **When a taunt ends,** what it gave is taken away again (`ThreatList`), and what the hero did meanwhile stays. In the game's own rule
@@ -34,10 +35,14 @@ nothing could take threat away, so each taunt left its 100 behind. If the hero w
 | CitadelBasicGunner in Apocalypse | 20 health, 800 energy resistance | 18 and 680 |
 | Speed in a fight, Apocalypse | CitadelBasicSuicide 8, CitadelSpecialTwo 10 | 7.5 and 8.5 |
 | More elites for each star | 5% | 1% |
+| Haunts and the Nomads' pets | Count as minions | As larger enemies: they give more Overdrive |
 
 ## Rewards
 
 The chance of rare and epic items at the end: a gold medal counts 5 instead of 6, each further planet in a row 5 instead of 4.
+
+Three unique weapons (suffixes 10094 to 10096) make effects last 8, 8 and 12% longer. In the game they shorten channelling by
+12, 12 and 24%.
 
 ## What the player sees
 

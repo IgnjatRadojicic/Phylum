@@ -4,6 +4,7 @@
 #include "abilityitems.h"
 #include "config.h"
 #include "hiddenweapons.h"
+#include "databalance.h"
 #include "itemvalues.h"
 
 #include "sporenet/partprice.h"
@@ -68,6 +69,9 @@ namespace {
 			if (std::string type = node.child((kind + "PartType").c_str()).text().as_string(); !type.empty()) {
 				std::ranges::transform(type, type.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
 				piece.partTypes.push_back(std::move(type));
+			}
+			if (kind == "suffix") {
+				Game::DataBalance::ApplyToSuffix(piece.id, node);
 			}
 			piece.values = Game::ReadItemValues(node);
 			pieces.push_back(std::move(piece));

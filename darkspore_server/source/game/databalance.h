@@ -16,6 +16,8 @@ namespace Game {
 		static constexpr float extraEliteChance = 0.01f; // For each star
 
 		static void ApplyToClassAttributes(uint32_t id, pugi::xml_node attributes);
+		static void ApplyToNonPlayerClass(uint32_t id, pugi::xml_node npcClass);
+		static void ApplyToSuffix(uint32_t suffix, pugi::xml_node item);
 	};
 }
 

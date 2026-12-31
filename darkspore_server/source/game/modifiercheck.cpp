@@ -1398,7 +1398,7 @@ namespace {
 					local wrong = {}
 					local function want(name, value, is) if value ~= is then wrong[#wrong + 1] = name .. "=" .. tostring(value) end end
 					want("jinx", script("VoodooTempestWeaken").physicalDamageIncrease[1], 0.25)
-					for _, name in ipairs({ "ChargedFistTaunt", "Modifier_TCShieldedSentinelActive_Taunt", "TauntModifier", "CitadelSpecificTwo_TauntModifier" }) do want(name, script(name).aggro, 10000000) end
+					for _, name in ipairs({ "ChargedFistTaunt", "Modifier_TCShieldedSentinelActive_Taunt", "TauntModifier", "CitadelSpecificTwo_TauntModifier", "RoarTaunt", "BeastPetRoarTaunt" }) do want(name, script(name).aggro, 10000000) end
 					want("titan", script("TCShieldedSentinelPassive").shieldDefScale[3], 0.333)
 					want("arborus", script("EntanglingRush").hitGap, 3)
 					want("slam", script("VerdanthBoss_GroundSlam").cooldown[3], 20)

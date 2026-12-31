@@ -29,6 +29,8 @@ namespace Game {
 			Modifier_TCShieldedSentinelActive_Taunt = taunt,
 			TauntModifier = taunt,
 			CitadelSpecificTwo_TauntModifier = taunt,
+			RoarTaunt = taunt,
+			BeastPetRoarTaunt = taunt,
 
 			-- Orcus and his minions
 			VerdanthBoss_GroundSlam = set { cooldown = { 25, 22.5, 20 } },
@@ -69,6 +71,15 @@ namespace Game {
 		end
 
 		local functions = {
+			-- Titan's second item: enemies near the target get the full bonus of his stats, and not half of it.
+			TCShieldedSentinelSupport = function(blast)
+				local tick = blast[nAbilityFns.Tick]
+				local heard = setmetatable({}, { __index = function(_, name)
+					return name == "aoeCoefficient" and nAbility.GetRank() >= 7 and 0.05 or blast[name]
+				end })
+				setfenv(tick, setmetatable({ nAbility_Shield_Sentinel_Support = heard }, { __index = getfenv(tick) }))
+			end,
+
 			Sporogenesis = function(spores)
 				spores[nAbilityFns.Tick] = function()
 					local tork, snapshot = nAbility.GetAgentID(), nAbility.GetAgentAttributeSnapshot()
