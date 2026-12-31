@@ -87,5 +87,18 @@ public sealed class GameServiceTests
         _settings.Settings = _settings.Settings with { GameFolder = "later" }; // By a launcher that did not know the difference
         _folders.LaterGames.Add("later");
         Assert.Null(await _service.GetAsync());
+
+        _folders.Suggested.Add("steam");
+        _folders.Games.Add("steam");
+        await _service.FindAsync();
+        Assert.Equal(("steam", "later"), (_settings.Settings.GameFolder, _settings.Settings.LaterGameFolder)); // Its looks are not lost
+    }
+
+    [Fact]
+    public async Task A_later_game_in_a_folder_of_the_players_own_is_not_called_missing()
+    {
+        _folders.LaterGames.Add("elsewhere");
+        await _service.ChooseAsync("elsewhere");
+        Assert.Equal(GameError.LaterGame, (await _service.FindAsync()).Error);
     }
 }

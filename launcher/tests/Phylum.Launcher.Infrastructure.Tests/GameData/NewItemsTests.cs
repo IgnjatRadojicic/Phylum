@@ -135,7 +135,11 @@ public sealed partial class NewItemsTests : IDisposable
         }
 
         // One that is broken: the items look like something all the same
-        Assert.True(await file.WriteAsync(RealGame, new GameInstallation(_home.FullName, "5.3.0.104"), default));
+        var broken = new GameInstallation(_home.FullName, "5.3.0.104");
+        Assert.True(await file.WriteAsync(RealGame, broken, default));
+        Assert.Equal(similar, new FileInfo(Main).Length);
+        Assert.False(await file.IsWrittenAsync(RealGame, broken, default)); // So it is tried again, and nobody says that they are EA's
+        Assert.True(await file.WriteAsync(RealGame, RealGame with { Version = "5.3.0.104" }, default)); // One that does not have them yet
         Assert.Equal(similar, new FileInfo(Main).Length);
     }
 

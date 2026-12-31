@@ -13,6 +13,10 @@ public sealed class NewItemsService(INewItemsFile file, GameService games) : ISe
     public async Task<bool> AreShownAsync(GameInstallation game, CancellationToken cancellation = default) =>
         await file.IsWrittenAsync(game, await games.GetLaterAsync(cancellation), cancellation);
 
+    /// <summary>The same before a game starts. What does not fit any more, such as after Steam has repaired a file, is made again first.</summary>
+    public async Task<bool> PrepareAsync(GameInstallation game, CancellationToken cancellation = default) =>
+        await AreShownAsync(game, cancellation) || await file.WriteAsync(game, await games.GetLaterAsync(cancellation), cancellation);
+
     public async Task<bool> IsDoneAsync(CancellationToken cancellation)
     {
         await games.FindLaterAsync(cancellation);

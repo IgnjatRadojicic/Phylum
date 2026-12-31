@@ -18,7 +18,7 @@ public sealed class PlayService(GameService games, ServerRunner server, IGameCli
         {
             return problem;
         }
-        var showsNewItems = await newItems.AreShownAsync(game, cancellation);
+        var showsNewItems = await newItems.PrepareAsync(game, cancellation);
         progress.Report(PlayStage.StartingServer);
         var start = await server.UseAsync(cancellation);
         if (!start.IsSuccess)

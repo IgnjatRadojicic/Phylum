@@ -46,6 +46,19 @@ public sealed class NewItemsServiceTests
     }
 
     [Fact]
+    public async Task What_does_not_fit_any_more_is_made_again_before_a_game_starts()
+    {
+        await _games.FindAsync();
+        var game = (await _games.GetAsync())!;
+        Assert.True(await _service.PrepareAsync(game));
+        Assert.True(await _service.AreShownAsync(game));
+        _file.Written = null; // Steam has repaired the game
+        Assert.True(await _service.PrepareAsync(game));
+        (_file.Written, _file.Fails) = (null, true);
+        Assert.False(await _service.PrepareAsync(game));
+    }
+
+    [Fact]
     public async Task What_cannot_be_written_stops_nobody()
     {
         await _games.FindAsync();

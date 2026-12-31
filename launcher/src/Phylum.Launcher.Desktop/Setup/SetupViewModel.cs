@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Desktop.Services;
@@ -7,7 +8,7 @@ using Phylum.Launcher.Desktop.Services;
 namespace Phylum.Launcher.Desktop.Setup;
 
 /// <summary>Getting ready to play. The Singleplayer page and the settings both show parts of it.</summary>
-internal sealed partial class SetupViewModel(SetupService setup, GameService games, IFilePicker files, ILinkOpener links) : ObservableObject
+internal sealed partial class SetupViewModel(SetupService setup, GameService games, NewItemsService newItems, IFilePicker files, ILinkOpener links) : ObservableObject
 {
     /// <summary>Opens Steam's own window for installing the free demo, which is the whole game.</summary>
     private static readonly Uri InstallWithSteam = new("steam://install/102830");
@@ -72,7 +73,9 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
             Problem = Error is { } reason ? Explain(reason) : null;
             var game = await games.GetAsync();
             Game = game is null ? null : $"{game.Folder} (version {game.Version})";
-            Looks = await games.GetLaterAsync() is { } later ? $"EA's own, from {later.Folder} (version {later.Version})"
+            Looks = await games.GetLaterAsync() is { } later
+                ? game is not null && await newItems.AreShownAsync(game) ? $"EA's own, from {later.Folder} (version {later.Version})"
+                    : $"Similar ones from your Darkspore. EA's own could not be taken from {later.Folder} (version {later.Version})"
                 : "Similar ones from your Darkspore. If you have version 5.3.0.127 as well, choose its folder to get EA's own";
         }
         catch

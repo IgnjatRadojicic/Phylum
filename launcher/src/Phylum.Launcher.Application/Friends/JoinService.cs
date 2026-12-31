@@ -51,7 +51,7 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         {
             return Of(problem);  // Before the friend is asked for nothing
         }
-        var showsNewItems = await newItems.AreShownAsync(game, cancellation);
+        var showsNewItems = await newItems.PrepareAsync(game, cancellation);
         var start = await visits.StartAsync(me, request with { ShowsNewItems = showsNewItems }, progress, cancellation);
         if (!start.IsSuccess)
         {

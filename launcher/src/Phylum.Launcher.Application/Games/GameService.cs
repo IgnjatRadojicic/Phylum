@@ -18,7 +18,13 @@ public sealed class GameService(IGameFolders folders, ISettingsStore settings)
     /// <summary>Remembers the first later game in the usual places, if none is known yet.</summary>
     public async Task FindLaterAsync(CancellationToken cancellation = default)
     {
-        if (await GetLaterAsync(cancellation) is null && await FirstAsync(await folders.SuggestForLaterAsync(cancellation), isLater: true, cancellation) is { } later)
+        if (await GetLaterAsync(cancellation) is not null)
+        {
+            return;
+        }
+        // An older launcher may have taken it for the game to play with
+        var known = (await settings.LoadAsync(cancellation)).GameFolder is { } folder ? new[] { folder } : [];
+        if (await FirstAsync([.. known, .. await folders.SuggestForLaterAsync(cancellation)], isLater: true, cancellation) is { } later)
         {
             await RememberAsync(later, cancellation);
         }
@@ -27,11 +33,12 @@ public sealed class GameService(IGameFolders folders, ISettingsStore settings)
     /// <summary>Looks in the usual places and remembers the first game there that Phylum can play with.</summary>
     public async Task<Result<GameInstallation, GameError>> FindAsync(CancellationToken cancellation = default)
     {
+        await FindLaterAsync(cancellation);
         if (await FirstAsync(await folders.SuggestAsync(cancellation), isLater: false, cancellation) is { } game)
         {
             return await RememberAsync(game, cancellation);
         }
-        return await FirstAsync(await folders.SuggestForLaterAsync(cancellation), isLater: true, cancellation) is null ? GameError.NotFound : GameError.LaterGame;
+        return await GetLaterAsync(cancellation) is null ? GameError.NotFound : GameError.LaterGame;
     }
 
     private async Task<GameInstallation?> FirstAsync(IReadOnlyList<string> places, bool isLater, CancellationToken cancellation)

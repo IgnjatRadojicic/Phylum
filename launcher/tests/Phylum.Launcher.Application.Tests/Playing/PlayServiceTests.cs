@@ -31,7 +31,7 @@ public sealed class PlayServiceTests
     public async Task Tells_the_server_of_each_ticket_before_the_game_gets_it()
     {
         _client.SignIns = 2;  // The second one after a lost connection
-        _client.WhenTicket = ticket => Assert.Equal((Player.Of(_profile), ticket), _server.Admitted[^1]);
+        _client.WhenTicket = ticket => Assert.Equal((Player.Of(_profile, showsNewItems: true), ticket), _server.Admitted[^1]);
 
         Assert.Null(await PlayAsync());
         Assert.Equal(2, _server.Admitted.Select(a => a.Ticket.Value).Distinct().Count());
@@ -78,7 +78,7 @@ public sealed class PlayServiceTests
     [InlineData(true)]
     public async Task Tells_the_server_whether_the_game_shows_the_new_items(bool areShown)
     {
-        _newItems.Written = areShown ? (new GameInstallation("steam", "5.3.0.103"), null) : null;
+        _newItems.Fails = !areShown;
         await PlayAsync();
         Assert.All(_server.Admitted, admitted => Assert.Equal(areShown, admitted.Player.ShowsNewItems));
         Assert.NotEmpty(_server.Admitted);

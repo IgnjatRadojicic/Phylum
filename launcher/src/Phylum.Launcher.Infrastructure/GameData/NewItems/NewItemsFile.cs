@@ -44,13 +44,14 @@ internal sealed partial class NewItemsFile(LauncherFolders folders, ILogger<NewI
             Directory.Delete(folders.MoreGameData, recursive: true); // Another language may have been there
         }
         var list = NewItemList.Read();
+        var looks = TakeLooks(list, later);
         foreach (var (path, language) in FilesFor(game))
         {
             cancellation.ThrowIfCancellationRequested();
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            PackageWriter.Write(path, language is null ? Assets(game, list, later) : Texts(game, list, language));
+            PackageWriter.Write(path, language is null ? Assets(game, list, looks) : Texts(game, list, language));
         }
-        _mark.Write(game, later);
+        _mark.Write(game, looks is null ? null : later); // Without its looks we try again the next time
     }
 
     [LoggerMessage(LogLevel.Warning, "The game gets no new items.")]
@@ -62,7 +63,7 @@ internal sealed partial class NewItemsFile(LauncherFolders folders, ILogger<NewI
         .Select(language => (Path.Combine(folders.MoreGameData, "Locale", language, Name), (string?)language))
         .Prepend((Path.Combine(folders.MoreGameData, Name), null));
 
-    private List<PackageFile> Assets(GameInstallation game, NewItemList list, GameInstallation? later)
+    private static List<PackageFile> Assets(GameInstallation game, NewItemList list, List<PackageFile>? looks)
     {
         using var assets = GamePackage.Open(game, "AssetData_Binary");
         var catalogue = AssetCatalogue.Extend(assets.Read(AssetCatalogue.Key), "_generated/LootSuffix10240.LootSuffix", [.. list.Items.Select(item => $"_generated/{item.AssetName}.LootSuffix")]);
@@ -77,20 +78,21 @@ internal sealed partial class NewItemsFile(LauncherFolders folders, ILogger<NewI
             .. list.Items.Select(item => new PackageFile(Suffix(item.AssetName), item.Fill(form))),
             .. list.LongerEffects.Select(item => new PackageFile(Suffix($"LootSuffix{item.Key}"), NewItem.WithLongerEffects(assets.Read(Suffix($"LootSuffix{item.Key}")), item.Value))),
             new(new ResourceKey(ScriptType, ScriptGroup, DbpfReader.FnvHash("ability_phylum_items")), NewItemList.ReadScript()),
-            .. Looks(assets, list, later),
+            .. looks ?? NewItemLooks.FromGame(assets, list),
         ];
     }
 
-    private IEnumerable<PackageFile> Looks(GamePackage assets, NewItemList list, GameInstallation? later)
+    /// <returns>EA's own, or null if there are none to be had.</returns>
+    private List<PackageFile>? TakeLooks(NewItemList list, GameInstallation? later)
     {
         try
         {
-            return later is null ? NewItemLooks.FromGame(assets, list) : NewItemLooks.FromLater(later, list);
+            return later is null ? null : NewItemLooks.FromLater(later, list);
         }
         catch (Exception fault) when (fault is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             CannotTakeLooks(fault);
-            return NewItemLooks.FromGame(assets, list);
+            return null;
         }
     }
 

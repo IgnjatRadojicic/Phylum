@@ -27,7 +27,7 @@ does not repeat it.
   the account has no save yet, the sign-in makes one, as the registration does. A save that cannot be read is refused, not
   replaced.
 - **items:** whether the player's game can show our new items ([variants.md](variants.md)). It goes with every ticket the account gets after it.
-  Without it, no. It is only what their launcher says, so nothing but what they find depends on it.
+  Without it, no. It is only what their launcher says, so nothing but what they find and see depends on it.
 - **picture:** the player's picture, `avatar_id` in the save. It goes with every ticket the account gets after it, and is set at
   the sign-in, also for a new account. Without it the save keeps the picture it has. The setup puts the pictures themselves
   into `data/www/static/avatar_png`, out of the player's own game.
