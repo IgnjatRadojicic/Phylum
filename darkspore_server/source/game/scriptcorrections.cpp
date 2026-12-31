@@ -224,6 +224,71 @@ namespace Game {
 				end
 			end,
 
+			-- A second Tork's spores did nothing to whom the first one's had poisoned. Now each gives his own poison, and it knows
+			-- its own clouds.
+			SproutPoison = function(poison)
+				poison.activationType = nActivationType.StacksAndCasterUnique
+				poison.handledEvents = nAbilityEventFlags.StackModifier
+				poison.maxStackCount = 1
+				poison[nAbilityFns.HandleEvent] = function()
+					return true
+				end
+			end,
+			Sprout = function(sprout)
+				local clouds = getfenv(sprout.TickCloud)
+
+				function clouds.OnEnterPoisonCloud(tork, snapshot, rank, team)
+					return function(_, enemy)
+						local cloud = nThreadData.GetPrivateTable()
+						if not nGameObject.ValidateHostileTarget(team, enemy) or cloud.inCloud[enemy] ~= nil then
+							return
+						end
+						cloud.inCloud[enemy] = true
+						cloud.poisons = cloud.poisons or {}
+						local poison = nModifier.RequestModifier(enemy, tork, sprout.poisonDebuff, snapshot, rank)
+						cloud.poisons[enemy] = poison
+						nEvent.Notify({ asset = sprout.cloud_hit, objectId = enemy })
+						nAbility.CallFunctionInContext(poison, sprout.IncCloudCount)
+					end
+				end
+
+				local function leave(cloud, enemy)
+					local poison = cloud.poisons and cloud.poisons[enemy]
+					if poison and nModifier.IsModifierRunning(poison) then
+						nAbility.CallFunctionInContext(poison, sprout.DecCloudCount)
+					end
+					if poison then
+						cloud.poisons[enemy] = nil
+					end
+				end
+
+				function clouds.OnExitPoisonCloud(_, enemy)
+					leave(nThreadData.GetPrivateTable(), enemy)
+				end
+
+				function clouds.ClearThingsInCloud()
+					local cloud = nThreadData.GetPrivateTable()
+					for enemy in pairs(cloud.inCloud) do
+						leave(cloud, enemy)
+					end
+				end
+			end,
+
+			-- The laser zones of the Citadel's guard hurt as much as it did when it came, and not as at each new zone.
+			CitadelSpecialThree_LaserZone = function(zone)
+				hear(zone[nAbilityFns.Tick], { nAbility = { GetAgentAttributeSnapshot = function()
+					local controller = nModifier.GetFirstModifierByGUID(nAbility.GetAgentID(), zone.controllerModifier)
+					return controller ~= kObjIDNone and nModifier.GetInitiatorAttributeSnapshot(controller) or nAbility.GetAgentAttributeSnapshot()
+				end } })
+			end,
+
+			-- The switches of the Infinity's puzzles did nothing while an enemy near them hunted somebody.
+			InteractWithSecuritySwitch = function(switch)
+				hear(switch[nAbilityFns.Tick], { nAgent = { HasTargetsOnAggroList = function()
+					return false
+				end } })
+			end,
+
 			-- Gravity Storm's whirl stayed for its whole time when she was interrupted.
 			GravityStormEffectModifier = function(modifier)
 				modifier[nAbilityFns.HandleEvent] = function(event)
@@ -234,6 +299,18 @@ namespace Game {
 				end
 			end
 		}
+
+		-- A teleporter that enemies block went on glowing under its red light.
+		local function putOutTheOldLight(template)
+			local dark = { [nModifier_Security_Teleporter_Passive.inactiveEffect] = true, [nModifier_Boss_Security_Teleporter_Passive.inactiveEffect] = true }
+			hear(template.tick, { nGameObject = { AddEffect = function(teleporter, effect, ...)
+				local own = nThreadData.GetPrivateTable()
+				if dark[effect] and own.teleporterEffect then
+					nGameObject.RemoveEffectIndex(teleporter, own.teleporterEffect)
+				end
+				return nGameObject.AddEffect(teleporter, effect, ...)
+			end } })
+		end
 
 		-- The last hero standing is not caged: a dead one counts as locked away, too.
 		local function spareTheLastHero()
@@ -272,6 +349,9 @@ namespace Game {
 			end
 			if nTargetUtils then
 				spareTheLastHero()
+			end
+			if nModifier_Security_Teleporter_Template then
+				putOutTheOldLight(nModifier_Security_Teleporter_Template)
 			end
 			if nCondition_ShouldConsumeCorpse then
 				eatOnlyWhatCanBeTargeted()

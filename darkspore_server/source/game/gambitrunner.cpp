@@ -110,7 +110,7 @@ namespace Game {
 	}
 
 	float GambitRunner::Range(const GambitCast& cast) const {
-		return cast.ability ? cast.ability->GetRange(mObject.GetNPCRank()) : 0.f;
+		return cast.ability ? cast.ability->GetRange(mObject.GetNPCRank(), mObject.GetId()) : 0.f;
 	}
 
 	float GambitRunner::ReachDistance(const GambitCast& cast) const {
@@ -126,7 +126,7 @@ namespace Game {
 			return true;
 		}
 
-		const float range = ability.GetRange(mObject.GetNPCRank());
+		const float range = ability.GetRange(mObject.GetNPCRank(), mObject.GetId());
 		if (range <= 0) {
 			return true;
 		}

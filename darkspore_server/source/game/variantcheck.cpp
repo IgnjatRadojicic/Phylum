@@ -270,6 +270,32 @@ namespace Game {
 				end
 				local all = eats(true) .. " " .. eats(false)
 				return all == "true false" and "good" or all
+			)lua" },
+			{ "two-torks-poison-the-same-enemy", R"lua(
+				local sprout, requested, counts, nextId = nAbility.scripts.Sprout, {}, {}, 0
+				local clouds, mine = getfenv(sprout.TickCloud)
+				local said = Pretend({ { nThreadData, "GetPrivateTable", function() return mine end }, { nGameObject, "ValidateHostileTarget", function() return true end }, { nEvent, "Notify", function() end },
+					{ nModifier, "RequestModifier", function(enemy, tork) requested[#requested + 1] = tork .. ">" .. enemy nextId = nextId + 1 return nextId end }, { nModifier, "IsModifierRunning", function() return true end },
+					{ nAbility, "CallFunctionInContext", function(id, what) counts[id] = (counts[id] or 0) + (what == sprout.IncCloudCount and 1 or -1) end } }, function()
+						local first, second = { inCloud = {} }, { inCloud = {} }
+						mine = first clouds.OnEnterPoisonCloud(1, 0, 1, 1)(5, 9)
+						mine = second clouds.OnEnterPoisonCloud(2, 0, 1, 1)(6, 9)
+						mine = first clouds.OnExitPoisonCloud(5, 9)
+						clouds.ClearThingsInCloud()
+						return "ran"
+					end)
+				local all = table.concat(requested, " ") .. " " .. tostring(counts[1]) .. " " .. tostring(counts[2])
+				return said == "ran" and all == "1>9 2>9 0 1" and "good" or tostring(said) .. " " .. all
+			)lua" },
+			{ "missile-turret-reaches-farther", R"lua(
+				local place, laser, said = nAbility.scripts.TurretTrap, nAbility.scripts.TurretLaser, {}
+				for turret, rank in pairs({ [920001] = 1, [920005] = 5, [920007] = 7 }) do
+					Pretend({ { nAbility, "GetRank", function() return rank end }, { nAbility, "GetAgentID", function() return 2 end }, { nAbility_Trap_Template, "tick", function() end } }, place[nAbilityFns.Tick])
+					Pretend({ { nGameObject, "GetOwnerID", function() return 2 end } }, function() said[#said + 1] = rank .. ":" .. AbilityApi.Range(laser, 1, turret) end)
+				end
+				table.sort(said)
+				local all = table.concat(said, " ") .. " " .. AbilityApi.Range(laser, 1)
+				return all == "1:10 5:10 7:35 10" and "good" or all
 			)lua" }
 		};
 		return checks;

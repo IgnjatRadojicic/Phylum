@@ -27,6 +27,10 @@ each one with the real scripts.
 | Elites that rise again | Rise where something keeps the dead from rising | Stay down | |
 | Eaters of the dead | Also go for corpses that nothing can target | Leave them | |
 | Gravity Storm (Andromeda), interrupted | Its whirl stays | It ends | |
+| Spores of two Torks | The second one's do nothing to whom the first one poisoned | Each gives his own poison | |
+| Security teleporter that enemies block | Its old light stays on under the red one | It goes out | |
+| Laser zones of the Citadel's guard | Hurt as much as it does at each new zone | As much as when it came | |
+| Switches of the Infinity's puzzles | Do nothing while an enemy near them hunts somebody | Always work | |
 | Nocturna's stealthy enemies | Their passive only shows them again | It hides them first | |
 
 **What EA's server did beside the scripts:** the pick-ups of goal crystals, catalysts and resurrection capsules name an animation

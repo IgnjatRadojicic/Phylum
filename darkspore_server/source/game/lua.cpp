@@ -992,10 +992,10 @@ namespace Game {
 		return data;
 	}
 
-	float Ability::GetRange(int32_t rank) const {
+	float Ability::GetRange(int32_t rank, uint32_t agent) const {
 		sol::state_view state(mLua.GetState());
 		sol::protected_function read = state["AbilityApi"]["Range"];
-		sol::protected_function_result result = read(mSelf, std::max(1, rank));
+		sol::protected_function_result result = read(mSelf, std::max(1, rank), agent);
 		if (!result.valid()) {
 			sol::error error = result;
 			mLua.Trace("ERROR range ability=" + std::to_string(mId) + " " + error.what());

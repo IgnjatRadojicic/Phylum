@@ -370,7 +370,12 @@ namespace {
 				AbilityApi.ReleaseOf(ability, rank, (sequenceSteps[agentId] or {})[ability] or 0)
 		end
 
-		function AbilityApi.Range(ability, rank)
+		-- What an enemy or a turret can reach may depend on which one it is (rangeOf, ScriptVariants).
+		function AbilityApi.Range(ability, rank, agent)
+			local own = agent and agent ~= 0 and ability.rangeOf and ability.rangeOf(agent)
+			if own then
+				return own
+			end
 			local range = GetRankedValueHelper(ability.range or 0, rank)
 			return type(range) == "number" and range or 0
 		end

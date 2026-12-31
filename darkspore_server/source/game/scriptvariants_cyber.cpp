@@ -140,6 +140,10 @@ namespace Game {
 				return rank >= 7 and missile or rank >= 5 and beam or nil
 			end
 
+			function laser.rangeOf(turret) -- It notices enemies within 12
+				return kindOf(turret) == missile and missile.range[1] or nil
+			end
+
 			laser[nAbilityFns.Tick] = function()
 				local kind = kindOf(nAbility.GetAgentID())
 				if kind then
