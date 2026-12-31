@@ -50,9 +50,9 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 - **The next wave** comes 1.8 s after the last one is dead, by footage (1.6 to 2 s). Each is announced with "Horde incoming!", the end with "Horde defeated!".
 - **A trigger** (0xa16130, 0xa161d0, 0xa16f40) counts each hero, the first one in, or all together, maybe after some seconds inside, maybe only once. A box is given in full sizes and turns with its marker.
 - **When.** Each of the 24 levels has one set without a horde beside two or three with one, and the layout seed picks: a horde in about
-  half of the runs. In the films of a first campaign 1-1 to 1-4 have none on the way and 2-1 has the first (06, 2:02), so until
-  everybody in the party has finished 1-4 only seeds without one are rolled (`Instance::RollLayout`, `HordesOnTheWayAfter`). EA's own
-  rule is not known. Darkspin lets the host choose, first from 2-3 on and later from 1-4.
+  half of the runs. Until everybody in the party has finished 1-2 only seeds without one are rolled (`Instance::RollLayout`,
+  `HordesOnTheWayAfter`): the game's film between 1-2 and 1-3 introduces the Mutation Agents (03, 14:06 to 14:39). EA's own rule is not
+  known. In the films of a first campaign 2-1 has the first (06, 2:02); that 1-3 and 1-4 have none happens by chance one time in five. Darkspin lets the host choose, first from 2-3 on and later from 1-4.
 - **The Mutation Agent** comes with the last wave of a horde on the way, and the horde is over only when it is dead, too. Read off the
   name in the films of 2-1 (3:03), 2-3 (10:32) and 4-2 (4:34). It rolls about, hurts who is near, and its beam turns one ally at a
   time into an elite, all by EA's scripts (`MutationBeam`, `Elite_Transform_Modifier`). The elite gets its trait from

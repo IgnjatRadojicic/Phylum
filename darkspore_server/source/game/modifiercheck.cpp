@@ -1255,7 +1255,7 @@ namespace {
 				Report("resonance-raises-physical-attacks", std::abs(physical - 1.35f) < 0.001f && energy == 1.f, std::format("physical={:.3f} energy={:.3f}", physical, energy));
 			}
 
-			// The hordes on the way come only once everybody has finished 1-4, on every map a level can have then.
+			// The hordes on the way come only once everybody has finished 1-2, on every map a level can have then.
 			void CheckFirstHordes() {
 				auto& chain = mGame.GetChainData();
 				const auto level = chain.GetLevelIndex();
@@ -1270,13 +1270,13 @@ namespace {
 					return hordes;
 				};
 				int early = 0;
-				for (uint32_t index = 1; index <= 4; ++index) {
-					early += countHordes(index, index - 1, 8);
+				for (uint32_t index = 1; index <= 2; ++index) {
+					early += countHordes(index, index - 1, 16);
 				}
-				const int later = countHordes(5, 4, 30), again = countHordes(1, 24, 30);
+				const int later = countHordes(3, 2, 30), again = countHordes(1, 24, 30);
 				chain.SetLevelByIndex(level, std::string());
 				chain.SetLayoutSeed(seed);
-				Report("first-horde-on-the-way-in-2-1", early == 0 && later > 0 && later < 30 && again > 0, std::format("before={} in-2-1={} of 30, 1-1-again={} of 30", early, later, again));
+				Report("first-horde-on-the-way-in-1-3", early == 0 && later > 0 && later < 30 && again > 0, std::format("before={} in-1-3={} of 30, 1-1-again={} of 30", early, later, again));
 			}
 
 			// An enemy hits harder on a later level, but its thorns throw back a share of a hit, not more.
