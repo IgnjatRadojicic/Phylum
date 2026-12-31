@@ -14,6 +14,7 @@ using Phylum.Launcher.Application.Setup;
 using Phylum.Launcher.Application.Updates;
 using Phylum.Launcher.Infrastructure.Friends;
 using Phylum.Launcher.Infrastructure.GameData;
+using Phylum.Launcher.Infrastructure.GameData.NewItems;
 using Phylum.Launcher.Infrastructure.Games;
 using Phylum.Launcher.Infrastructure.Guide;
 using Phylum.Launcher.Infrastructure.Logs;
@@ -63,6 +64,7 @@ public static class InfrastructureServices
         .AddSingleton<PublicAddress>()
         .AddSingleton<IRouter, UpnpRouter>()
         .AddSingleton<IGameClient, GameClient>()
+        .AddSingleton<INewItemsFile, NewItemsFile>()
         .AddGameDataStep<GameDataUnpacker>()
         .AddGameDataStep<LevelDataWriter>();
     }

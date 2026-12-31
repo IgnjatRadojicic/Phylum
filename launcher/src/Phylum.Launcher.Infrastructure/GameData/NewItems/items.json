@@ -1,0 +1,1184 @@
+{
+	"items": [
+		{
+			"number": 10246,
+			"level": 31,
+			"class": "tempest",
+			"science": "necro",
+			"ability": "VoodooTempestSupport",
+			"rank": 5,
+			"bonuses": {
+				"Mind": 30.0,
+				"MaxHealth": 30.0,
+				"AttackSpeedScale": 20.0
+			}
+		},
+		{
+			"number": 10247,
+			"level": 41,
+			"class": "tempest",
+			"science": "necro",
+			"ability": "VoodooTempestSupport",
+			"rank": 7,
+			"bonuses": {
+				"Mind": 40.0,
+				"AoEDamage": 15.0,
+				"AoeRadius": 10.0
+			}
+		},
+		{
+			"number": 10248,
+			"level": 31,
+			"class": "ravager",
+			"science": "cyber",
+			"ability": "TurretTrap",
+			"rank": 5,
+			"bonuses": {
+				"Dexterity": 20.0,
+				"CriticalDamageIncrease": 40.0,
+				"TechnologyTypeDamage": 10.0
+			}
+		},
+		{
+			"number": 10249,
+			"level": 41,
+			"class": "ravager",
+			"science": "cyber",
+			"ability": "TurretTrap",
+			"rank": 7,
+			"bonuses": {
+				"Dexterity": 30.0,
+				"AttackSpeedScale": 20.0
+			}
+		},
+		{
+			"number": 10250,
+			"level": 31,
+			"class": "ravager",
+			"science": "chrono",
+			"ability": "TimeRavagerSupport",
+			"rank": 5,
+			"bonuses": {
+				"Strength": 10.0,
+				"MaxHealth": 40.0,
+				"AttackSpeedScale": 25.0
+			}
+		},
+		{
+			"number": 10251,
+			"level": 41,
+			"class": "ravager",
+			"science": "chrono",
+			"ability": "TimeRavagerSupport",
+			"rank": 7,
+			"bonuses": {
+				"Strength": 20.0,
+				"CriticalRating": 30.0,
+				"SpacetimeTypeDamage": 10.0,
+				"ImmuneToRooted": 10.0
+			}
+		},
+		{
+			"number": 10252,
+			"level": 31,
+			"class": "sentinel",
+			"science": "bio",
+			"ability": "ArborealMight",
+			"rank": 5,
+			"bonuses": {
+				"Strength": 20.0,
+				"AttackSpeedScale": 25.0,
+				"OverdriveBuildup": 30.0
+			}
+		},
+		{
+			"number": 10253,
+			"level": 41,
+			"class": "sentinel",
+			"science": "bio",
+			"ability": "ArborealMight",
+			"rank": 7,
+			"bonuses": {
+				"Strength": 15.0,
+				"CriticalDamageIncrease": 50.0,
+				"LifeSteal": 6.0
+			}
+		},
+		{
+			"number": 10254,
+			"level": 21,
+			"class": "sentinel",
+			"science": "plasma",
+			"ability": "PlasmaSentinelSupport",
+			"rank": 5,
+			"bonuses": {
+				"Strength": 30.0,
+				"CooldownScale": 10.0,
+				"PetHealth": 80.0
+			}
+		},
+		{
+			"number": 10255,
+			"level": 41,
+			"class": "sentinel",
+			"science": "plasma",
+			"ability": "PlasmaSentinelSupport",
+			"rank": 7,
+			"bonuses": {
+				"Strength": 25.0,
+				"MaxMana": 30.0,
+				"AoEDamage": 20.0,
+				"ImmuneToBurning": 10.0
+			}
+		},
+		{
+			"number": 10256,
+			"level": 31,
+			"class": "",
+			"science": "plasma",
+			"ability": "LightningTempest_Support",
+			"rank": 5,
+			"bonuses": {
+				"Dexterity": 30.0,
+				"AoEDamage": 20.0,
+				"ManaSteal": 5.0
+			}
+		},
+		{
+			"number": 10257,
+			"level": 41,
+			"class": "",
+			"science": "plasma",
+			"ability": "LightningTempest_Support",
+			"rank": 7,
+			"bonuses": {
+				"Dexterity": 20.0,
+				"MaxMana": 35.0,
+				"AoeRadius": 17.0
+			}
+		},
+		{
+			"number": 10258,
+			"level": 31,
+			"class": "sentinel",
+			"science": "bio",
+			"ability": "SummonBeast",
+			"rank": 5,
+			"bonuses": {
+				"Strength": 10.0,
+				"MaxHealth": 20.0,
+				"AttackSpeedScale": 20.0,
+				"PetHealth": 60.0
+			}
+		},
+		{
+			"number": 10259,
+			"level": 41,
+			"class": "sentinel",
+			"science": "bio",
+			"ability": "SummonBeast",
+			"rank": 7,
+			"bonuses": {
+				"Dexterity": 20.0,
+				"PetDamage": 40.0,
+				"BuffDuration": 60.0
+			}
+		},
+		{
+			"number": 10260,
+			"level": 21,
+			"class": "sentinel",
+			"science": "cyber",
+			"ability": "EnergySentinelActive",
+			"rank": 5,
+			"bonuses": {
+				"Strength": 30.0,
+				"MaxMana": 30.0,
+				"EnergyDefense": 20.0,
+				"TechnologyTypeDamage": 7.0
+			}
+		},
+		{
+			"number": 10261,
+			"level": 41,
+			"class": "sentinel",
+			"science": "cyber",
+			"ability": "EnergySentinelActive",
+			"rank": 7,
+			"bonuses": {
+				"Strength": 40.0,
+				"CooldownScale": 14.0,
+				"OverdriveBuildup": 25.0
+			}
+		},
+		{
+			"number": 10262,
+			"level": 31,
+			"class": "ravager",
+			"science": "necro",
+			"ability": "ShadowRavagerSupport",
+			"rank": 5,
+			"bonuses": {
+				"Dexterity": 30.0,
+				"LifeSteal": 4.0,
+				"AttackSpeedScale": 15.0
+			}
+		},
+		{
+			"number": 10263,
+			"level": 41,
+			"class": "ravager",
+			"science": "necro",
+			"ability": "ShadowRavagerSupport",
+			"rank": 7,
+			"bonuses": {
+				"Dexterity": 20.0,
+				"CriticalRating": 20.0,
+				"CriticalDamageIncrease": 50.0
+			}
+		},
+		{
+			"number": 10264,
+			"level": 31,
+			"class": "tempest",
+			"science": "plasma",
+			"ability": "FireTempestSupport",
+			"rank": 5,
+			"bonuses": {
+				"Mind": 40.0,
+				"PhysicalDefense": 20.0,
+				"ElementsTypeDamage": 7.0
+			}
+		},
+		{
+			"number": 10265,
+			"level": 41,
+			"class": "tempest",
+			"science": "plasma",
+			"ability": "FireTempestSupport",
+			"rank": 7,
+			"bonuses": {
+				"Mind": 25.0,
+				"MaxHealth": 25.0,
+				"DoTDamageDoneIncrease": 20.0,
+				"ImmuneToBurning": 10.0
+			}
+		},
+		{
+			"number": 10266,
+			"level": 21,
+			"class": "ravager",
+			"science": "necro",
+			"ability": "SoulRavagerSupport",
+			"rank": 5,
+			"bonuses": {
+				"Dexterity": 30.0,
+				"CriticalRating": 30.0,
+				"CooldownScale": 15.0
+			}
+		},
+		{
+			"number": 10267,
+			"level": 41,
+			"class": "ravager",
+			"science": "necro",
+			"ability": "SoulRavagerSupport",
+			"rank": 7,
+			"bonuses": {
+				"Dexterity": 20.0,
+				"MaxHealth": 25.0,
+				"CriticalDamageIncrease": 20.0,
+				"ManaSteal": 4.0
+			}
+		},
+		{
+			"number": 10268,
+			"level": 41,
+			"class": "tempest",
+			"science": "chrono",
+			"ability": "LightspeedTempestSupport",
+			"rank": 5,
+			"bonuses": {
+				"Mind": 30.0,
+				"MaxHealth": 30.0,
+				"CooldownScale": 10.0,
+				"ImmuneToBurning": 10.0
+			}
+		},
+		{
+			"number": 10269,
+			"level": 41,
+			"class": "tempest",
+			"science": "chrono",
+			"ability": "LightspeedTempestSupport",
+			"rank": 7,
+			"bonuses": {
+				"Mind": 30.0,
+				"AoEDamage": 35.0,
+				"AttackSpeedScale": 20.0
+			}
+		},
+		{
+			"number": 10270,
+			"level": 31,
+			"class": "ravager",
+			"science": "chrono",
+			"ability": "QuantumState",
+			"rank": 5,
+			"bonuses": {
+				"Dexterity": 30.0,
+				"MaxMana": 30.0,
+				"PhysicalDefense": 30.0
+			}
+		},
+		{
+			"number": 10271,
+			"level": 41,
+			"class": "ravager",
+			"science": "chrono",
+			"ability": "QuantumState",
+			"rank": 7,
+			"bonuses": {
+				"Dexterity": 20.0,
+				"CriticalRating": 35.0,
+				"CriticalDamageIncrease": 35.0
+			}
+		},
+		{
+			"number": 10272,
+			"level": 41,
+			"class": "tempest",
+			"science": "bio",
+			"ability": "Sporogenesis",
+			"rank": 5,
+			"bonuses": {
+				"Mind": 20.0,
+				"MaxHealth": 40.0,
+				"MaxMana": 30.0
+			}
+		},
+		{
+			"number": 10273,
+			"level": 51,
+			"class": "tempest",
+			"science": "bio",
+			"ability": "Sporogenesis",
+			"rank": 7,
+			"bonuses": {
+				"Mind": 40.0,
+				"MaxMana": 25.0,
+				"AoEDurationIncrease": 25.0
+			}
+		},
+		{
+			"number": 10274,
+			"level": 21,
+			"class": "tempest",
+			"science": "cyber",
+			"ability": "FieldMedicSupport",
+			"rank": 5,
+			"bonuses": {
+				"Mind": 30.0,
+				"CooldownScale": 15.0,
+				"ChannelTimeDecrease": 18.0
+			}
+		},
+		{
+			"number": 10275,
+			"level": 31,
+			"class": "tempest",
+			"science": "cyber",
+			"ability": "FieldMedicSupport",
+			"rank": 7,
+			"bonuses": {
+				"Mind": 50.0,
+				"MaxHealth": 25.0,
+				"MaxMana": 25.0
+			}
+		}
+	],
+	"longerEffects": {
+		"10094": 8,
+		"10095": 8,
+		"10096": 12
+	},
+	"abilities": [
+		{
+			"name": "VoodooTempestSupport",
+			"hero": "Jinx",
+			"nameId": 167148667,
+			"textId": 167148668,
+			"shortTextId": 196350380
+		},
+		{
+			"name": "TurretTrap",
+			"hero": "Seraph-XS",
+			"nameId": 147202898,
+			"textId": 147202899,
+			"shortTextId": 196350419
+		},
+		{
+			"name": "TimeRavagerSupport",
+			"hero": "Vex",
+			"nameId": 158340302,
+			"textId": 158340303,
+			"shortTextId": 196350435
+		},
+		{
+			"name": "ArborealMight",
+			"hero": "Arborus",
+			"nameId": 146330317,
+			"textId": 146330318,
+			"shortTextId": 196350362
+		},
+		{
+			"name": "PlasmaSentinelSupport",
+			"hero": "Zrin",
+			"nameId": 159878682,
+			"textId": 159878683,
+			"shortTextId": 196350448
+		},
+		{
+			"name": "LightningTempest_Support",
+			"hero": "Lumin",
+			"nameId": 148389843,
+			"textId": 148389844,
+			"shortTextId": 196350387
+		},
+		{
+			"name": "SummonBeast",
+			"hero": "Savage",
+			"nameId": 181830679,
+			"textId": 181830680,
+			"shortTextId": 196350415
+		},
+		{
+			"name": "EnergySentinelActive",
+			"hero": "Goliath",
+			"nameId": 164465373,
+			"textId": 164465374,
+			"shortTextId": 196350375
+		},
+		{
+			"name": "ShadowRavagerSupport",
+			"hero": "Skar",
+			"nameId": 155137218,
+			"textId": 155137219,
+			"shortTextId": 196350473
+		},
+		{
+			"name": "FireTempestSupport",
+			"hero": "Char",
+			"nameId": 202393183,
+			"textId": 202393184,
+			"shortTextId": 202393185
+		},
+		{
+			"name": "SoulRavagerSupport",
+			"hero": "Arakna",
+			"nameId": 164818758,
+			"textId": 164818759,
+			"shortTextId": 196350359
+		},
+		{
+			"name": "LightspeedTempestSupport",
+			"hero": "Orion",
+			"nameId": 170853222,
+			"textId": 170853223,
+			"shortTextId": 196350404
+		},
+		{
+			"name": "QuantumState",
+			"hero": "Maldri",
+			"nameId": 4008378400,
+			"textId": 4008378401,
+			"shortTextId": 196350396
+		},
+		{
+			"name": "Sporogenesis",
+			"hero": "Tork",
+			"nameId": 4008312848,
+			"textId": 4008312849,
+			"shortTextId": 196350430
+		},
+		{
+			"name": "FieldMedicSupport",
+			"hero": "Meditron",
+			"nameId": 156366952,
+			"textId": 156366953,
+			"shortTextId": 196350400
+		},
+		{
+			"name": "TCShieldedSentinelSupport",
+			"hero": "Titan",
+			"onlyItemLines": true
+		}
+	],
+	"languages": {
+		"en-us": {
+			"names": {
+				"10246": "Nashak's",
+				"10247": "Vakra's",
+				"10248": "Inoton's",
+				"10249": "Zaeto's",
+				"10250": "Prenara's",
+				"10251": "Ilumina's",
+				"10252": "Gunta's",
+				"10253": "Sukoba's",
+				"10254": "Zerak's",
+				"10255": "Sikar's",
+				"10256": "Amalek's",
+				"10257": "Daneon's",
+				"10258": "Oklob's",
+				"10259": "Prinnia's",
+				"10260": "Voltari's",
+				"10261": "Mjolnir's",
+				"10262": "Hajish's",
+				"10263": "Skrae's",
+				"10264": "Rygia's",
+				"10265": "Tinder's",
+				"10266": "Chagash's",
+				"10267": "Zejar's",
+				"10268": "Gantar's",
+				"10269": "Tachyon's",
+				"10270": "Zelem's",
+				"10271": "Nexun's",
+				"10272": "Torkun's",
+				"10273": "Dilke's",
+				"10274": "Surjon's",
+				"10275": "Ardale's"
+			},
+			"abilities": {
+				"VoodooTempestSupport": {
+					"first": "Curses all enemies in the target area, increasing the damage they take by ~damageIncrease~% from all sources for ~duration~ seconds.",
+					"second": "Curses all enemies in the target area, weakening their damage by ~weakenAmount~% for ~duration~ seconds.",
+					"firstItem": "Jinx's Curse of Weakness: inflicts extra vulnerability but no weakness.",
+					"secondItem": "Jinx's Curse of Weakness: inflicts extra weakness but no vulnerability."
+				},
+				"TurretTrap": {
+					"first": "Places a turret that fires a continuous beam dealing ~minDamage~-~maxDamage~ energy damage every ~timer~ seconds. The turret will break apart after ~timeout~ seconds.",
+					"second": "Places a turrnet that fires homing missiles dealing ~minDamage~-~maxDamage~ energy damage at nearby enemies. The turret will break apart after ~timeout~ seconds.",
+					"firstItem": "Seraph's Auto Turret: fires a continuous beam.",
+					"secondItem": "Seraph's Auto Turret: fires homing missiles."
+				},
+				"TimeRavagerSupport": {
+					"first": "Steps through a wormhole to rapidly blink to a new location. All enemies within ~radius~m of the target point are dealt ~minDamage~-~maxDamage~ energy damage and are briefly interrupted.",
+					"second": "Steps through a wormhole to rapidly blink to a new location. All enemies within ~radius~m of the target point are dealt ~minDamage~-~maxDamage~ energy damage and are frozen in time for ~duration~ seconds. ~CHAR_NAME~ will immediately blink back to the starting position after dealing damage.",
+					"firstItem": "Vex's Chrono Blink: deals extra damage, but only interrupts enemies.",
+					"secondItem": "Vex's Chrono Blink: immediately blink back after dealing damage."
+				},
+				"ArborealMight": {
+					"first": "Enrages ~CHAR_NAME~, increasing max health by ~healthBoost~%. The enrage lasts ~duration~ seconds and stacks up to ~maxStackCount~ times. When an enemy dies within ~nearbyDeathDistance~m, the duration is refreshed.",
+					"second": "Enrages ~CHAR_NAME~, increasing all damage by ~damageBoost~%. The enrage lasts ~duration~ seconds and stacks up to ~maxStackCount~ times. When an enemy dies within ~nearbyDeathDistance~m, the duration is refreshed.",
+					"firstItem": "Arborus' Arboreal Might: increases health instead of damage.",
+					"secondItem": "Arborus' Arboreal Might: requires fewer stacks but maximum buff is slightly reduced."
+				},
+				"PlasmaSentinelSupport": {
+					"first": "Forms a column of fire and lightning around ~CHAR_NAME~ and any pets for ~duration~ seconds. All enemies within ~distance~m take ~damage~ energy damage every second.",
+					"second": "Forms a column of fire and lightning around ~CHAR_NAME~ for ~duration~ seconds. All enemies within ~distance~m take ~damage~ energy damage every second.",
+					"firstItem": "Zrin's Plasma Column: pets have plasma columns as well.",
+					"secondItem": "Zrin's Plasma Column: double damage frequency."
+				},
+				"LightningTempest_Support": {
+					"first": "Sends a horizontal bolt of lightning at the target that deals ~minDamage~-~maxDamage~ energy damage and shocks the enemy.",
+					"second": "Sends a horizontal bolt of lightning at the target that deals ~minDamage~-~maxDamage~ energy damage, applies energy vulnerability, and jumps to ~chainLength~ random nearby enemies. Each jump deals ~chainIncrease~% less damage than the previous one.",
+					"firstItem": "Lumin's Chain Lightning: doesn't chain but shocks target.",
+					"secondItem": "Lumin's Chain Lightning: applies energy vulnerability to enemies."
+				},
+				"SummonBeast": {
+					"first": "Spawns a powerful pet that deals ~petMinDamage~-~petMaxDamage~ physical damage per attack. While it is alive, this ability only costs ~enrageCost~ power and will enrage the pet, increasing its damage by ~BeastPetRage.damageIncreasePercent~% and healing ~BeastPetRage.healingPercent~% of its health over ~BeastPetRage.healDuration~ seconds. The pet's stats are based on ~CHAR_NAME~'s stats (with a bonus to Dodge Rating and Health and reduced Attack Damage).",
+					"second": "Spawns a powerful pet that deals ~petMinDamage~-~petMaxDamage~ physical damage per attack, and half of that to a second target. While it is alive, this ability only costs ~enrageCost~ power and will enrage the pet, increasing its damage by ~BeastPetRage.damageIncreasePercent~% and healing ~BeastPetRage.healingPercent~% of its health over ~BeastPetRage.healDuration~ seconds. The pet's stats are based on ~CHAR_NAME~'s stats (with a bonus to Dodge Rating).",
+					"firstItem": "Savage's Savage Ally: Extra health but less damage",
+					"secondItem": "Savage's Savage Ally: Attacks hit an additional target"
+				},
+				"EnergySentinelActive": {
+					"first": "Short range electrical attack that deals ~minDamage~-~maxDamage~ energy damage to the initial target and jumps a significant distance to the closest enemy ~chainLength~ times. Damage increases by ~chainIncrease~% with each jump.",
+					"second": "Short range electrical attack that deals ~minDamage~-~maxDamage~ energy damage to the initial target and spreads to the ~numWebChains~ closest enemies. After the first target, damage increases by ~chainIncrease~%.",
+					"firstItem": "Goliath's Arc Weld: Jumps farther",
+					"secondItem": "Goliath's Arc Weld: Jumps ~numWebChains~ times, but doesn't chain"
+				},
+				"ShadowRavagerSupport": {
+					"first": "Become invisible for ~duration~ seconds, and removes the most recent debuff. For the first second ~CHAR_NAME~ is immune to damage, but after that taking damage will break the invisibility. Attacking while invisible will cause an automatic critical hit and will also break the effect.",
+					"second": "Become invisible for ~duration~ seconds, and fears enemies within ~fearRadius~m for ~fearDuration~ seconds. For the first second ~CHAR_NAME~ is immune to damage, but after that taking damage will break the invisibility. Attacking while invisible will cause an automatic critical hit and will also break the effect.",
+					"firstItem": "Skar's Shadow Cloak: Removes most recent debuff",
+					"secondItem": "Skar's Shadow Cloak: Fears nearby enemies"
+				},
+				"FireTempestSupport": {
+					"first": "Causes the targeted area to be pelted by rocks, dealing ~minDamage~-~maxDamage~ physical damage immediately and then ~damage~ physical damage per second for ~duration~ seconds. All enemies in the area have incoming healing reduced by ~healingReduction~%.",
+					"second": "Causes the targeted area to erupt in flames, dealing ~minDamage~-~maxDamage~ energy damage immediately and burning enemies for ~damage~ energy damage per second for ~duration~ seconds. All enemies in the area have incoming healing reduced by ~healingReduction~%.",
+					"firstItem": "Char's Fiery Eruption: deals physical instead of energy damage",
+					"secondItem": "Char's Fiery Eruption: burns enemies in intial blast"
+				},
+				"SoulRavagerSupport": {
+					"first": "Fires an essence bolt that follows a target and explodes on impact ~explodeRadius~m  plus 1m per soul.  The explosion causes ~minDamage~-~maxDamage~ energy damage on contact and healing ~CHAR_NAME~ for ~lifedrain~% of the damage dealt. All souls are consumed by this attack.",
+					"second": "Fires ~baseProjectiles~ essence bolts plus an additional bolt for every two collected souls. Each bolt follows a target, causing ~minDamage~-~maxDamage~ energy damage on contact and healing ~CHAR_NAME~ for ~lifedrain~% of the damage dealt. In addition, each bolt steals a buff from the target.  All souls are consumed by this attack.",
+					"firstItem": "Arakna's Essence Volley: Explodes instead of multiple shots",
+					"secondItem": "Arakna's Essence Volley: Steals buffs"
+				},
+				"LightspeedTempestSupport": {
+					"first": "Fires a projectile that deals ~minDamage~-~maxDamage~ damage and steals all buffs from the enemy that it hits.",
+					"second": "Fires a projectile that deals ~minDamage~-~maxDamage~ damage and gives haste to all allies within ~radius~m of the enemy that it hits.",
+					"firstItem": "Orion's Chrono Flux: steals all buffs from target instead of reducing cooldowns.",
+					"secondItem": "Orion's Chrono Flux: gives haste to allies in area instead of reducing cooldowns."
+				},
+				"QuantumState": {
+					"first": "For the next ~duration~ seconds any enemy that damages or is damaged by ~CHAR_NAME~ will suffer random negative effects. Then enemies within ~teleportRadius~m are teleported to a random location within ~teleportDistance~m.",
+					"second": "For the next ~duration~ seconds any enemy that damages or is damaged by ~CHAR_NAME~ will suffer random negative effects. Critical hits apply 2 extra random negative effects.",
+					"firstItem": "Maldri's Probability Assault: Teleports nearby enemies on end",
+					"secondItem": "Maldri's Probability Assault: Critical hits apply 2 bonus negative effects"
+				},
+				"Sporogenesis": {
+					"first": "Emits cleansing spores that remove all debuffs from allies within ~radius~m. Affected allies will gain a heal over time effect that restores ~SporogenesisHot.healingInc~ health per debuff removed over ~SporogenesisHot.duration~ seconds up to a maximum of ~SporogenesisHot.healing~.",
+					"second": "Emits cleansing spores that remove all debuffs from allies within ~radius~m. Affected allies will gain a heal over time effect that restores ~SporogenesisHot.healingInc~ health per debuff removed over ~SporogenesisHot.duration~ seconds up to a maximum of ~SporogenesisHot.healing~.",
+					"firstItem": "Tork's Sporogenesis: +~incRadius~% range",
+					"secondItem": "Tork's Sporogenesis: Extra healing per debuff",
+					"usual": "Emits cleansing spores that remove all debuffs from allies within ~radius~m. Affected allies will gain a heal over time effect that restores ~SporogenesisHot.healingInc~ health per debuff removed over ~SporogenesisHot.duration~ seconds up to a maximum of ~SporogenesisHot.healing~."
+				},
+				"FieldMedicSupport": {
+					"first": "Channels a stream of nanobots that restore ~healing~ health to an ally over ~duration~ seconds. The nanobots also cleanse all debuffs from the ally at the end of the channel.",
+					"second": "Channels a stream of nanobots that restore ~healing~ health to an ally over ~duration~ seconds. The nanobots also reduce incoming damage on the ally by ~buffAmount~% for the duration of the channel.",
+					"firstItem": "Meditron's Reconstruct: cleanses target at end of channel",
+					"secondItem": "Meditron's Reconstruct: target gains damage reduction while channeled"
+				},
+				"TCShieldedSentinelSupport": {
+					"first": "",
+					"second": "",
+					"firstItem": "Titan's Dazing Shot: Suppresses instead of dazes",
+					"secondItem": "Titan's Dazing Shot: Full damage to enemies near target"
+				}
+			}
+		},
+		"de-de": {
+			"names": {
+				"10246": "von Nashaks",
+				"10247": "von Vakras",
+				"10248": "von Inoton",
+				"10249": "von Zaeto",
+				"10250": "von Prenara",
+				"10251": "von Ilumina",
+				"10252": "von Gunta",
+				"10253": "von Sukoba",
+				"10254": "von Zerak",
+				"10255": "von Sikar",
+				"10256": "von Amalek",
+				"10257": "von Daneon",
+				"10258": "von Oklob",
+				"10259": "von Prinnia",
+				"10260": "von Voltari",
+				"10261": "von Mjolnir",
+				"10262": "von Hajish",
+				"10263": "von Skrae",
+				"10264": "von Rygia",
+				"10265": "von Tinder",
+				"10266": "von Chagash",
+				"10267": "von Zejar",
+				"10268": "von Gantar",
+				"10269": "von Tachyon",
+				"10270": "von Zelem",
+				"10271": "von Nexun",
+				"10272": "von Torkun",
+				"10273": "von Dilke",
+				"10274": "von Surjon",
+				"10275": "von Ardale"
+			},
+			"abilities": {
+				"VoodooTempestSupport": {
+					"first": "Verflucht alle Gegner im Zielbereich, wodurch ~duration~ Sekunden lang der von ihnen erlittene Schaden um ~damageIncrease~ % erhöht wird.",
+					"second": "Verflucht alle Gegner im Zielbereich, wodurch ~duration~ Sekunden lang der von ihnen verursachte Schaden um ~weakenAmount~ % verringert wird.",
+					"firstItem": "Jinx' Fluch der Schwäche: verursacht zusätzliche Verwundbarkeit, aber keine Schwäche.",
+					"secondItem": "Jinx' Fluch der Schwäche: verursacht zusätzliche Schwäche, aber keine Verwundbarkeit."
+				},
+				"TurretTrap": {
+					"first": "Stellt ein Geschütz auf, das einen kontinuierlichen Strahl abfeuert, der alle ~timer~ Sekunden ~minDamage~-~maxDamage~ Energieschaden verursacht. Nach ~timeout~ Sekunden fällt das Geschütz auseinander.",
+					"second": "Stellt ein Geschütz auf, das Zielsuchraketen abfeuert, die bei Gegnern in der Nähe ~minDamage~-~maxDamage~ Energieschaden verursachen. Nach ~timeout~ Sekunden fällt das Geschütz auseinander.",
+					"firstItem": "Seraphs Automatikgeschütz: feuert einen kontinuierlichen Strahl ab.",
+					"secondItem": "Seraphs Automatikgeschütz: feuert Zielsuchraketen ab."
+				},
+				"TimeRavagerSupport": {
+					"first": "Durchschreitet ein Wurmloch, um einen raschen Blink zu einer neuen Position durchzuführen. Alle Gegner im Umkreis von ~radius~ m um den Zielpunkt erleiden ~minDamage~-~maxDamage~ Energieschaden und werden kurzzeitig unterbrochen.",
+					"second": "Durchschreitet ein Wurmloch, um einen raschen Blink zu einer neuen Position durchzuführen. Alle Gegner im Umkreis von ~radius~ m um den Zielpunkt erleiden ~minDamage~-~maxDamage~ Energieschaden und sind ~duration~ Sekunden lang in der Zeit eingefroren. ~CHAR_NAME~ führt direkt nach dem Verursachen des Schadens einen weiteren Blink zur Ausgangsposition durch.",
+					"firstItem": "Vex' Chronoblink: verursacht zusätzlichen Schaden, unterbricht Gegner aber nur.",
+					"secondItem": "Vex' Chronoblink: sofortiger Blink zurück nach dem Verursachen des Schadens."
+				},
+				"ArborealMight": {
+					"first": "Erzürnt ~CHAR_NAME~ und erhöht die maximale Gesundheit um ~healthBoost~ %. Der Zorn hält ~duration~ Sekunden an und kann bis zu ~maxStackCount~ Mal gestapelt werden. Stirbt ein Gegner im Umkreis von ~nearbyDeathDistance~ m, wird die Dauer neu gestartet.",
+					"second": "Erzürnt ~CHAR_NAME~ und erhöht jeden Schaden um ~damageBoost~ %. Der Zorn dauert ~duration~ Sekunden an und kann bis zu ~maxStackCount~ Mal gestapelt werden. Stirbt ein Gegner im Umkreis von ~nearbyDeathDistance~ m, wird die Dauer neu gestartet.",
+					"firstItem": "Arborus' Macht des Baums: erhöht Gesundheit anstatt Schaden.",
+					"secondItem": "Arborus' Macht der Baums: erfordert weniger Stapel, aber maximale Wirkung ist etwas geringer."
+				},
+				"PlasmaSentinelSupport": {
+					"first": "Lässt ~duration~ Sekunden lang eine Säule aus Feuer und Blitzen rund um ~CHAR_NAME~ und alle Begleiter erstehen. Alle Gegner im Umkreis von ~distance~ m erleiden pro Sekunde ~damage~ Energieschaden.",
+					"second": "Lässt ~duration~ Sekunden lang eine Säule aus Feuer und Blitzen rund um ~CHAR_NAME~ erstehen. Alle Gegner im Umkreis von ~distance~ m erleiden pro Sekunde ~damage~ Energieschaden.",
+					"firstItem": "Zrins Plasmasäule: Auch Begleiter haben Plasmasäulen.",
+					"secondItem": "Zrins Plasmasäule: doppelte Schadensfrequenz."
+				},
+				"LightningTempest_Support": {
+					"first": "Verschießt einen horizontalen Blitz auf das Ziel, der ~minDamage~-~maxDamage~ Energieschaden verursacht und dem Gegner einen Elektroschock versetzt.",
+					"second": "Verschießt einen horizontalen Blitz auf das Ziel, der ~minDamage~-~maxDamage~ Energieschaden verursacht, Energieverwundbarkeit auslöst und auf ~chainLength~ zufällig ausgewählte Gegner in der Nähe überspringt. Jeder Sprung verursacht ~chainIncrease~ % weniger Schaden als der vorhergehende.",
+					"firstItem": "Lumins Kettenblitz: bildet keine Kette, fügt dem Ziel aber einen Elektroschock zu.",
+					"secondItem": "Lumins Kettenblitz: löst bei Gegnern Energieverwundbarkeit aus."
+				},
+				"SummonBeast": {
+					"first": "Ruft einen mächtigen Begleiter herbei, der pro Angriff ~petMinDamage~-~petMaxDamage~ körperlichen Schaden verursacht. Solange er lebt, kostet diese Fähigkeit lediglich ~enrageCost~ Energie und erzürnt den Begleiter, wodurch sein Schaden um ~BeastPetRage.damageIncreasePercent~ % erhöht und er selbst innerhalb von ~BeastPetRage.healDuration~ Sekunden um ~BeastPetRage.healingPercent~ % seiner Gesundheit geheilt wird. Die Werte des Begleiters basieren auf den Werten von ~CHAR_NAME~ (mit einem Bonus auf den Ausweichwert und Gesundheit, aber verringertem Angriffsschaden).",
+					"second": "Ruft einen mächtigen Begleiter herbei, der pro Angriff ~petMinDamage~-~petMaxDamage~ körperlichen Schaden sowie die Hälfte davon bei einem zweiten Ziel verursacht. Solange er lebt, kostet diese Fähigkeit lediglich ~enrageCost~ Energie und erzürnt den Begleiter, wodurch sein Schaden um ~BeastPetRage.damageIncreasePercent~ % erhöht und er selbst innerhalb von ~BeastPetRage.healDuration~ Sekunden um ~BeastPetRage.healingPercent~ % seiner Gesundheit geheilt wird. Die Werte des Begleiters basieren auf den Werten von ~CHAR_NAME~ (mit einem Bonus auf den Ausweichwert).",
+					"firstItem": "Savages Wilder Verbündeter: zusätzliche Gesundheit, aber weniger Schaden",
+					"secondItem": "Savages Wilder Verbündeter: Angriffe treffen ein zusätzliches Ziel"
+				},
+				"EnergySentinelActive": {
+					"first": "Elektrischer Angriff mit geringer Reichweite, der beim Ursprungsziel ~minDamage~-~maxDamage~ Energieschaden verursacht und dann ~chainLength~ Mal eine beträchtliche Distanz zum nächsten Gegner überspringt. Bei jedem Gegnerwechsel erhöht sich der Schaden um ~chainIncrease~ %.",
+					"second": "Elektrischer Angriff mit geringer Reichweite, der beim Ursprungsziel ~minDamage~-~maxDamage~ Energieschaden verursacht und dann zu den ~numWebChains~ nächststehenden Gegnern überspringt. Bei jedem Gegnerwechsel erhöht sich der Schaden um ~chainIncrease~ %.",
+					"firstItem": "Goliaths Bogenschweißen: springt weiter",
+					"secondItem": "Goliaths Bogenschweißen: springt ~numWebChains~ Mal, bildet aber keine Kette"
+				},
+				"ShadowRavagerSupport": {
+					"first": "Wird ~duration~ Sekunden lang unsichtbar und entfernt die aktuellste Verschlechterung. In der ersten Sekunde ist ~CHAR_NAME~ immun gegen Schaden, aber jeder danach erlittene Schaden hebt die Unsichtbarkeit auf. Gleiches geschieht bei einem eigenen Angriff, der allerdings automatisch ein kritischer Treffer ist.",
+					"second": "Wird ~duration~ Sekunden lang unsichtbar und verängstigt ~fearDuration~ Sekunden lang Gegner im Radius von ~fearRadius~ m. In der ersten Sekunde ist ~CHAR_NAME~ immun gegen Schaden, aber jeder danach erlittene Schaden hebt die Unsichtbarkeit auf. Gleiches geschieht bei einem eigenen Angriff, der allerdings automatisch ein kritischer Treffer ist.",
+					"firstItem": "Skars Schattenmantel: entfernt aktuellste Verschlechterung",
+					"secondItem": "Skars Schattenmantel: verängstigt Gegner in der Nähe"
+				},
+				"FireTempestSupport": {
+					"first": "Das Zielgebiet wird mit Felsbrocken überschüttet, wodurch ~minDamage~-~maxDamage~ körperlicher Schaden sofort und danach ~duration~ Sekunden lang ~damage~ körperlicher Schaden pro Sekunde verursacht werden. Bei allen Gegnern in dem Bereich wird die erhaltene Heilung um ~healingReduction~ % verringert.",
+					"second": "Bringt das Zielgebiet dazu, in Flammen aufzugehen, wodurch ~minDamage~-~maxDamage~ Energieschaden sofort und danach ~duration~ Sekunden lang ~damage~ Energieschaden pro Sekunde durch Verbrennen verursacht werden. Bei allen Gegnern in dem Bereich wird die erhaltene Heilung um ~healingReduction~ % verringert.",
+					"firstItem": "Chars Feurige Eruption: verursacht statt Energieschaden körperlichen Schaden",
+					"secondItem": "Chars Feurige Eruption: verbrennt Gegner bei der ersten Eruption"
+				},
+				"SoulRavagerSupport": {
+					"first": "Feuert einen Essenzstrahl ab, der einem Ziel folgt und beim Aufschlag explodiert. Der Radius beträgt ~explodeRadius~ m plus 1 m pro Seele.  Die Explosion verursacht ~minDamage~-~maxDamage~ Energieschaden bei Kontakt und heilt ~CHAR_NAME~ um ~lifedrain~ % des verursachten Schadens. Alle Seelen werden bei diesem Angriff verbraucht.",
+					"second": "Feuert ~baseProjectiles~ Essenzstrahlen plus einen zusätzlichen für jeweils zwei gesammelte Seelen ab. Jeder Strahl verfolgt sein Ziel, verursacht bei Kontakt ~minDamage~-~maxDamage~ Energieschaden und heilt ~CHAR_NAME~ um ~lifedrain~ % des verursachten Schadens. Außerdem stiehlt jeder Strahl eine Verbesserung vom Ziel. Alle Seelen werden bei diesem Angriff verbraucht.",
+					"firstItem": "Araknas Essenz-Salve: Explosion statt mehrerer Schüsse",
+					"secondItem": "Araknas Essenz-Salve: stiehlt Verbesserungen"
+				},
+				"LightspeedTempestSupport": {
+					"first": "Verschießt ein Projektil, das ~minDamage~-~maxDamage~ Schaden verursacht und alle Verbesserungen des getroffenen Gegners stiehlt.",
+					"second": "Verschießt ein Projektil, das ~minDamage~-~maxDamage~ Schaden verursacht und allen Verbündeten in einem Radius von ~radius~ m um das getroffene Ziel Hast gewährt.",
+					"firstItem": "Orions Chrono-Flux: stiehlt alle Verbesserungen vom Ziel, statt die Cooldowns zu verringern.",
+					"secondItem": "Orions Chrono-Flux: gewährt Verbündeten im Umfeld Hast, statt die Cooldowns zu verringern."
+				},
+				"QuantumState": {
+					"first": "In den nächsten ~duration~ Sekunden erhält jeder Gegner, der ~CHAR_NAME~ Schaden zufügt oder von ihm Schaden erleidet, zufällige negative Effekte. Danach werden Gegner im Radius von ~teleportRadius~ m zu einer zufälligen Position innerhalb von ~teleportDistance~ m Entfernung teleportiert.",
+					"second": "In den nächsten ~duration~ Sekunden erhält jeder Gegner, der ~CHAR_NAME~ Schaden zufügt oder von ihm Schaden erleidet, zufällige negative Effekte. Kritische Treffer lösen 2 zusätzliche, zufällige negative Effekte aus.",
+					"firstItem": "Maldris Wahrscheinlichkeitsangriff: teleportiert Gegner in der Nähe nacheinander",
+					"secondItem": "Maldris Wahrscheinlichkeitsangriff: kritische Treffer lösen 2 zusätzliche negative Effekte aus"
+				},
+				"Sporogenesis": {
+					"first": "Setzt säubernde Sporen frei, die alle Verschlechterungen von Verbündeten im Umkreis von ~radius~ m entfernen. Außerdem erhalten sie einen Heileffekt, der pro entfernter Verschlechterung über ~SporogenesisHot.duration~ Sekunden ~SporogenesisHot.healing~ Gesundheit wiederherstellt, bis zu einem Maximum von ~SporogenesisHot.healing~.",
+					"second": "Setzt säubernde Sporen frei, die alle Verschlechterungen von Verbündeten im Umkreis von ~radius~ m entfernen. Außerdem erhalten sie einen Heileffekt, der pro entfernter Verschlechterung über ~SporogenesisHot.duration~ Sekunden ~SporogenesisHot.healing~ Gesundheit wiederherstellt, bis zu einem Maximum von ~SporogenesisHot.healing~.",
+					"firstItem": "Torks Sporogenesis: +~incRadius~ % Reichweite",
+					"secondItem": "Torks Sporogenesis: zusätzliche Heilung pro Verschlechterung",
+					"usual": "Setzt säubernde Sporen frei, die alle Verschlechterungen von Verbündeten im Umkreis von ~radius~ m entfernen. Außerdem erhalten sie einen Heileffekt, der pro entfernter Verschlechterung über ~SporogenesisHot.duration~ Sekunden ~SporogenesisHot.healing~ Gesundheit wiederherstellt, bis zu einem Maximum von ~SporogenesisHot.healing~."
+				},
+				"FieldMedicSupport": {
+					"first": "Kanalisiert einen Strom von Nanorobotern, die bei einem Verbündeten über ~duration~ Sekunden ~healing~ Gesundheit wiederherstellen. Die Nanoroboter entfernen außerdem am Ende der Kanalisierung alle Verschlechterungen von dem Verbündeten.",
+					"second": "Kanalisiert einen Strom von Nanorobotern, die bei einem Verbündeten über ~duration~ Sekunden ~healing~ Gesundheit wiederherstellen. Die Nanoroboter verringern außerdem für die Dauer der Kanalisierung den erlittenen Schaden des Verbündeten um ~buffAmount~ %.",
+					"firstItem": "Meditrons Rekonstruktion: reinigt das Ziel am Ende der Kanalisierung",
+					"secondItem": "Meditrons Rekonstruktion: Ziel erhält während der Kanalisierung Schadensverringerung"
+				},
+				"TCShieldedSentinelSupport": {
+					"first": "",
+					"second": "",
+					"firstItem": "Titans Benebelnder Schuss: unterdrückt, statt benommen zu machen",
+					"secondItem": "Titans Benebelnder Schuss: voller Schaden für alle Gegner in Zielnähe."
+				}
+			}
+		},
+		"fr-fr": {
+			"names": {
+				"10246": "de Nashak",
+				"10247": "de Vakra",
+				"10248": "d'Inoton",
+				"10249": "de Zaeto",
+				"10250": "de Prenara",
+				"10251": "d'Ilumina",
+				"10252": "de Gunta",
+				"10253": "de Sukoba",
+				"10254": "de Zerak",
+				"10255": "de Sikar",
+				"10256": "d'Amalek",
+				"10257": "de Daneon",
+				"10258": "d'Oklob",
+				"10259": "de Prinnia",
+				"10260": "de Voltari",
+				"10261": "de Mjolnir",
+				"10262": "de Hajish",
+				"10263": "de Skrae",
+				"10264": "de Rygia",
+				"10265": "de Tinder",
+				"10266": "de Chagash",
+				"10267": "de Zejar",
+				"10268": "de Gantar",
+				"10269": "de Tachyon",
+				"10270": "de Zelem",
+				"10271": "de Nexun",
+				"10272": "de Torkun",
+				"10273": "de Dilke",
+				"10274": "de Surjon",
+				"10275": "d'Ardale"
+			},
+			"abilities": {
+				"VoodooTempestSupport": {
+					"first": "Maudit tous les ennemis dans la zone ciblée, augmentant tous leurs dégâts encaissés de ~damageIncrease~ % pendant ~duration~ secondes.",
+					"second": "Maudit tous les ennemis dans la zone ciblée, affaiblissant leurs dégâts de ~weakenAmount~ % pendant ~duration~ secondes.",
+					"firstItem": "Plaie de faiblesse de Jinx : inflige une vulnérabilité supplémentaire mais aucune faiblesse.",
+					"secondItem": "Plaie de faiblesse de Jinx : inflige une faiblesse supplémentaire mais aucune vulnérabilité."
+				},
+				"TurretTrap": {
+					"first": "Place une tourelle tirant un rayon continu causant de ~minDamage~ à ~maxDamage~ de dégâts énergétiques toutes les ~timer~ secondes. La tourelle s'autodétruit au bout de ~timeout~ secondes.",
+					"second": "Place une tourelle tirant des missiles chercheurs causant de ~minDamage~ à ~maxDamage~ de dégâts énergétiques aux ennemis proches. La tourelle s'autodétruit au bout de ~timeout~ secondes.",
+					"firstItem": "Tourelle automatique de Seraph : tire un rayon continu.",
+					"secondItem": "Tourelle automatique de Seraph : tire des missiles chercheurs."
+				},
+				"TimeRavagerSupport": {
+					"first": "Utilise un trou de ver pour se téléporter à une nouvelle position. Tous les ennemis à ~radius~ mètres de la position encaissent de ~minDamage~ à ~maxDamage~ de dégâts énergétiques et sont interrompus un court instant.",
+					"second": "Utilise un trou de ver pour se téléporter à une nouvelle position. Tous les ennemis à ~radius~ mètres de la position encaissent de ~minDamage~ à ~maxDamage~ de dégâts énergétiques et sont paralysés pendant ~duration~ secondes. ~CHAR_NAME~ revient immédiatement à sa position initiale après avoir causé des dégâts.",
+					"firstItem": "Chrono fou de Vex : cause des dégâts supplémentaires mais ne fait qu'interrompre les ennemis.",
+					"secondItem": "Chrono fou de Vex : revient immédiatement à la position initiale après les dégâts."
+				},
+				"ArborealMight": {
+					"first": "~CHAR_NAME~ enrage, augmentant sa santé maximale de ~healthBoost~ %. Cet état dure ~duration~ secondes et peut être cumulé jusqu'à ~maxStackCount~ fois. La durée est réinitialisée si un ennemi meurt dans un rayon de ~nearbyDeathDistance~ mètres.",
+					"second": "~CHAR_NAME~ enrage, augmentant tous les dégâts de ~damageBoost~ %. Cet état dure ~duration~ secondes et peut être cumulé jusqu'à ~maxStackCount~ fois. La durée est réinitialisée si un ennemi meurt dans un rayon de ~nearbyDeathDistance~ mètres.",
+					"firstItem": "Volonté naturelle d'Arborus : augmente la santé au lieu des dégâts.",
+					"secondItem": "Volonté naturelle d'Arborus : requiert moins d'accumulation mais l'effet maximal est légèrement réduit."
+				},
+				"PlasmaSentinelSupport": {
+					"first": "Une colonne de feu et de foudre entoure ~CHAR_NAME~ et tous les familiers pendant ~duration~ secondes. Tous les ennemis à ~distance~ mètres encaissent ~damage~ de dégâts énergétiques toutes les secondes.",
+					"second": "Une colonne de feu et de foudre entoure ~CHAR_NAME~ pendant ~duration~ secondes. Tous les ennemis à ~distance~ mètres encaissent de ~damage~ de dégâts énergétiques toutes les secondes.",
+					"firstItem": "Colonne plasma de Zrin : l'effet s'applique également aux familiers.",
+					"secondItem": "Colonne plasma de Zrin : double la fréquence des dégâts."
+				},
+				"LightningTempest_Support": {
+					"first": "Envoie un éclair de foudre horizontal sur la cible, causant de ~minDamage~ à ~maxDamage~ de dégâts énergétiques et électrocutant la cible.",
+					"second": "Envoie un éclair de foudre horizontal sur la cible, causant de ~minDamage~ à ~maxDamage~ de dégâts énergétiques, rendant vulnérable à l'énergie et passant à ~chainLength~ ennemis proches aléatoires. Chaque passage cause ~chainIncrease~ % de dégâts en moins que le précédent.",
+					"firstItem": "Foudre enchaînée de Lumin : pas d'enchaînement mais électrocution de la cible.",
+					"secondItem": "Foudre enchaînée de Lumin : rend les ennemis vulnérables à l'énergie."
+				},
+				"SummonBeast": {
+					"first": "Génère un puissant familier qui cause de ~petMinDamage~ à ~petMaxDamage~ de dégâts physiques à chaque attaque. Tant qu'il est en vie, cette aptitude ne coûte que ~enrageCost~ de puissance et enrage le familier, augmentant ses dégâts de ~BeastPetRage.damageIncreasePercent~ % et soignant ~BeastPetRage.healingPercent~ % de sa santé pendant ~BeastPetRage.healDuration~ secondes. Les statistiques du familier sont alignées sur ~CHAR_NAME~ (avec un Taux d'esquive et une Santé augmentés, ainsi que des dégâts d'attaque réduits).",
+					"second": "Génère un puissant familier qui cause de ~petMinDamage~ à ~petMaxDamage~ de dégâts physiques à chaque attaque et la moitié à une seconde cible. Tant qu'il est en vie, cette aptitude ne coûte que ~enrageCost~ de puissance et enrage le familier, augmentant ses dégâts de ~BeastPetRage.damageIncreasePercent~ % et soignant ~BeastPetRage.healingPercent~ % de sa santé pendant ~BeastPetRage.healDuration~ secondes. Les statistiques du familier sont alignées sur ~CHAR_NAME~ (avec un Taux d'esquive augmenté).",
+					"firstItem": "Allié sauvage de Sauvage : santé supplémentaire mais dégâts moindres",
+					"secondItem": "Allié sauvage de Sauvage : les attaques touchent une cible supplémentaire"
+				},
+				"EnergySentinelActive": {
+					"first": "Attaque électrique rapprochée causant de ~minDamage~ à ~maxDamage~ de dégâts énergétiques à la première cible avant de passer à l'ennemi distant le plus proche ~chainLength~ fois, augmentant de ~chainIncrease~ % les dégâts à chaque ennemi.",
+					"second": "Attaque électrique rapprochée causant de ~minDamage~ à ~maxDamage~ de dégâts énergétiques à la première cible avant de s'étendre aux ~numWebChains~ ennemis les plus proches. Après la première cible, les dégâts augmentent de ~chainIncrease~ %.",
+					"firstItem": "Charge arquée de Goliath : distance augmentée",
+					"secondItem": "Charge arquée de Goliath : se répercute ~numWebChains~ fois, mais pas d'enchaînement"
+				},
+				"ShadowRavagerSupport": {
+					"first": "Rend invisible pendant ~duration~ secondes et annule l'effet négatif le plus récent. Protège ~CHAR_NAME~ contre les dégâts pendant la première seconde. Puis, les dégâts encaissés annulent l'invisibilité. Attaquer annule également l'invisibilité mais débouchera automatiquement sur un coup critique.",
+					"second": "Rend invisible pendant ~duration~ secondes et effraie les ennemis à ~fearRadius~ mètres pendant ~fearDuration~ secondes. Protège ~CHAR_NAME~ contre les dégâts pendant la première seconde. Puis, les dégâts encaissés annulent l'invisibilité. Attaquer annule également l'invisibilité mais débouchera automatiquement sur un coup critique.",
+					"firstItem": "Cape ténébreuse de Skar : annule l'effet négatif le plus récent",
+					"secondItem": "Cape ténébreuse de Skar : effraie les ennemis proches"
+				},
+				"FireTempestSupport": {
+					"first": "Provoque un bombardement de pierres sur la zone ciblée, causant immédiatement  de ~minDamage~ à ~maxDamage~ de dégâts physiques, puis ~damage~ de dégâts physiques par seconde pendant ~duration~ secondes. Tous les ennemis présents dans la zone voient leurs soins réduits de ~healingReduction~ %.",
+					"second": "Provoque une éruption de feu sur la zone ciblée, causant immédiatement  de ~minDamage~ à ~maxDamage~ de dégâts énergétiques et brûlant les ennemis à hauteur de ~damage~ de dégâts énergétiques par seconde pendant ~duration~ secondes. Tous les ennemis présents dans la zone voient leurs soins réduits de ~healingReduction~ %.",
+					"firstItem": "Éruption flamboyante de Char : cause des dégâts physiques",
+					"secondItem": "Éruption flamboyante de Char : brûle les ennemis lors de l'explosion"
+				},
+				"SoulRavagerSupport": {
+					"first": "Tire un éclat spirituel qui suit une cible et explose sur ~explodeRadius~ mètres + 1 mètre par âme. L'explosion cause de ~minDamage~ à ~maxDamage~ de dégâts énergétiques au contact et soigne ~CHAR_NAME~ à hauteur de ~lifedrain~ % des dégâts causés. Toutes les âmes sont utilisées par cette attaque.",
+					"second": "Tire ~baseProjectiles~ éclats spirituels et un éclat supplémentaire toutes les deux âmes collectées. Chaque éclat suit une cible, causant de ~minDamage~ à ~maxDamage~ de dégâts énergétiques au contact et soigne ~CHAR_NAME~ à hauteur de ~lifedrain~ % des dégâts causés. De plus, chaque éclat vole un effet à la cible. Cette attaque utilise toutes les âmes.",
+					"firstItem": "Salve d'âmes d'Arakna : explose au lieu de tirer plusieurs fois",
+					"secondItem": "Salve d'âmes d'Arakna : vole des effets"
+				},
+				"LightspeedTempestSupport": {
+					"first": "Tire un projectile causant de ~minDamage~ à ~maxDamage~ de dégâts et volant tous les effets de l'ennemi touché.",
+					"second": "Tire un projectile causant de ~minDamage~ à ~maxDamage~ de dégâts et provoquant la hâte de tous les alliés à ~radius~ mètres de l'ennemi touché.",
+					"firstItem": "Flux temporel d'Orion : vole tous les effets de la cible au lieu de réduire les temps de recharge.",
+					"secondItem": "Flux temporel d'Orion : provoque la hâte des alliés au lieu de réduire les temps de recharge."
+				},
+				"QuantumState": {
+					"first": "Au cours des ~duration~ secondes suivantes, tout ennemi blessant ou étant blessé par ~CHAR_NAME~ subira des effets négatifs aléatoires. Puis, les ennemis à ~teleportRadius~ mètres seront téléportés à une position aléatoire à ~teleportDistance~ mètres.",
+					"second": "Au cours des ~duration~ secondes suivantes, tout ennemi blessant ou étant blessé par ~CHAR_NAME~ subira des effets négatifs aléatoires. Les coups critiques appliquent 2 effets négatifs aléatoires supplémentaires.",
+					"firstItem": "Assaut aléatoire de Maldri : téléporte les ennemis proches au terme",
+					"secondItem": "Assaut aléatoire de Maldri : les coups critiques appliquent 2 effets négatifs supplémentaires"
+				},
+				"Sporogenesis": {
+					"first": "Libère des spores purifiantes qui annulent tous les effets négatifs des alliés à ~radius~ mètres. Les alliés affectés gagnent un soin périodique restaurant ~SporogenesisHot.healingInc~ de santé par effet négatif annulé pendant ~SporogenesisHot.duration~ secondes et jusqu'à ~SporogenesisHot.healing~.",
+					"second": "Libère des spores purifiantes qui annulent tous les effets négatifs des alliés à ~radius~ mètres. Les alliés affectés gagnent un soin périodique restaurant ~SporogenesisHot.healingInc~ de santé par effet négatif annulé pendant ~SporogenesisHot.duration~ secondes et jusqu'à ~SporogenesisHot.healing~.",
+					"firstItem": "Sporogénèse de Tork : +~incRadius~ % de portée",
+					"secondItem": "Sporogénèse de Tork : soin supplémentaire par effet négatif annulé",
+					"usual": "Libère des spores purifiantes qui annulent tous les effets négatifs des alliés à ~radius~ mètres. Les alliés affectés gagnent un soin périodique restaurant ~SporogenesisHot.healingInc~ de santé par effet négatif annulé pendant ~SporogenesisHot.duration~ secondes et jusqu'à ~SporogenesisHot.healing~."
+				},
+				"FieldMedicSupport": {
+					"first": "Canalise une nuée de nanobots restaurant ~healing~ de santé à un allié pendant ~duration~ secondes. Les nanobots annulent également tous les effets négatifs d'un allié au terme de la manoeuvre.",
+					"second": "Canalise une nuée de nanobots restaurant ~healing~ de santé à un allié pendant ~duration~ secondes. Les nanobots réduisent également les dégâts encaissés par un allié de ~buffAmount~ % pendant la durée de la manoeuvre.",
+					"firstItem": "Reconstruction de Meditron : purifie la cible au terme",
+					"secondItem": "Reconstruction de Meditron : la cible encaisse moins de dégâts durant la manoeuvre"
+				},
+				"TCShieldedSentinelSupport": {
+					"first": "",
+					"second": "",
+					"firstItem": "Tir étourdissant de Titan : refoule au lieu d'étourdir",
+					"secondItem": "Tir étourdissant de Titan : dégâts maximaux aux ennemis proches de la cible"
+				}
+			}
+		},
+		"pl-pl": {
+			"names": {
+				"10246": "Naszaka",
+				"10247": "Wakry",
+				"10248": "Inotona",
+				"10249": "Zaeta",
+				"10250": "Prenary",
+				"10251": "Iluminy",
+				"10252": "Gunty",
+				"10253": "Sukoby",
+				"10254": "Zeraka",
+				"10255": "Sikara",
+				"10256": "Amaleka",
+				"10257": "Daneona",
+				"10258": "Okloba",
+				"10259": "Prinnii",
+				"10260": "Voltariego",
+				"10261": "Mjolnira",
+				"10262": "Hadżisza",
+				"10263": "Skrai",
+				"10264": "Rygii",
+				"10265": "Tindera",
+				"10266": "Czagasza",
+				"10267": "Zejara",
+				"10268": "Gantara",
+				"10269": "Tachiona",
+				"10270": "Zelema",
+				"10271": "Neksuna",
+				"10272": "Torkuna",
+				"10273": "Dilkego",
+				"10274": "Surjona",
+				"10275": "Ardalego"
+			},
+			"abilities": {
+				"VoodooTempestSupport": {
+					"first": "Przeklina wszystkich wrogów we wskazanym obszarze, zwiększając odnoszone przez nich obrażenia o ~damageIncrease~% na okres ~duration~ sekund.",
+					"second": "Przeklina wszystkich wrogów we wskazanym obszarze, zmniejszając zadawane przez nich obrażenia o ~weakenAmount~% na okres ~duration~ sekund.",
+					"firstItem": "Klątwa Słabości Uroka: zwiększa podatność wrogów na otrzymywane obrażenia, ale nie osłabia ich.",
+					"secondItem": "Klątwa Słabości Uroka: silniej osłabia przeciwników, ale nie zwiększa ich podatności na otrzymywane obrażenia."
+				},
+				"TurretTrap": {
+					"first": "Umieszcza wieżyczkę, która strzela ciągłym promieniem lasera i zadaje ~minDamage~–~maxDamage~ obrażeń energetycznych co ~timer~ sek. Po ~timeout~ sekundach wieżyczka się rozpadnie.",
+					"second": "Umieszcza wieżyczkę, która strzela rakietami naprowadzanymi i zadaje najbliżej znajdującym się wrogom ~minDamage~–~maxDamage~ obrażeń energetycznych. Po ~timeout~ sekundach wieżyczka się rozpadnie.",
+					"firstItem": "Automatyczna Wieżyczka Serafa: strzela ciągłym promieniem lasera.",
+					"secondItem": "Automatyczna Wieżyczka Serafa: wystrzeliwuje rakiety naprowadzane."
+				},
+				"TimeRavagerSupport": {
+					"first": "Bohater wkracza do tunelu czasoprzestrzennego, żeby błyskawicznie przenieść się w inne miejsce. Wszyscy wrogowie w promieniu ~radius~ m od wskazanego miejsca odnoszą od ~minDamage~ do ~maxDamage~ obrażeń energetycznych i nie mogą przez chwilę podejmować żadnych działań.",
+					"second": "Bohater wkracza do tunelu czasoprzestrzennego, żeby błyskawicznie przenieść się w inne miejsce. Wszyscy wrogowie w promieniu ~radius~m od wskazanego miejsca odnoszą od ~minDamage~ do ~maxDamage~ obrażeń energetycznych i zostają zamrożeni na ~duration~ sek. Po zadaniu obrażeń ~CHAR_NAME~ błyskawicznie powróci na pozycję wyjściową.",
+					"firstItem": "Czasomgnienie Veksa: zadaje większe obrażenia, ale nie zamraża wrogów.",
+					"secondItem": "Czasomgnienie Veksa: wraca na pozycję wyjściową po zadaniu obrażeń."
+				},
+				"ArborealMight": {
+					"first": "~CHAR_NAME~ wpada w szał i jego maksymalne zdrowie rośnie o ~healthBoost~%. Rozjuszenie trwa ~duration~ sek. i można użyć go nie więcej niż ~maxStackCount~ razy w tym samym czasie. Jeśli w odległości ~nearbyDeathDistance~ m zginie wróg, czas trwania zaczyna biec od nowa.",
+					"second": "~CHAR_NAME~ wpada w szał i zadaje obrażenia o ~damageBoost~% większe. Rozjuszenie trwa ~duration~ sek. i kumuluje się ono do ~maxStackCount~ razy. Jeśli w odległości ~nearbyDeathDistance~ m zginie wróg, czas trwania zaczyna biec od nowa.",
+					"firstItem": "Drzewna Moc Arborusa: zwiększa zdrowie zamiast obrażeń.",
+					"secondItem": "Drzewna Moc Arborusa: wymaga mniejszej liczby użyć, ale maksymalny efekt jest nieco słabszy."
+				},
+				"PlasmaSentinelSupport": {
+					"first": "~CHAR_NAME~ tworzy wokół siebie i jego sług na okres ~duration~ sek. kolumnę ognia i piorunów. Wszyscy wrogowie w promieniu ~distance~ m otrzymują co sekundę obrażenia energetyczne w ilości ~damage~.",
+					"second": "~CHAR_NAME~ tworzy wokół siebie na okres ~duration~ sek. kolumnę ognia i piorunów. Wszyscy wrogowie w promieniu ~distance~ m otrzymują co sekundę obrażenia energetyczne w ilości ~damage~.",
+					"firstItem": "Kolumna Plazmy Zrina: kolumny plazmy tworzą się również wokół sług.",
+					"secondItem": "Kolumna Plazmy Zrina: obrażenia są zadawane dwukrotnie częściej."
+				},
+				"LightningTempest_Support": {
+					"first": "Wystrzeliwuje piorun zadający od ~minDamage~ do ~maxDamage~ obrażeń energetycznych i porażający wroga.",
+					"second": "Wystrzeliwuje piorun zadający od ~minDamage~ do ~maxDamage~ obrażeń energetycznych i powodujący u trafionego wroga podatność na obrażenia energetyczne. Piorun przeskakuje po kolei na ~chainLength~ losowych pobliskich wrogów. Po każdym skoku piorun zadaje o ~chainIncrease~% mniej obrażeń, niż poprzedniemu wrogowi.",
+					"firstItem": "Łańcuch Piorunów Lumina: nie tworzy łańcucha, ale poraża cel",
+					"secondItem": "Łańcuch Piorunów Lumina: powoduje u trafionych wrogów podatność na obrażenia energetyczne"
+				},
+				"SummonBeast": {
+					"first": "Przywołuje potężnego sługę, który każdym atakiem zadaje od ~petMinDamage~ do ~petMaxDamage~ obrażeń fizycznych. Dopóki sługa żyje, zdolność ta kosztuje tylko ~enrageCost~ mocy i jej użycie wprowadza sługę w szał, przez co zadaje on obrażenia większe o ~BeastPetRage.damageIncreasePercent~% i przez ~BeastPetRage.healDuration~ sek. odzyskuje ~BeastPetRage.healingPercent~% zdrowia. Współczynniki sługi bazują na współczynnikach bohatera (ze zwiększonymi Unikami i Zdrowiem ale mniejszymi zadawanymi Obrażeniami).",
+					"second": "Przywołuje potężnego sługę, który każdym atakiem zadaje od ~petMinDamage~ do ~petMaxDamage~ obrażeń fizycznych oraz połowę tej ilości drugiemu wrogowi. Dopóki sługa żyje, zdolność ta kosztuje tylko ~enrageCost~ mocy i jej użycie wprowadza sługę w szał, przez co zadaje on obrażenia większe o ~BeastPetRage.damageIncreasePercent~% i przez ~BeastPetRage.healDuration~ sek. odzyskuje ~BeastPetRage.healingPercent~% zdrowia. Współczynniki sługi bazują na współczynnikach bohatera (ze zwiększonymi Unikami).",
+					"firstItem": "Pomocnik Dzikusa: dodatkowe zdrowie kosztem mniejszych obrażeń",
+					"secondItem": "Pomocnik Dzikusa: sojusznik trafia dodatkowy cel"
+				},
+				"EnergySentinelActive": {
+					"first": "Krótkodystansowy elektryczny atak, który zadaje od ~minDamage~ do ~maxDamage~ obrażeń energetycznych pierwszemu wrogowi, po czym przeskakuje na większą odległość na kolejnego najbliższego przeciwnika ~chainLength~ razy. Za każdym skokiem obrażenia rosną o ~chainIncrease~%.",
+					"second": "Krótkodystansowy elektryczny atak, który zadaje od ~minDamage~ do ~maxDamage~ obrażeń energetycznych pierwszemu wrogowi, po czym rozprzestrzenia się na ~numWebChains~ najbliższych wrogów. Po trafieniu pierwszego celu zadawane obrażenia rosną o ~chainIncrease~%.",
+					"firstItem": "Spaw Łukowy Goliata: przeskakuje na większą odległość",
+					"secondItem": "Spaw Łukowy Goliata: przeskakuje ~numWebChains~ razy, ale nie tworzy łańcucha"
+				},
+				"ShadowRavagerSupport": {
+					"first": "~CHAR_NAME~ staje się niewidzialny na okres ~duration~ sek. i jest czyszczony z ostatnio otrzymanego efektu negatywnego. W pierwszej sekundzie zyskuje niewrażliwość na obrażenia, aczkolwiek potem pierwsze odniesione obrażenia zniosą działanie niewidzialności. Pierwszy wyprowadzony atak również przerywa działanie umiejętności, ale automatycznie trafia jako krytyczny sukces.",
+					"second": "~CHAR_NAME~ staje się niewidzialny na okres ~duration~ sekund, a także na okres ~fearDuration~ sekund napawa strachem wrogów w promieniu ~fearRadius~m. W pierwszej sekundzie zyskuje niewrażliwość na obrażenia, aczkolwiek potem pierwsze odniesione obrażenia zniosą działanie niewidzialności. Pierwszy wyprowadzony atak również przerywa działanie umiejętności, ale automatycznie trafia jako krytyczny sukces.",
+					"firstItem": "Płaszcz Cienia Skara: usuwa ostatnio otrzymany efekt negatywny",
+					"secondItem": "Płaszcz Cienia Skara: napawa pobliskich wrogów strachem"
+				},
+				"FireTempestSupport": {
+					"first": "Zrzuca na wskazany obszar grad kamieni, zadając od ~minDamage~ do ~maxDamage~ obrażeń fizycznych. Każdy wróg znajdujący się na tym obszarze będzie przez ~duration~ sek. otrzymywać ~damage~ obrażeń fizycznych na sekundę, a także będzie się leczyć o ~healingReduction~% wolniej.",
+					"second": "Spowija wskazany obszar płomieniami, zadając od ~minDamage~ do ~maxDamage~ obrażeń energetycznych. Każdy wróg znajdujący się na tym obszarze będzie przez ~duration~ sek. otrzymywać ~damage~ obrażeń energetycznych na sekundę od ognia, a także będzie się leczyć o ~healingReduction~% wolniej.",
+					"firstItem": "Ognista Erupcja Chara: zadaje obrażenia fizyczne zamiast energetycznych",
+					"secondItem": "Ognista Erupcja Chara: wybuch podpala wrogów"
+				},
+				"SoulRavagerSupport": {
+					"first": "Wystrzeliwuje pocisk napełniony ektoplazmą, który podąża za celem i eksploduje przy trafieniu, zadając od ~minDamage~ do ~maxDamage~ obrażeń energetycznych w promieniu ~explodeRadius~ m (plus 1 metr na każdą duszę). Dodatkowo ~CHAR_NAME~ odzyskuje zdrowie w ilości ~lifedrain~% zadanych obrażeń. Ten atak niszczy wszystkie zebrane dusze.",
+					"second": "Wystrzeliwuje pociski napełnione ektoplazmą w liczbie ~baseProjectiles~ powiększonej o jeden za każde dwie zebrane dusze. Każdy pocisk zadaje od ~minDamage~ do ~maxDamage~ obrażeń energetycznych i sprawia, że  ~CHAR_NAME~ odzyskuje zdrowie w ilości ~lifedrain~% zadanych obrażeń. Każdy pocisk odbiera trafionemu celowi efekt pozytywny. Ten atak niszczy wszystkie zebrane dusze.",
+					"firstItem": "Salwa Ektoplazmy Arakny: jeden wybuchający pocisk",
+					"secondItem": "Salwa Ektoplazmy Arakny: odbiera efekty pozytywne"
+				},
+				"LightspeedTempestSupport": {
+					"first": "Wystrzeliwuje pocisk zadający od ~minDamage~ do ~maxDamage~ obrażeń i kradnący trafionemu wrogowi wszystkie efekty pozytywne.",
+					"second": "Wystrzeliwuje pocisk zadający od ~minDamage~ do ~maxDamage~ obrażeń i przyspieszający wszystkich sojuszników w promieniu ~radius~m od trafionego wroga.",
+					"firstItem": "Czasozmiana Oriona: kradnie wszystkie efekty pozytywne zamiast przyspieszenia regeneracji umiejętności",
+					"secondItem": "Czasozmiana Oriona: przyspiesza okolicznych sojuszników zamiast przyspieszenia regeneracji umiejętności"
+				},
+				"QuantumState": {
+					"first": "Przez ~duration~ sek. każdy wróg, który zada obrażenia bohaterowi lub otrzyma od niego obrażenia, otrzyma również losowy efekt negatywny. Na koniec wrogowie w promieniu ~teleportRadius~m zostaną teleportowani w losowe miejsca w odległości ~teleportDistance~m od bohatera.",
+					"second": "Przez ~duration~ sek. każdy wróg, który zada obrażenia bohaterowi lub otrzyma od niego obrażenia, otrzyma również losowy efekt negatywny. Trafienia krytyczne powodują 2 dodatkowe losowe efekty negatywne.",
+					"firstItem": "Atak Prawdopodobieństwa Maldriego: na koniec teleportuje pobliskich wrogów",
+					"secondItem": "Atak Prawdopodobieństwa Maldriego: trafienia krytyczne powodują 2 dodatkowe efekty negatywne"
+				},
+				"Sporogenesis": {
+					"first": "Wypuszcza lecznicze zarodniki, które usuwają wszystkie negatywne efekty z sojuszników w promieniu ~radius~m oraz przywracają im ~SporogenesisHot.healingInc~ zdrowia na każdy usunięty efekt negatywny w czasie ~SporogenesisHot.duration~ sekund (maksymalnie przywrócone może być ~SporogenesisHot.healing~ zdrowia).",
+					"second": "Wypuszcza lecznicze zarodniki, które usuwają wszystkie negatywne efekty z sojuszników w promieniu ~radius~m oraz przywracają im ~SporogenesisHot.healingInc~ zdrowia na każdy usunięty efekt negatywny w czasie ~SporogenesisHot.duration~ sekund (maksymalnie przywrócone może być ~SporogenesisHot.healing~ zdrowia).",
+					"firstItem": "Lecznicze Zarodniki Torka: zasięg większy o ~incRadius~%",
+					"secondItem": "Lecznicze Zarodniki Torka: dodatkowe leczenie na każdy efekt negatywny",
+					"usual": "Wypuszcza lecznicze zarodniki, które usuwają wszystkie negatywne efekty z sojuszników w promieniu ~radius~ m oraz przywracają im ~SporogenesisHot.healingInc~ zdrowia na każdy usunięty efekt negatywny w czasie ~SporogenesisHot.duration~ sekund (maksymalnie przywrócone może być ~SporogenesisHot.healing~ zdrowia)."
+				},
+				"FieldMedicSupport": {
+					"first": "Wystrzeliwuje strumień nanobotów, które w okresie ~duration~ sekund przywracają ~healing~ zdrowia sojusznikowi. Ponadto na koniec nanoboty usuwają z sojusznika wszystkie efekty negatywne.",
+					"second": "Wystrzeliwuje strumień nanobotów, które w okresie ~duration~ sekund przywracają ~healing~ zdrowia sojusznikowi. Ponadto przez cały ten czas nanoboty zmniejszają obrażenia odnoszone przez sojusznika o ~buffAmount~%.",
+					"firstItem": "Rekonstrukcja Meditrona: usuwa na koniec z celu wszystkie efekty negatywne",
+					"secondItem": "Rekonstrukcja Meditrona: zmniejsza również obrażenia odnoszone przez cel"
+				},
+				"TCShieldedSentinelSupport": {
+					"first": "",
+					"second": "",
+					"firstItem": "Oślepiający Strzał Tytana: oszałamia zamiast oślepiać",
+					"secondItem": "Oślepiający Strzał Tytana: pełne obrażenia dla wrogów w pobliżu celu"
+				}
+			}
+		},
+		"ru-ru": {
+			"names": {
+				"10246": "Нашака",
+				"10247": "Вакры",
+				"10248": "Инотона",
+				"10249": "Заэто",
+				"10250": "Пренары",
+				"10251": "Люмины",
+				"10252": "Гунты",
+				"10253": "Сукобы",
+				"10254": "Зерака",
+				"10255": "Сикара",
+				"10256": "Амалека",
+				"10257": "Данеон",
+				"10258": "Оклоба",
+				"10259": "Приннии",
+				"10260": "Волтари",
+				"10261": "Мьолнира",
+				"10262": "Хаджиша",
+				"10263": "Скре",
+				"10264": "Ригии",
+				"10265": "Тиндера",
+				"10266": "Шагаша",
+				"10267": "Зеджара",
+				"10268": "Гантара",
+				"10269": "Тахиона",
+				"10270": "Зелема",
+				"10271": "Нексуна",
+				"10272": "Торкуна",
+				"10273": "Дилке",
+				"10274": "Сарджона",
+				"10275": "Ардале"
+			},
+			"abilities": {
+				"VoodooTempestSupport": {
+					"first": "Накладывает на всех противников в выбранной зоне проклятие, увеличивающее любой получаемый ими урон на ~damageIncrease~% на ~duration~ сек.",
+					"second": "Накладывает на всех противников в выбранной зоне проклятие, понижающее их урон на ~weakenAmount~% на ~duration~ сек.",
+					"firstItem": "Проклятье слабости Джинкса: враги получают больше урона, но их урон при этом не снижается.",
+					"secondItem": "Проклятье слабости Джинкса: враги получают больше урона, но их урон при этом не снижается."
+				},
+				"TurretTrap": {
+					"first": "Устанавливает турель, наносящую ~minDamage~-~maxDamage~ ед. энергетического урона каждые ~timer~ сек. Устройство выйдет из строя через ~timeout~ сек.",
+					"second": "Устанавливает ракетную турель, наносящую ~minDamage~-~maxDamage~ ед. энергетического урона всем находящимся поблизости врагам. Устройство выйдет из строя через ~timeout~ сек.",
+					"firstItem": "Автопушка Серафима: ведет огонь лазерным лучом.",
+					"secondItem": "Автопушка Серафима: ведет огонь ракетами."
+				},
+				"TimeRavagerSupport": {
+					"first": "Герой проходит через пространственно-временной туннель, мгновенно перемещаясь в другое место. Все враги в радиусе ~radius~м. от точки выхода из туннеля получают ~minDamage~-~maxDamage~ ед. энергетического урона и ненадолго прерываются.",
+					"second": "Герой проходит через пространственно-временной туннель, мгновенно перемещаясь в другое место. Все враги в радиусе ~radius~м. от точки выхода из туннеля получают ~minDamage~-~maxDamage~ ед. энергетического урона и ненадолго замирают на ~duration~ сек. После нанесения урона ~CHAR_NAME~ мгновенно возвращается в исходную точку.",
+					"firstItem": "Временной скачок Векса: наносит дополнительный урон, но враги не замирают.",
+					"secondItem": "Временной скачок Векса: после нанесения урона герой сразу возвращается на исходную позицию"
+				},
+				"ArborealMight": {
+					"first": "~CHAR_NAME~ впадает в ярость, увеличивая максимальное количество здоровья на ~healthBoost~%. Эффект ярости действует ~duration~ сек. и может накладываться до ~maxStackCount~ раз. Если на расстоянии  ~nearbyDeathDistance~м. от персонажа погибает враг, действие эффекта обновляется.",
+					"second": "~CHAR_NAME~ впадает в ярость, увеличивая свой урон на ~damageBoost~%. Эффект ярости действует ~duration~ сек. и может накладываться до ~maxStackCount~ раз. Если на расстоянии ~nearbyDeathDistance~м. от персонажа погибает враг, действие эффекта обновляется.",
+					"firstItem": "Сила дерева Арборуса: увеличивает здоровье, а не урон.",
+					"secondItem": "Сила дерева Арборуса: достаточно меньшего количества наложений, но снижается максимальный эффект."
+				},
+				"PlasmaSentinelSupport": {
+					"first": "~CHAR_NAME~ создает вокруг себя и своих питомцев столп пламени и молний на ~duration~ сек. Все враги на расстоянии ~distance~м. получают ~damage~ ед. энергетического урона каждую секунду.",
+					"second": "~CHAR_NAME~ создает вокруг себя столп пламени и молний на ~duration~ сек. Все враги на расстоянии ~distance~м. получают ~damage~ ед. энергетического урона каждую секунду.",
+					"firstItem": "Плазменный столп Зрина: столп также появляется и вокруг питомцев.",
+					"secondItem": "Плазменный столп Зрина: удваивается частота нанесения урона."
+				},
+				"LightningTempest_Support": {
+					"first": "Поражает противника молнией, наносит ~minDamage~-~maxDamage~ ед. энергетического урона и ошеломляет противника.",
+					"second": "Поражает противника молнией, нанося ему ~minDamage~-~maxDamage~ ед. энергетического урона, делает его уязвимым к энергетическому урону, а также поражая несколько (~chainLength~) случайных ближайших целей. Каждый переход молнии наносит на ~chainIncrease~% меньше урона, чем предыдущий.",
+					"firstItem": "Цепная молния Люмина: не перебрасывается с цели на цель, но ошеломляет.",
+					"secondItem": "Цепная молния Люмина: делает врагов уязвимыми к энергетическому урону"
+				},
+				"SummonBeast": {
+					"first": "Вызывает сильного спутника, который атакует врагов, нанося им по ~petMinDamage~-~petMaxDamage~ ед. физического урона за удар. Если спутник жив, стоимость способности составляет  ~enrageCost~, а  помощник впадает в ярость, нанося на ~BeastPetRage.damageIncreasePercent~% больше урона  и излечивая ~BeastPetRage.healingPercent~% своего здоровья в течение ~BeastPetRage.healDuration~ сек. Характеристики спутника повторяют характеристики персонажа ~CHAR_NAME~ (но с повышенной вероятностью парирования, здоровьем и сниженными показателями атаки).",
+					"second": "Вызывает сильного спутника, который атакует врагов, нанося им по ~petMinDamage~-~petMaxDamage~ ед. физического урона за удар. Если спутник жив, стоимость способности составляет  ~enrageCost~, а  помощник впадает в ярость, нанося на ~BeastPetRage.damageIncreasePercent~% больше урона  и излечивая ~BeastPetRage.healingPercent~% своего здоровья в течение ~BeastPetRage.healDuration~ сек. Характеристики спутника повторяют характеристики персонажа ~CHAR_NAME~ (но с повышенной вероятностью парирования атаки).",
+					"firstItem": "Свирепый союзник Сэведжа: дополнительное здоровье, но снижение урона",
+					"secondItem": "Свирепый союзник Сэведжа: поражает дополнительную цель"
+				},
+				"EnergySentinelActive": {
+					"first": "Удар электричеством, наносящий ~minDamage~-~maxDamage~ ед. энергетического урона основной цели, а затем поражающий несколько (~chainLength~) ближайших целей, увеличивая повреждения на ~chainIncrease~% для каждой следующей цели.",
+					"second": "Удар электричеством, наносящий ~minDamage~-~maxDamage~ ед. энергетического урона основной цели и распространяющийся на ~numWebChains~ ближайших целей. Для каждой следующей цели урон увеличивается на ~chainIncrease~%.",
+					"firstItem": "Сварка Голиафа: переносится дальше",
+					"secondItem": "Сварка Голиафа: поражает на ~numWebChains~ противников, но не перебрасывается с цели на цель"
+				},
+				"ShadowRavagerSupport": {
+					"first": "Позволяет стать невидимым на ~duration~ сек. Первую секунду ~CHAR_NAME~ неуязвим, потом любой нанесенный урон снимает эффект невидимости. Первый нанесенный вами удар будет критическим, но сделает персонажа видимым.",
+					"second": "Позволяет стать невидимым на ~duration~ сек. и пугает врагов в радиусе ~fearRadius~ м на ~fearDuration~ сек. Первую секунду ~CHAR_NAME~ неуязвим, потом любой нанесенный противником урон снимает эффект. Первый нанесенный вами удар будет критическим, но сделает персонажа видимым.",
+					"firstItem": "Плащ теней Скара: снимает часто используемые эффекты",
+					"secondItem": "Плащ теней Скара: пугает ближайших противников"
+				},
+				"FireTempestSupport": {
+					"first": "Засыпает область каменным дождем, нанося ~minDamage~-~maxDamage~ ед. физического урона немедленно, а затем по ~damage~ ед. физического урона в течение ~duration~ сек. Скорость излечения всех противников в области снижается на ~healingReduction~%.",
+					"second": "Поджигает область, нанося ~minDamage~-~maxDamage~ ед. энергетического урона немедленно, а затем по ~damage~ ед. энергетического урона в течение ~duration~ сек. Скорость излечения всех противников в области снижается на ~healingReduction~%.",
+					"firstItem": "Огненное извержение Чара: наносит физический урон вместо энергетического",
+					"secondItem": "Огненное извержение Чара: поджигает противников первым ударом"
+				},
+				"SoulRavagerSupport": {
+					"first": "Выпускает снаряд, который преследует цель и взрывается при попадании. Радиус взрыва составляет ~explodeRadius~ метров плюс 1 метр на каждую душу.  Взрыв наносит ~minDamage~-~maxDamage~ ед. энергетического урона и излечивает персонажа ~CHAR_NAME~ на ~lifedrain~% от нанесенного урона. Навык использует все собранные души.",
+					"second": "Выпускает заряды в количестве ~baseProjectiles~, а также по одному дополнительному заряду за каждые две собранные души. Каждый заряд, который выпускает ~CHAR_NAME~, наносит ~minDamage~-~maxDamage~ ед. энергетического урона при попадании и исцеляет героя на ~lifedrain~% от нанесенного урона. Кроме того, каждый заряд снимает положительный эффект с цели. Навык использует все собранные души.",
+					"firstItem": "Ливень душ Аракны: не производит несколько выстрелов, но взрывается",
+					"secondItem": "Ливень душ Аракны: снимает положительные эффекты"
+				},
+				"LightspeedTempestSupport": {
+					"first": "Стреляет зарядом, который наносит ~minDamage~-~maxDamage~ ед. урона и снимающий все положительные эффекты с цели.",
+					"second": "Стреляет зарядом, который наносит ~minDamage~-~maxDamage~ ед. урона и ускоряющий всех союзников в радиусе ~radius~ м. от пораженной цели.",
+					"firstItem": "Хроно-поток Ориона: снимает все положительные эффекты с цели вместо уменьшения задержки.",
+					"secondItem": "Хроно-поток Ориона: ускоряет всех союзников вместо уменьшения задержки."
+				},
+				"QuantumState": {
+					"first": "На следующие ~duration~ сек. любой противник, наносящий или получающий урон от персонажа ~CHAR_NAME~ получает случайный негативный эффект. Противники в радиусе ~teleportRadius~ м. телепортируются в случайное место на расстоянии ~teleportDistance~ м.",
+					"second": "На следующие ~duration~ сек. любой противник, наносящий или получающий урон от персонажа ~CHAR_NAME~ получает случайный негативный эффект.  Критический удар накладывает два дополнительных случайных негативных эффекта.",
+					"firstItem": "Возможная атака Малдри: телепортирует в конце ближайших противников",
+					"secondItem": "Возможная атака Малдри: критический удар накладывает 2 случайных негативных эффекта"
+				},
+				"Sporogenesis": {
+					"first": "Создает очищающие споры, которые снимают все негативные эффекты с союзников в радиусе ~radius~м. На всех союзников также накладывается эффект постепенного исцеления, восстанавливающий ~SporogenesisHot.healingInc~ ед. здоровья за эффект, снятый в течение ~SporogenesisHot.duration~ сек. до максимального значения в ~SporogenesisHot.healing~.",
+					"second": "Создает очищающие споры, которые снимают все негативные эффекты с союзников в радиусе ~radius~м. На всех союзников также накладывается эффект постепенного исцеления, восстанавливающий ~SporogenesisHot.healingInc~ ед. здоровья за эффект, снятый в течение ~SporogenesisHot.duration~ сек. до максимального значения в ~SporogenesisHot.healing~.",
+					"firstItem": "Спорогенез Торка: +~incRadius~% к радиусу",
+					"secondItem": "Спорогенез Торка: дополнительное лечение за снятие эффектов",
+					"usual": "Создает очищающие споры, которые снимают все негативные эффекты с союзников в радиусе ~radius~м. На всех союзников также накладывается эффект постепенного исцеления, восстанавливающий ~SporogenesisHot.healingInc~ ед. здоровья за эффект, снятый в течение ~SporogenesisHot.duration~ сек. до максимального значения в ~SporogenesisHot.healing~."
+				},
+				"FieldMedicSupport": {
+					"first": "Перебрасывает луч наноботов, который восстанавливает ~healing~ у любого союзника в течение ~duration~ сек. По окончанию действия нанобот снимают негативные эффекты с союзника.",
+					"second": "Перебрасывает луч наноботов, который восстанавливает ~healing~ у любого союзника в течение ~duration~ сек. Также наноботы в течение времени действия уменьшают получаемый союзником урон на ~buffAmount~%.",
+					"firstItem": "Реконструкция Медитрона: в конце действия снимает негативные эффекты",
+					"secondItem": "Реконструкция Медитрона: снижает урон, наносимый цели в процессе действия"
+				},
+				"TCShieldedSentinelSupport": {
+					"first": "",
+					"second": "",
+					"firstItem": "Ошеломляющий выстрел Титана: подавляет, но не ошеломляет",
+					"secondItem": "Ошеломляющий выстрел Титана: полный урон всем противникам рядом с целью"
+				}
+			}
+		}
+	}
+}

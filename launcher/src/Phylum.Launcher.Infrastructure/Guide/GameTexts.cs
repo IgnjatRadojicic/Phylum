@@ -7,15 +7,16 @@ using Phylum.Launcher.Infrastructure.GameData;
 
 namespace Phylum.Launcher.Infrastructure.Guide;
 
-/// <summary>The game's English texts. Each one has a number, which counts only within its table, such as "Blitz".</summary>
+/// <summary>The game's texts in one language. Each one has a number, which counts only within its table, such as "Blitz".</summary>
 internal sealed partial class GameTexts
 {
     private readonly Dictionary<(uint Table, uint Id), string> _texts = [];
 
     /// <exception cref="InvalidDataException">The package is damaged.</exception>
-    public GameTexts(GameInstallation game)
+    /// <param name="language">As the game calls it, such as "de-de".</param>
+    public GameTexts(GameInstallation game, string language = "en-us")
     {
-        using var package = GamePackage.Open(game, Path.Combine("Locale", "en-us", "Text"));
+        using var package = GamePackage.Open(game, Path.Combine("Locale", language, "Text"));
         foreach (var entry in package.Entries)
         {
             using var lines = new StreamReader(new MemoryStream(package.Read(entry)), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
@@ -23,7 +24,7 @@ internal sealed partial class GameTexts
             {
                 if (Line().Match(line) is { Success: true } text)
                 {
-                    _texts.TryAdd((entry.Key.InstanceId, uint.Parse(text.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)), Symbol().Replace(text.Groups[2].Value, "").Trim());
+                    _texts.TryAdd((entry.Key.InstanceId, uint.Parse(text.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)), text.Groups[2].Value);
                 }
             }
         }
@@ -31,7 +32,10 @@ internal sealed partial class GameTexts
 
     public string? Find(string table, uint id) => Find(DbpfReader.FnvHash(table), id);
 
-    public string? Find(uint table, uint id) => _texts.GetValueOrDefault((table, id));
+    public string? Find(uint table, uint id) => _texts.GetValueOrDefault((table, id)) is { } text ? Symbol().Replace(text, "").Trim() : null;
+
+    /// <summary>With the signs that only the game can show.</summary>
+    public string? FindAsWritten(string table, uint id) => _texts.GetValueOrDefault((DbpfReader.FnvHash(table), id));
 
     /// <summary>Signs that only the game's own fonts have, such as the one for a hero's genesis.</summary>
     [GeneratedRegex(@"\p{Co}")]

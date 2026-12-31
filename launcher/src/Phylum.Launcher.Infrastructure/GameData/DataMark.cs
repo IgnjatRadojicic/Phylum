@@ -18,6 +18,8 @@ internal sealed class DataMark(string path, int form)
     public Task WriteAsync(GameInstallation game, CancellationToken cancellation) =>
         File.WriteAllTextAsync(path, TextFor(game), cancellation);
 
+    public void Write(GameInstallation game) => File.WriteAllText(path, TextFor(game));
+
     private string TextFor(GameInstallation game) => string.Join('\n', Packages
         .Select(name => new FileInfo(Path.Combine(game.Folder, "Data", name + ".package")))
         .Select(file => file.Exists ? FormattableString.Invariant($"{file.Name} {file.Length} {file.LastWriteTimeUtc:O}") : $"{file.Name} is missing")
