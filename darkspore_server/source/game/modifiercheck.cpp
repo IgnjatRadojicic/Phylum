@@ -1156,6 +1156,76 @@ namespace {
 					std::format("hero={:.1f} from-ally={:.1f} ally={:.1f}", toHero, fromAlly, toAlly));
 			}
 
+			// Maldri's two items (docs/variants.md), with the script's own functions and a world that only notes what happens.
+			void CheckVariants(const auto& check) {
+				check("probability-assault-throws-enemies-around", R"lua(
+					local assault = nModifier.registered[nUtil.SPID("QuantumStateModifier")]
+					local kept, moved, rank = {}, {}, 1
+					local function stand(place, name, with) table.insert(kept, { place, name, place[name] }); place[name] = with end
+					stand(nAbility, "GetRank", function() return rank end)
+					stand(nAbility, "GetAgentID", function() return 1 end)
+					stand(nGameObject, "GetTeam", function() return 1 end)
+					stand(nGameObject, "GetPosition", function() return 0, 0, 0 end)
+					stand(nGameObject, "RemoveEffect", function() end)
+					stand(nGameObject, "IsAlive", function(id) return id ~= 4 end)
+					stand(nGameObject, "ValidateHostileTarget", function(_, id) return id ~= 1 end)
+					stand(nObjectManager, "GetObjectsInRadius", function(_, _, _, radius) return radius == 5 and { 1, 2, 3, 4 } or {} end)
+					stand(nLocomotion, "TeleportObject", function(id, x) moved[#moved + 1] = id .. "@" .. x end)
+					stand(nEvent, "Notify", function() end)
+					stand(_G, "GetRandomJumpPositionInRange", function(_, near, far) return true, near + far, 0, 0 end)
+					local said = {}
+					local works, why = pcall(function()
+						for _, at in ipairs({ 1, 2, 5, 6, 7, 8 }) do
+							rank, moved = at, {}
+							assault[nAbilityFns.Deactivate]()
+							said[#said + 1] = at .. ":" .. table.concat(moved, "+")
+						end
+					end)
+					for _, was in ipairs(kept) do was[1][was[2]] = was[3] end
+					local all = table.concat(said, " ")
+					return works and all == "1: 2: 5:2@20+3@20 6:2@20+3@20 7: 8:" and "good" or tostring(why) .. " " .. all
+				)lua");
+				check("probability-assault-triples-criticals", R"lua(
+					local assault = nModifier.registered[nUtil.SPID("QuantumStateModifier")]
+					local kept, own, event, now, rank, struck = {}, {}, {}, 100, 1, {}
+					local function stand(place, name, with) table.insert(kept, { place, name, place[name] }); place[name] = with end
+					stand(nAbility, "GetRank", function() return rank end)
+					stand(nAbility, "GetAgentID", function() return 1 end)
+					stand(nModifier, "GetMyAgentID", function() return 1 end)
+					stand(nModifier, "GetInitiatorAttributeSnapshot", function() return 0 end)
+					stand(nGameObject, "GetTeam", function() return 1 end)
+					stand(nGameObject, "ValidateHostileTarget", function() return true end)
+					stand(nGameSimulator, "GetGameTime", function() return now end)
+					stand(nThreadData, "GetPrivateTable", function() return own end)
+					stand(nAbility, "GetAbilityEventType", function() return event.type end)
+					stand(nAbility, "GetAbilityEventGUIDData", function(_, slot) return slot == 1 and 9 or slot == 8 and event.critical or 0 end)
+					for _, name in ipairs({ "Slow", "Stun", "Knockback", "AOE", "Banish" }) do
+						stand(_G, "Do" .. name .. "Effect", function(id) struck[name] = (struck[name] or 0) + 1; struck.all = (struck.all or 0) + 1; assert(id == 9) end)
+					end
+					local said = {}
+					local works, why = pcall(function()
+						for _, case in ipairs({ { 1, 1 }, { 5, 1 }, { 7, 0 }, { 7, 1 }, { 8, 1 }, { 7, 1, true } }) do
+							rank, struck, own = case[1], {}, { attackTime = 0, applyingDebuff = false }
+							now = now + 10
+							event = { type = case[3] and nAbilityEventFlags.TookDamage or nAbilityEventFlags.DealtDamage, critical = case[2] }
+							assert(assault[nAbilityFns.HandleEvent](event) == true)
+							local run = coroutine.wrap(assault[nAbilityFns.Tick])
+							run(); run()
+							for name, times in pairs(struck) do assert(name == "all" or times == 1, "twice the same") end
+							said[#said + 1] = struck.all or 0
+						end
+					end)
+					for _, was in ipairs(kept) do was[1][was[2]] = was[3] end
+					local all = table.concat(said, " ")
+					return works and all == "1 1 1 3 3 1" and "good" or tostring(why) .. " " .. all
+				)lua");
+				check("probability-assault-has-eight-ranks", R"lua(
+					local ability = nAbility.scripts.QuantumState
+					local same = ability.cooldown[7] == 20 and ability.stunDuration[5] == 1 and ability.stunDuration[6] == 0.5 and ability.duration[8] == 8
+					return same and nModifier.registered[nUtil.SPID("QuantumStunModifier")].duration[7] == 1 and "good" or "cooldown " .. tostring(ability.cooldown[7])
+				)lua");
+			}
+
 			// With the game's own scripts, as they are once everything is loaded (docs/corrections.md).
 			void CheckScriptCorrections() {
 				const auto check = [this](const char* name, const char* script) {
@@ -1228,6 +1298,8 @@ namespace {
 					nGameObject.SetAnimationState, nAbility.GetAgentID = animate, agent
 					return #wrong == 0 and "good" or table.concat(wrong, " ")
 				)lua");
+
+				CheckVariants(check);
 
 				const auto target = Spawn();
 				const sol::protected_function canLift = mState["nModifier"]["registered"][utils::hash_id("GravityStormModifier")]["CanUseModifier"];

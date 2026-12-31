@@ -1,6 +1,8 @@
 
 // Include
 #include "itemroller.h"
+#include "abilityitems.h"
+#include "config.h"
 #include "hiddenweapons.h"
 #include "itemvalues.h"
 
@@ -125,6 +127,7 @@ namespace Game {
 		static const ItemTables tables = [] {
 			ItemTables read { ReadPieces("rigblock"), ReadPieces("prefix"), ReadPieces("suffix") };
 			HiddenWeapons::Offer(read.parts);
+			AbilityItems::Add(read.suffixes, Config::GetBool(CONFIG_ABILITY_ITEMS));
 			return read;
 		}();
 		return tables;

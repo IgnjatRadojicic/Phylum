@@ -20,6 +20,7 @@ namespace Game {
 		uint32_t sourceModifier = 0;
 		uint32_t ability = 0;
 		float absorbed = 0; // What shields took, besides the amount
+		bool isCritical = false;
 	};
 
 	// DamageEvents
@@ -28,7 +29,7 @@ namespace Game {
 	// The slots are inferred from how the game's scripts read them, and are approximate
 	// (see docs/modifiers.md): GUID 1 the other side, Float 2 the amount, Int 3 the descriptors,
 	// Int 4 the damage type, Int 5 the damage source, GUID 6 the modifier that did it and
-	// GUID 7 the ability.
+	// GUID 7 the ability. GUID 8 is 1 for a critical hit, for our own scripts (ScriptVariants).
 	//
 	// A hit dealt while these events are being handled raises none of its own. Otherwise a
 	// reflected hit would bounce between two thorns effects forever. The original game's

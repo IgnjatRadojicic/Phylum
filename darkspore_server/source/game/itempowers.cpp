@@ -19,7 +19,7 @@ namespace {
 	}
 
 	// abilityImproved and modifierGranted of the game's LootSuffix files. The installer's parser leaves
-	// both out, and no other suffix or prefix has one.
+	// both out, and no other suffix or prefix of the game's has one.
 	constexpr ItemPower powers[] {
 		Keeps(10205, "Loot_ManaShield"),
 		Keeps(10206, "Loot_ShockField"),
@@ -34,7 +34,9 @@ namespace {
 		Raises(10238, "SupportHealerSupport", 5), Raises(10239, "SupportHealerSupport", 7),
 		Raises(10240, "LightningRogueSupport", 5), Raises(10241, "LightningRogueSupport", 7),
 		Raises(10242, "Ghostform", 5), Raises(10243, "Ghostform", 7),
-		Raises(10244, "BinarySentinelSupport", 5), Raises(10245, "BinarySentinelSupport", 7)
+		Raises(10244, "BinarySentinelSupport", 5), Raises(10245, "BinarySentinelSupport", 7),
+		// New ones (AbilityItems). What the ranks do is in ScriptVariants.
+		Raises(10270, "QuantumState", 5), Raises(10271, "QuantumState", 7)
 	};
 }
 

@@ -52,7 +52,8 @@ namespace Game {
 			.SetInt(4, hit.damageType)
 			.SetInt(5, hit.damageSource)
 			.SetGUID(6, hit.sourceModifier)
-			.SetGUID(7, hit.ability);
+			.SetGUID(7, hit.ability)
+			.SetGUID(8, hit.isCritical ? 1 : 0);
 		return event;
 	}
 }

@@ -25,6 +25,7 @@ from `LootPreferences`.
 
 - **20 raise a hero's squad ability** to rank 5 or 7 of 8 (`abilityImproved`), two for each of ten heroes. The rank is
   that of the hero who wears it, whoever is on the field. The server uses its own rank, not the one in the request.
+- **2 more, for Maldri,** are new and only drop with `ABILITY_ITEMS` in `config.xml` ([variants.md](variants.md)).
 - **4 keep a modifier running** on the wearer (`modifierGranted`): `Loot_ManaShield`, `Loot_ShockField`,
   `Loot_AbilityDamageReduction` and `Loot_AbilityASBoost`. It starts and ends as the hero's passive does.
 

@@ -99,6 +99,8 @@ namespace Game {
 				mConfig[CONFIG_AI_MOBS] = value;
 			} else if (name == "DEV_COMMANDS") {
 				mConfig[CONFIG_DEV_COMMANDS] = value;
+			} else if (name == "ABILITY_ITEMS") {
+				mConfig[CONFIG_ABILITY_ITEMS] = value;
 			} else if (name == "LOG_PACKETS") {
 				mConfig[CONFIG_LOG_PACKETS] = value;
 			} else if (name == "CHECK_HERO_COST") {
@@ -166,6 +168,7 @@ namespace Game {
 		mConfig[CONFIG_TEST_EVERYTHING_UNLOCKED] = "false";
 		mConfig[CONFIG_AI_MOBS] = "true";
 		mConfig[CONFIG_DEV_COMMANDS] = "false";
+		mConfig[CONFIG_ABILITY_ITEMS] = "false";
 		mConfig[CONFIG_LOG_PACKETS] = "false";
 		mConfig[CONFIG_CHECK_HERO_COST] = "false";
 		mConfig[CONFIG_HERO_EDITS_PER_HOUR] = "0";
@@ -272,6 +275,7 @@ namespace Game {
 				case CONFIG_TEST_EVERYTHING_UNLOCKED: return "TEST_EVERYTHING_UNLOCKED";
 				case CONFIG_AI_MOBS: return "AI_MOBS";
 				case CONFIG_DEV_COMMANDS: return "DEV_COMMANDS";
+				case CONFIG_ABILITY_ITEMS: return "ABILITY_ITEMS";
 				case CONFIG_LOG_PACKETS: return "LOG_PACKETS";
 				case CONFIG_CHECK_HERO_COST: return "CHECK_HERO_COST";
 				case CONFIG_HERO_EDITS_PER_HOUR: return "HERO_EDITS_PER_HOUR";

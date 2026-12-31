@@ -51,6 +51,7 @@ namespace Game {
 		CONFIG_AI_MOBS,
 		// true takes development commands (docs/devcommands.md)
 		CONFIG_DEV_COMMANDS,
+		CONFIG_ABILITY_ITEMS,
 		CONFIG_LOG_PACKETS,
 		// true: the server works out itself what a hero edit costs. For servers where players do not know each other.
 		CONFIG_CHECK_HERO_COST,

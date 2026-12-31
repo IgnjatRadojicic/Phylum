@@ -1119,6 +1119,7 @@ namespace LuaFunction {
 				hit.attacker = attacker ? attacker->GetId() : 0;
 				hit.amount = result.damage;
 				hit.absorbed = result.absorbed;
+				hit.isCritical = result.critical;
 				hit.descriptors = static_cast<uint32_t>(descriptors);
 				hit.damageType = static_cast<uint32_t>(damageType);
 				hit.damageSource = static_cast<uint32_t>(damageSource);

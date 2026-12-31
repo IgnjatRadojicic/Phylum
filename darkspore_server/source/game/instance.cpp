@@ -1855,6 +1855,7 @@ namespace Game {
 		hit.attacker = attacker->GetId();
 		hit.amount = damage;
 		hit.absorbed = result.absorbed;
+		hit.isCritical = result.critical;
 		hit.descriptors = static_cast<uint32_t>(Descriptors::IsBasic);
 		hit.damageType = static_cast<uint32_t>(DamageType::Life);
 		hit.damageSource = static_cast<uint32_t>(DamageSource::Physical);

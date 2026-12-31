@@ -1,0 +1,61 @@
+
+// Include
+#include <doctest/doctest.h>
+
+#include "game/abilityitems.h"
+#include "game/itempowers.h"
+#include "utils/functions.h"
+
+#include <algorithm>
+
+using Game::AbilityItems;
+using Game::AttributeType;
+using Game::ItemPiece;
+using Game::ItemRoller;
+using Game::ItemTables;
+using SporeNet::PartRarity;
+
+namespace {
+	// One piece of offense for Maldri's science and one of the game's own suffixes, for another.
+	ItemTables Tables(bool drop) {
+		ItemTables tables;
+		tables.parts = { { .id = 1, .minLevel = 1, .maxLevel = 1000, .isUnique = true, .partTypes = { "offense" }, .scienceTypes = { "chrono" } } };
+		tables.suffixes = { { .id = 10211, .minLevel = 1, .maxLevel = 1000, .isUnique = true, .partTypes = { "offense" }, .scienceTypes = { "plasma" } },
+			{ .id = 10275, .minLevel = 1, .maxLevel = 1000, .isUnique = true, .partTypes = { "offense" }, .scienceTypes = { "plasma" } } };
+		AbilityItems::Add(tables.suffixes, drop);
+		return tables;
+	}
+
+	std::optional<Game::RolledItem> Roll(const ItemTables& tables, uint32_t level) {
+		return ItemRoller(tables, [](size_t) { return size_t { 0 }; }).RollFor(1, level, PartRarity::Unique);
+	}
+}
+
+TEST_CASE("The new ability items drop only if the server is told so, each from its level") {
+	CHECK_FALSE(Roll(Tables(false), 200));
+	const auto tables = Tables(true);
+	CHECK_FALSE(Roll(tables, 30));
+	REQUIRE(Roll(tables, 31));
+	CHECK(Roll(tables, 31)->suffix == 10270);
+}
+
+TEST_CASE("A new ability item is known and counts, dropping or not") {
+	for (const bool drop : { false, true }) {
+		const auto tables = Tables(drop);
+		CHECK(std::ranges::is_sorted(tables.suffixes, {}, &ItemPiece::id));
+		const auto* const nexun = ItemTables::Find(tables.suffixes, 10271);
+		REQUIRE(nexun);
+		CHECK(nexun->values[static_cast<size_t>(AttributeType::CriticalRating)] == 35.f);
+	}
+	REQUIRE(Game::FindItemPower(10270));
+	CHECK(Game::FindItemPower(10270)->ability == utils::hash_id("QuantumState"));
+	CHECK(Game::FindItemPower(10270)->rank == 5);
+	CHECK(Game::FindItemPower(10271)->rank == 7);
+}
+
+TEST_CASE("Data that has the items already keeps its own") {
+	std::vector<ItemPiece> suffixes { { .id = 10270, .minLevel = 7 } };
+	AbilityItems::Add(suffixes, true);
+	REQUIRE(suffixes.size() == 2);
+	CHECK(suffixes[0].minLevel == 7);
+}
