@@ -23,6 +23,8 @@ internal sealed partial class NewItemsFile(LauncherFolders folders, ILogger<NewI
     public async Task<bool> IsWrittenAsync(GameInstallation game, CancellationToken cancellation) =>
         PathsIn(game).All(file => IsOurs(file.Path)) && await _mark.FitsAsync(game, cancellation);
 
+    public Task<bool> IsThereAsync(GameInstallation game, CancellationToken cancellation) => Task.Run(() => PathsIn(game).Any(file => IsOurs(file.Path)), cancellation);
+
     public Task<bool> WriteAsync(GameInstallation game, CancellationToken cancellation) => TryAsync(() =>
         {
             var list = NewItemList.Read();

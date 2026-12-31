@@ -4,12 +4,16 @@ A hero's ability can have two variants, each from a unique item. The game has th
 The other fifteen get theirs here.
 
 **The player's game needs an add-on file,** or such an item shows `***` for its name. The launcher makes it out of the player's own
-game (`NewItemsFile`), with a switch in its settings, and says at each sign-in whether the file is there. Only then the
+game (`NewItemsFile`) if the player turns it on in the settings, and says at each sign-in whether the file is there. Only then the
 player finds these items (`NewItems`):
 
 - **What drops in a level** goes to everybody in the party, so the new items drop only if all their games can show them.
 - **The items at the end of a run** are each player's own.
 - An item that somebody has already goes on working, with the file or without.
+- Somebody without the file who comes into a level later can still see `***` on what fell before.
+
+The switch is off until the player turns it on. Turning it off takes the file away again. Uninstalling the launcher does
+not, so it has to be turned off before, or `AAPhylum.package` deleted in `Data` and in each folder of `Data/Locale`.
 
 A server that is started without the launcher can give them to everybody in its `config.xml`:
 

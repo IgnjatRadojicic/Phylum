@@ -26,7 +26,7 @@ internal sealed partial class SettingsViewModel(LauncherFolders folders, ISettin
     public partial bool IsAnimated { get; set; } = true;
 
     [ObservableProperty]
-    public partial bool HasNewItems { get; set; } = true;
+    public partial bool HasNewItems { get; set; }
 
     /// <summary>What the player's game shows now, which can differ from the check box while the game runs.</summary>
     [ObservableProperty]
@@ -59,7 +59,7 @@ internal sealed partial class SettingsViewModel(LauncherFolders folders, ISettin
     }
 
     private async Task ShowNewItemsAsync() => NewItemsState = await newItems.AreShownAsync()
-        ? "On. Your game shows 30 more unique items, for 15 heroes" : "Off. You do not find the 30 newer unique items";
+        ? "On. You find 30 more unique items, for 15 heroes. In a party all of you need this" : "Off. Adds a file to the folder of Darkspore, so that you find 30 more unique items";
 
     [RelayCommand]
     private async Task SaveLogs()

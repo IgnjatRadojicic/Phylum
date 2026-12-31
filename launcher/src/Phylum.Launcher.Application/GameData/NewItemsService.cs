@@ -21,8 +21,8 @@ public sealed class NewItemsService(INewItemsFile file, GameService games, ISett
         return await ApplyAsync(cancellation);
     }
 
-    public async Task<bool> IsDoneAsync(CancellationToken cancellation) =>
-        (await settings.LoadAsync(cancellation)).HasNewItems && await AreShownAsync(cancellation);
+    public async Task<bool> IsDoneAsync(CancellationToken cancellation) => await games.GetAsync(cancellation) is not { } game
+        || ((await settings.LoadAsync(cancellation)).HasNewItems ? await file.IsWrittenAsync(game, cancellation) : !await file.IsThereAsync(game, cancellation));
 
     public async Task<SetupError?> RunAsync(IProgress<double> progress, CancellationToken cancellation)
     {

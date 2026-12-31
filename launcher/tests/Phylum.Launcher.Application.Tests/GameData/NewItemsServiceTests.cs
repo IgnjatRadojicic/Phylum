@@ -21,16 +21,30 @@ public sealed class NewItemsServiceTests
     }
 
     [Fact]
-    public async Task The_setup_adds_the_file_unless_the_player_does_not_want_it()
+    public async Task Nothing_is_added_before_the_player_asks_for_it()
     {
         await _games.FindAsync();
-        Assert.False(await _service.IsDoneAsync(default));
+        Assert.True(await _service.IsDoneAsync(default));
         Assert.Null(await _service.RunAsync(new Progress<double>(), default));
+        Assert.False(_file.IsThere);
+    }
+
+    [Fact]
+    public async Task The_setup_keeps_it_as_the_player_wants_it()
+    {
+        await _games.FindAsync();
+        Assert.True(await _service.WantAsync(true));
+        Assert.True(_file.IsThere);
+        _file.IsThere = false; // Such as after Steam has repaired the game
+        Assert.False(await _service.IsDoneAsync(default));
+        await _service.RunAsync(new Progress<double>(), default);
         Assert.True(await _service.IsDoneAsync(default));
 
         Assert.True(await _service.WantAsync(false));
         Assert.False(_file.IsThere);
-        Assert.Null(await _service.RunAsync(new Progress<double>(), default));
+        _file.IsThere = true; // It could not be taken away while the game ran
+        Assert.False(await _service.IsDoneAsync(default));
+        await _service.RunAsync(new Progress<double>(), default);
         Assert.False(_file.IsThere);
     }
 

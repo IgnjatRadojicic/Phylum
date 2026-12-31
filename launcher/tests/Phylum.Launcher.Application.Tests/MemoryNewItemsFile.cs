@@ -12,6 +12,8 @@ internal sealed class MemoryNewItemsFile : INewItemsFile
 
     public Task<bool> IsWrittenAsync(GameInstallation game, CancellationToken cancellation) => Task.FromResult(IsThere);
 
+    public Task<bool> IsThereAsync(GameInstallation game, CancellationToken cancellation) => Task.FromResult(IsThere);
+
     public Task<bool> WriteAsync(GameInstallation game, CancellationToken cancellation) => ChangeAsync(true);
 
     public Task<bool> RemoveAsync(GameInstallation game, CancellationToken cancellation) => ChangeAsync(false);
