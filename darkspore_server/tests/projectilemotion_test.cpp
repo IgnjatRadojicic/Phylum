@@ -43,6 +43,39 @@ TEST_CASE("a shot already flying at its target is left alone") {
 	CHECK(ProjectileMotion::TurnToward(velocity, { 1, 0, 0 }, 1) == velocity);
 }
 
+TEST_CASE("a delayed homing shot flies straight, stands, then leaves right at its target") {
+	const glm::vec3 ahead(1, 0, 0);
+	Game::HomingDelay delay(ahead);
+	const glm::vec3 aside(0, 1, 0);
+	auto velocity = ahead * 6.f;
+	float flown = 0;
+	const auto fly = [&](float seconds) {
+		for (float time = 0; time < seconds - 0.001f; time += 0.0625f) {
+			velocity = delay.Advance(glm::normalize(velocity), aside, 6, 1, 0.0625f, 0.2f);
+			flown += glm::length(velocity) * 0.0625f;
+		}
+	};
+
+	fly(1);
+	CHECK(velocity.x == doctest::Approx(6));
+	CHECK(flown == doctest::Approx(6));
+
+	fly(1);
+	CHECK(delay.IsStanding());
+	CHECK(flown == doctest::Approx(6).epsilon(0.01));
+
+	fly(1);
+	CHECK_FALSE(delay.IsStanding());
+	CHECK(velocity.y == doctest::Approx(6));
+}
+
+TEST_CASE("a delayed homing shot first turns into the direction its script gave it") {
+	Game::HomingDelay delay({ 1, 0, 0 });
+	const auto turned = delay.Advance(glm::normalize(glm::vec3(1, 1, 0)), { 0, 1, 0 }, 6, 1, 0.1f, 0.2f);
+	CHECK(std::atan2(turned.y, turned.x) == doctest::Approx(0.7854f - 0.2f).epsilon(0.001));
+	CHECK(glm::length(turned) == doctest::Approx(6));
+}
+
 TEST_CASE("a weave keeps how far and which way apart") {
 	CHECK(ProjectileMotion::PackWeave(0.3f, 0) == 77);
 	CHECK(ProjectileMotion::PackWeave(0.3f, 0xA5) == (0xA5 << 8 | 77));

@@ -18,6 +18,7 @@
 #include "gamerules.h"
 #include "squadoverdrive.h"
 #include "herodeploy.h"
+#include "herorecall.h"
 #include "scripttriggervolumes.h"
 #include "serverevent.h"
 #include "catalyst.h"
@@ -37,6 +38,7 @@
 #include <algorithm>
 #include <bit>
 #include <iostream>
+#include <utility>
 #include <sstream>
 #include <array>
 #include <format>
@@ -125,6 +127,7 @@ namespace Game {
 		mExperience = std::make_unique<Experience>(*this);
 		mMissionEnd = std::make_unique<MissionEnd>(*this);
 		mGravityFields = std::make_unique<GravityFields>(*this);
+		mHeroRecall = std::make_unique<HeroRecall>(*this);
 		mNewcomers = std::make_unique<Newcomers>(*this);
 		mTriggerVolumes = std::make_unique<ScriptTriggerVolumes>([this](const sol::main_function& callback, uint32_t volume, uint32_t objectId) {
 			mLua->CallCoroutine<void>(nullptr, sol::function(callback), volume, objectId);
@@ -163,6 +166,7 @@ namespace Game {
 		mEvents.clear();
 		mPendingCreates.clear();
 		mEventsAwaitingCreate.clear();
+		mAnimationsAwaitingCreate.clear();
 		mHeldMoves.clear();
 		mObjects.clear();
 		for (const auto& [_, player] : mPlayers) {
@@ -1207,6 +1211,7 @@ namespace Game {
 		if (auto delta = (newGameTime - mGameTime); delta >= 50) {
 			mGameTime = newGameTime;
 			mModifiers->Update();
+			mHeroRecall->Update();
 			SendPendingCreates();
 			if (mGameStarted && mArena) {
 				UpdateArena();
@@ -1703,6 +1708,7 @@ namespace Game {
 		mPendingCreates.clear();
 		auto events = std::move(mEventsAwaitingCreate);
 		mEventsAwaitingCreate.clear();
+		const auto animations = std::exchange(mAnimationsAwaitingCreate, {});
 		for (const auto& object : pending) {
 			// Its passive is older than its create, and so is what the script that made it put on it.
 			const auto modifiers = object ? mModifiers->GetManager().GetAll(object->GetId()) : std::vector<uint32_t>();
@@ -1722,6 +1728,15 @@ namespace Game {
 				for (const auto& [_, client] : mServer->GetClients()) {
 					mServer->SendObjectPlayerMove(client, object, *locomotion);
 				}
+			}
+		}
+
+		for (const auto& animation : animations) {
+			if (!(animation.object->GetFlags() & Object::Created) || animation.object->IsMarkedForDeletion()) {
+				continue;
+			}
+			for (const auto& [_, client] : mServer->GetClients()) {
+				mServer->SendAnimationState(client, animation.object, animation.state, animation.timestamp, animation.overlay, animation.scale);
 			}
 		}
 
@@ -1847,6 +1862,18 @@ namespace Game {
 		}
 	}
 
+	void Instance::SwitchHero(const PlayerPtr& player, uint32_t creatureIndex) {
+		const auto outgoing = player ? player->GetDeployedCharacterObject() : nullptr;
+		CancelAction(player, outgoing); // It strikes no more on its way out
+		if (mHeroRecall->Start(player, creatureIndex)) {
+			return;
+		}
+		if (outgoing) {
+			SendServerEvent(HeroDeploy::BeamOut(*outgoing));
+		}
+		SwapCharacter(player, creatureIndex);
+	}
+
 	void Instance::SwapCharacter(const PlayerPtr& player, uint32_t creatureIndex) {
 		if (!player) {
 			return;
@@ -1907,7 +1934,6 @@ namespace Game {
 				}
 				StartPassive(incoming);
 
-				SendServerEvent(HeroDeploy::BeamOut(*outgoing));
 				SendObjectUpdate(outgoing);
 				for (const auto& [_, client] : mServer->GetClients()) {
 					mServer->SendObjectTeleport(client, incoming, incoming->GetPosition(), incoming->GetOrientation());
@@ -2172,9 +2198,14 @@ namespace Game {
 		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendObjectCreate(client, object);
+			// What it is goes right behind: an item that the client has shown once without knowing that
+			// never got its model.
+			if (flags & Object::UpdateLootData) {
+				mServer->SendLootDataUpdate(client, object, *object->GetLootData());
+			}
 		}
 
-		object->SetFlags(flags | Object::Created);
+		object->SetFlags((flags & ~Object::UpdateLootData) | Object::Created);
 		object->ResetUpdateBits();
 
 		// Once the client knows the object and where it is: a passive's packets name it, and
@@ -2325,6 +2356,11 @@ namespace Game {
 			object->mLastAnimationPlayTime = timestamp;
 		}
 
+		// A summon's entrance is started by the script that makes it, before its create goes out.
+		if (IsAwaitingCreate(object->GetId())) {
+			mAnimationsAwaitingCreate.push_back({ object, state, timestamp, overlay, scale });
+			return;
+		}
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendAnimationState(client, object, state, timestamp, overlay, scale);
 		}

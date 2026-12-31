@@ -6,6 +6,7 @@
 #include "predefined.h"
 #include "jumparc.h"
 #include "lobarc.h"
+#include "projectilemotion.h"
 #include "projectilepasslist.h"
 #include "projectilesweep.h"
 #include "crowd.h"
@@ -247,6 +248,8 @@ namespace Game {
 			bool EndPlayerWalk();
 			// A new way to the same place, as something now stands in the old one.
 			void RerouteWalk();
+			// Stops only if it is walking: a jump or a flight goes on.
+			void StopWalking();
 			float GetWalkDistanceLeft() const;
 			// Nothing when it does not walk.
 			glm::vec3 GetWalkVelocity() const { return mWalk.GetVelocity(); }
@@ -293,6 +296,7 @@ namespace Game {
 			ObjectPtr mObject;
 
 			ProjectileParameters mProjectileParameters;
+			HomingDelay mHomingDelay;
 
 			LobParameters mLobParameters;
 

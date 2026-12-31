@@ -123,6 +123,7 @@ namespace Game {
 	class DamageEvents;
 	class ActionEvents;
 	class FightWatch;
+	class HeroRecall;
 	class SquadOverdrive;
 	class AbilityEvent;
 	class Ability;
@@ -382,6 +383,8 @@ namespace Game {
 			// Turns a player's hero toward what it casts at (see UseAbility).
 			void FaceCast(const ObjectPtr& caster, const ObjectPtr& target, const glm::vec3& cursor);
 			void WeaponAttack(const ObjectPtr& attacker, uint32_t targetId, uint32_t abilityId, const std::tuple<float, float>& damageRange);
+			// The player's hero leaves, then the other comes. SwapCharacter puts them in place at once.
+			void SwitchHero(const PlayerPtr& player, uint32_t creatureIndex);
 			void SwapCharacter(const PlayerPtr& player, uint32_t creatureIndex);
 			Interaction InteractWithObject(const PlayerPtr& player, uint32_t objectId);
 			// The same as the player orders it: from too far off the hero walks there first.
@@ -403,6 +406,7 @@ namespace Game {
 			//
 			// The player pressed "Return to ship".
 			GravityFields& GetGravityFields();
+			HeroRecall& GetHeroRecall() { return *mHeroRecall; }
 			void SendGravityField(uint32_t object, const GravityField& field) const;
 			void SendExternalForce(const ObjectPtr& object) const;
 			// The players' cameras look at this place for as long, and nobody can act.
@@ -488,6 +492,7 @@ namespace Game {
 			RakNet::cAIDirector mDirectorState; // As the clients were last told
 			bool mIsFailed = false;
 			std::unique_ptr<GravityFields> mGravityFields;
+			std::unique_ptr<HeroRecall> mHeroRecall;
 			std::unique_ptr<Newcomers> mNewcomers;
 			std::map<int64_t, Bot> mBots; // By the player whose heroes it plays
 			MissionStats mMissionStats;
@@ -507,6 +512,15 @@ namespace Game {
 			// Creatures a script made this step; sent once it has set their owner and team.
 			std::vector<ObjectPtr> mPendingCreates;
 			std::vector<ServerEvent> mEventsAwaitingCreate;
+
+			struct WaitingAnimation {
+				ObjectPtr object;
+				uint32_t state;
+				uint64_t timestamp;
+				bool overlay;
+				float scale;
+			};
+			std::vector<WaitingAnimation> mAnimationsAwaitingCreate;
 			// Objects whose moves are held (MoveHold); one entry per hold, so holds may nest.
 			std::vector<uint32_t> mHeldMoves;
 

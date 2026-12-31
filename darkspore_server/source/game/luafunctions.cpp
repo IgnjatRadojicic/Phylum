@@ -2,6 +2,7 @@
 // Include
 #include "lua.h"
 
+#include "herorecall.h"
 #include "instance.h"
 #include "squadoverdrive.h"
 #include "nearbyspot.h"
@@ -2447,6 +2448,11 @@ namespace Game {
 		nPlayer["GetPlayerIdForObject"] = [this](uint32_t id) -> uint32_t {
 			const auto object = mGame.GetObjectManager().Get(id);
 			return object && object->IsPlayerControlled() ? object->GetPlayerIndex() : 0;
+		};
+		nPlayer["DeployNextCreature"] = [this](uint32_t playerId) {
+			if (const auto player = playerId < playerSlots ? mGame.GetPlayerByIndex(static_cast<uint8_t>(playerId)) : nullptr) {
+				mGame.GetHeroRecall().HasLeft(*player);
+			}
 		};
 		nPlayer["GetPlayerControlledObjectID"] = [this](uint32_t playerId) -> uint32_t {
 			const auto player = playerId < playerSlots ? mGame.GetPlayerByIndex(static_cast<uint8_t>(playerId)) : nullptr;

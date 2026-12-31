@@ -60,6 +60,19 @@ namespace Game {
 		return glm::normalize(turned) * glm::length(velocity);
 	}
 
+	glm::vec3 HomingDelay::Advance(const glm::vec3& flying, const glm::vec3& toTarget, float speed, float delay, float seconds, float maxRadians) {
+		auto direction = ProjectileMotion::TurnToward(flying, mDirection, maxRadians);
+		mElapsed += seconds;
+		if (mElapsed > delay) {
+			mElapsed -= delay;
+			mIsStanding = !mIsStanding;
+			if (!mIsStanding) {
+				direction = mDirection = toTarget;
+			}
+		}
+		return direction * (mIsStanding ? StandingSpeed : speed);
+	}
+
 	uint32_t ProjectileMotion::PackWeave(float eccentricity, uint8_t turns) {
 		const auto amount = static_cast<uint32_t>(std::clamp(std::lround(eccentricity * 255.f), 0l, 255l));
 		return static_cast<uint32_t>(turns) << 8 | amount;

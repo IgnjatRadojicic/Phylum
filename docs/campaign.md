@@ -21,6 +21,9 @@ A film plays for a player who has not finished the level yet. That rule is Darks
 The level is there about two seconds before the heroes, in all films (0:32 to 0:34 in the tutorial's). Then the squad's first hero beams in, by the
 game's own `DeployModifier` with a rank other than 1 (`character_entry_*`; `HeroDeploy`), and the client shows its map, health bar and first message.
 
+A switch within the level: the hero on the field gets the game's `RecallModifier` (`HeroRecall`), which stops, holds and beams it out in half a second. Its script
+then calls `DeployNextCreature`, and the next one comes with the `DeployModifier` of rank 1. A fallen hero is replaced at once.
+
 What the level's markers place stands as they say, `rotDegrees` in degrees. We read them as radians once, and every obelisk faced somewhere else.
 
 ## A run

@@ -864,6 +864,12 @@ LAB_009ef634:
 		return ended;
 	}
 
+	void Locomotion::StopWalking() {
+		if (mWalk.IsWalking()) {
+			Stop();
+		}
+	}
+
 	void Locomotion::RerouteWalk() {
 		if (!mWalk.IsWalking()) {
 			return;
@@ -1164,6 +1170,7 @@ LAB_009ef634:
 	void Locomotion::BeginFlight() {
 		mFlownDistance = 0;
 		mHasSpentRange = false;
+		mHomingDelay = HomingDelay(mProjectileParameters.mDirection);
 	}
 
 	float Locomotion::GetRangeLeft() const {
@@ -1265,11 +1272,15 @@ LAB_009ef634:
 		mObject->SetPositionSimulated(next);
 	}
 
-	// The client's homing update (0xa30450). A dead target is no longer followed. Not done: the homing
-	// delay (only Zelem's ranged attack has one) and the random weave, which only the client knows.
+	// The client's homing update (0xa30450). A dead target is no longer followed. Not done: the random
+	// weave, which only the client knows.
 	bool Locomotion::SteerToTarget(float deltaTime) {
 		const auto& target = mObject->GetGame().GetObjectManager().Get(mTargetId);
 		if (!target || target->GetHealth() <= 0) {
+			if (mHomingDelay.IsStanding()) {
+				mObject->SetLinearVelocity(glm::normalize(mObject->GetLinearVelocity()) * mProjectileParameters.mSpeed);
+				mHomingDelay = {};
+			}
 			return false;
 		}
 
@@ -1280,7 +1291,13 @@ LAB_009ef634:
 		turnRate += mProjectileParameters.mTurnAcceleration * deltaTime;
 
 		const auto toTarget = target->GetCenterPoint() - mObject->GetCenterPoint();
-		if (toTarget != glm::zero<glm::vec3>()) {
+		if (toTarget == glm::zero<glm::vec3>()) {
+			return true;
+		}
+		if (mProjectileParameters.mHomingDelay > 0) {
+			mObject->SetLinearVelocity(mHomingDelay.Advance(glm::normalize(mObject->GetLinearVelocity()), glm::normalize(toTarget),
+				mProjectileParameters.mSpeed, mProjectileParameters.mHomingDelay, deltaTime, turnRate * deltaTime));
+		} else {
 			mObject->SetLinearVelocity(ProjectileMotion::TurnToward(mObject->GetLinearVelocity(), glm::normalize(toTarget), turnRate * deltaTime));
 		}
 		return true;

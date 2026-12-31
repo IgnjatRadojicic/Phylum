@@ -997,7 +997,7 @@ namespace RakNet {
 				}
 				RejectPendingCast(client);
 				player->StartSwapWait(mGame.GetTime());
-				mGame.SwapCharacter(player, command.value);
+				mGame.SwitchHero(player, command.value);
 				break;
 			}
 

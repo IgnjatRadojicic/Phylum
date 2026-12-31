@@ -140,6 +140,11 @@ namespace Game {
 				}
 				if (const auto ai = object->GetAI(); ai && spec.requiresAgent) {
 					ai->LoseControl();
+					// Nor does it walk on: Invincitron glided through his shield for seconds. A walk that a
+					// stronger modifier leads, such as a fear's, goes on.
+					if (GetManager().GetController(agent) == decision.id && object->HasLocomotionData()) {
+						object->GetLocomotionData()->StopWalking();
+					}
 				}
 				Start(decision.id, std::move(context));
 				return decision.id;

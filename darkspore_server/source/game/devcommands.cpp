@@ -79,7 +79,7 @@ namespace Game {
 			{ "drop", "drop item|crystal|dna|revival [COUNT]: as an enemy of this level would", &DevCommands::Drop },
 			{ "unlock", "unlock: all abilities, crystals and Overdrive, which a new player gets on the first levels", &DevCommands::Unlock },
 			{ "use", "use: goes to the nearest obelisk, switch or item that is not used up, and uses it", &DevCommands::Use },
-			{ "where", "where: the hero's place and the nearest enemies", &DevCommands::Where },
+			{ "where", "where [OBJECT]: the hero's place and the nearest enemies, or that object's place", &DevCommands::Where },
 			{ "find", "find NAME: objects of that name", &DevCommands::Find },
 			{ "help", "help: this list", &DevCommands::Help }
 		};
@@ -322,7 +322,11 @@ namespace Game {
 		return "uses " + Describe(*nearest);
 	}
 
-	std::string DevCommands::Where(const DevCommandLine&) {
+	std::string DevCommands::Where(const DevCommandLine& line) {
+		if (const auto id = static_cast<uint32_t>(line.GetNumber(0).value_or(0.f)); id != 0) {
+			const auto object = mGame.GetObjectManager().Get(id);
+			return object ? Describe(*object) : "no such object";
+		}
 		const auto hero = GetHero();
 		const auto enemies = GetEnemies(std::numeric_limits<float>::max());
 		std::string answer = std::format("{}, health {:.0f} of {:.0f}, {} enemies", Describe(*hero), hero->GetHealth(), hero->GetMaxHealth(), enemies.size());

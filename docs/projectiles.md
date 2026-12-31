@@ -15,6 +15,8 @@ For each shot the client gets:
 
 The locomotion update must follow the create at once, not at the next tick (`Instance::SendFlight`). The create says "thrown", and the client ends a throw it has no data for in its next picture, at 0,0,0. Items from obelisks were lost that way on fast machines, because their script runs between two ticks.
 
+What an item is (`LootDataUpdate`) goes right behind the create as well (`Instance::SendObjectCreate`). When it came with the next tick, the client sometimes drew a picture before it, and those items stood without a model for good, all of one moment together.
+
 Sending teleports instead pins the shot at the hero. Every new object starts with goal flag `0x20`, which means teleport, so projectiles skip that rule in `Instance::SendObjectUpdate`.
 
 ## What scripts expect
@@ -40,6 +42,7 @@ A shot's caster data travels on the projectile through `SetAttributeSnapshot`, a
 
 - Straight (client 0xa2fc20): the speed grows by the acceleration first, then the shot moves. The step is multiplied by 1 plus the shot's `MovementSpeedBuff`.
 - Homing (0xa30450, turn 0xa2e8b0): a level turn of at most the turn rate times the tick, pi radians a second unless the script sets one. A shot already within a cosine of 0.99 of its target is left alone.
+- A homing shot with a delay (only the Homing Striker's, 1 second) flies straight that long, stands as long at a speed of 0.0001, then leaves right at its target, and so on (0xa30450, `HomingDelay`).
 - The caster's `RangeIncrease` and `ProjectileSpeedIncrease` count from the launch (0xa0fbe0).
 - `homingTargetValidator` runs on every tick and can hand the shot a new target. That is how Affliction Bolt hops between enemies and comes back.
 
@@ -89,7 +92,7 @@ them down with `TriggerFalseCollision` (0xa03700): the shot ends where it is, as
 
 ## Approximate or missing
 
-- The server does not fly the homing delay (only Zelem's ranged attack sets one) or the weave (client 0xa2e770).
+- The server does not fly the weave (client 0xa2e770).
   The client does: the weave is SRS-42's rockets, and the server sends how far and which way (`PackWeave`).
 - The client changes the length of each bounce by up to a tenth at random (0xa30d60). The server cannot know that and leaves it out.
 - The fourth result of a lob is not sent. In the toss template it only reaches `ProjectileLanded`, which is empty there.

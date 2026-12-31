@@ -256,6 +256,6 @@ namespace Game {
 		mFreeAt = 0;
 		mHeldBy = 0;
 		mPlayer->StartSwapWait(now);
-		mGame.SwapCharacter(mPlayer, index);
+		mGame.SwitchHero(mPlayer, index);
 	}
 }
