@@ -2,6 +2,7 @@
 // Include
 #include "objectmanager.h"
 #include "bodysphere.h"
+#include "facing.h"
 #include "instance.h"
 #include "modifiersystem.h"
 #include "lua.h"
@@ -76,7 +77,7 @@ namespace Game {
 			}
 
 			object->SetPosition(marker->GetPosition());
-			object->SetOrientation(marker->GetRotation());
+			object->SetOrientation(OrientationFromDegrees(marker->GetRotation()));
 			object->SetMarkerId(marker->GetId());
 
 			object->SetMarkerScale(marker->GetScale());

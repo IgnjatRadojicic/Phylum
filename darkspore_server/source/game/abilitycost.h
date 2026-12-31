@@ -13,6 +13,7 @@ namespace Game {
 		float manaCost = 0; // nAbility.GetManaCost from the game's global.lua
 		float manaCoefficient = 0; // Extra mana per point of the ability's attribute
 		float cooldownSeconds = 0;
+		float releaseSeconds = 0; // Until its script lets the caster go
 		float cooldownVariance = 0; // A share of the cooldown it can randomly be longer or shorter by
 		bool manual = false; // nCooldownType.Manual: the script pays with PayCooldownAndMana
 		bool basic = false; // A basic attack, whose rate follows attack speed
@@ -38,6 +39,7 @@ namespace Game {
 	struct CastCost {
 		float mana = 0;
 		uint32_t cooldownMs = 0;
+		uint32_t holdMs = 0; // The caster does nothing else for so long
 		bool manual = false;
 	};
 
@@ -50,6 +52,7 @@ namespace Game {
 	//   the ranked cooldown, randomly longer or shorter by up to cooldownVariance of it. A basic
 	//   attack's is then divided by attack speed + 1 (never below -0.9), and any other's is
 	//   multiplied by 1 - CooldownScale.
+	//   Hold: the script's release time, for a basic attack divided by attack speed + 1 too (0x9e0ae0).
 	class AbilityCost {
 		public:
 			static CastCost For(const AbilityCostData& data, const CasterStats& caster, const CooldownRoll& roll = {});

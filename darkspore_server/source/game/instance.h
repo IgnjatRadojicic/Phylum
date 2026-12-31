@@ -288,6 +288,7 @@ namespace Game {
 
 			// Everybody has loaded the level: it is filled, and their heroes with it.
 			void OnPartyStart();
+			void BringInHeroes();
 			// Takes a player's heroes out of the level, and tells the others.
 			void OnPlayerLeft(int64_t id);
 			// As that, but in the middle of a level their place and their record are kept.
@@ -354,12 +355,16 @@ namespace Game {
 			struct CastAnswer {
 				bool allowed = false;
 				uint32_t cooldownMs = 0;
+				uint32_t holdMs = 0; // The hero is busy with it for so long
 				std::optional<uint32_t> readyInMs {};
 			};
 			CastAnswer PayForCast(const ObjectPtr& object, uint32_t abilityId, int32_t rank, uint32_t unscriptedCooldownMs);
 
 			// What PayForCast would allow now, without paying or tracing.
 			bool IsCastReady(const ObjectPtr& object, uint32_t abilityId, int32_t rank) const;
+
+			// Milliseconds until the hero's cast lets it do something else, 0 when it is free.
+			uint32_t GetHoldLeft(const Object& hero) const;
 
 			// Whether a hero's cast waits for the client to walk the hero into range (CastPursuit).
 			// Asked before PayForCast: a waiting cast costs nothing. Gives the retry on arrival its target back.
@@ -519,6 +524,7 @@ namespace Game {
 
 			uint64_t mLevelStartTime = 0;
 			std::optional<uint64_t> mLevelEndTime;
+			std::optional<uint64_t> mHeroesArriveAt; // Until then the level is there without them
 			uint64_t mGameTime = 0;
 			uint64_t mGameTimeLua = 0;
 

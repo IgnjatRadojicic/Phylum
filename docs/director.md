@@ -75,13 +75,30 @@ one, and no other script function is used.
 - **Who.** A level names a captain for each range of difficulty (`levelConfig`, `captain`): 1-1 has Illust the Accelerator. A planet names its boss, such as Polaris for Zelem's Nexus, for the last level of each world.
 - **When.** The boss's spawn point is a trigger itself (the marker's noun is `SpawnPoint_DirectorBoss`; its event is called differently from level to level, and 1-1, 1-3 and 2-1 name no function). The horde points around it listen to the same event: a captain has a whole horde and comes with its last wave but one. All 18 films of a level with a captain show it, with 4 waves in the first world and 5 after. The last wave comes when the one before is dead, whether he lives or not, and only with him and all waves dead does "Horde defeated!" come, the clock stop and the level count as won (2-1: he falls at 10:52, the last wave comes at 10:56, the end at 11:22).
 - **What makes a captain.** `CaptainCreateModifier` calls `nGameObject.MakeElite` and adds `CaptainModifier`. With `EliteModifier` that is +400% health; both raise damage, and the captain's class names its affixes (Illust: Swift and its aura).
-- **The client** hears of it through DirectorState: the boss's id, a captain or not, and when it is dead.
+- **The client** hears of it through DirectorState (see "Music").
 
 - **The entrance.** A planet's boss appears unseen (`preAggroIdle` is `nBehavior_Invisible`) when its point goes off, and waits until a hero is within its `aggroRange`: 20, for Polaris and the Corruptor 30. A film of 1-4 shows its name 3 s before the cinema bars, which come when the hero is near. Then it plays its own first ability (`ability_firstaggro_*`): cinema bars, the camera on the boss, its name. `nGameSimulator.StartCinematic` sends CinematicMsgs: 8 bytes of milliseconds, the place, and a radius.
 - **The mask.** A planet's boss leaves its mask in the arena, which nobody can pick up (films of 2-4, 3-4, 4-4, 5-4 and 6-4). It is an effect, `bossmask_nocturna` and so on, that the client starts from the death animation. Those of Arakna and Merak do not name theirs in 5.3.0.103, so the server starts it with the boss's items (`BossMask`), when it falls in the films.
 - **Another boss.** `nGameDirector.SetBossId` changes who has to die, and with nobody named the fight goes on. The Scaldron boss uses it between its two forms.
 - **Portals** (6-4). The last boss builds an `EnemyPortal` at each marker of type `BossPortal`, and with every fifth of its health lost they open. Each asks `nGameDirector.ActivateMinionSpawn` or `ActivateSpecialSpawn` for enemies from a level list, that of the element the boss has just taken (`Nocturna.LevelConfig` and so on), at the level's difficulty.
 - **Between its forms** (6-4). The first form leaves an unseen object (`ScaldronBoss_Stage1DeathJob`) that waits until the players have destroyed the portals, or 120 s, and then makes the second. Portals can be aimed at and hit like creatures. The second form leaves `ScaldronBoss_Stage2DeathJob`, but only when a hit brings it to nothing (its `TookDamage` event). That one is named the boss, kills the helpers and portals one by one, then itself, and so ends the fight.
+
+## Music
+
+The client chooses the music by what DirectorState says, and by how many enemies are after the hero (0x4e64d0). What it does with that is in EA's own
+music program, a readable text (Pure Data) in `Audio.package`, type 0x617715D9. `DirectorState` follows it:
+
+| What we send | The program's name | What it plays |
+|---|---|---|
+| `mbHordeSpawned` | `fightevent` | "Only Hordes get fight music": the planet's fight track, with a sting at the start and one at the end |
+| `mActiveHordeWaves` | `hordewave` | A sting for each new wave; 0 is "horde over" |
+| `mbCaptainSpawned` | `bosshordeactive` | A track of its own in place of the fight music, while the captain is up |
+| `mbBossSpawned` | `bossfight` | The boss theme, for a planet's boss only |
+| `mbBossComplete` | `bossdead` | Ends the boss theme |
+
+How we know when: a program searched EA's tracks in the sound of the films and of our own game. In films of 1-1 and 1-2 the captain's track begins with
+him, and after his death the fight music comes back until the horde is over. In the tutorial its own track goes on through the last horde to the end. We
+had called every won level a boss fight, so the tutorial ended with the boss theme.
 
 ## Gravity
 

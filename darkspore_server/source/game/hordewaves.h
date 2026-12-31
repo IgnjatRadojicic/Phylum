@@ -26,10 +26,12 @@ namespace Game {
 
 			// Of the wave that is out, or was.
 			float GetChallenge() const { return mChallenge; }
+			uint32_t GetNumber() const { return mNumber; } // From 1
 
 		private:
 
 			uint32_t mLeft;
+			uint32_t mNumber = 0;
 			float mChallenge;
 			float mRamp;
 			uint64_t mPause;

@@ -20,13 +20,17 @@ namespace Game {
 		const float base = std::max(0.f, data.cooldownSeconds);
 		const float variance = roll.amount * data.cooldownVariance * base;
 		float seconds = roll.direction < 0.5f ? base + variance : base - variance;
+		const float attackSpeed = std::max(-0.9f, caster.attackSpeedScale) + 1.f;
 		if (data.basic) {
-			seconds /= std::max(-0.9f, caster.attackSpeedScale) + 1.f;
+			seconds /= attackSpeed;
 		} else {
 			seconds *= 1.f - caster.cooldownScale;
 		}
 		seconds = std::max(0.f, seconds);
 		cost.cooldownMs = static_cast<uint32_t>(std::lround(seconds * 1000.f));
+
+		const float hold = std::max(0.f, data.releaseSeconds) / (data.basic ? attackSpeed : 1.f);
+		cost.holdMs = static_cast<uint32_t>(std::lround(hold * 1000.f));
 
 		return cost;
 	}

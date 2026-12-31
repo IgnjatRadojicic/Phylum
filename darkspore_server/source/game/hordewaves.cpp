@@ -23,6 +23,7 @@ namespace Game {
 		mHasStarted = true;
 		mIsFighting = true;
 		--mLeft;
+		++mNumber;
 		return Step::Spawn;
 	}
 }

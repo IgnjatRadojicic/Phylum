@@ -71,6 +71,23 @@ Still approximate:
   not run. The client normally stops these itself, so this only happens around lag.
 - **Abilities with no script** keep the old fixed reply: 500 ms, and 2000 ms for the squad ability.
 
+## How long a cast holds its hero
+
+Each cast holds its hero until its script lets go, and a hero who is held begins no other (0x9e0660). That time is the script's
+`timetorelease`, or for an attack of several strikes the `release` of each: Blitz' five take 0.37, 0.4, 0.43, 0.37 and 0.8 s. The last
+strike of a series is the long one with 12 heroes. A basic attack's is divided by attack speed + 1, like its cooldown (0x9e0ae0).
+
+- **The client** gets it in the answer to its request (`timeImmobilized`), and asks for nothing else until then (0x4de940). While we sent 0
+  there, only the cooldown held a basic attack up, and Blitz struck about a fifth too often.
+- **The server** checks it as well (`Instance::GetHoldLeft`): the time, and whether the cast still runs, since a stun or a swap ends it.
+- **Channels** give way to the next cast. Scripts that say more than 4 s (a charge says 100) hold for as long as they run, which we do not tell the client.
+
+## Where a cast aims
+
+A cast stores the place it aims at when it begins, and `nAbility.GetTargetPosition` gives that place to the end (0xa65210), even when the target
+walks on. So a hero walks out of the Quadra's volley of four. Casters that turn after their target between two shots say so
+(`trackBetweenShots`; the Quadra from rank 2).
+
 ## A click during a swing
 
 The client sends a click up to 250 ms before the attack in progress ends, an ability up to a second (0x4df1f0), and plays it once that has ended on

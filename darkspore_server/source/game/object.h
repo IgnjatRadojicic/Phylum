@@ -540,6 +540,9 @@ namespace Game {
 			bool HasCooldown(uint32_t abilityId) const;
 			uint32_t GetCooldownLeft(uint32_t abilityId) const; // Milliseconds
 			CooldownTable& GetCooldowns() { return mCooldowns; }
+			// Busy with a cast for so long. Whether that cast still runs is not known here (Instance::GetHoldLeft).
+			void HoldFor(uint32_t milliseconds);
+			uint32_t GetHoldLeft() const; // Milliseconds
 
 			// The attribute the ability scales with, as nAbility.GetAbilityAttributeValue gives it.
 			float GetAbilityAttributeValue(const Ability& ability) const;
@@ -758,6 +761,7 @@ namespace Game {
 			std::unordered_map<uint32_t, std::shared_ptr<Modifier>> mModifiers;
 			AttributesPtr mAttributeSnapshot;
 			CooldownTable mCooldowns;
+			uint64_t mHeldUntil = 0;
 
 			std::unique_ptr<EffectList> mEffects;
 			std::unique_ptr<Attributes> mAttributes;

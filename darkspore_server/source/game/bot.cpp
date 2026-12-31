@@ -58,7 +58,7 @@ namespace Game {
 	void Bot::Update(uint64_t now) {
 		const auto hero = mPlayer->GetDeployedCharacterObject();
 		const auto* arena = mGame.GetArena();
-		if (!hero || (arena && !arena->IsFighting())) {
+		if (!hero || hero->IsInSquadReserve() || (arena && !arena->IsFighting())) {
 			return;
 		}
 		if (CatchUp(hero, now)) {

@@ -295,6 +295,8 @@ namespace Game {
 			// Whether the agent is still in a cast of this ability that its script has not paid for
 			// yet (nAbility.PayCooldownAndMana, which a manual ability calls at its hit).
 			bool HasUnpaidCast(uint32_t agent, uint32_t abilityId) const;
+			// Whether a cast still has hold of its caster, who then begins no other (0x9e0660). A channel gives way to the next.
+			bool HasCastHoldingAgent(uint32_t agent) const;
 			bool HasCastOf(uint32_t agent, uint32_t abilityId) const;
 			// One whose script says finishOnDeath, as the abilities enemies have for their death do.
 			bool HasCastOutlivingAgent(uint32_t agent) const;

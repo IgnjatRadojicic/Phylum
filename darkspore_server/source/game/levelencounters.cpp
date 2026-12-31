@@ -1,5 +1,6 @@
 // Include
 #include "levelencounters.h"
+#include "directorstate.h"
 #include "directortuning.h"
 #include "enemyspawner.h"
 #include "gamerules.h"
@@ -75,6 +76,7 @@ namespace Game {
 			UpdateHorde(mHordes[i], now);
 		}
 		UpdateBossFight();
+		TellDirectorState();
 	}
 
 	bool LevelEncounters::IsHordeActive() const {
@@ -232,12 +234,6 @@ namespace Game {
 		}
 		mBossFight = BossFight { boss, leader.isCaptain, deathEvent };
 		mGame.GetLua().Trace(std::format("BOSS object={} captain={}", boss, leader.isCaptain));
-
-		RakNet::cAIDirector state;
-		state.mBossId = boss;
-		state.mbBossSpawned = true;
-		state.mbCaptainSpawned = leader.isCaptain;
-		mGame.SendDirectorState(state);
 	}
 
 	void LevelEncounters::Tell(ClientEventID message) {
@@ -252,12 +248,6 @@ namespace Game {
 		}
 		mBossFight->boss = boss;
 		mGame.GetLua().Trace(std::format("BOSS now={}", boss));
-
-		RakNet::cAIDirector state;
-		state.mBossId = boss;
-		state.mbBossSpawned = true;
-		state.mbCaptainSpawned = mBossFight->isCaptain;
-		mGame.SendDirectorState(state);
 	}
 
 	void LevelEncounters::UpdateBossFight() {
@@ -269,6 +259,14 @@ namespace Game {
 		WinLevel(fight);
 	}
 
+	void LevelEncounters::TellDirectorState() {
+		EncounterSituation situation { .wave = mHordes.empty() ? 0 : mHordes.back().waves.GetNumber(), .isWon = mIsBossDead };
+		if (const auto& fight = mWonFight ? mWonFight : mBossFight; fight && (fight->boss != 0 || !mWonFight)) {
+			situation.leader = EncounterSituation::Leader { fight->boss, fight->isCaptain, !mWonFight && IsBossUp() };
+		}
+		mGame.SendDirectorState(DirectorState::Of(situation));
+	}
+
 	bool LevelEncounters::IsBossUp() const {
 		return mBossFight && (mBossFight->boss == 0 || IsAlive(mBossFight->boss));
 	}
@@ -277,13 +275,8 @@ namespace Game {
 		mIsBossDead = true;
 		mGame.StopLevelClock();
 		mGame.GetLua().Trace(std::format("BOSS complete object={}", fight.boss));
-
-		RakNet::cAIDirector state;
-		state.mBossId = fight.boss;
-		state.mbBossSpawned = true;
-		state.mbCaptainSpawned = fight.isCaptain;
-		state.mbBossComplete = true;
-		mGame.SendDirectorState(state);
+		mWonFight = fight;
+		TellDirectorState(); // Before the event, which may bring the players home
 		mEvents.Announce(fight.deathEvent);
 	}
 

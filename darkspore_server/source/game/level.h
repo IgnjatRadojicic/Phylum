@@ -53,7 +53,7 @@ namespace Game {
 			const std::unique_ptr<MarkerInteractableData>& GetInteractableData() const;
 
 			const glm::vec3& GetPosition() const;
-			const glm::vec3& GetRotation() const;
+			const glm::vec3& GetRotation() const; // In degrees
 
 			const std::string& GetNounName() const;
 

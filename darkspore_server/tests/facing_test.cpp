@@ -56,3 +56,10 @@ TEST_CASE("the angle between orientations is the turn from one to the other") {
 	CHECK(AngleBetween(*north, *east) == doctest::Approx(3.14159265f / 2));
 	CHECK(AngleBetween(*north, *south) == doctest::Approx(3.14159265f));
 }
+
+TEST_CASE("a marker's turn is in degrees") {
+	const auto left = Forward(Game::OrientationFromDegrees({ 0, 0, 90 }));
+	CHECK(left.x == doctest::Approx(-1.f));
+	CHECK(left.y == doctest::Approx(0.f).epsilon(0.001));
+	CHECK(AngleBetween(Game::OrientationFromDegrees({ 0, 0, 9.63f }), glm::identity<glm::quat>()) == doctest::Approx(glm::radians(9.63f)));
+}

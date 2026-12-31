@@ -169,6 +169,7 @@ namespace Game {
 			player->LeaveWorld();
 		}
 		mDirectorState = {};
+		mHeroesArriveAt.reset();
 		mLastingEffects.clear();
 		mIsFailed = false;
 		mObjectives.Start({}, 0);
@@ -866,7 +867,7 @@ namespace Game {
 			// saplings that followed it, and a parked Char's passive kept hitting the mob beside the spawn.
 			for (uint32_t i = 0; i < 3; ++i) {
 				if (const auto& hero = player->GetCharacterObject(i)) {
-					hero->SetInSquadReserve(i != player->GetCurrentDeckIndex());
+					hero->SetInSquadReserve(!mArena || i != player->GetCurrentDeckIndex());
 				}
 			}
 			PlaceAtStart(*player);
@@ -896,11 +897,26 @@ namespace Game {
 				// Only the deployed hero is in the world; the others wait hidden until a swap brings them
 				// in (Darkspin does the same). Shown, they stood at the spawn with name labels and could
 				// be clicked as a cast's target.
-				characterObject->SetInSquadReserve(i != player->GetCurrentDeckIndex());
+				characterObject->SetInSquadReserve(!mArena || i != player->GetCurrentDeckIndex());
 
 				characterObject->SetAttributeValue(AttributeType::InvisibleToSecurityTeleporters, 1);
 
 				SendObjectUpdate(characterObject);
+			}
+		}
+
+		if (!mArena) {
+			// In films of the original the level is seen for a moment before the heroes beam in.
+			constexpr uint64_t beforeHeroes = 2000;
+			mHeroesArriveAt = utils::get_milliseconds() + beforeHeroes; // Loading took a while, so not from mGameTime
+		}
+	}
+
+	void Instance::BringInHeroes() {
+		mHeroesArriveAt.reset();
+		for (const auto& [_, player] : mPlayers) {
+			if (const auto hero = player->GetDeployedCharacterObject(); hero && hero->IsInSquadReserve()) {
+				SwapCharacter(player, 0); // The films begin each level with the squad's first hero
 			}
 		}
 	}
@@ -1195,6 +1211,9 @@ namespace Game {
 			if (mGameStarted && mArena) {
 				UpdateArena();
 			}
+			if (mHeroesArriveAt && mGameTime >= *mHeroesArriveAt) {
+				BringInHeroes();
+			}
 			if (mGameStarted && !mMissionEnd->HasEnded()) {
 				mEncounters->Update();
 				mObjectives.Update();
@@ -1349,6 +1368,11 @@ namespace Game {
 	}
 
 	void Instance::SendDirectorState(const RakNet::cAIDirector& director) {
+		if (director == mDirectorState) {
+			return;
+		}
+		mLua->Trace(std::format("DIRECTOR horde={} wave={} boss={} captain={} complete={} id={}", director.mbHordeSpawned,
+			director.mActiveHordeWaves, director.mbBossSpawned, director.mbCaptainSpawned, director.mbBossComplete, director.mBossId));
 		mDirectorState = director;
 		for (const auto& [_, client] : mServer->GetClients()) {
 			mServer->SendDirectorState(client, director);
@@ -1526,7 +1550,13 @@ namespace Game {
 	Instance::CastAnswer Instance::PayForCast(const ObjectPtr& object, uint32_t abilityId, int32_t rank, uint32_t unscriptedCooldownMs) {
 		const auto& ability = mLua->GetAbility(abilityId);
 		if (!object || !ability) {
-			return { object != nullptr, unscriptedCooldownMs };
+			return { .allowed = object != nullptr, .cooldownMs = unscriptedCooldownMs };
+		}
+
+		// One at a time, each until its script lets the hero go: the last strike of Blitz' five takes twice as long as the first.
+		if (const auto left = GetHoldLeft(*object); left > 0) {
+			mLua->Trace(std::format("REFUSED ability={} object={} busy for {} ms", abilityId, object->GetId(), left));
+			return { .readyInMs = left };
 		}
 
 		CastPayment payment(*object, *ability, abilityId, rank);
@@ -1536,7 +1566,7 @@ namespace Game {
 				abilityId, object->GetId(), object->GetMana(), cost.mana, payment.GetCooldownLeft() > 0));
 			const auto left = payment.GetCooldownLeft();
 			const bool waits = left > 0 && object->GetMana() >= cost.mana;
-			return { false, 0, waits ? std::optional(left) : std::nullopt };
+			return { .readyInMs = waits ? std::optional(left) : std::nullopt };
 		}
 
 		// A manual ability pays when its script calls PayCooldownAndMana, at its hit. The reply still
@@ -1548,13 +1578,21 @@ namespace Game {
 			// none running and started a second swing over the first. One swing at a time.
 			if (mLua->HasUnpaidCast(object->GetId(), abilityId)) {
 				mLua->Trace(std::format("REFUSED ability={} object={} busy=unpaid cast", abilityId, object->GetId()));
-				return { false, 0, 0 };
+				return { .readyInMs = 0 };
 			}
-			return { true, cost.cooldownMs };
+			object->HoldFor(cost.holdMs);
+			return { .allowed = true, .cooldownMs = cost.cooldownMs, .holdMs = cost.holdMs };
 		}
 
 		const auto duration = payment.Pay().Duration();
-		return { true, duration };
+		object->HoldFor(cost.holdMs);
+		return { .allowed = true, .cooldownMs = duration, .holdMs = cost.holdMs };
+	}
+
+	uint32_t Instance::GetHoldLeft(const Object& hero) const {
+		const auto left = hero.IsPlayerControlled() ? hero.GetHoldLeft() : 0; // Creatures wait for their casts by themselves (AI)
+		// Its script may be over before its time: a stun, a swap or the hero's death ends it.
+		return left > 0 && mLua->HasCastHoldingAgent(hero.GetId()) ? left : 0;
 	}
 
 	bool Instance::IsCastReady(const ObjectPtr& object, uint32_t abilityId, int32_t rank) const {
@@ -1564,7 +1602,7 @@ namespace Game {
 		}
 
 		CastPayment payment(*object, *ability, abilityId, rank);
-		if (!payment.CanPay()) {
+		if (GetHoldLeft(*object) > 0 || !payment.CanPay()) {
 			return false;
 		}
 		return !(payment.GetCost().manual && mLua->HasUnpaidCast(object->GetId(), abilityId));
@@ -1816,6 +1854,8 @@ namespace Game {
 
 		// TODO: proper functions for these things
 		const auto outgoing = player->GetDeployedCharacterObject();
+		// At the start of a level nobody is in the world yet.
+		const bool isEntry = outgoing && outgoing->IsInSquadReserve();
 		if (!player->SwapCharacter(creatureIndex)) {
 			return;
 		}
@@ -1824,7 +1864,11 @@ namespace Game {
 		// script code raises it, so it was the server's), then stops what it was casting, so a
 		// channel's changes come off.
 		const auto incoming = player->GetDeployedCharacterObject();
-		if (outgoing && outgoing != incoming) {
+		if (isEntry && incoming) {
+			incoming->SetInSquadReserve(false);
+			StartPassive(incoming);
+			SendObjectUpdate(incoming);
+		} else if (outgoing && outgoing != incoming) {
 			if (mActionEvents) {
 				mActionEvents->PlayerSwap(outgoing->GetId());
 			}
@@ -1878,8 +1922,8 @@ namespace Game {
 		}
 
 		// The incoming hero then beams in through the game's own deploy script.
-		if (incoming && outgoing != incoming && mLua && mScriptsReady) {
-			HeroDeploy(*mLua).Start(incoming, HeroDeploy::Arrival::Swap);
+		if (incoming && (isEntry || outgoing != incoming) && mLua && mScriptsReady) {
+			HeroDeploy(*mLua).Start(incoming, isEntry ? HeroDeploy::Arrival::Entry : HeroDeploy::Arrival::Swap);
 		}
 
 		SendLabsPlayerUpdate(player);

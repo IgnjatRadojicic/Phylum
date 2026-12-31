@@ -16,6 +16,13 @@ The installer does not know the names of the entries' fields:
 
 A film plays for a player who has not finished the level yet. That rule is Darkspin's.
 
+## Going in
+
+The level is there about two seconds before the heroes, in all films (0:32 to 0:34 in the tutorial's). Then the squad's first hero beams in, by the
+game's own `DeployModifier` with a rank other than 1 (`character_entry_*`; `HeroDeploy`), and the client shows its map, health bar and first message.
+
+What the level's markers place stands as they say, `rotDegrees` in degrees. We read them as radians once, and every obelisk faced somewhere else.
+
 ## A run
 
 A run is all planets since the ship (`ChainRun`). Medals and deeds add up, and so do the items ([missionend.md](missionend.md)).

@@ -438,6 +438,8 @@ namespace RakNet {
 		bool mbBossComplete = false;
 		bool mbHordeSpawned = false;
 
+		bool operator==(const cAIDirector&) const = default;
+
 		void WriteTo(BitStream& stream) const;
 		void WriteReflection(BitStream& stream) const;
 	};
@@ -884,7 +886,7 @@ namespace RakNet {
 	// AbilityCommandResponse
 	struct AbilityCommandResponse {
 		uint64_t cooldown;
-		uint64_t timeImmobilized;
+		uint64_t timeImmobilized; // The hero is busy until then, and the client asks for nothing else (0x4de940)
 		uint64_t sharedCooldown; // Until its other abilities can go
 		uint32_t abilityId;
 		uint32_t userData;

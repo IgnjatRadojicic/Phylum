@@ -87,6 +87,11 @@
 
 // Game
 namespace Game {
+	namespace {
+		// Charges say 100 s, a dance an hour: those hold their caster for as long as the script goes on.
+		constexpr float longestKnownHold = 4.f;
+	}
+
 	// LuaThread
 	LuaThread::LuaThread(Lua& lua) : mLua(lua) {
 		mThread = sol::thread::create(mLua.GetState());
@@ -789,6 +794,17 @@ namespace Game {
 		return HasCastWith(agent, "channelled");
 	}
 
+	bool Lua::HasCastHoldingAgent(uint32_t agent) const {
+		return std::ranges::any_of(mRunningCasts.Of(agent), [&](const RunningCasts::Entry& entry) {
+			if (!mRunningCasts.IsRunning(entry) || !entry.thread->mCastContext.valid() || entry.thread->has_released_agent()) {
+				return false;
+			}
+			const sol::table context = entry.thread->mCastContext;
+			const sol::optional<sol::table> ability = context["ability"];
+			return ability && ability->get_or("requiresAgent", false) && !ability->get_or("channelled", false);
+		});
+	}
+
 	bool Lua::HasCastWith(uint32_t agent, const char* flag) const {
 		return HasCastWhere(agent, [flag](const sol::table&, const sol::table& ability) { return ability.get_or(flag, false); });
 	}
@@ -968,6 +984,8 @@ namespace Game {
 		data.cooldownSeconds = result.get<float>(2);
 		data.manual = result.get<bool>(3);
 		data.cooldownVariance = result.get<float>(4);
+		const auto release = result.get<float>(5);
+		data.releaseSeconds = release < longestKnownHold ? release : 0.f;
 		return data;
 	}
 
@@ -1019,10 +1037,8 @@ namespace Game {
 			mLua.Trace("ERROR hold time ability=" + std::to_string(mId) + " " + error.what());
 			return 0;
 		}
-		// Charges say 100 s, a dance an hour: those hold their caster for as long as the script goes on.
-		constexpr float longest = 4.f;
 		const auto seconds = std::max(0.f, result.get<float>(0));
-		return seconds < longest ? std::optional(static_cast<uint64_t>(seconds * 1000.f)) : std::nullopt;
+		return seconds < longestKnownHold ? std::optional(static_cast<uint64_t>(seconds * 1000.f)) : std::nullopt;
 	}
 
 	bool Ability::IsAbleToHit(const ObjectPtr& object, const ObjectPtr& target, const glm::vec3& targetPosition, int32_t rank) const {

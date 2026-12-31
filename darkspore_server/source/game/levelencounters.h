@@ -77,6 +77,7 @@ namespace Game {
 			void BringBoss(const glm::vec3& position, const std::string& deathEvent);
 			void Tell(ClientEventID message);
 			void UpdateBossFight();
+			void TellDirectorState();
 			bool IsBossUp() const;
 			void WinLevel(const BossFight& fight);
 
@@ -94,6 +95,7 @@ namespace Game {
 			std::map<uint32_t, std::string> mDeathEvents; // Of the objects that have one, by marker
 			std::vector<Horde> mHordes;                  // Those going on
 			std::optional<BossFight> mBossFight;         // While the boss lives
+			std::optional<BossFight> mWonFight;          // The one that won the level
 			bool mIsBossDead = false;
 	};
 }

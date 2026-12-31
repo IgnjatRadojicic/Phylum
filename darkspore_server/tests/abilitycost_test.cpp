@@ -76,3 +76,15 @@ TEST_CASE("cooldown variance makes a cooldown randomly longer or shorter") {
 	CHECK(AbilityCost::For(data, {}, { 0.5f, 0.9f }).cooldownMs == 3000);
 	CHECK(AbilityCost::For(data, {}).cooldownMs == 4000);
 }
+
+TEST_CASE("a cast holds its caster until its script lets go, and attack speed shortens that for a basic attack") {
+	CasterStats fast;
+	fast.attackSpeedScale = 0.25f;
+	fast.cooldownScale = 0.5f;
+
+	AbilityCostData cast { .cooldownSeconds = 10, .releaseSeconds = 0.8f };
+	CHECK(AbilityCost::For(cast, {}).holdMs == 800);
+	CHECK(AbilityCost::For(cast, fast).holdMs == 800);
+	cast.basic = true;
+	CHECK(AbilityCost::For(cast, fast).holdMs == 640);
+}

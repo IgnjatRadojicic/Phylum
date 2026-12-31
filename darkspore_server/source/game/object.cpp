@@ -1609,6 +1609,15 @@ namespace Game {
 		return mCooldowns.Left(abilityId, GetGame().GetTime());
 	}
 
+	void Object::HoldFor(uint32_t milliseconds) {
+		mHeldUntil = GetGame().GetTime() + milliseconds;
+	}
+
+	uint32_t Object::GetHoldLeft() const {
+		const auto now = GetGame().GetTime();
+		return mHeldUntil > now ? static_cast<uint32_t>(mHeldUntil - now) : 0;
+	}
+
 	float Object::GetAbilityAttributeValue(const Ability& ability) const {
 		// An ability without its own scaling attribute scales with the caster's primary one.
 		auto scalingAttribute = utils::enum_wrapper { ability.GetScalingAttribute() };

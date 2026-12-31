@@ -177,10 +177,14 @@ namespace {
 				step = (objectSteps[ability] or 0) % steps
 				objectSteps[ability] = (step + 1) % steps
 			end
+			-- Where it aims is settled when it begins (0x9e0ae0, 0xa65210): who walks on is missed by a volley that does
+			-- not turn after them. A script says so (trackBetweenShots) when its caster does.
+			local aim = target and not ability.alwaysUseCursorPos and target:GetPosition() or cursorPosition
 			casts[running()] = {
 				ability = ability,
 				object = object,
 				target = target,
+				aim = aim and vec3.new(aim.x, aim.y, aim.z),
 				cursorPosition = cursorPosition,
 				rank = ScriptRankOf(rank),
 				sequenceIndex = step,
@@ -290,9 +294,8 @@ namespace {
 		end
 
 		function nAbility.GetTargetPosition()
-			local cast = currentCast()
-			local position = cast.target and cast.target:GetPosition() or cast.cursorPosition
-			return position.x, position.y, position.z
+			local aim = currentCast().aim
+			return aim.x, aim.y, aim.z
 		end
 
 		function nAbility.GetAgentAttributeSnapshot()
@@ -357,7 +360,8 @@ namespace {
 				GetRankedValueHelper(ability.manaCoefficient or 0, rank) or 0,
 				cooldownAt(ability.cooldown, rank),
 				manual,
-				cooldownAt(ability.cooldownVariance, rank)
+				cooldownAt(ability.cooldownVariance, rank),
+				AbilityApi.ReleaseOf(ability, rank, (sequenceSteps[agentId] or {})[ability] or 0)
 		end
 
 		function AbilityApi.Range(ability, rank)
@@ -370,15 +374,20 @@ namespace {
 			return type(time) == "number" and time or 0
 		end
 
-		-- How long the cast that the object has just begun keeps it busy. An attack of several strikes has a time for each,
-		-- and its timetorelease says nothing about them: 2 s for the lightning rogue's, whose strikes take 0.4 to 0.8.
-		function AbilityApi.HoldTime(ability, rank, objectId)
+		-- An attack of several strikes has a time for each, and its timetorelease says nothing about them: 2 s for the
+		-- lightning rogue's, whose strikes take 0.4 to 0.8. Strikes count from 0 and start over after the last.
+		function AbilityApi.ReleaseOf(ability, rank, strike)
 			local steps = ability.animationSequence
 			if not steps or #steps == 0 then
 				return AbilityApi.ReleaseTime(ability, rank)
 			end
-			local nextStep = (sequenceSteps[objectId] or {})[ability] or 0
-			return tonumber(steps[(nextStep - 1) % #steps + 1].release) or 0
+			return tonumber(steps[strike % #steps + 1].release) or 0
+		end
+
+		-- How long the cast that the object has just begun keeps it busy.
+		function AbilityApi.HoldTime(ability, rank, objectId)
+			local nextStrike = (sequenceSteps[objectId] or {})[ability] or 0
+			return AbilityApi.ReleaseOf(ability, rank, nextStrike - 1)
 		end
 
 		function nAbility.GetAbilityAttributeValue(agentId, abilityId)

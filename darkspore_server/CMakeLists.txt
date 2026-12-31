@@ -154,6 +154,7 @@ add_executable(recap_tests
     tests/difficultytuning_test.cpp
     tests/gamerules_test.cpp
     tests/hordewaves_test.cpp
+    tests/directorstate_test.cpp
     tests/objectives_test.cpp
     tests/campaign_test.cpp
     tests/jumpwatch_test.cpp
@@ -392,6 +393,7 @@ add_executable(recap_tests
     source/game/spawnpoints.cpp
     source/game/directortuning.cpp
     source/game/hordewaves.cpp
+    source/game/directorstate.cpp
     source/game/gamerules.cpp
     source/game/config.cpp
     source/game/objectives.cpp

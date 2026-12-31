@@ -1013,6 +1013,7 @@ namespace RakNet {
 				AbilityCommandResponse actionResponse {};
 				actionResponse.abilityId = utils::hash_id("Overdrive");
 				actionResponse.cooldown = 400; // its script's timetorelease
+				actionResponse.timeImmobilized = actionResponse.cooldown;
 				SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
 				break;
 			}
@@ -1158,7 +1159,7 @@ namespace RakNet {
 		actionResponse.abilityId = combatData.abilityId;
 		actionResponse.cooldown = answer.cooldownMs;
 		actionResponse.sharedCooldown = object->GetCooldowns().SharedLeft(mGame.GetTime());
-		actionResponse.timeImmobilized = 0;
+		actionResponse.timeImmobilized = answer.holdMs;
 		actionResponse.userData = command.ability.userData;
 		SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
 
@@ -1208,7 +1209,7 @@ namespace RakNet {
 		actionResponse.abilityId = combatData.abilityId;
 		actionResponse.cooldown = answer.cooldownMs;
 		actionResponse.sharedCooldown = object->GetCooldowns().SharedLeft(mGame.GetTime());
-		actionResponse.timeImmobilized = 0;
+		actionResponse.timeImmobilized = answer.holdMs;
 		actionResponse.userData = command.ability.userData;
 		SendActionCommandResponse(client, actionResponse, command.data.unk[0]);
 	}
@@ -1799,8 +1800,10 @@ namespace RakNet {
 		}
 
 		mGame.OnPartyStart();
-		for (const auto& [_, player] : mGame.GetPlayers()) {
-			mGame.SwapCharacter(player, player->IsHeroOpen(1) ? 1 : 0);
+		if (mGame.GetArena()) {
+			for (const auto& [_, player] : mGame.GetPlayers()) {
+				mGame.SwapCharacter(player, player->IsHeroOpen(1) ? 1 : 0);
+			}
 		}
 	}
 
@@ -2037,7 +2040,7 @@ namespace RakNet {
 			return;
 		}
 
-		const auto& euler = glm::eulerAngles(object->GetOrientation());
+		const auto turns = glm::degrees(glm::eulerAngles(object->GetOrientation()));
 
 		// Packet data
 		BitStream outStream(8);
@@ -2050,9 +2053,9 @@ namespace RakNet {
 		cGameObjectCreateData createData;
 		createData.noun = object->GetNounId();
 		createData.position = extent == Game::Extent::Everything ? object->GetRestingPosition() : object->GetPosition();
-		createData.rotXDegrees = euler.x;
-		createData.rotYDegrees = euler.y;
-		createData.rotZDegrees = euler.z;
+		createData.rotXDegrees = turns.x;
+		createData.rotYDegrees = turns.y;
+		createData.rotZDegrees = turns.z;
 		createData.assetId = object->GetAssetId();
 		// The size it is made with; what it has grown since is in the object itself (see Newcomers).
 		createData.scale = object->GetMarkerScale();

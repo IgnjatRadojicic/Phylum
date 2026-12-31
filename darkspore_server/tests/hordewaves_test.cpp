@@ -22,9 +22,11 @@ TEST_CASE("a horde's next wave waits for the one before") {
 TEST_CASE("a captain comes with the last wave but one") {
 	HordeWaves waves(4, 150.f, 21.f);
 	uint64_t now = 0;
+	uint32_t number = 0;
 	for (const bool isCaptains : { false, false, true, false }) {
 		CHECK(waves.Next(false, now += 10000) == Step::Spawn);
 		CHECK(waves.IsCaptains() == isCaptains);
+		CHECK(waves.GetNumber() == ++number);
 		waves.Next(true, now += 10);
 		waves.Next(false, now += 10);
 	}
