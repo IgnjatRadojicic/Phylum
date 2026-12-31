@@ -34,6 +34,15 @@
           </DockPanel>
         </Border>
         <Border Classes="row">
+          <DockPanel>
+            <CheckBox DockPanel.Dock="Right" Content="Use" IsChecked="{Binding HasNewItems}" Command="{Binding ChangeNewItemsCommand}" />
+            <StackPanel Spacing="4">
+              <TextBlock Classes="strong" FontSize="17" Text="New items" />
+              <TextBlock Classes="quiet" Text="{Binding NewItemsState}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+        <Border Classes="row">
           <StackPanel Spacing="4">
             <TextBlock Classes="strong" FontSize="17" Text="Launcher data" />
             <SelectableTextBlock Text="{Binding DataFolder}" Foreground="{StaticResource Quiet}" FontSize="15" TextWrapping="Wrap" />
