@@ -52,7 +52,7 @@ namespace Game {
 							nModifier.RequestModifier(enemy, skar, nUtil.SPID("Fear"), nAbility.GetAgentAttributeSnapshot(), rank)
 						end
 					end
-					nEvent.Notify({ asset = frightens, position = { x, y, z } })
+					nEvent.Notify({ asset = frightens, objectId = skar })
 				end
 				hide()
 			end

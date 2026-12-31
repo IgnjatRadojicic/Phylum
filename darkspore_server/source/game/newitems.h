@@ -25,6 +25,9 @@ namespace Game {
 		static bool AreFor(const SporeNet::User& user);
 		// What drops goes to everybody, so all of them have to see its name. Bots do not count.
 		static bool AreFor(const std::map<int64_t, PlayerPtr>& players);
+		// What a game gets to see for an object. One that does not know our nouns ends at them, so it gets what they are made from. Goes
+		// by what its launcher says alone, not by ABILITY_ITEMS.
+		static uint32_t NounFor(const SporeNet::User* user, uint32_t noun);
 	};
 }
 

@@ -15,6 +15,7 @@
 #include "game/config.h"
 #include "game/instance.h"
 #include "game/missionend.h"
+#include "game/newitems.h"
 #include "game/botaccounts.h"
 #include "game/actionevents.h"
 #include "game/objectmanager.h"
@@ -2074,7 +2075,7 @@ namespace RakNet {
 
 		// object creation data
 		cGameObjectCreateData createData;
-		createData.noun = object->GetNounId();
+		createData.noun = Game::NewItems::NounFor(client ? client->GetUser().get() : nullptr, object->GetNounId());
 		createData.position = extent == Game::Extent::Everything ? object->GetRestingPosition() : object->GetPosition();
 		createData.rotXDegrees = turns.x;
 		createData.rotYDegrees = turns.y;

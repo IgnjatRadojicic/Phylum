@@ -10,7 +10,8 @@ a file. Only then the player finds these items (`NewItems`):
 
 - **What drops in a level** goes to everybody in the party, so the new items drop only if all their games can show them.
 - **The items at the end of a run** are each player's own.
-- An item that somebody has already goes on working, with the file or without.
+- An item that somebody has already goes on working, with the file or without. A game ends at an object that it does not know, so one
+  without the file gets the usual one in its place (`NewItems::NounFor`).
 - Somebody without the file who comes into a level later can still see `***` on what fell before.
 
 **The looks:** the server asks for the effects by the names that EA gave them in a later version of the game. The add-on file has something
