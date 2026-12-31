@@ -4,6 +4,7 @@
 
 // Include
 #include <cstdint>
+#include <vector>
 
 // Game
 namespace Game {
@@ -19,6 +20,9 @@ namespace Game {
 
 	// Null for a suffix without one.
 	const ItemPower* FindItemPower(uint16_t suffix);
+
+	// The ranks that items raise this ability to, or none.
+	std::vector<uint32_t> ItemRanks(uint32_t ability);
 }
 
 #endif

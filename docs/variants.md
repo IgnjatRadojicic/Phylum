@@ -52,4 +52,5 @@ and is worn in the offense slot. The number is the item level it drops from.
   are fired at enemies within 10, as the turret looks for them with its usual shot.
 - **On purpose not the original:** Tork's two raise Sporogenesis, not Sleeping Cloud. Rygia's does physical damage, as
   its text says, and not energy damage.
-- `--check-scripts modifiers` tries each with the game's script (`VariantChecks`).
+- `--check-scripts modifiers` tries each with the game's script (`VariantChecks`), and `--check-heroes` casts each at its
+  ranks against real enemies.

@@ -4,6 +4,7 @@
 
 #include "facing.h"
 #include "instance.h"
+#include "itempowers.h"
 #include "locomotion.h"
 #include "lua.h"
 #include "modifiersystem.h"
@@ -31,6 +32,7 @@ namespace Game {
 		constexpr float enemyDistance = 6;
 		// A hurt friend behind the hero, so heals and buffs on allies show.
 		constexpr float allyDistance = 4;
+		constexpr float neighborDistance = 1.5f;
 		constexpr float spotSpacing = 200;
 		// Long enough for slow shots, clouds and pets to reach the enemy.
 		constexpr int watchMilliseconds = 6000;
@@ -129,6 +131,11 @@ namespace Game {
 							++total;
 							// The game casts squad abilities at rank 0 (server.cpp), the hero's own at the rank the client sends.
 							worked += Cast(className, slot.label, abilityId, slot.ability == PlayerAbility::Passive ? 0 : 1);
+							// As with each unique item that raises it
+							for (const auto rank : ItemRanks(abilityId)) {
+								++total;
+								worked += Cast(className, slot.label, abilityId, static_cast<int32_t>(rank));
+							}
 						}
 						mReport.flush();
 					}
@@ -174,7 +181,8 @@ namespace Game {
 					// A grid inside the world's octree (+-2500), where object searches find things.
 					const auto index = mCasts++;
 					const glm::vec3 spot(-2000.f + spotSpacing * static_cast<float>(index % 20), -2000.f + spotSpacing * static_cast<float>(index / 20), 0.f);
-					mReport << "  " << slot << " " << (ability ? ability->GetName() : std::to_string(abilityId));
+					const bool hasItem = rank > 1;
+					mReport << "  " << slot << " " << (ability ? ability->GetName() : std::to_string(abilityId)) << (hasItem ? std::format(" rank={}", rank) : "");
 					if (!ability) {
 						mReport << " NO-SCRIPT\n";
 						return false;
@@ -188,7 +196,9 @@ namespace Game {
 						enemy->SetPosition(spot + glm::vec3(std::min(enemyDistance, reach * 0.9f), 0.f, 0.f));
 					}
 					auto ally = Create(utils::hash_id(mobNounName), 1, spot - glm::vec3(allyDistance, 0.f, 0.f));
-					if (!hero || !enemy || !ally) {
+					// Items make abilities jump, cleave and spread.
+					auto neighbor = hasItem ? Create(utils::hash_id(mobNounName), 2, enemy->GetPosition() + glm::vec3(neighborDistance, neighborDistance, 0.f)) : enemy;
+					if (!hero || !enemy || !ally || !neighbor) {
 						mReport << " NO-OBJECTS\n";
 						return false;
 					}
@@ -230,7 +240,7 @@ namespace Game {
 					const auto& modifiers = mGame.GetModifiers().GetManager();
 					std::set<uint32_t> appeared;
 					size_t onHero = 0, onEnemy = 0, onAlly = 0;
-					float damage = 0, healed = 0, allyHealed = 0;
+					float damage = 0, neighborDamage = 0, healed = 0, allyHealed = 0;
 					for (int waited = 0; waited < watchMilliseconds; waited += stepMilliseconds) {
 						Step(stepMilliseconds);
 						for (const auto id : ObjectsNear(spot)) {
@@ -242,6 +252,7 @@ namespace Game {
 						onEnemy = std::max(onEnemy, modifiers.GetAll(enemy->GetId()).size());
 						onAlly = std::max(onAlly, modifiers.GetAll(ally->GetId()).size());
 						damage = std::max(damage, enemyHealth - enemy->GetHealth());
+						neighborDamage = std::max(neighborDamage, durable - neighbor->GetHealth());
 						healed = std::max(healed, hero->GetHealth() - heroHealth);
 						allyHealed = std::max(allyHealed, ally->GetHealth() - allyHealth);
 					}
@@ -266,7 +277,8 @@ namespace Game {
 
 					mReport << (good ? " OK" : (!mErrors.empty() ? " ERROR" : (!gaps.empty() ? " MISSING" : (acted ? " OK" : " NOTHING"))))
 						<< std::format(" damage={:.0f} healed={:.0f} allyHealed={:.0f} heroModifiers={} enemyModifiers={} allyModifiers={} spawned={} moved={:.1f} running={} animations={}",
-							damage, healed, allyHealed, onHero, onEnemy, onAlly, spawned, moved, running, packets["SetAnimationState"]);
+							damage, healed, allyHealed, onHero, onEnemy, onAlly, spawned, moved, running, packets["SetAnimationState"])
+						<< (hasItem ? std::format(" neighborDamage={:.0f}", neighborDamage) : "");
 					for (const auto& gap : gaps) {
 						mReport << " missing:" << gap;
 					}

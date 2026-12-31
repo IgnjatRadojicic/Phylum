@@ -60,4 +60,14 @@ namespace Game {
 		const auto* power = std::ranges::find(powers, suffix, &ItemPower::suffix);
 		return power != std::end(powers) ? power : nullptr;
 	}
+
+	std::vector<uint32_t> ItemRanks(uint32_t ability) {
+		std::vector<uint32_t> ranks;
+		for (const auto& power : powers) {
+			if (power.ability == ability && power.rank > 0) {
+				ranks.push_back(power.rank);
+			}
+		}
+		return ranks;
+	}
 }
