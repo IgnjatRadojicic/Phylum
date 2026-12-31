@@ -32,7 +32,9 @@ namespace Game {
 				ranks("arakna-damage", a.SoulRavagerSupport.damage, "9-15", "6-12", "9-15", "6-12")
 				ranks("char-ticks", a.FireTempestSupport.numticks, "4", "4", "1", "1")
 				ranks("char-tick-damage", a.FireTempestSupport.damagepertick, "4-4", "4-4", "0-0", "0-0")
-				ranks("char-burn", m[nUtil.SPID("CryosBasicFieryBurn")].duration, "3", "3", "4", "4")
+				ranks("char-burn", m[nUtil.SPID("FireRavagerBurn")].tickDamage, "1-1", "1-1", "4-4", "4-4")
+				ranks("char-burn-ticks", m[nUtil.SPID("FireRavagerBurn")].tickDuration, "0.5", "0.5", "1", "1")
+				ranks("lumin-weakness", m[nUtil.SPID("ScopeDebuff")].percentDamageDebuff, "1", "1", "0.2", "0.2")
 				return #said == 0 and "good" or table.concat(said, " ")
 			)lua" },
 			{ "vex-item-brings-him-back", R"lua(
@@ -82,7 +84,7 @@ namespace Game {
 					said[#said + 1] = rank .. ":" .. table.concat(blows, "+") .. "=" .. table.concat(given, "+") .. (answer == false and "" or tostring(answer))
 				end
 				local all = table.concat(said, " ")
-				return all:match("^5:9/20.0=9shock 7:9/15.0%+10/[%d.]+%+11/[%d.]+=9open%+9open%+10open%+10open%+11open%+11open$") and "good" or all
+				return all:match("^5:9/20.0=9shock 7:9/15.0%+10/[%d.]+%+11/[%d.]+=9open%+10open%+11open$") and "good" or all
 			)lua" },
 			{ "meditron-items-cleanse-or-guard", R"lua(
 				local buff, heal, said = nModifier.registered[nUtil.SPID("FieldMedicHealthBuff")], nAbility.scripts.FieldMedicSupport, {}
@@ -134,7 +136,7 @@ namespace Game {
 			)lua" },
 			{ "char-items-rock-or-burn", R"lua(
 				local eruption, said = nAbility.scripts.FireTempestSupport, {}
-				local burn = nUtil.SPID("CryosBasicFieryBurn")
+				local burn = nUtil.SPID("FireRavagerBurn")
 				for _, rank in ipairs({ 1, 7 }) do
 					local now, cast, blows, burns = 10, { firstTime = false }, 0, 0
 					local answer = Pretend({ { nGameSimulator, "GetGameTime", function() return now end }, { nGameObject, "ValidateHostileTarget", function() return true end },
@@ -191,7 +193,7 @@ namespace Game {
 					said[#said + 1] = rank .. ":" .. lit .. "/" .. blows .. "/" .. waited .. (answer == "ran" and "" or tostring(answer))
 				end
 				local all = table.concat(said, " ")
-				return all == "1:1/0/0 5:2/11/6 7:1/0/0" and "good" or all
+				return all == "1:1/0/0 5:2/11/5.5 7:1/0/0" and "good" or all
 			)lua" },
 			{ "seraph-items-change-the-turret", R"lua(
 				local place, laser, said = nAbility.scripts.TurretTrap, nAbility.scripts.TurretLaser, {}
@@ -206,6 +208,68 @@ namespace Game {
 				table.sort(said)
 				local all = table.concat(said, " ")
 				return all == "1:beam/0 5:beam/1 7:missile" and "good" or all
+			)lua" },
+			{ "char-late-comers-miss-the-first-blast", R"lua(
+				local eruption, first = nAbility.scripts.FireTempestSupport, 0
+				local now, cast = 10, { firstTime = false }
+				local said = Pretend({ { nGameSimulator, "GetGameTime", function() return now end }, { nGameObject, "ValidateHostileTarget", function() return true end },
+					{ nGameObject, "TakeDamage", function() first = first + 1 return true end }, { nModifier, "RequestModifier", function() end },
+					{ nGameObject, "GetAttributeSnapshot", function() return 0 end }, { nAttribute, "GetAttributeValue", function() return 0 end }, { nObjectManager, "GetObjectsInRadius", function() return {} end },
+					{ nGameObject, "MarkForDelete", function() end }, { nEvent, "Notify", function() end }, { nThread, "WaitForXSeconds", function() now = now + 1 end } }, function()
+						eruption.damageTicks(1, 5, eruption, 0, 0, 0, 1, 1, cast)
+						now = 11
+						eruption.OnDamage(1, 9, 0, 1, 1, cast)
+						return "ran"
+					end)
+				return said == "ran" and first == 0 and cast.eruptedAt == 10 and "good" or tostring(said) .. " " .. first
+			)lua" },
+			{ "titan-item-gives-the-full-bonus-around", R"lua(
+				local tick = getfenv(nAbility.scripts.TCShieldedSentinelSupport[nAbilityFns.Tick]).nAbility_Shield_Sentinel_Support
+				local function at(rank) return Pretend({ { nAbility, "GetRank", function() return rank end } }, function() return tick.aoeCoefficient end) end
+				local all = string.format("%.3f %.3f %.3f %.3f", at(1), at(5), at(7), at(8))
+				return all == "0.025 0.025 0.050 0.050" and "good" or all
+			)lua" },
+			{ "the-last-hero-is-not-caged", R"lua(
+				local function cages(heroes, dead, locked)
+					return tostring(Pretend({ { nGameObject, "GetTeam", function() return 2 end }, { nGameObject, "ValidateHostileTarget", function() return true end },
+						{ nPlayer, "IsPlayerControlledObject", function() return true end }, { nPlayer, "GetPlayerControlledObjects", function() return heroes end },
+						{ nAttribute, "GetAttributeValue", function(id) return id == locked and 1 or 0 end }, { nGameObject, "IsAlive", function(id) return id ~= dead end },
+						{ nGameDirector, "IsHordeActive", function() return false end } }, function() return nTargetUtils.CanCageTarget(9, 1) end))
+				end
+				local all = table.concat({ cages({ 1, 2 }), cages({ 1, 2 }, 2), cages({ 1, 2 }, nil, 2), cages({ 1, 2, 3 }, 2), cages({ 1 }) }, " ")
+				return all == "true false false true false" and "good" or all
+			)lua" },
+			{ "orcus-stops-waiting", R"lua(
+				local consume = nAbility.scripts.Consume
+				local ended = 0
+				local said = Pretend({ { nAbility, "GetAgentID", function() return 1 end }, { nObjectManager, "GetObjectsOfOwner", function() return { 5, 6, 7 } end }, { nGameObject, "IsAlive", function(id) return id ~= 5 end },
+					{ nModifier, "GetFirstModifierByGUID", function(id) return id == 1 and kObjIDNone or id * 10 end }, { nModifier, "MarkForDelete", function(_, id) ended = ended + id end } }, function()
+						consume[nAbilityFns.Deactivate]()
+						return "ran"
+					end)
+				return said == "ran" and ended == 60 and "good" or tostring(said) .. " " .. ended
+			)lua" },
+			{ "elites-stay-dead-where-nothing-rises", R"lua(
+				local persistent, asked = nModifier.registered[nUtil.SPID("Persistent_NPCAffixModifier")], 0
+				local function falls(refused)
+					asked = 0
+					Pretend({ { nAbility, "GetAbilityEventType", function() return nAbilityEventFlags.ModifierInstanceRemoved end }, { nModifier, "GetMyAgentID", function() return 1 end },
+						{ nAbility, "GetAbilityEventGUIDData", function() return 7 end }, { nThreadData, "GetPrivateTable", function() return { modifierID = 7 } end }, { nAbility, "GetRank", function() return 1 end },
+						{ nGameObject, "IsModifierActive", function() return refused end }, { nModifier, "RequestModifier", function() asked = asked + 1 return 8 end } }, function() return persistent[nAbilityFns.HandleEvent]({}) end)
+					return asked
+				end
+				local all = falls(false) .. " " .. falls(true)
+				return all == "1 0" and "good" or all
+			)lua" },
+			{ "corpses-out-of-reach-are-not-eaten", R"lua(
+				local function eats(targetable)
+					return tostring(Pretend({ { nCondition, "GetProperty", function(_, name) return name == "Radius" and 20 or 2 end }, { nGameObject, "GetPosition", function() return 0, 0, 0 end },
+						{ nObjectManager, "GetObjectsInRadius", function() return { 5 } end }, { nObjectManager, "IsValidObject", function() return true end }, { nGameObject, "GetIsTargetable", function() return targetable end },
+						{ nGameObject, "IsAlive", function() return false end }, { nGameObject, "IsCorpseFadingAway", function() return false end }, { nPlayer, "IsPlayerControlledObject", function() return false end },
+						{ nModifier, "GetFirstModifierByGUID", function() return kObjIDNone end }, { nGameObject, "GetHitDescriptors", function() return 0 end } }, function() return nCondition_ShouldConsumeCorpse[1](1) end))
+				end
+				local all = eats(true) .. " " .. eats(false)
+				return all == "true false" and "good" or all
 			)lua" }
 		};
 		return checks;

@@ -39,8 +39,8 @@ namespace Game {
 					local debuff = ScriptVariants.latest(skar, nDescriptors.IsDebuff)
 					if debuff then
 						nModifier.MarkForDelete(skar, debuff)
-						nEvent.Notify({ asset = cleansed, objectId = skar })
 					end
+					nEvent.Notify({ asset = cleansed, objectId = skar })
 				elseif rank >= 7 then
 					local x, y, z = nGameObject.GetPosition(skar)
 					for _, enemy in ipairs(nObjectManager.GetObjectsInRadius(x, y, z, fearRadius, kType_Creature)) do

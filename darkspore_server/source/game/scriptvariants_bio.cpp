@@ -84,6 +84,7 @@ namespace Game {
 					change(nAttributeType.Strength, -0.25)
 					change(nAttributeType.Dexterity, -0.25)
 					change(nAttributeType.Mind, -0.25)
+					nGameObject.FullHealObject(beast)
 				end
 			end
 		end

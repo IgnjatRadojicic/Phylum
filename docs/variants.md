@@ -48,8 +48,8 @@ and is worn in the offense slot. The number is the item level it drops from.
 - **Probability Assault:** bosses are moved as well. `DealtDamage` and `TookDamage` say in GUID 8 whether the hit was critical. An
   effect after a banishing one does not land, as nothing touches the banished.
 - **Where they are not quite the original:** effects and objects that the client does not have are replaced by the most
-  similar it has. Daneon's uses the weakness of Lumin's basic attack, so the two share their limit. Zaeto's missiles
-  are fired at enemies within 10, as the turret looks for them with its usual shot.
+  similar it has. Daneon's weakness is the scope's of the Citadel, Tinder's burn is Krel's, both with the item's numbers.
+  Zaeto's missiles are fired at enemies within 10, as the turret looks for them with its usual shot.
 - **On purpose not the original:** Tork's two raise Sporogenesis, not Sleeping Cloud. Rygia's does physical damage, as
   its text says, and not energy damage.
 - `--check-scripts modifiers` tries each with the game's script (`VariantChecks`), and `--check-heroes` casts each at its

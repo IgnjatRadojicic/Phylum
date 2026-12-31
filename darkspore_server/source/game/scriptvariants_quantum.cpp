@@ -117,12 +117,11 @@ namespace Game {
 				if rank < 5 then
 					return shorten(shot, orion, target, a, b, c, d, rank, ...)
 				end
-				if not nGameObject.IsAlive(target) then
+				if not (nGameObject.IsAlive(target) and nGameObject.GetType(target) == kType_Creature
+					and nGameObject.ValidateHostileTarget(nGameObject.GetTeam(shot), target)) then
 					return false
 				end
-				if nGameObject.GetType(target) == kType_Creature and nGameObject.ValidateHostileTarget(nGameObject.GetTeam(shot), target) then
-					nAbility_Projectile_Template.StandardDamage(shot, orion, target, a, b, c, d, rank, ...)
-				end
+				nAbility_Projectile_Template.StandardDamage(shot, orion, target, a, b, c, d, rank, ...)
 				if rank < 7 then
 					steal(orion, target)
 				else

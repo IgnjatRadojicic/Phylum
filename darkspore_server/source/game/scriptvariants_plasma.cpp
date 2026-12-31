@@ -16,7 +16,7 @@ namespace Game {
 		end
 
 		function functions.LightningTempest_Support(bolt)
-			local chain, openToEnergy, openAtOnce = bolt.OnHitTarget, nUtil.SPID("Modifier_LightningTempest_Basic"), 2
+			local chain, openToEnergy = bolt.OnHitTarget, nUtil.SPID("ScopeDebuff")
 
 			local function hit(lumin, target, snapshot, _, step)
 				local rank, share = nAbility.GetRank(), 1 + bolt.damageIncreasePerJump * step
@@ -25,10 +25,7 @@ namespace Game {
 				if rank < 7 then
 					nModifier.RequestModifier(target, lumin, nUtil.SPID("ShockModifier"), snapshot, rank)
 				else
-					-- The one of Lumin's basic attack, 10% each time
-					for _ = 1, openAtOnce do
-						nModifier.RequestModifier(target, lumin, openToEnergy, snapshot, rank)
-					end
+					nModifier.RequestModifier(target, lumin, openToEnergy, snapshot, rank)
 				end
 			end
 
@@ -41,6 +38,12 @@ namespace Game {
 					bolt.chainEffects, bolt.timeToNextJump, hit, nil, nAbility.GetAgentAttributeSnapshot(), true)
 				return false
 			end
+		end
+
+		function values.ScopeDebuff(open) -- The game's own; enemies use the first three
+			open.duration = { 8, 10, 12, 12, 12, 12, 3, 3 }
+			open.percentDamageDebuff = { 0.5, 0.75, 1, 1, 1, 1, 0.2, 0.2 }
+			open.maxStackCount = { 1, 1, 1, 1, 1, 1, 1, 1 }
 		end
 
 		function values.ShockModifier(shock) -- The game's own, with the times Lumin's needs already
@@ -72,9 +75,6 @@ namespace Game {
 					nThread.WaitForXSeconds(interval, snapshot)
 					left = left - interval
 				until left <= interval or not nGameObject.IsAlive(pet)
-				if nGameObject.IsAlive(pet) then
-					nThread.WaitForXSeconds(left, snapshot)
-				end
 				if nObjectManager.IsValidObject(pet) then
 					nGameObject.RemoveEffect(pet, column.columnEffect)
 				end
@@ -102,16 +102,15 @@ namespace Game {
 			end
 		end
 
-		function values.CryosBasicFieryBurn(burn) -- The game's own; enemies use the first three
-			burn.duration = { 3, 3, 3, 3, 3, 3, 4, 4 }
-			burn.maxStackCount = { 3, 6, 9, 9, 9, 9, 1, 1 }
-			for rank = 4, 8 do
-				burn.tickDamage[rank] = rank < 7 and { 1, 2 } or { 4, 4 }
-			end
+		-- Krel's burn, one from each hero: once a second in place of twice
+		function functions.FireRavagerBurn(burn)
+			burn.duration = { 4, 4, 4, 4, 4, 4, 4, 4 }
+			burn.tickDuration = { 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 1 }
+			burn.tickDamage = { { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 4, 4 }, { 4, 4 } }
 		end
 
 		function functions.FireTempestSupport(eruption)
-			local tick, erupt, burn = eruption[nAbilityFns.Tick], eruption.OnDamage, nUtil.SPID("CryosBasicFieryBurn")
+			local tick, erupt, burn = eruption[nAbilityFns.Tick], eruption.OnDamage, nUtil.SPID("FireRavagerBurn")
 
 			-- What the first blast does with these ranks. True when it is that one and it hurt.
 			local function firstBlast(ability, target, snapshot, rank, cast)

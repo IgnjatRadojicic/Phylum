@@ -18,6 +18,7 @@ namespace Game {
 			local chain, webs = weld.OnHitTarget, 5
 
 			local function arc(from, to, snapshot, step)
+				nEvent.Notify({ asset = weld.hitEffect, objectId = to })
 				nEvent.Notify({ asset = weld.chainEffects[step + 1], objectId = from, secondaryObjectId = to })
 				weld.OnChainHit(nAbility.GetAgentID(), to, snapshot, nil, step)
 			end
