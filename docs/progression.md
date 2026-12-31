@@ -43,6 +43,10 @@ them (`EnemySpawner::SpawnPlaced`, `OrbDrops::Place`).
   heroes is number 22 of the player's record.
 - The client asks for it with the game attribute `GameType` 1, not with a difficulty. There is no squad page: after
   status 4 it waits for GamePrepareForStart.
+- Its squad is told when the party is complete (`MergeParty`), before the client loads. The client builds the looks of the
+  squad while it loads (status 2 goes up by a third for each hero) and keeps them in `GraphicsCache.package`. For all other
+  levels the ship has built them already. Told after the loading, a new player's hero stood in the level without a body
+  until it was built: over 30 seconds on a slow computer, and never again after that.
 - The arena behind the teleporter has no captain. Its last wave wins the level (`LevelEncounters::WinLevel`).
 - "Return to ship" ends it without a results page: TutorialGameMsgs `0` with the account's experience makes the client
   fade out, and Blaze's NotifyGameStateChange to post-game makes it leave the game (Darkspin's finding).

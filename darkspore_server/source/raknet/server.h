@@ -234,6 +234,8 @@ namespace RakNet {
 			void MergeParty();
 			// The match ends for all, each with their own ship.
 			void SendEverybodyHome();
+			// Everybody brings the squad that is chosen on the ship.
+			void TellSquads();
 			// How long a silent connection is waited for: with others in the match, not for ever.
 			void SetPatience();
 			// Goes on without those who keep the others waiting for too long.

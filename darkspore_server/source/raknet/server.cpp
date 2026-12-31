@@ -1230,8 +1230,19 @@ namespace RakNet {
 		client->SetPendingCast(PendingCast { command, expiresAt ? expiresAt : mGame.GetTime() + PendingCastLifetimeMs });
 	}
 
+	static std::string_view ToString(Game::Interaction::State state) {
+		using State = Game::Interaction::State;
+		switch (state) {
+			case State::Refused: return "refused";
+			case State::Walking: return "walks there";
+			case State::Using: return "uses it";
+		}
+		return "?";
+	}
+
 	void Server::OrderInteraction(const ClientPtr& client, const ActionCommandData& command, uint32_t objectId) {
 		const auto interaction = mGame.WalkToInteract(client->GetPlayer(), objectId);
+		mGame.GetLua().Trace(std::format("USE object={} by={} answer={}", objectId, command.data.objectId, ToString(interaction.state)));
 		AnswerInteraction(client, command.data.unk[0], command.data.objectId, interaction);
 	}
 
@@ -1724,10 +1735,14 @@ namespace RakNet {
 				SendEverybodyHome();
 				return;
 			}
-			for (const auto& [_, client] : mClients) {
-				const auto& user = client->GetUser();
-				const auto lock = user->Lock();
-				client->GetPlayer()->SetSquad(user->GetPlayableSquad(user->get_account().defaultDeckPveId));
+			TellSquads();
+		}
+		if (mGame.IsTutorial()) {
+			// The client takes the squads when the party is complete, and builds their looks while it loads. A new player has been
+			// on no ship that built them before: told later, the hero stood in the level without a body for as long as that takes.
+			TellSquads();
+			for (const auto& player : std::views::values(mGame.GetPlayers())) {
+				mGame.SendLabsPlayerUpdate(player);
 			}
 		}
 		if (mClients.size() > 1) {
@@ -1742,6 +1757,14 @@ namespace RakNet {
 		}
 		if (mGame.GetArena()) {
 			SendToArenaLobby();
+		}
+	}
+
+	void Server::TellSquads() {
+		for (const auto& client : std::views::values(mClients)) {
+			const auto& user = client->GetUser();
+			const auto lock = user->Lock();
+			client->GetPlayer()->SetSquad(user->GetPlayableSquad(user->get_account().defaultDeckPveId));
 		}
 	}
 
@@ -1760,13 +1783,13 @@ namespace RakNet {
 			const auto& user = client->GetUser();
 			const auto lock = user->Lock();
 			client->GetGameStateData().state = static_cast<uint32_t>(GameState::PreDungeon);
+			if (mGame.IsTutorial()) {
+				continue; // It has its squad (MergeParty). Without a page for it, its client has reported 4 already, does not say so again, and waits to see it
+			}
 			client->GetPlayer()->SetSquad(user->GetSquadById(client->mSquadId));
 			// A new level, so what they said of the one before is gone. The clients wait until all have loaded, and a bot has
 			// nothing to load.
 			constexpr uint32_t loading = 0x02, loaded = 0x04, ready = 0x08;
-			if (mGame.IsTutorial()) {
-				continue; // Without a page for the squad, its client has reported 4 already. It does not say so again, and waits to see it
-			}
 			client->GetPlayer()->SetStatus(client->IsBot() ? loading | loaded | ready : 0, client->IsBot() ? 1.f : 0.f);
 		}
 		for (const auto& [_, client] : mClients) {
