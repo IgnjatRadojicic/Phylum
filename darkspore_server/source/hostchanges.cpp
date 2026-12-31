@@ -37,7 +37,8 @@ namespace {
 
 	ChangeAnswer GiveItem(SporeNet::User& user, const AccountChange& change) {
 		const Game::ItemRoller roller(Game::ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
-		const auto item = roller.RollFor(static_cast<uint16_t>(change.what), change.level, change.rarity);
+		const auto what = static_cast<uint16_t>(change.what);
+		const auto item = change.kind == ChangeKind::GiveNamedItem ? roller.RollNamed(what, change.level, change.rarity) : roller.RollFor(what, change.level, change.rarity);
 		if (!item) {
 			return ChangeAnswer::Unknown;
 		}
@@ -54,7 +55,8 @@ namespace {
 			case ChangeKind::GiveHero: return user.GiveHero(change.what);
 			case ChangeKind::TakeHero: return user.TakeHero(change.what);
 			case ChangeKind::GiveHeroPick: return user.GiveHeroPick();
-			case ChangeKind::GiveItem: return GiveItem(user, change);
+			case ChangeKind::GiveItem:
+			case ChangeKind::GiveNamedItem: return GiveItem(user, change);
 			case ChangeKind::TakeItem: return user.get_parts().Take(change.what);
 		}
 		return ChangeAnswer::Unknown;

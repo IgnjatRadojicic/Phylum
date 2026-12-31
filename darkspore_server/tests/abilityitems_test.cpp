@@ -74,3 +74,15 @@ TEST_CASE("Data that has the items already keeps its own") {
 	REQUIRE(kept);
 	CHECK(kept->minLevel == 7);
 }
+
+TEST_CASE("An item can be asked for by its name, whether it drops or not") {
+	const auto tables = Tables(false);
+	const ItemRoller roller(tables, [](size_t) { return size_t { 0 }; });
+	const auto item = roller.RollNamed(10271, 41, PartRarity::Unique);
+	REQUIRE(item);
+	CHECK(item->suffix == 10271);
+	CHECK(item->part == 1);
+	CHECK_FALSE(roller.RollNamed(10271, 41, PartRarity::Rare)); // Such a name is on unique items only
+	CHECK_FALSE(roller.RollNamed(10264, 41, PartRarity::Unique)); // No part of its science
+	CHECK_FALSE(roller.RollNamed(5, 41, PartRarity::Unique));
+}

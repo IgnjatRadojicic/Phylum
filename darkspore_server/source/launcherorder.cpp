@@ -70,13 +70,13 @@ namespace {
 			change.kind = ChangeKind::TakeHero;
 		} else if (kind == "take-item") {
 			change.kind = ChangeKind::TakeItem;
-		} else if (kind == "give-item") {
+		} else if (kind == "give-item" || kind == "give-named") {
 			const auto level = ParseNumber(TakeField(line), std::numeric_limits<uint16_t>::max());
 			const auto rarity = ParseNumber(TakeField(line), highestRarity);
 			if (!level || !rarity || change.what > std::numeric_limits<uint16_t>::max()) {
 				return std::nullopt;
 			}
-			change.kind = ChangeKind::GiveItem;
+			change.kind = kind == "give-item" ? ChangeKind::GiveItem : ChangeKind::GiveNamedItem;
 			change.level = *level;
 			change.rarity = static_cast<SporeNet::PartRarity>(*rarity);
 		} else if (kind != "give-pick") {

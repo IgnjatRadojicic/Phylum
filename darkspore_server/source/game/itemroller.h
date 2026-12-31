@@ -74,13 +74,15 @@ namespace Game {
 			std::optional<RolledItem> Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const;
 			// With this body part. Nothing if it does not come at the level, or in the rarity.
 			std::optional<RolledItem> RollFor(uint16_t part, uint32_t level, SporeNet::PartRarity rarity) const;
+			// A unique item with this name, on any part that goes with it. Whether the name drops yet does not matter.
+			std::optional<RolledItem> RollNamed(uint16_t suffix, uint32_t level, SporeNet::PartRarity rarity) const;
 
 			// Whether there are parts for this place yet: the first for hands and feet come later in the campaign.
 			static bool Makes(ItemSlot slot, uint32_t difficulty);
 
 		private:
 			using Pick = std::function<bool(const ItemPiece&)>;
-			std::optional<RolledItem> Improve(const ItemPiece& part, uint32_t level, SporeNet::PartRarity rarity) const;
+			std::optional<RolledItem> Improve(const ItemPiece& part, uint32_t level, SporeNet::PartRarity rarity, const ItemPiece* suffix = nullptr) const;
 			std::string_view PickType(uint32_t difficulty) const;
 			const ItemPiece* PickOne(const std::vector<ItemPiece>& pieces, const Pick& fits) const;
 

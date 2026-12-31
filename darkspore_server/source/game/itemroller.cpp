@@ -165,16 +165,30 @@ namespace Game {
 		return fits ? Improve(*piece, level, rarity) : std::nullopt;
 	}
 
-	std::optional<RolledItem> ItemRoller::Improve(const ItemPiece& part, uint32_t level, SporeNet::PartRarity rarity) const {
+	std::optional<RolledItem> ItemRoller::RollNamed(uint16_t suffix, uint32_t level, SporeNet::PartRarity rarity) const {
+		const auto* name = ItemTables::Find(mTables.suffixes, suffix);
+		if (!name || !name->isUnique || rarity < SporeNet::PartRarity::Unique) {
+			return std::nullopt;
+		}
+		const auto* part = PickOne(mTables.parts, [&](const ItemPiece& piece) {
+			const bool suitsClass = name->classTypes.empty() || piece.classTypes.empty() || ShareAny(name->classTypes, piece.classTypes);
+			return piece.isUnique && piece.FitsLevel(level) && name->Improves(piece) && suitsClass;
+		});
+		return part ? Improve(*part, level, rarity, name) : std::nullopt;
+	}
+
+	std::optional<RolledItem> ItemRoller::Improve(const ItemPiece& part, uint32_t level, SporeNet::PartRarity rarity, const ItemPiece* suffix) const {
 		using SporeNet::PartRarity;
 
 		const bool isUnique = part.isUnique;
 		RolledItem item { .part = part.id, .level = level, .price = SporeNet::PriceOfLevel(level), .rarity = rarity };
 
 		const auto improves = [&](const ItemPiece& piece) { return piece.FitsLevel(level) && piece.Improves(part); };
-		const auto* suffix = PickOne(mTables.suffixes, [&](const ItemPiece& piece) {
-			return piece.isUnique == isUnique && (rarity != PartRarity::Basic || piece.isBasic) && improves(piece);
-		});
+		if (!suffix) {
+			suffix = PickOne(mTables.suffixes, [&](const ItemPiece& piece) {
+				return piece.isUnique == isUnique && (rarity != PartRarity::Basic || piece.isBasic) && improves(piece);
+			});
+		}
 		if (!suffix) {
 			return std::nullopt;
 		}

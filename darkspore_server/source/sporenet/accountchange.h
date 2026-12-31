@@ -18,7 +18,8 @@ namespace SporeNet {
 		TakeHero,
 		GiveHeroPick, // The player chooses, as after a level up
 		GiveItem,
-		TakeItem
+		TakeItem,
+		GiveNamedItem // A unique one that is known by its name
 	};
 
 	// AccountChange
@@ -26,7 +27,7 @@ namespace SporeNet {
 	struct AccountChange {
 		std::string number; // Of this change. It comes again with the same one if nobody has heard that it is done
 		ChangeKind kind = ChangeKind::GiveHeroPick;
-		uint32_t what = 0; // A hero's noun, the body part of an item to give, or which of the player's items to take
+		uint32_t what = 0; // A hero's noun, the body part or the name (suffix) of an item to give, or which of the player's items to take
 		uint32_t level = 0; // Of an item to give
 		PartRarity rarity = PartRarity::Basic;
 	};

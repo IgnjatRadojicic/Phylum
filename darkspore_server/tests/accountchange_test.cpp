@@ -52,6 +52,11 @@ TEST_CASE("The launcher asks for a change to an account") {
 	CHECK(item->change.level == 30);
 	CHECK(item->change.rarity == PartRarity::Epic);
 
+	const auto named = Parse("give-named 10270 40 4 An admin gave you an item.");
+	REQUIRE(named);
+	CHECK(named->change.kind == ChangeKind::GiveNamedItem);
+	CHECK(named->change.what == 10270);
+
 	CHECK(Parse("take-hero 5 Gone.")->change.kind == ChangeKind::TakeHero);
 	CHECK(Parse("take-item 5 Gone.")->change.kind == ChangeKind::TakeItem);
 	CHECK(Parse("give-pick Choose a hero.")->change.kind == ChangeKind::GiveHeroPick);

@@ -9,8 +9,10 @@ The launcher's pipe has a line for it (`docs/signin.md`):
     change <account> <answer> <number> take-hero <noun> <text>
     change <account> <answer> <number> give-pick <text>
     change <account> <answer> <number> give-item <body part> <level> <rarity> <text>
+    change <account> <answer> <number> give-named <suffix> <level> <rarity> <text>
     change <account> <answer> <number> take-item <item> <text>
 
+- **give-named:** a unique item with this name ([variants.md](variants.md)), on any part that goes with it.
 - **number:** 32 lowercase hex characters, of this change alone. It is written into the save together with what it changed (`ChangeReceipts`). If the same
   one comes again it is answered with `done` and nothing happens. So whoever did not hear an answer can ask again.
 - **answer:** `storage/released/<answer>` appears with one word in it. It does not appear if the save could not be written.
