@@ -197,7 +197,11 @@ namespace Game {
 					}
 					auto ally = Create(utils::hash_id(mobNounName), 1, spot - glm::vec3(allyDistance, 0.f, 0.f));
 					// Items make abilities jump, cleave and spread.
-					auto neighbor = hasItem ? Create(utils::hash_id(mobNounName), 2, enemy->GetPosition() + glm::vec3(neighborDistance, neighborDistance, 0.f)) : enemy;
+					// This one stays behind the first, seen from the hero.
+					auto neighbor = hasItem ? Create(utils::hash_id(mobNounName), 2, enemy->GetPosition() + glm::vec3(neighborDistance, 0.f, 0.f)) : enemy;
+					if (hasItem && neighbor) {
+						neighbor->SetAttributeValue(AttributeType::Immobilized, 1);
+					}
 					if (!hero || !enemy || !ally || !neighbor) {
 						mReport << " NO-OBJECTS\n";
 						return false;

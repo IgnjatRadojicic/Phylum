@@ -140,20 +140,29 @@ namespace Game {
 				return rank >= 7 and missile or rank >= 5 and beam or nil
 			end
 
-			function laser.rangeOf(turret) -- It notices enemies within 12
-				return kindOf(turret) == missile and missile.range[1] or nil
+			local shining = {} -- The turrets whose beam is on
+
+			function laser.rangeOf(turret)
+				if shining[turret] then
+					return -1 -- Nothing. An attack would begin anew after its cooldown, beside the one that still runs
+				end
+				return kindOf(turret) == missile and missile.range[1] or nil -- It notices enemies within 12
 			end
 
 			laser[nAbilityFns.Tick] = function()
-				local kind = kindOf(nAbility.GetAgentID())
+				local turret = nAbility.GetAgentID()
+				local kind = kindOf(turret)
 				if kind then
+					shining[turret] = kind == beam or nil
 					kind:tick()
 				else
 					shoot()
 				end
 			end
 			laser[nAbilityFns.Deactivate] = function()
-				local kind = kindOf(nAbility.GetAgentID())
+				local turret = nAbility.GetAgentID()
+				local kind = kindOf(turret)
+				shining[turret] = nil
 				if kind then
 					kind:deactivate()
 				else

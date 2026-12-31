@@ -128,7 +128,7 @@ namespace Game {
 
 		const float range = ability.GetRange(mObject.GetNPCRank(), mObject.GetId());
 		if (range <= 0) {
-			return true;
+			return range == 0;
 		}
 		if (target.get() != &mObject && !ability.IsAbleToHit(mObject.shared_from_this(), target, target->GetPosition(), mObject.GetNPCRank())) {
 			return false;

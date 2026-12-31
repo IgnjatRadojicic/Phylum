@@ -236,10 +236,14 @@ namespace {
 			ScriptCorrections.OnRegister(name, ability)
 			ScriptBalance.OnRegister(name, ability)
 			ScriptVariants.OnRegister(name, ability)
-			nAbility.scripts[name] = ability
-			-- The client's RegisterAbility and RegisterModifier are one function (0xa67d70) with one
-			-- registry, and 8 modifiers register as abilities (modifier_arborealmight).
-			nModifier.registered[nUtil.SPID(name)] = ability
+			-- A script that another one requires runs twice. The server casts from the first table (Ability.Register), so what
+			-- OnLoaded changes has to be that one.
+			if not nAbility.scripts[name] then
+				nAbility.scripts[name] = ability
+				-- The client's RegisterAbility and RegisterModifier are one function (0xa67d70) with one
+				-- registry, and 8 modifiers register as abilities (modifier_arborealmight).
+				nModifier.registered[nUtil.SPID(name)] = ability
+			end
 			local tick = ability.tick
 			if tick then
 				ability.castTick = castingTick(tick)
@@ -370,7 +374,7 @@ namespace {
 				AbilityApi.ReleaseOf(ability, rank, (sequenceSteps[agentId] or {})[ability] or 0)
 		end
 
-		-- What an enemy or a turret can reach may depend on which one it is (rangeOf, ScriptVariants).
+		-- What an enemy or a turret can reach may depend on which one it is (rangeOf, ScriptVariants). Below 0: nothing now.
 		function AbilityApi.Range(ability, rank, agent)
 			local own = agent and agent ~= 0 and ability.rangeOf and ability.rangeOf(agent)
 			if own then
