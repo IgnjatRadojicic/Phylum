@@ -30,7 +30,6 @@ export default function GrantNamed({ names, onGrant, isPending }: GrantNamedProp
 				<div className="w-44"><SelectField label="Rarity" name="rarity" defaultValue="uncommon" options={RARITIES.flatMap(({ value, uniqueLabel }) => uniqueLabel ? { value, label: uniqueLabel } : [])} /></div>
 				<div className="pt-[27px]"><Button type="submit" variant="primary" disabled={isPending}>Grant</Button></div>
 			</Form>
-			<p className="text-sm text-quiet">Their game shows its name only if "New items" is on in the settings of their launcher.</p>
 		</Panel>
 	);
 }
