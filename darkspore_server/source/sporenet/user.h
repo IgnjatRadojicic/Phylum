@@ -18,6 +18,7 @@
 
 #include "blaze/functions.h"
 
+#include <atomic>
 #include <mutex>
 #include <cstdint>
 #include <string>
@@ -137,6 +138,10 @@ namespace SporeNet {
 
 			auto& GetReceipts() { return mReceipts; }
 
+			// Whether their game has names for our new items. Their launcher says so at each sign-in; it is not in the save.
+			bool ShowsNewItems() const { return mShowsNewItems; }
+			void SetShowsNewItems(bool shows) { mShowsNewItems = shows; }
+
 			// Squads
 			const std::vector<SquadPtr>& GetSquads() const;
 
@@ -197,6 +202,7 @@ namespace SporeNet {
 			PlayerStats mStats;
 			Parts mParts;
 			ChangeReceipts mReceipts;
+			std::atomic<bool> mShowsNewItems = false;
 
 			std::string mUsername;
 			std::string mPassword;
@@ -235,6 +241,7 @@ namespace SporeNet {
 
 			void AddTicket(const SignInTicket& ticket);
 			void SetPicture(const std::string& username, uint32_t picture);
+			void SetShowsNewItems(const std::string& username, bool shows);
 			std::optional<SignInTicket> UseTicket(const std::string& username, const std::string& code);
 
 			std::vector<UserPtr> GetUsers() const;

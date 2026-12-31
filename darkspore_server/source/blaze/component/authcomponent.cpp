@@ -577,6 +577,9 @@ namespace Blaze {
 		if (user && ticket->picture) {
 			user->get_account().avatarId = *ticket->picture;
 		}
+		if (user) {
+			user->SetShowsNewItems(ticket->showsNewItems);
+		}
 		// The launcher's word counts, not the file's: the player may have a new name since, or there is another of that name.
 		if (user && !ticket->player.empty()) {
 			user->set_name(ticket->player);

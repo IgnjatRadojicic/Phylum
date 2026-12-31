@@ -3,18 +3,23 @@
 A hero's ability can have two variants, each from a unique item. The game has them for ten heroes ([items.md](items.md)).
 The other fifteen get theirs here.
 
-They are off. This turns them on in the server's `config.xml`:
+**The player's game needs an add-on file,** or such an item shows `***` for its name. The launcher makes it out of the player's own
+game (`NewItemsFile`), with a switch in its settings, and says at each sign-in whether the file is there. Only then the
+player finds these items (`NewItems`):
+
+- **What drops in a level** goes to everybody in the party, so the new items drop only if all their games can show them.
+- **The items at the end of a run** are each player's own.
+- An item that somebody has already goes on working, with the file or without.
+
+A server that is started without the launcher can give them to everybody in its `config.xml`:
 
 ```xml
 <config key="ABILITY_ITEMS" value="true" />
 ```
 
-**The player needs an add-on file for the game,** or such an item shows `***` for its name. The launcher does not make it yet.
-
 ## How it works
 
-- **The item** is a suffix with a number the game does not use (`AbilityItems`). It always counts for who wears it,
-  and drops only with the setting on. Off, its level is 999, as EA keeps its own items back.
+- **The item** is a suffix with a number the game does not use (`AbilityItems`). It always counts for who wears it.
 - **The rank** comes from `ItemPower`: 5 for one variant, 7 for the other.
 - **What a rank does** is in `ScriptVariants`, our own code laid over the game's script once it is loaded. The game's
   scripts are not changed. They have pairs of values, the second for the arena it seems, as stuns take half as long

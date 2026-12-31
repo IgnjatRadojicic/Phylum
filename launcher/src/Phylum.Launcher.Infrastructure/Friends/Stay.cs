@@ -170,7 +170,7 @@ internal sealed partial class Stay(QuicLink link, Wire wire, Visitor visitor, Ad
                     await server.MuteAsync(_account, left);  // It may have started anew since
                 }
                 var ticket = SignInTicket.New();
-                await server.AdmitAsync(new Player(_account, visitor.Name, visitor.Picture), ticket);
+                await server.AdmitAsync(new Player(_account, visitor.Name, visitor.Picture, visitor.ShowsNewItems), ticket);
                 await wire.SendAsync(MessageKind.Ticket, Encoding.ASCII.GetBytes(ticket.Value), cancellation);
                 return true;
 

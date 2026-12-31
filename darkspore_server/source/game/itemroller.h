@@ -28,6 +28,7 @@ namespace Game {
 		std::vector<std::string> classTypes;   // Of a body part
 		std::string pictureKey;                // Of a body part, in the game's own packages
 		AttributeValues values {}; // Of a prefix or suffix
+		bool isNew = false;        // A suffix of ours, which a game without our file has no name for (AbilityItems)
 
 		bool FitsLevel(uint32_t level) const;
 		bool Improves(const ItemPiece& part) const;
@@ -67,14 +68,15 @@ namespace Game {
 			// A number below the given one.
 			using Random = std::function<size_t(size_t)>;
 
-			ItemRoller(const ItemTables& tables, Random random);
+			// Without new items it is as in the game.
+			ItemRoller(const ItemTables& tables, Random random, bool hasNewItems = false);
 
 			// Nothing when the tables have no piece that fits, as in the client (Darkspore.exe 0x9cd990).
 			// The difficulty decides which types of parts there are; the item's level, which of them.
 			std::optional<RolledItem> Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const;
 			// With this body part. Nothing if it does not come at the level, or in the rarity.
 			std::optional<RolledItem> RollFor(uint16_t part, uint32_t level, SporeNet::PartRarity rarity) const;
-			// A unique item with this name, on any part that goes with it. Whether the name drops yet does not matter.
+			// A unique item with this name, on any part that goes with it. New or not does not matter.
 			std::optional<RolledItem> RollNamed(uint16_t suffix, uint32_t level, SporeNet::PartRarity rarity) const;
 
 			// Whether there are parts for this place yet: the first for hands and feet come later in the campaign.
@@ -89,6 +91,7 @@ namespace Game {
 		private:
 			const ItemTables& mTables;
 			Random mRandom;
+			bool mHasNewItems;
 	};
 }
 

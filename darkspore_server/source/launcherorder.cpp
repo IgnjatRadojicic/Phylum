@@ -110,6 +110,10 @@ std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line) {
 		const auto picture = ParseNumber(line, lastPicture);
 		return picture ? std::optional<LauncherOrder>(PictureOrder { std::string(account), *picture }) : std::nullopt;
 	}
+	if (kind == "items") {
+		const auto areShown = ParseNumber(line, 1);
+		return areShown ? std::optional<LauncherOrder>(NewItemsOrder { std::string(account), *areShown == 1 }) : std::nullopt;
+	}
 	if (kind == "mute") {
 		const auto seconds = ParseNumber(line, std::numeric_limits<uint32_t>::max());
 		return seconds ? std::optional<LauncherOrder>(MuteOrder { std::string(account), *seconds }) : std::nullopt;

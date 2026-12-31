@@ -1,10 +1,11 @@
+using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Application.Playing;
 
 /// <summary>Plays the game on this computer's server, from the click on Play until the last progress is saved.</summary>
-public sealed class PlayService(GameService games, ServerRunner server, IGameClient client)
+public sealed class PlayService(GameService games, ServerRunner server, IGameClient client, INewItemsFile newItems)
 {
     /// <returns>What went wrong, or null.</returns>
     public async Task<PlayError?> PlayAsync(Profile profile, IProgress<PlayStage> progress, CancellationToken cancellation = default)
@@ -17,6 +18,7 @@ public sealed class PlayService(GameService games, ServerRunner server, IGameCli
         {
             return problem;
         }
+        var showsNewItems = await newItems.IsWrittenAsync(game, cancellation);
         progress.Report(PlayStage.StartingServer);
         var start = await server.UseAsync(cancellation);
         if (!start.IsSuccess)
@@ -33,7 +35,7 @@ public sealed class PlayService(GameService games, ServerRunner server, IGameCli
         async Task<SignInTicket> NewTicketAsync()
         {
             var ticket = SignInTicket.New();
-            await use.Session.AdmitAsync(Player.Of(profile), ticket);
+            await use.Session.AdmitAsync(Player.Of(profile, showsNewItems), ticket);
             return ticket;
         }
     }

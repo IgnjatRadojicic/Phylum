@@ -14,8 +14,8 @@ namespace Game {
 	// data. The game shows them only to a player who has the launcher's add-on, others see "***". What they do to
 	// the ability is in ItemPower and ScriptVariants (docs/variants.md).
 	struct AbilityItems {
-		// They always count for who wears one, but only drop if asked for. Leaves the list sorted by number.
-		static void Add(std::vector<ItemPiece>& suffixes, bool drop);
+		// Leaves the list sorted by number.
+		static void Add(std::vector<ItemPiece>& suffixes);
 	};
 }
 

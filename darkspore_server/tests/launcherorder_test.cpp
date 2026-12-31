@@ -24,6 +24,20 @@ TEST_CASE("The launcher sends a ticket") {
 	}
 }
 
+TEST_CASE("The launcher says whether the player's game shows the new items") {
+	for (const bool areShown : { false, true }) {
+		const auto order = ParseLauncherOrder(areShown ? "items me-1@phylum.local 1" : "items me-1@phylum.local 0");
+		REQUIRE(order);
+		const auto* items = std::get_if<NewItemsOrder>(&*order);
+		REQUIRE(items);
+		CHECK(items->account == "me-1@phylum.local");
+		CHECK(items->areShown == areShown);
+	}
+	for (const auto* wrong : { "items", "items me", "items me ", "items me 2", "items me 01", "items me 1 ", "items me x", "items ../me 1" }) {
+		CHECK_FALSE(ParseLauncherOrder(wrong));
+	}
+}
+
 TEST_CASE("The launcher sends the player's picture") {
 	for (const uint32_t number : { 0, 4, 16 }) {
 		const auto order = ParseLauncherOrder("picture me-1@phylum.local " + std::to_string(number));

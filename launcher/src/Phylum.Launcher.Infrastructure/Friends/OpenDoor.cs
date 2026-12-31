@@ -358,7 +358,7 @@ internal sealed partial class OpenDoor : IOpenDoor
             earlier = [.. _stays.Where(other => other.Key == key || other.Value.Account == welcome.Account).Select(other => other.Value)];
         }
         await Task.WhenAll(earlier.Select(stay => stay.EndAsync()));
-        var visitor = new Visitor(key, name, picture);
+        var visitor = new Visitor(key, name, picture, hello.ShowsNewItems);
         var (stay, isClosed) = (default(Stay), false);
         using (var chooser = _choosers.TryBegin(welcome.Account, link.Remote.Address, _stop.Token))
         {

@@ -321,6 +321,8 @@ void Application::ObeyLauncher() {
 				mSporeNet->GetUserManager().SetPicture(picture->account, picture->picture);
 			} else if (const auto* release = std::get_if<ReleaseOrder>(&*order)) {
 				Release(release->account, release->answer);
+			} else if (const auto* items = std::get_if<NewItemsOrder>(&*order)) {
+				mSporeNet->GetUserManager().SetShowsNewItems(items->account, items->areShown);
 			} else if (const auto* mute = std::get_if<MuteOrder>(&*order)) {
 				const auto until = mute->seconds == 0 ? 0 : utils::get_milliseconds() + uint64_t { mute->seconds } * 1000;
 				Blaze::MessagingComponent::GetChatGuard().Mute(mute->account, until);

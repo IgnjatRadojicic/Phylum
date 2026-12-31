@@ -25,9 +25,8 @@ namespace {
 }
 
 namespace Game {
-	void AbilityItems::Add(std::vector<ItemPiece>& suffixes, bool drop) {
+	void AbilityItems::Add(std::vector<ItemPiece>& suffixes) {
 		using enum AttributeType;
-		constexpr uint32_t neverDrops = 999; // As EA keeps an item from dropping
 
 		std::vector<ItemPiece> added {
 			// Jinx: "Nashak's" and "Vakra's"
@@ -77,9 +76,7 @@ namespace Game {
 			Suffix(10275, 31, "tempest", "cyber", { { Mind, 50.f }, { MaxHealth, 25.f }, { MaxMana, 25.f } })
 		};
 		for (auto& suffix : added) {
-			if (!drop) {
-				suffix.minLevel = neverDrops;
-			}
+			suffix.isNew = true;
 			const auto place = std::ranges::lower_bound(suffixes, suffix.id, {}, &ItemPiece::id);
 			if (place == suffixes.end() || place->id != suffix.id) {
 				suffixes.insert(place, std::move(suffix));

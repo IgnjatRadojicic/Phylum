@@ -44,6 +44,21 @@ TEST_CASE("A new ticket replaces the account's old one") {
 	CHECK(tickets.Use("me@phylum", otherCode, now));
 }
 
+TEST_CASE("Whether a game shows the new items goes with the tickets of its account, until told otherwise") {
+	SignInTickets tickets;
+	const auto shows = [&tickets](const std::string& account) {
+		tickets.Add({ account, code, 300s, "Me" }, now);
+		return tickets.Use(account, code, now)->showsNewItems;
+	};
+	CHECK_FALSE(shows("me@phylum"));
+	tickets.SetShowsNewItems("me@phylum", true);
+	CHECK(shows("me@phylum"));
+	CHECK(shows("me@phylum")); // After a lost connection
+	CHECK_FALSE(shows("you@phylum"));
+	tickets.SetShowsNewItems("me@phylum", false);
+	CHECK_FALSE(shows("me@phylum"));
+}
+
 TEST_CASE("A picture goes with the tickets of its account") {
 	SignInTickets tickets;
 	tickets.SetPicture("me@phylum", 4);

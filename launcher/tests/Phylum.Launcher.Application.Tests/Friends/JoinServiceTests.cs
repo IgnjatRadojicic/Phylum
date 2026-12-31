@@ -94,7 +94,7 @@ public sealed class JoinServiceTests
         folders.Games.Add("steam");
         var games = new GameService(folders, new MemorySettingsStore());
         await games.FindAsync(cancellation);
-        return await new JoinService(games, _visits, _client, TimeProvider.System)
+        return await new JoinService(games, _visits, _client, new MemoryNewItemsFile(), TimeProvider.System)
             .JoinAsync(Profile.Create(new FixedName("Tovan").Suggest()), code, new Progress<JoinStage>(), wishes, cancellation);
     }
 

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -19,6 +20,7 @@ namespace SporeNet {
 		std::chrono::seconds lifetime {};
 		std::string player; // Their name from now on, also in an account that had another
 		std::optional<uint32_t> picture; // The one the player chose in the launcher, if it told
+		bool showsNewItems = false; // Their game has the file for them (docs/variants.md)
 	};
 
 	// SignInTickets
@@ -32,6 +34,7 @@ namespace SporeNet {
 
 			// Goes with every ticket this account gets from now on.
 			void SetPicture(const std::string& account, uint32_t picture);
+			void SetShowsNewItems(const std::string& account, bool shows);
 
 			// The ticket if the code is this account's. It is then used up.
 			std::optional<SignInTicket> Use(const std::string& account, std::string_view code, Time now);
@@ -43,6 +46,7 @@ namespace SporeNet {
 			};
 			std::map<std::string, Held> mTickets;
 			std::map<std::string, uint32_t> mPictures;
+			std::set<std::string> mShowNewItems;
 	};
 }
 

@@ -58,7 +58,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
     private Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> VisitAsync(Invitation invitation, Profile who, TemporaryFolders home, CancellationToken? stop = null) =>
         new FriendVisit(home.Folders, home.Get<SavesLock>(), home.Get<LeftoverServers>(), home.Get<ISaveStore>(), home.Get<FriendService>(), new TestLogger<FriendVisit>(_log))
-            .StartAsync(who, new JoinRequest { Invitation = invitation }, new Progress<JoinStage>(), stop ?? _stop.Token);
+            .StartAsync(who, new JoinRequest { Invitation = invitation, ShowsNewItems = true }, new Progress<JoinStage>(), stop ?? _stop.Token);
 
     private string AtHome => _home.SavePath(_friend.Save.Value);
 
@@ -101,7 +101,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         var ticket = await visit.NewTicketAsync();
         var (player, admitted) = Assert.Single(_server.Admitted);
         Assert.Equal(ticket.Value, admitted.Value);
-        Assert.Equal((visit.Account, _friend.Name), (player.Save, player.Name));
+        Assert.Equal((visit.Account, _friend.Name, true), (player.Save, player.Name, player.ShowsNewItems));
 
         WinLevels(12);
         Assert.True(await visit.LeaveAsync());

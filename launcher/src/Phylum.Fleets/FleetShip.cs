@@ -195,7 +195,7 @@ internal sealed partial class FleetShip(string place, Func<ServerSize, ServerRul
                     {
                         break;  // They would begin anew
                     }
-                    await game.AdmitAsync(new Player(save, player, ProfilePicture.TryCreate(order.Picture, out var picture) ? picture : null), ticket);
+                    await game.AdmitAsync(new Player(save, player, ProfilePicture.TryCreate(order.Picture, out var picture) ? picture : null, order.ShowsNewItems), ticket);
                     isDone = true;
                     break;
                 case FleetAct.Mute when SaveOf(order) is { } save:

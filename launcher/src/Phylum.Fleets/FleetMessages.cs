@@ -71,7 +71,7 @@ internal enum FleetAct
 
 /// <param name="Guest">The address by which the game server knows them.</param>
 internal sealed record FleetOrder(int Id, FleetAct Act, string? Guest = null, int Port = 0, byte[]? Token = null, string? Save = null, string? Name = null, int? Picture = null,
-    string? Ticket = null, double? Seconds = null, AccountChange? Change = null);
+    string? Ticket = null, double? Seconds = null, AccountChange? Change = null, bool ShowsNewItems = false);
 
 /// <param name="Answer">To a change.</param>
 internal sealed record FleetDone(int Id, bool IsDone, ChangeAnswer? Answer = null);

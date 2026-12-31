@@ -79,7 +79,9 @@ internal enum AnswerKind
 /// <param name="Looks">The looks that the friend has for this progress, as <see cref="Wire.Pack"/> writes them.</param>
 /// <param name="Recovery">That they have the recovery code of an account that they want back.</param>
 /// <param name="Places">Where the friend may be reached when they open a server of their own. Not the one on the internet, which the host sees. None for a server with an address.</param>
-internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null, RecoveryProof? Recovery = null, IReadOnlyList<string>? Places = null);
+/// <param name="ShowsNewItems">Whether their game can show the server's new items. It only decides what they find.</param>
+internal sealed record Hello(int Version, string? Name, int? Picture, byte[]? Secret, byte[]? Save, byte[]? Last, IReadOnlyList<uint>? Looks = null, RecoveryProof? Recovery = null, IReadOnlyList<string>? Places = null,
+    bool ShowsNewItems = false);
 
 /// <param name="Text">What the host has to say about a no.</param>
 /// <param name="StaysHere">Whether the progress belongs to the host's server. Then none is sent, in either direction.</param>
@@ -106,7 +108,7 @@ internal sealed partial class WireJson : JsonSerializerContext;
 internal sealed class Wire(Stream stream) : IDisposable
 {
     /// <summary>One more with every change to the messages, so that two launchers that cannot understand each other say so.</summary>
-    public const int Version = 7;
+    public const int Version = 8;
 
     /// <summary>A save with everything in the game has a little over one million bytes.</summary>
     private const int Largest = 8 * 1024 * 1024;

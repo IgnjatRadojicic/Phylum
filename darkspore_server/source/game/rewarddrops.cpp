@@ -10,6 +10,7 @@
 #include "itemlevel.h"
 #include "itemroller.h"
 #include "lua.h"
+#include "newitems.h"
 #include "object.h"
 #include "objectmanager.h"
 #include "ownedpart.h"
@@ -135,7 +136,8 @@ namespace Game {
 	void RewardDrops::DropItem(DropThrower& thrower, bool isFromBoss) {
 		const auto difficulty = mGame.GetChainData().GetLevelIndex();
 		const auto rarity = mOdds.ItemRarity(ItemLevel::World(difficulty), GameRules::Get().itemRarity);
-		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
+		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); },
+			NewItems::AreFor(mGame.GetPlayers()));
 		const auto rolled = roller.Roll(difficulty, ItemLevel::Of(difficulty, rarity, 0, isFromBoss), rarity);
 		if (!rolled) {
 			mGame.GetLua().Trace(std::format("ITEM none difficulty={} rarity={}", difficulty, std::to_underlying(rarity)));

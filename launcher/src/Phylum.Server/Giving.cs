@@ -107,7 +107,7 @@ internal sealed class Giving(AccountAdmin accounts, ChangeBook book, SaveVault v
             item.IsUnique ? Math.Max(1, rarity) + 3 : rarity), by, cancellation);
     }
 
-    /// <summary>The game server does not look at the level of the name, because it can be kept from dropping there. So that is checked here.</summary>
+    /// <summary>The game server checks it all again. Here the admin hears what is wrong.</summary>
     private async Task<string> GrantNamedAsync(IOpenDoor door, string name, IReadOnlyList<string> what, Giver by, CancellationToken cancellation)
     {
         if (what is not [_, var number, var levelText, var rarityText])

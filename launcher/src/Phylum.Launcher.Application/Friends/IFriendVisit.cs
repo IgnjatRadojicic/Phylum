@@ -19,6 +19,9 @@ public interface IFriendVisit
 /// <summary>Where to go, and what to say there. One of the first three is needed.</summary>
 public sealed record JoinRequest
 {
+    /// <inheritdoc cref="Player.ShowsNewItems"/>
+    public bool ShowsNewItems { get; init; }
+
     /// <summary>A friend's code, or a server's.</summary>
     public Invitation? Invitation { get; init; }
 

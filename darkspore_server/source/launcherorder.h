@@ -21,6 +21,13 @@ struct PictureOrder {
 	uint32_t picture = 0; // avatar_id in the save
 };
 
+// NewItemsOrder
+// Whether the player's game has the file that shows our new items (docs/variants.md).
+struct NewItemsOrder {
+	std::string account;
+	bool areShown = false;
+};
+
 // ReleaseOrder
 // The player goes to another computer: save them, and forget them, so that the next sign-in reads the file again.
 struct ReleaseOrder {
@@ -50,7 +57,7 @@ struct ChangeOrder {
 	std::string text; // What the player is told
 };
 
-using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, ReleaseOrder, MuteOrder, SayOrder, ChangeOrder, StopOrder>;
+using LauncherOrder = std::variant<SporeNet::SignInTicket, PictureOrder, NewItemsOrder, ReleaseOrder, MuteOrder, SayOrder, ChangeOrder, StopOrder>;
 
 // What a line from the launcher asks for (docs/signin.md). Nothing if it is not exactly in the agreed form.
 std::optional<LauncherOrder> ParseLauncherOrder(std::string_view line);

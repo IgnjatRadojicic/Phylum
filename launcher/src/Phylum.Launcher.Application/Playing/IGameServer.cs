@@ -1,6 +1,7 @@
-using System.Net;
 using Phylum.Launcher.Application.Common;
+using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Domain.Profiles;
+using System.Net;
 
 namespace Phylum.Launcher.Application.Playing;
 
@@ -60,9 +61,10 @@ public interface IServerSession : IAsyncDisposable
 }
 
 /// <summary>Somebody who may sign in: a profile of this computer's, or a friend.</summary>
-public sealed record Player(SaveKey Save, ProfileName Name, ProfilePicture? Picture)
+/// <param name="ShowsNewItems">Whether their game has the file for the server's new items (<see cref="INewItemsFile"/>). Only then they find any.</param>
+public sealed record Player(SaveKey Save, ProfileName Name, ProfilePicture? Picture, bool ShowsNewItems = false)
 {
-    public static Player Of(Profile profile) => new(profile.Save, profile.Name, profile.Picture);
+    public static Player Of(Profile profile, bool showsNewItems = false) => new(profile.Save, profile.Name, profile.Picture, showsNewItems);
 }
 
 /// <summary>The two ports the game looks for by itself. All others it learns from the server.</summary>

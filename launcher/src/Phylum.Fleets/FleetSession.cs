@@ -85,7 +85,7 @@ internal sealed partial class FleetSession : IServerSession
         {
             await _vault.CarryOutAsync(player.Save, time.Token);  // Before they sign in, as the game asks for its heroes only then
         }
-        if (!await DoAsync(new FleetOrder(0, FleetAct.Admit, Save: player.Save.Value, Name: player.Name.Value, Picture: player.Picture?.Number, Ticket: ticket.Value), Patience, CancellationToken.None))
+        if (!await DoAsync(new FleetOrder(0, FleetAct.Admit, Save: player.Save.Value, Name: player.Name.Value, Picture: player.Picture?.Number, Ticket: ticket.Value, ShowsNewItems: player.ShowsNewItems), Patience, CancellationToken.None))
         {
             throw new IOException($"The fleet \"{Name}\" did not let {player.Name} in.");
         }

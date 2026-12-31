@@ -66,7 +66,7 @@ internal sealed partial class FriendVisit(LauncherFolders folders, SavesLock sav
             var last = isRestored ? null : await new LastVisit(folders).FindAsync(profile.Id, host, ours, cancellation);
             await wire.SendAsync(new Hello(Wire.Version, (request.Name ?? profile.Name).Value, profile.Picture?.Number, request.Invitation?.Secret.ToArray(), isRestored ? null : KnownSaves.HashOf(ours), last,
                 Wire.Pack(ours is null ? [] : saves.LooksOf(ours).Where(saves.HasLook)), request.Recovery is { } code ? RecoveryProof.Of(code, host, KeyFingerprint.Of(profile.Key.PublicKey.Span)) : null,
-                !isServer ? [.. FriendDoor.OwnPlaces().Take(Invitation.MostPlaces).Select(place => place.ToString())] : null), cancellation);
+                !isServer ? [.. FriendDoor.OwnPlaces().Take(Invitation.MostPlaces).Select(place => place.ToString())] : null, request.ShowsNewItems), cancellation);
             progress.Report(JoinStage.WaitingForHost);
             var answer = await AnswerAsync(wire, request.ChooseFleet ?? FleetMenu.TakeUsualAsync, cancellation);
             if (answer.Kind == AnswerKind.NotAFriend)

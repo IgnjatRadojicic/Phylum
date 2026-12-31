@@ -2,7 +2,6 @@
 // Include
 #include "itemroller.h"
 #include "abilityitems.h"
-#include "config.h"
 #include "hiddenweapons.h"
 #include "databalance.h"
 #include "itemvalues.h"
@@ -131,7 +130,7 @@ namespace Game {
 		static const ItemTables tables = [] {
 			ItemTables read { ReadPieces("rigblock"), ReadPieces("prefix"), ReadPieces("suffix") };
 			HiddenWeapons::Offer(read.parts);
-			AbilityItems::Add(read.suffixes, Config::GetBool(CONFIG_ABILITY_ITEMS));
+			AbilityItems::Add(read.suffixes);
 			return read;
 		}();
 		return tables;
@@ -142,7 +141,8 @@ namespace Game {
 		return place != pieces.end() && place->id == id ? &*place : nullptr;
 	}
 
-	ItemRoller::ItemRoller(const ItemTables& tables, Random random) : mTables(tables), mRandom(std::move(random)) {}
+	ItemRoller::ItemRoller(const ItemTables& tables, Random random, bool hasNewItems) :
+		mTables(tables), mRandom(std::move(random)), mHasNewItems(hasNewItems) {}
 
 	std::optional<RolledItem> ItemRoller::Roll(uint32_t difficulty, uint32_t level, SporeNet::PartRarity rarity) const {
 		const bool isUnique = rarity >= SporeNet::PartRarity::Unique;
@@ -167,7 +167,7 @@ namespace Game {
 
 	std::optional<RolledItem> ItemRoller::RollNamed(uint16_t suffix, uint32_t level, SporeNet::PartRarity rarity) const {
 		const auto* name = ItemTables::Find(mTables.suffixes, suffix);
-		if (!name || !name->isUnique || rarity < SporeNet::PartRarity::Unique) {
+		if (!name || !name->isUnique || !name->FitsLevel(level) || rarity < SporeNet::PartRarity::Unique) {
 			return std::nullopt;
 		}
 		const auto* part = PickOne(mTables.parts, [&](const ItemPiece& piece) {
@@ -186,7 +186,7 @@ namespace Game {
 		const auto improves = [&](const ItemPiece& piece) { return piece.FitsLevel(level) && piece.Improves(part); };
 		if (!suffix) {
 			suffix = PickOne(mTables.suffixes, [&](const ItemPiece& piece) {
-				return piece.isUnique == isUnique && (rarity != PartRarity::Basic || piece.isBasic) && improves(piece);
+				return piece.isUnique == isUnique && (rarity != PartRarity::Basic || piece.isBasic) && (mHasNewItems || !piece.isNew) && improves(piece);
 			});
 		}
 		if (!suffix) {

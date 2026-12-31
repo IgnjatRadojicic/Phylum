@@ -3,8 +3,9 @@ using Phylum.Launcher.Domain.Profiles;
 
 namespace Phylum.Launcher.Application.Friends;
 
-/// <summary>Another player, as their launcher shows them. Only the key is proven; name and picture are what they say.</summary>
-public sealed record Visitor(KeyFingerprint Key, ProfileName Name, ProfilePicture? Picture)
+/// <summary>Another player, as their launcher shows them. Only the key is proven; the rest is what they say.</summary>
+/// <param name="ShowsNewItems">Whether their game can show the server's new items.</param>
+public sealed record Visitor(KeyFingerprint Key, ProfileName Name, ProfilePicture? Picture, bool ShowsNewItems = false)
 {
     /// <summary>What the host's computer knows about them when they ask to come in.</summary>
     public VisitorPast Past { get; init; }

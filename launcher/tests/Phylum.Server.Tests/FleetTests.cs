@@ -83,14 +83,14 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
 
         var (save, ticket) = (SaveKey.NewAccount(), SignInTicket.New());
         ProfileName.TryCreate("Silver Gecko", out var name);
-        await session.AdmitAsync(new Player(save, name!, ProfilePicture.All[4]), ticket);
+        await session.AdmitAsync(new Player(save, name!, ProfilePicture.All[4], ShowsNewItems: true), ticket);
         await session.MuteAsync(save, TimeSpan.FromMinutes(3));
         await session.MuteAsync(save, null);
         Assert.True(await session.ReleaseAsync(save, _stop.Token));
         _game.LetsGo = false;
         Assert.False(await session.ReleaseAsync(save, _stop.Token));
 
-        Assert.Equal([$"admit {save} Silver Gecko 4 {ticket.Value}", $"mute {save} 180", $"mute {save} ", $"release {save}", $"release {save}"], _game.Heard);
+        Assert.Equal([$"admit {save} Silver Gecko 4 with new items {ticket.Value}", $"mute {save} 180", $"mute {save} ", $"release {save}", $"release {save}"], _game.Heard);
         Assert.True(await session.StopAsync());
         Assert.True(await fleet);
     }
@@ -533,7 +533,7 @@ public sealed class FleetTests : IAsyncLifetime, IDisposable
             return new LocalLine(Ports, from);
         }
 
-        public Task AdmitAsync(Player player, SignInTicket ticket) => Hear($"admit {player.Save} {player.Name} {player.Picture?.Number} {ticket.Value}");
+        public Task AdmitAsync(Player player, SignInTicket ticket) => Hear($"admit {player.Save} {player.Name} {player.Picture?.Number}{(player.ShowsNewItems ? " with new items" : "")} {ticket.Value}");
 
         public List<string> Said { get; } = [];
 

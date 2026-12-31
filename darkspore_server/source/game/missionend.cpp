@@ -13,6 +13,7 @@
 #include "levellayout.h"
 #include "lua.h"
 #include "modifiersystem.h"
+#include "newitems.h"
 #include "newplayer.h"
 #include "object.h"
 #include "objectives.h"
@@ -164,7 +165,7 @@ namespace Game {
 		}
 		reward.odds = mGame.GetLua().GetCashOutOdds(cashOut.planetsCompleted, ItemLevel::World(completed), medals, reward.hasDailyBonus).Times(GameRules::Get().runRewards);
 
-		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); });
+		const ItemRoller roller(ItemTables::Instance(), [](size_t count) { return utils::random::get<size_t>(0, count - 1); }, NewItems::AreFor(*user));
 		for (uint32_t i = 0; i < CashOutRules::ItemCount(cashOut.planetsCompleted); ++i) {
 			const auto roll = utils::random::get<uint32_t>(1, 100);
 			const auto rarity = CashOutRules::RarityOf(roll, reward.odds);

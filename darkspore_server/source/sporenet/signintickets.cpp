@@ -9,10 +9,19 @@ namespace SporeNet {
 		if (const auto picture = mPictures.find(ticket.account); picture != mPictures.end()) {
 			held.ticket.picture = picture->second;
 		}
+		held.ticket.showsNewItems = mShowNewItems.contains(ticket.account);
 	}
 
 	void SignInTickets::SetPicture(const std::string& account, uint32_t picture) {
 		mPictures.insert_or_assign(account, picture);
+	}
+
+	void SignInTickets::SetShowsNewItems(const std::string& account, bool shows) {
+		if (shows) {
+			mShowNewItems.insert(account);
+		} else {
+			mShowNewItems.erase(account);
+		}
 	}
 
 	std::optional<SignInTicket> SignInTickets::Use(const std::string& account, std::string_view code, Time now) {

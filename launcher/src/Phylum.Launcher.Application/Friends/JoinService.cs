@@ -1,3 +1,4 @@
+using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
 using Phylum.Launcher.Domain.Friends;
@@ -7,7 +8,7 @@ using Phylum.Launcher.Domain.Servers;
 namespace Phylum.Launcher.Application.Friends;
 
 /// <summary>Plays on a friend's server, from the click until our progress is back here.</summary>
-public sealed class JoinService(GameService games, IFriendVisit visits, IGameClient client, TimeProvider clock)
+public sealed class JoinService(GameService games, IFriendVisit visits, IGameClient client, INewItemsFile newItems, TimeProvider clock)
 {
     /// <param name="code">A friend's code, or the address of a server, such as <c>play.example.com</c>.</param>
     /// <param name="cancellation">
@@ -50,7 +51,7 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         {
             return Of(problem);  // Before the friend is asked for nothing
         }
-        var start = await visits.StartAsync(me, request, progress, cancellation);
+        var start = await visits.StartAsync(me, request with { ShowsNewItems = await newItems.IsWrittenAsync(game, cancellation) }, progress, cancellation);
         if (!start.IsSuccess)
         {
             return start.Error;

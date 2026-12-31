@@ -14,6 +14,7 @@ public sealed class PlayServiceTests
     private readonly List<PlayStage> _stages = [];
     private readonly FakeServer _server = new();
     private readonly FakeClient _client = new();
+    private readonly MemoryNewItemsFile _newItems = new();
     private readonly Profile _profile = Profile.Create(ProfileName.TryCreate("Lunar Raptor", out var name) ? name : throw new InvalidOperationException());
 
     [Fact]
@@ -71,6 +72,17 @@ public sealed class PlayServiceTests
         Assert.True(await use.EndAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Tells_the_server_whether_the_game_shows_the_new_items(bool areShown)
+    {
+        _newItems.IsThere = areShown;
+        await PlayAsync();
+        Assert.All(_server.Admitted, admitted => Assert.Equal(areShown, admitted.Player.ShowsNewItems));
+        Assert.NotEmpty(_server.Admitted);
+    }
+
     [Fact]
     public async Task Does_not_start_the_game_without_a_server()
     {
@@ -82,7 +94,7 @@ public sealed class PlayServiceTests
     [Fact]
     public async Task Does_not_start_the_server_without_the_game()
     {
-        var service = new PlayService(new GameService(new MemoryGameFolders(), new MemorySettingsStore()), new ServerRunner(_server), _client);
+        var service = new PlayService(new GameService(new MemoryGameFolders(), new MemorySettingsStore()), new ServerRunner(_server), _client, _newItems);
         Assert.Equal(PlayError.GameNotFound, await service.PlayAsync(_profile, new Stages(_stages)));
         Assert.Empty(_stages);
     }
@@ -94,7 +106,7 @@ public sealed class PlayServiceTests
         folders.Games.Add("steam");
         var games = new GameService(folders, new MemorySettingsStore());
         await games.FindAsync();
-        return await new PlayService(games, new ServerRunner(_server), _client).PlayAsync(_profile, new Stages(_stages));
+        return await new PlayService(games, new ServerRunner(_server), _client, _newItems).PlayAsync(_profile, new Stages(_stages));
     }
 
     private sealed class Stages(List<PlayStage> all) : IProgress<PlayStage>

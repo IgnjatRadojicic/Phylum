@@ -62,6 +62,7 @@ internal sealed class ServerSession(Process process, ServerPorts ports, string f
     public async Task AdmitAsync(Player player, SignInTicket ticket)
     {
         await TellAsync(FormattableString.Invariant($"picture {player.Save.Value} {player.Picture?.Number ?? 0}"));
+        await TellAsync(FormattableString.Invariant($"items {player.Save.Value} {(player.ShowsNewItems ? 1 : 0)}"));
         await TellAsync(FormattableString.Invariant($"ticket {player.Save.Value} {ticket.Value} {SignInTicket.Validity.TotalSeconds:0} {player.Name.Value}"));
         await Task.Delay(ReadingTime);
     }
