@@ -106,6 +106,9 @@ namespace {
 				CheckBossDevours(15000);
 				CheckFleesFromNobody(16000);
 				CheckMovesBetweenAttacks(17000);
+				CheckTaunt("titan", 18000, "Modifier_TCShieldedSentinelActive_Taunt");
+				CheckTaunt("goliath", 19000, "ChargedFistTaunt");
+				CheckTaunt("pipe-bomb", 20000, "TauntModifier");
 				CheckTutorialIsFound();
 			}
 
@@ -232,6 +235,38 @@ namespace {
 				hero->SetHealth(0);
 				Wait(oneThought);
 				Expect("forgets-the-dead", mob, nullptr);
+			}
+
+			// A taunt beats any damage, and once it is over the mob goes back to whom it hated most: also when the taunting
+			// hero left the field meanwhile (docs/balance.md).
+			void CheckTaunt(const std::string& name, float x, const char* taunt) {
+				const auto fighter = Spawn(heroTeam, x);
+				const auto taunter = Spawn(heroTeam, x + 1);
+				const auto substitute = Spawn(heroTeam, x + 2);
+				const auto mob = Spawn(mobTeam, x + 30);
+				Hit(mob, fighter, 50000);
+				Hit(mob, taunter, 10);
+				Expect((name + "-before-the-taunt").c_str(), mob, fighter);
+
+				const sol::protected_function request = sol::state_view(mGame.GetLua().GetState())["nModifier"]["RequestModifier"];
+				const auto start = [&] { // As the ability's script does
+					const sol::protected_function_result id = request(mob->GetId(), taunter->GetId(), utils::hash_id(taunt));
+					return id.valid() && id.get<uint32_t>() != 0;
+				};
+				mReport << "THREAT " << name << "-taunt-starts" << (start() ? " good" : " wrong") << std::endl;
+				Expect((name + "-taunted").c_str(), mob, taunter);
+				Hit(mob, fighter, 50000);
+				Expect((name + "-taunted-and-hurt").c_str(), mob, taunter);
+				mGame.GetModifiers().EndAll(mob->GetId());
+				Wait(oneThought);
+				Expect((name + "-after-the-taunt").c_str(), mob, fighter);
+
+				start();
+				mob->GetAI()->ReplaceTarget(taunter->GetId(), substitute->GetId());
+				Expect((name + "-taunted-then-swapped").c_str(), mob, substitute);
+				mGame.GetModifiers().EndAll(mob->GetId());
+				Wait(oneThought);
+				Expect((name + "-after-the-swap").c_str(), mob, fighter);
 			}
 
 			// It opens on whoever hurt it, but not while a stun controls it.
