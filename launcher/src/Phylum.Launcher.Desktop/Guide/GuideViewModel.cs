@@ -25,7 +25,8 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
         new Section("The game",
         [
             Text("How the game plays", "game-start"), _heroes, _abilities, _enemies, _bosses, _captains, _maps, Text("Runs and Endless Mode", "game-run"),
-            Text("Objectives and medals", "game-objectives"), Text("Items, crystals and DNA", "game-items"), Text("Overdrive", "game-overdrive"),
+            Text("Objectives and medals", "game-objectives"), Text("Items, crystals and DNA", "game-items"), Text("New items", "game-new-items"), Text("Overdrive", "game-overdrive"),
+            Text("Game versions", "game-versions"),
         ]),
         new Section("Phylum", [Text("Phylum", "phylum")]),
         new Section("Network and security", [Text("Network and security", "network"), Text("Public servers", "servers")]),
