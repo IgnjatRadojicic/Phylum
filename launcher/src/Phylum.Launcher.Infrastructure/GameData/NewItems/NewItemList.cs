@@ -4,9 +4,10 @@ using System.Text.Json.Serialization;
 namespace Phylum.Launcher.Infrastructure.GameData.NewItems;
 
 /// <summary>What comes with the launcher about the new items: the items, and their lines in each language of the game.</summary>
+/// <param name="Looks">What the server shows for the new items, such as an effect, and what of the player's game has the look for it.</param>
 /// <param name="LongerEffects">Items of the game that make effects last longer on our server, by so many percent. In the game they shorten channelling.</param>
-internal sealed record NewItemList(IReadOnlyList<NewItem> Items, IReadOnlyDictionary<ushort, float> LongerEffects, IReadOnlyList<NewItemAbility> Abilities,
-    IReadOnlyDictionary<string, NewItemLines> Languages)
+internal sealed record NewItemList(IReadOnlyList<NewItem> Items, IReadOnlyDictionary<ushort, float> LongerEffects, IReadOnlyDictionary<string, string> Looks,
+    IReadOnlyList<NewItemAbility> Abilities, IReadOnlyDictionary<string, NewItemLines> Languages)
 {
     private const string ListName = "NewItems.items.json", ScriptName = "NewItems.items.lua";
 

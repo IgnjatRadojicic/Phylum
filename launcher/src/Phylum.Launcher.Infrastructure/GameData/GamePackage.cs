@@ -37,5 +37,9 @@ internal sealed class GamePackage : IDisposable
     public byte[] Read(DbpfEntry entry) =>
         _reader.ReadEntry(entry) ?? throw new InvalidDataException($"{_name}.package is damaged at {entry.Key}.");
 
+    /// <exception cref="InvalidDataException">It is damaged, or has no such asset.</exception>
+    public byte[] Read(ResourceKey key) => Entries.FirstOrDefault(entry => entry.Key == key) is { } entry ? Read(entry)
+        : throw new InvalidDataException($"{_name}.package has no {key}.");
+
     public void Dispose() => _reader.Dispose();
 }

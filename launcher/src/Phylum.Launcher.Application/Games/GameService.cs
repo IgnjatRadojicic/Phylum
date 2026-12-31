@@ -9,19 +9,41 @@ public sealed class GameService(IGameFolders folders, ISettingsStore settings)
 {
     /// <summary>The remembered game, or null if there is none or it is gone.</summary>
     public async Task<GameInstallation?> GetAsync(CancellationToken cancellation = default) =>
-        (await settings.LoadAsync(cancellation)).GameFolder is { } folder ? await folders.ReadAsync(folder, cancellation) : null;
+        (await settings.LoadAsync(cancellation)).GameFolder is { } folder && await folders.ReadAsync(folder, cancellation) is { IsLater: false } game ? game : null;
 
-    /// <summary>Looks in the usual places and remembers the first game there.</summary>
+    /// <summary>The remembered later game, or null.</summary>
+    public async Task<GameInstallation?> GetLaterAsync(CancellationToken cancellation = default) =>
+        (await settings.LoadAsync(cancellation)).LaterGameFolder is { } folder && await folders.ReadAsync(folder, cancellation) is { IsLater: true } later ? later : null;
+
+    /// <summary>Remembers the first later game in the usual places, if none is known yet.</summary>
+    public async Task FindLaterAsync(CancellationToken cancellation = default)
+    {
+        if (await GetLaterAsync(cancellation) is null && await FirstAsync(await folders.SuggestForLaterAsync(cancellation), isLater: true, cancellation) is { } later)
+        {
+            await RememberAsync(later, cancellation);
+        }
+    }
+
+    /// <summary>Looks in the usual places and remembers the first game there that Phylum can play with.</summary>
     public async Task<Result<GameInstallation, GameError>> FindAsync(CancellationToken cancellation = default)
     {
-        foreach (var folder in await folders.SuggestAsync(cancellation))
+        if (await FirstAsync(await folders.SuggestAsync(cancellation), isLater: false, cancellation) is { } game)
         {
-            if (await folders.ReadAsync(folder, cancellation) is { } game)
+            return await RememberAsync(game, cancellation);
+        }
+        return await FirstAsync(await folders.SuggestForLaterAsync(cancellation), isLater: true, cancellation) is null ? GameError.NotFound : GameError.LaterGame;
+    }
+
+    private async Task<GameInstallation?> FirstAsync(IReadOnlyList<string> places, bool isLater, CancellationToken cancellation)
+    {
+        foreach (var folder in places)
+        {
+            if (await folders.ReadAsync(folder, cancellation) is { } game && game.IsLater == isLater)
             {
-                return await RememberAsync(game, cancellation);
+                return game;
             }
         }
-        return GameError.NotFound;
+        return null;
     }
 
     /// <summary>Takes the folder the player points at. One folder too deep, such as DarksporeBin, is fine as well.</summary>
@@ -32,12 +54,17 @@ public sealed class GameService(IGameFolders folders, ISettingsStore settings)
         {
             game = await folders.ReadAsync(above, cancellation);
         }
-        return game is null ? GameError.NotTheGame : await RememberAsync(game, cancellation);
+        if (game is null)
+        {
+            return GameError.NotTheGame;
+        }
+        await RememberAsync(game, cancellation);
+        return game.IsLater ? GameError.LaterGame : game;
     }
 
     private async Task<GameInstallation> RememberAsync(GameInstallation game, CancellationToken cancellation)
     {
-        await settings.ChangeAsync(known => known with { GameFolder = game.Folder }, cancellation);
+        await settings.ChangeAsync(known => game.IsLater ? known with { LaterGameFolder = game.Folder } : known with { GameFolder = game.Folder }, cancellation);
         return game;
     }
 }

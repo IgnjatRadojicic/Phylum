@@ -5,22 +5,16 @@ namespace Phylum.Launcher.Application.Tests;
 
 internal sealed class MemoryNewItemsFile : INewItemsFile
 {
-    public bool IsThere { get; set; }
+    public (GameInstallation Game, GameInstallation? Later)? Written { get; set; }
 
-    /// <summary>As while the game runs.</summary>
-    public bool IsLocked { get; set; }
+    /// <summary>As with a full disk.</summary>
+    public bool Fails { get; set; }
 
-    public Task<bool> IsWrittenAsync(GameInstallation game, CancellationToken cancellation) => Task.FromResult(IsThere);
+    public Task<bool> IsWrittenAsync(GameInstallation game, GameInstallation? later, CancellationToken cancellation) => Task.FromResult(Written == (game, later));
 
-    public Task<bool> IsThereAsync(GameInstallation game, CancellationToken cancellation) => Task.FromResult(IsThere);
-
-    public Task<bool> WriteAsync(GameInstallation game, CancellationToken cancellation) => ChangeAsync(true);
-
-    public Task<bool> RemoveAsync(GameInstallation game, CancellationToken cancellation) => ChangeAsync(false);
-
-    private Task<bool> ChangeAsync(bool isThere)
+    public Task<bool> WriteAsync(GameInstallation game, GameInstallation? later, CancellationToken cancellation)
     {
-        IsThere = IsLocked ? IsThere : isThere;
-        return Task.FromResult(!IsLocked);
+        Written = Fails ? null : (game, later);
+        return Task.FromResult(!Fails);
     }
 }

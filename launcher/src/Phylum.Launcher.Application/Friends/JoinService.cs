@@ -8,7 +8,7 @@ using Phylum.Launcher.Domain.Servers;
 namespace Phylum.Launcher.Application.Friends;
 
 /// <summary>Plays on a friend's server, from the click until our progress is back here.</summary>
-public sealed class JoinService(GameService games, IFriendVisit visits, IGameClient client, INewItemsFile newItems, TimeProvider clock)
+public sealed class JoinService(GameService games, IFriendVisit visits, IGameClient client, NewItemsService newItems, TimeProvider clock)
 {
     /// <param name="code">A friend's code, or the address of a server, such as <c>play.example.com</c>.</param>
     /// <param name="cancellation">
@@ -51,7 +51,8 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
         {
             return Of(problem);  // Before the friend is asked for nothing
         }
-        var start = await visits.StartAsync(me, request with { ShowsNewItems = await newItems.IsWrittenAsync(game, cancellation) }, progress, cancellation);
+        var showsNewItems = await newItems.AreShownAsync(game, cancellation);
+        var start = await visits.StartAsync(me, request with { ShowsNewItems = showsNewItems }, progress, cancellation);
         if (!start.IsSuccess)
         {
             return start.Error;
@@ -64,7 +65,7 @@ public sealed class JoinService(GameService games, IFriendVisit visits, IGameCli
             await visit.ConfirmRecoveryCodeAsync();
         }
         progress.Report(JoinStage.StartingGame);
-        var playing = client.RunAsync(game, visit.Ports, visit.Account, visit.NewTicketAsync, () => progress.Report(JoinStage.Playing));
+        var playing = client.RunAsync(game, visit.Ports, visit.Account, showsNewItems, visit.NewTicketAsync, () => progress.Report(JoinStage.Playing));
         var error = await Task.WhenAny(playing, Task.Delay(Timeout.Infinite, cancellation)) == playing ? await playing : null;
         progress.Report(JoinStage.Saving);
         var isSaved = await visit.LeaveAsync();

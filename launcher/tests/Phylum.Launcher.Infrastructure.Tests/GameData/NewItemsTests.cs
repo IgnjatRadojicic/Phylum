@@ -83,68 +83,67 @@ public sealed partial class NewItemsTests : IDisposable
     public void An_unknown_list_of_assets_is_refused(byte[] list) => Assert.Throws<InvalidDataException>(() => AssetCatalogue.Extend(list, "a", ["b"]));
 
     [GameFact]
-    public async Task The_real_game_gets_the_items_and_loses_them_again()
+    public async Task The_real_game_gets_the_items_beside_its_own_files()
     {
-        var game = LinkedGame();
-        var file = NewFile();
-        Assert.False(await file.IsWrittenAsync(game, default));
-        Assert.True(await file.WriteAsync(game, default));
-        Assert.True(await file.IsWrittenAsync(game, default));
+        var (file, game) = (NewFile(), RealGame);
+        Assert.False(await file.IsWrittenAsync(game, later: null, default));
+        Assert.True(await file.WriteAsync(game, later: null, default));
+        Assert.True(await file.IsWrittenAsync(game, later: null, default));
 
-        var ours = Directory.GetFiles(game.Folder, "AAPhylum.package", SearchOption.AllDirectories);
-        Assert.Equal(6, ours.Length); // Beside the assets, and one for each of the five languages
-        using (var package = new DbpfReader(Path.Combine(game.Folder, "Data", "AAPhylum.package")))
+        var languages = NewItemList.Read().Languages.Keys.Where(language => File.Exists(Path.Combine(game.Folder, "Data", "Locale", language, "Text.package")));
+        Assert.Equal(languages.Select(language => Path.Combine(More, "Locale", language, "AAPhylum.package")).Append(Main).Order(), Directory.GetFiles(More, "*.package", SearchOption.AllDirectories).Order());
+        using (var package = new DbpfReader(Main))
         {
-            Assert.Equal(35, package.Entries.Count);
+            Assert.Equal(35 + NewItemList.Read().Looks.Count, package.Entries.Count);
         }
         if (Environment.GetEnvironmentVariable("PHYLUM_KEEP_ITEMS") is { Length: > 0 } keep)
         {
-            foreach (var path in ours)
+            foreach (var path in Directory.GetFiles(More, "*.package", SearchOption.AllDirectories))
             {
-                File.Copy(path, Path.Combine(keep, Path.GetRelativePath(game.Folder, path).Replace(Path.DirectorySeparatorChar, '_')), overwrite: true);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(keep, Path.GetRelativePath(More, path)))!);
+                File.Copy(path, Path.Combine(keep, Path.GetRelativePath(More, path)), overwrite: true);
             }
         }
-
-        Assert.True(await file.RemoveAsync(game, default));
-        Assert.Empty(Directory.GetFiles(game.Folder, "AAPhylum.package", SearchOption.AllDirectories));
-        Assert.False(await file.IsWrittenAsync(game, default));
+        File.Delete(Main);
+        Assert.False(await file.IsWrittenAsync(game, later: null, default));
     }
 
     [GameFact]
-    public async Task A_file_of_somebody_else_stays()
+    public async Task A_later_game_gives_its_looks()
     {
-        var game = LinkedGame();
-        var foreign = Path.Combine(game.Folder, "Data", "AAPhylum.package");
-        PackageWriter.Write(foreign, [new(new ResourceKey(1, 2, 3), [4])]);
-        var before = await File.ReadAllBytesAsync(foreign);
-        Assert.False(await NewFile().WriteAsync(game, default));
-        Assert.True(await NewFile().RemoveAsync(game, default));
-        Assert.Equal(before, await File.ReadAllBytesAsync(foreign));
+        if (Environment.GetEnvironmentVariable("PHYLUM_TEST_LATER_GAME") is not { Length: > 0 } folder)
+        {
+            return;
+        }
+        var (file, later) = (NewFile(), new GameInstallation(folder, (await File.ReadAllTextAsync(Path.Combine(folder, "DarksporeBin", "version_bin.txt"))).Trim()));
+        Assert.True(later.IsLater);
+        await file.WriteAsync(RealGame, later: null, default);
+        var similar = new FileInfo(Main).Length;
+        Assert.False(await file.IsWrittenAsync(RealGame, later, default));
+        Assert.True(await file.WriteAsync(RealGame, later, default));
+        Assert.True(await file.IsWrittenAsync(RealGame, later, default));
+        using (var package = new DbpfReader(Main))
+        {
+            Assert.Equal(39 + NewItemList.Read().Looks.Count, package.Entries.Count); // And all effects together, in four forms
+        }
+        if (Environment.GetEnvironmentVariable("PHYLUM_KEEP_LATER") is { Length: > 0 } keep)
+        {
+            File.Copy(Main, Path.Combine(keep, "AAPhylum.package"), overwrite: true);
+        }
+
+        // One that is broken: the items look like something all the same
+        Assert.True(await file.WriteAsync(RealGame, new GameInstallation(_home.FullName, "5.3.0.104"), default));
+        Assert.Equal(similar, new FileInfo(Main).Length);
     }
 
-    private NewItemsFile NewFile()
-    {
-        var folders = new LauncherFolders(_home.FullName, Path.Combine(_home.FullName, "server"), _home.FullName);
-        Directory.CreateDirectory(folders.ServerData);
-        return new NewItemsFile(folders, NullLogger<NewItemsFile>.Instance);
-    }
+    private static GameInstallation RealGame => new(GameFactAttribute.Game!, "5.3.0.103");
 
-    /// <summary>Links to the real files in folders of our own, so that nothing is written into the game's.</summary>
-    private GameInstallation LinkedGame()
-    {
-        var real = Path.Combine(GameFactAttribute.Game!, "Data");
-        var data = Directory.CreateDirectory(Path.Combine(_home.FullName, "game", "Data")).FullName;
-        foreach (var package in Directory.GetFiles(real, "*.package"))
-        {
-            File.CreateSymbolicLink(Path.Combine(data, Path.GetFileName(package)), package);
-        }
-        foreach (var language in Directory.GetDirectories(Path.Combine(real, "Locale")))
-        {
-            var own = Directory.CreateDirectory(Path.Combine(data, "Locale", Path.GetFileName(language))).FullName;
-            File.CreateSymbolicLink(Path.Combine(own, "Text.package"), Path.Combine(language, "Text.package"));
-        }
-        return new GameInstallation(Path.GetDirectoryName(data)!, "5.3.0.103");
-    }
+    private string More => Path.Combine(_home.FullName, "game-data");
+
+    private string Main => Path.Combine(More, "AAPhylum.package");
+
+    private NewItemsFile NewFile() =>
+        new(new LauncherFolders(_home.FullName, Path.Combine(_home.FullName, "server"), _home.FullName), NullLogger<NewItemsFile>.Instance);
 
     private static string ServerFile(string name) => File.ReadAllText(Path.Combine(ServerFolder, name));
 

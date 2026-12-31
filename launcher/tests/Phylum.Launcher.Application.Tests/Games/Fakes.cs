@@ -21,11 +21,18 @@ internal sealed class MemoryGameFolders : IGameFolders
 {
     public List<string> Suggested { get; } = [];
 
+    /// <summary>Beside those.</summary>
+    public List<string> SuggestedForLater { get; } = [];
+
     /// <summary>The folders that hold a game.</summary>
     public HashSet<string> Games { get; } = [];
 
+    public HashSet<string> LaterGames { get; } = [];
+
     public Task<IReadOnlyList<string>> SuggestAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<string>>(Suggested);
 
+    public Task<IReadOnlyList<string>> SuggestForLaterAsync(CancellationToken cancellation) => Task.FromResult<IReadOnlyList<string>>([.. Suggested, .. SuggestedForLater]);
+
     public Task<GameInstallation?> ReadAsync(string folder, CancellationToken cancellation) =>
-        Task.FromResult(Games.Contains(folder) ? new GameInstallation(folder, "5.3.0.103") : null);
+        Task.FromResult(Games.Contains(folder) ? new GameInstallation(folder, "5.3.0.103") : LaterGames.Contains(folder) ? new GameInstallation(folder, "5.3.0.104") : null);
 }

@@ -12,16 +12,26 @@ internal sealed class DataMark(string path, int form)
     /// <summary>All that the launcher reads.</summary>
     private static readonly string[] Packages = ["AssetData_Binary", "Levels", "PreBaked", "ServerData", "UI"];
 
-    public async Task<bool> FitsAsync(GameInstallation game, CancellationToken cancellation) =>
-        File.Exists(path) && await File.ReadAllTextAsync(path, cancellation) == TextFor(game);
+    /// <summary>And of a later game.</summary>
+    private static readonly string[] LaterPackages = ["AssetData_Binary", "Effects"];
+
+    public async Task<bool> FitsAsync(GameInstallation game, CancellationToken cancellation, GameInstallation? later = null) =>
+        File.Exists(path) && await File.ReadAllTextAsync(path, cancellation) == TextFor(game, later);
 
     public Task WriteAsync(GameInstallation game, CancellationToken cancellation) =>
         File.WriteAllTextAsync(path, TextFor(game), cancellation);
 
-    public void Write(GameInstallation game) => File.WriteAllText(path, TextFor(game));
+    public void Write(GameInstallation game, GameInstallation? later) => File.WriteAllText(path, TextFor(game, later));
 
-    private string TextFor(GameInstallation game) => string.Join('\n', Packages
-        .Select(name => new FileInfo(Path.Combine(game.Folder, "Data", name + ".package")))
-        .Select(file => file.Exists ? FormattableString.Invariant($"{file.Name} {file.Length} {file.LastWriteTimeUtc:O}") : $"{file.Name} is missing")
-        .Prepend($"form {form} of {game.Version}"));
+    private string TextFor(GameInstallation game, GameInstallation? later = null) => string.Join('\n',
+    [
+        $"form {form} of {game.Version}", .. Packages.Select(name => About(game, name)),
+        .. later is null ? [] : LaterPackages.Select(name => About(later, name)).Prepend($"with {later.Version}")
+    ]);
+
+    private static string About(GameInstallation game, string package)
+    {
+        var file = new FileInfo(Path.Combine(game.Folder, "Data", package + ".package"));
+        return file.Exists ? FormattableString.Invariant($"{file.Name} {file.Length} {file.LastWriteTimeUtc:O}") : $"{file.Name} is missing";
+    }
 }

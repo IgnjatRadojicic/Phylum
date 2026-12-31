@@ -14,5 +14,8 @@ public sealed record LauncherFolders(string Data, string Server, string Programs
     /// <summary>What the server reads of the game.</summary>
     public string ServerData => Path.Combine(Server, "data", "serverdata");
 
+    /// <summary>What the game finds in its Data folder beside its own files, while it runs (client_hook).</summary>
+    public string MoreGameData => Path.Combine(Data, "game-data");
+
     public string Logs => Path.Combine(Data, "logs");
 }

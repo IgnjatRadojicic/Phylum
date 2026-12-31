@@ -55,6 +55,15 @@ public sealed class GameClientTests : IDisposable
     }
 
     [ShellFact]
+    public async Task Shows_the_game_our_packages_only_if_there_are_any()
+    {
+        var heard = Path.Combine(_temporary.Folders.Programs, "heard");
+        Assert.Null(await RunAsync($"echo phylum ready; echo \"$PHYLUM_MORE_DATA.\" >> {heard}"));
+        Assert.Null(await RunAsync($"echo phylum ready; echo phylum more-data; echo \"$PHYLUM_MORE_DATA.\" >> {heard}", showsNewItems: true));
+        Assert.Equal([".", $"{_temporary.Folders.MoreGameData}."], await File.ReadAllLinesAsync(heard));
+    }
+
+    [ShellFact]
     public async Task Does_not_wait_for_what_the_game_leaves_running()
     {
         var game = RunAsync("echo phylum ready; sleep 20 &");
@@ -74,10 +83,10 @@ public sealed class GameClientTests : IDisposable
         Assert.Equal(PlayError.GameIsOpen, await RunAsync("echo phylum already-open; exit 122"));
     }
 
-    private Task<PlayError?> RunAsync(string? script)
+    private Task<PlayError?> RunAsync(string? script, bool showsNewItems = false)
     {
         _temporary.Programs.Game = script;
-        return _temporary.Get<IGameClient>().RunAsync(new GameInstallation("game", "5.3.0.103"), new ServerPorts(8081, 5) { MovedLevels = new Dictionary<int, int> { [3659] = 40001 } }, _account, NewTicket, () => _starts++);
+        return _temporary.Get<IGameClient>().RunAsync(new GameInstallation("game", "5.3.0.103"), new ServerPorts(8081, 5) { MovedLevels = new Dictionary<int, int> { [3659] = 40001 } }, _account, showsNewItems, NewTicket, () => _starts++);
     }
 
     private Task<SignInTicket> NewTicket()

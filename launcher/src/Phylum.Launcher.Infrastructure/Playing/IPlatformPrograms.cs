@@ -15,6 +15,9 @@ public interface IPlatformPrograms
     /// <param name="home">A folder for what it takes to run it.</param>
     ProcessStartInfo? WindowsProgram(string program, string file, string home);
 
+    /// <summary>A folder of this computer as a Windows program that we start has to call it.</summary>
+    string WindowsPath(string folder);
+
     /// <summary>Asks a program that has no window to end in good order, as Ctrl+C does.</summary>
     void AskToEnd(Process process);
 }

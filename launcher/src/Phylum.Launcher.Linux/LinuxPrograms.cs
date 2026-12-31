@@ -29,7 +29,7 @@ internal sealed partial class LinuxPrograms(SteamLibraries libraries) : IPlatfor
 
     public ProcessStartInfo? WindowsProgram(string program, string file, string home)
     {
-        var windowsFile = $"Z:{file.Replace('/', '\\')}";
+        var windowsFile = WindowsPath(file);
         Directory.CreateDirectory(home);  // Wine makes only the last folder of its path itself
         if (FindProton() is var (steam, proton))
         {
@@ -41,13 +41,15 @@ internal sealed partial class LinuxPrograms(SteamLibraries libraries) : IPlatfor
             start.Environment["STEAM_COMPAT_DATA_PATH"] = home;
             start.Environment["STEAM_COMPAT_CLIENT_INSTALL_PATH"] = steam;
             // The runtime shows a program the player's own folder, but no other disks unless told
-            start.Environment["STEAM_COMPAT_MOUNTS"] = string.Join(':', home, Path.GetDirectoryName(proton), Path.GetDirectoryName(program), Path.GetDirectoryName(Path.GetDirectoryName(file)));
+            start.Environment["STEAM_COMPAT_MOUNTS"] = string.Join(':', Path.GetDirectoryName(home), Path.GetDirectoryName(proton), Path.GetDirectoryName(program), Path.GetDirectoryName(Path.GetDirectoryName(file)));
             return start;
         }
         return FindOnPath("wine") is { } wine
             ? new ProcessStartInfo(wine, [program, windowsFile]) { Environment = { ["WINEPREFIX"] = Path.Combine(home, "pfx") } }
             : null;
     }
+
+    public string WindowsPath(string folder) => $"Z:{folder.Replace('/', '\\')}";
 
     public void AskToEnd(Process process) => _ = Kill(process.Id, Terminate);
 

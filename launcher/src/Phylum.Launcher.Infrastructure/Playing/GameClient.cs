@@ -31,7 +31,7 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         return _isOpen ? PlayError.GameIsOpen : StartOf(game) is null ? PlayError.ProtonMissing : null;
     }
 
-    public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
+    public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, bool showsNewItems, Func<Task<SignInTicket>> newTicket, Action started)
     {
         if (FindProblem(game) is { } problem)
         {
@@ -43,13 +43,17 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         start.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         start.Environment["PHYLUM_PORTS"] = Text(ports.Changes);
         start.Environment["PHYLUM_PACKET_PORTS"] = Text(ports.MovedLevels);
+        if (showsNewItems)
+        {
+            start.Environment["PHYLUM_MORE_DATA"] = platform.WindowsPath(folders.MoreGameData);
+        }
         using var process = Launch(start);
         if (process is null)
         {
             return PlayError.GameDidNotStart;
         }
         _isOpen = true;
-        var isReady = false;
+        var (isReady, hasMoreData) = (false, false);
         PlayError? refused = null;
         // Proton puts both outputs into the second one
         var reading = Task.WhenAll(ListenAsync(process.StandardOutput), ListenAsync(process.StandardError));
@@ -58,6 +62,10 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
         // What was said last is still under way. But a program of Wine's that stays on may hold the output open
         await reading.WaitAsync(TimeSpan.FromSeconds(2))
             .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        if (showsNewItems && isReady && !hasMoreData)
+        {
+            LogNoMoreData();
+        }
         return refused ?? (isReady ? null : PlayError.GameDidNotStart);
 
         static string Text(IReadOnlyDictionary<int, int> changes) => string.Join(',', changes.Select(change => FormattableString.Invariant($"{change.Key}={change.Value}")));
@@ -71,6 +79,9 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
                     case "phylum ready":
                         isReady = true;
                         started();
+                        break;
+                    case "phylum more-data":
+                        hasMoreData = true;
                         break;
                     case "phylum other-game":
                         refused = PlayError.OtherGameVersion;
@@ -123,6 +134,9 @@ internal sealed partial class GameClient(LauncherFolders folders, IPlatformProgr
 
     [LoggerMessage(LogLevel.Error, "Our helper for the game is not in {Path}")]
     private partial void LogMissing(string path);
+
+    [LoggerMessage(LogLevel.Warning, "The game did not take our packages. New items have no name in it.")]
+    private partial void LogNoMoreData();
 
     [LoggerMessage(LogLevel.Error, "The game cannot be started")]
     private partial void LogCannotStart(Exception fault);

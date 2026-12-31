@@ -35,10 +35,10 @@
         </Border>
         <Border Classes="row">
           <DockPanel>
-            <CheckBox DockPanel.Dock="Right" Content="Use" IsChecked="{Binding HasNewItems}" Command="{Binding ChangeNewItemsCommand}" />
+            <Button Classes="plain" DockPanel.Dock="Right" Content="Choose" Margin="24,0,0,0" Command="{Binding Setup.ChooseGameCommand}" />
             <StackPanel Spacing="4">
-              <TextBlock Classes="strong" FontSize="17" Text="New items" />
-              <TextBlock Classes="quiet" Text="{Binding NewItemsState}" />
+              <TextBlock Classes="strong" FontSize="17" Text="Effects of the new items" />
+              <SelectableTextBlock Text="{Binding Setup.Looks}" Foreground="{StaticResource Quiet}" FontSize="15" TextWrapping="Wrap" />
             </StackPanel>
           </DockPanel>
         </Border>

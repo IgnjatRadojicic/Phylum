@@ -32,6 +32,10 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     [ObservableProperty]
     public partial string? Game { get; private set; }
 
+    /// <summary>Where the effects of the new items come from.</summary>
+    [ObservableProperty]
+    public partial string? Looks { get; private set; }
+
     /// <summary>What the player has to do before the setup can go on.</summary>
     [ObservableProperty]
     public partial string? Problem { get; private set; }
@@ -48,7 +52,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     public SetupState State => IsRunning || !IsChecked ? SetupState.Running : Error switch
     {
         null => SetupState.Ready,
-        SetupError.GameNotFound => SetupState.GameMissing,
+        SetupError.GameNotFound or SetupError.OnlyLaterGame => SetupState.GameMissing,
         _ => SetupState.Failed,
     };
 
@@ -68,6 +72,8 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
             Problem = Error is { } reason ? Explain(reason) : null;
             var game = await games.GetAsync();
             Game = game is null ? null : $"{game.Folder} (version {game.Version})";
+            Looks = await games.GetLaterAsync() is { } later ? $"EA's own, from {later.Folder} (version {later.Version})"
+                : "Similar ones from your Darkspore. If you have version 5.3.0.127 as well, choose its folder to get EA's own";
         }
         catch
         {
@@ -109,7 +115,8 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
         {
             return;
         }
-        if ((await games.ChooseAsync(folder)).IsSuccess)
+        var chosen = await games.ChooseAsync(folder);
+        if (chosen.IsSuccess || chosen.Error == GameError.LaterGame)
         {
             await RunAsync();
         }
@@ -139,6 +146,7 @@ internal sealed partial class SetupViewModel(SetupService setup, GameService gam
     private static string Explain(SetupError error) => error switch
     {
         SetupError.GameNotFound => "Darkspore was not found. Its demo on Steam is free and holds the whole game (6 GB).",
+        SetupError.OnlyLaterGame => "Your Darkspore is a newer version, and Phylum cannot play with it. Get the free demo from Steam as well (6 GB). It holds the whole game.",
         SetupError.GameDamaged => "One of Darkspore's files cannot be read. Let Steam check the game's files, then try again.",
         SetupError.CannotWrite => "The game's data could not be saved. Check that the disk has 1 GB free, then try again.",
         SetupError.Unexpected => "Something unexpected went wrong. Try again. If it stays, Settings has a file for a bug report.",

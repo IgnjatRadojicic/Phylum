@@ -1,3 +1,4 @@
+using Phylum.Launcher.Application.GameData;
 using System.Net;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Friends;
@@ -94,7 +95,7 @@ public sealed class JoinServiceTests
         folders.Games.Add("steam");
         var games = new GameService(folders, new MemorySettingsStore());
         await games.FindAsync(cancellation);
-        return await new JoinService(games, _visits, _client, new MemoryNewItemsFile(), TimeProvider.System)
+        return await new JoinService(games, _visits, _client, new NewItemsService(new MemoryNewItemsFile(), games), TimeProvider.System)
             .JoinAsync(Profile.Create(new FixedName("Tovan").Suggest()), code, new Progress<JoinStage>(), wishes, cancellation);
     }
 
@@ -164,7 +165,7 @@ public sealed class JoinServiceTests
 
         public PlayError? FindProblem(GameInstallation game) => Problem;
 
-        public Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
+        public Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, bool showsNewItems, Func<Task<SignInTicket>> newTicket, Action started)
         {
             Runs++;
             return Task.FromResult(Error);

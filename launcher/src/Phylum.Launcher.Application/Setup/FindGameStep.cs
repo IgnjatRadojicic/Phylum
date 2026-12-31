@@ -9,5 +9,10 @@ public sealed class FindGameStep(GameService games) : ISetupStep
     public async Task<bool> IsDoneAsync(CancellationToken cancellation) => await games.GetAsync(cancellation) is not null;
 
     public async Task<SetupError?> RunAsync(IProgress<double> progress, CancellationToken cancellation) =>
-        (await games.FindAsync(cancellation)).IsSuccess ? null : SetupError.GameNotFound;
+        (await games.FindAsync(cancellation)) switch
+        {
+            { IsSuccess: true } => null,
+            { Error: GameError.LaterGame } => SetupError.OnlyLaterGame,
+            _ => SetupError.GameNotFound,
+        };
 }

@@ -11,8 +11,9 @@ public interface IGameClient
 
     /// <summary>Runs the game, and returns once it is closed.</summary>
     /// <param name="account">The account name to sign in with.</param>
+    /// <param name="showsNewItems">Whether the game gets what <see cref="GameData.INewItemsFile"/> has made for it.</param>
     /// <param name="newTicket">Asked at each sign-in, so also when the game had lost its connection.</param>
     /// <param name="started">Called once the game runs.</param>
     /// <returns>Why it did not run, or null if it did.</returns>
-    Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started);
+    Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, bool showsNewItems, Func<Task<SignInTicket>> newTicket, Action started);
 }

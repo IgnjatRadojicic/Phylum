@@ -1,3 +1,4 @@
+using Phylum.Launcher.Application.GameData;
 using Phylum.Launcher.Application.Common;
 using Phylum.Launcher.Application.Games;
 using Phylum.Launcher.Application.Playing;
@@ -77,7 +78,7 @@ public sealed class PlayServiceTests
     [InlineData(true)]
     public async Task Tells_the_server_whether_the_game_shows_the_new_items(bool areShown)
     {
-        _newItems.IsThere = areShown;
+        _newItems.Written = areShown ? (new GameInstallation("steam", "5.3.0.103"), null) : null;
         await PlayAsync();
         Assert.All(_server.Admitted, admitted => Assert.Equal(areShown, admitted.Player.ShowsNewItems));
         Assert.NotEmpty(_server.Admitted);
@@ -94,7 +95,7 @@ public sealed class PlayServiceTests
     [Fact]
     public async Task Does_not_start_the_server_without_the_game()
     {
-        var service = new PlayService(new GameService(new MemoryGameFolders(), new MemorySettingsStore()), new ServerRunner(_server), _client, _newItems);
+        var service = new PlayService(new GameService(new MemoryGameFolders(), new MemorySettingsStore()), new ServerRunner(_server), _client, new NewItemsService(_newItems, new GameService(new MemoryGameFolders(), new MemorySettingsStore())));
         Assert.Equal(PlayError.GameNotFound, await service.PlayAsync(_profile, new Stages(_stages)));
         Assert.Empty(_stages);
     }
@@ -106,7 +107,7 @@ public sealed class PlayServiceTests
         folders.Games.Add("steam");
         var games = new GameService(folders, new MemorySettingsStore());
         await games.FindAsync();
-        return await new PlayService(games, new ServerRunner(_server), _client, _newItems).PlayAsync(_profile, new Stages(_stages));
+        return await new PlayService(games, new ServerRunner(_server), _client, new NewItemsService(_newItems, games)).PlayAsync(_profile, new Stages(_stages));
     }
 
     private sealed class Stages(List<PlayStage> all) : IProgress<PlayStage>
@@ -178,7 +179,7 @@ public sealed class PlayServiceTests
 
         public PlayError? FindProblem(GameInstallation game) => null;
 
-        public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, Func<Task<SignInTicket>> newTicket, Action started)
+        public async Task<PlayError?> RunAsync(GameInstallation game, ServerPorts ports, SaveKey account, bool showsNewItems, Func<Task<SignInTicket>> newTicket, Action started)
         {
             (Ports, Account) = (ports, account);
             if (Error is not null)

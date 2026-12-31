@@ -4,16 +4,18 @@ A hero's ability can have two variants, each from a unique item. The game has th
 The other fifteen get theirs here.
 
 **The player's game needs an add-on file,** or such an item shows `***` for its name. The launcher makes it out of the player's own
-game (`NewItemsFile`) if the player turns it on in the settings, and says at each sign-in whether the file is there. Only then the
-player finds these items (`NewItems`):
+game (`NewItemsFile`) and keeps it in its own folder. While the game runs, our helper shows it to the game as if it lay in `Data`
+(`client_hook/hook.cpp`, at `ToOurs`), so nothing is written into the game's folder. The launcher says at each sign-in whether there is
+a file. Only then the player finds these items (`NewItems`):
 
 - **What drops in a level** goes to everybody in the party, so the new items drop only if all their games can show them.
 - **The items at the end of a run** are each player's own.
 - An item that somebody has already goes on working, with the file or without.
 - Somebody without the file who comes into a level later can still see `***` on what fell before.
 
-The switch is off until the player turns it on. Turning it off takes the file away again. Uninstalling the launcher does
-not, so it has to be turned off before, or `AAPhylum.package` deleted in `Data` and in each folder of `Data/Locale`.
+**The looks:** the server asks for the effects by the names that EA gave them in a later version of the game. The add-on file has something
+for each name. For who has a later Darkspore as well, that is EA's own effect out of it (`NewItemLooks`), and for everybody else the
+most similar one that the game has. The list of both is `looks` in `items.json`.
 
 A server that is started without the launcher can give them to everybody in its `config.xml`:
 
@@ -28,7 +30,7 @@ A server that is started without the launcher can give them to everybody in its 
 - **What a rank does** is in `ScriptVariants`, our own code laid over the game's script once it is loaded. The game's
   scripts are not changed. They have pairs of values, the second for the arena it seems, as stuns take half as long
   there. The server does not use the second yet. `ScriptVariants` has a file for each genesis.
-- **For friends without the file** only effects go out that every client has.
+- **For friends without the file** the effects of these items are not there. Everything else is.
 
 ## The items
 
@@ -56,7 +58,7 @@ and is worn in the offense slot. The number is the item level it drops from.
 - **Chrono Flux:** with either item cooldowns do not get shorter.
 - **Probability Assault:** bosses are moved as well. `DealtDamage` and `TookDamage` say in GUID 8 whether the hit was critical. An
   effect after a banishing one does not land, as nothing touches the banished.
-- **Where they are not quite the original:** effects and objects that the client does not have are replaced by the most
+- **Where they are not quite the original:** some modifiers that the client does not have are replaced by the most
   similar it has. Daneon's weakness is the scope's of the Citadel, Tinder's burn is Krel's, both with the item's numbers.
 - **On purpose not the original:** Tork's two raise Sporogenesis, not Sleeping Cloud. Rygia's does physical damage, as
   its text says, and not energy damage.

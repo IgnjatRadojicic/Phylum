@@ -23,6 +23,8 @@ internal sealed partial class WindowsPrograms : IPlatformPrograms
 
     public ProcessStartInfo? WindowsProgram(string program, string file, string home) => new(program, [file]);
 
+    public string WindowsPath(string folder) => folder;
+
     /// <summary>Ctrl+C goes to everyone on a console, so the launcher joins the server's for a moment and ignores it.</summary>
     public void AskToEnd(Process process)
     {

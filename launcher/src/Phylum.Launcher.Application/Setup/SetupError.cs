@@ -5,6 +5,9 @@ public enum SetupError
     /// <summary>The player has to install the game, or show where it is.</summary>
     GameNotFound,
 
+    /// <summary>There is a Darkspore, but a later one than Phylum can play with.</summary>
+    OnlyLaterGame,
+
     /// <summary>One of the game's files cannot be read.</summary>
     GameDamaged,
 
