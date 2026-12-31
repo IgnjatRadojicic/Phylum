@@ -43,6 +43,12 @@ namespace SporeNet {
 			// Which of its player's items this is, 0 for none's.
 			uint32_t GetId() const { return mId; }
 
+			// What the game calls it. An edited hero's picture names the worn items by it, and the hero page
+			// finds them by nothing else (0x4ce400).
+			uint64_t GetReference() const { return static_cast<uint64_t>(mOrigin) << 32 | mId; }
+			// The number of the item that the game means.
+			static uint32_t IdOf(std::string_view reference);
+
 			uint16_t GetRigblockId() const { return mRigblockAssetId; }
 			uint16_t GetPrefixId() const { return mPrefixAssetId; }
 			uint16_t GetPrefixSecondaryId() const { return mPrefixSecondaryAssetId; }
@@ -87,6 +93,7 @@ namespace SporeNet {
 			uint32_t mSuffixAssetHash = 0;
 			uint32_t mCost = 0;
 			uint32_t mId = 0;
+			uint32_t mOrigin = 0;
 			uint32_t mEquippedToCreatureId = 0;
 
 			uint16_t mRigblockAssetId = 0;
@@ -147,6 +154,7 @@ namespace SporeNet {
 			std::vector<Part> mItems;
 			std::vector<uint32_t> mTaken;
 			uint32_t mLastId = 0; // Never given twice, or the client would take one item for another
+			uint32_t mOrigin = 0; // The upper half of the items' references: 0 but for a profile from Darkspin, whose number it had there
 	};
 }
 

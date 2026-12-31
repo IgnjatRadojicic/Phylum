@@ -48,7 +48,7 @@ internal static class DarkspinSave
             new XElement("creatures", heroes.Select(hero => Hero(hero, numbers))),
             new XElement("squads", Squads(squads, places, numbers)),
             Totals(stats),
-            Items(items, numbers));
+            Items(user, items, numbers));
         return new DarkspinProfile(name, ServerSave.Picture(save), ServerSave.Contents(save), ServerSave.WithoutPassword(save), Looks(heroes, numbers, pictures));
     }
 
@@ -126,12 +126,16 @@ internal static class DarkspinSave
             new XElement("creatures", Enumerable.Range(0, Places).Select(place => new XElement("creature", new XAttribute("id", heroes[squad, place]))))));
     }
 
-    /// <summary>Those that the player has. What the shop offers and what was sold is made anew there.</summary>
-    private static XElement Items(Row[] items, Dictionary<long, int> numbers)
+    /// <summary>
+    /// Those that the player has. What the shop offers and what was sold is made anew there.
+    /// They keep their numbers: a hero's picture names the worn items by player and item, and the game finds their bonuses by nothing else.
+    /// </summary>
+    private static XElement Items(Row user, Row[] items, Dictionary<long, int> numbers)
     {
-        var id = 0;
+        var taken = new HashSet<long>();
+        var last = items.Select(item => item.Number("item_id")).Where(id => id is > 0 and < int.MaxValue).DefaultIfEmpty().Max();
         var mine = items.Where(item => item.Number("market_status") == 0 && item.Number("rigblock_asset_id") is (>= 1 and <= 1573) or (>= 10001 and <= 10835)).Select(item => new XElement("part",
-            new XElement("id", ++id),
+            new XElement("id", Keep(item.Number("item_id"))),
             new XElement("is_flair", item.Number("is_flair") != 0 ? 1 : 0),
             new XElement("cost", Math.Clamp(item.Number("cost"), 0, MostDna)),
             new XElement("creature_id", numbers.GetValueOrDefault(item.Number("creature_id"))),
@@ -145,7 +149,14 @@ internal static class DarkspinSave
             new XElement("prefix_asset_id", item.Number("prefix_asset_id")),
             new XElement("prefix_secondary_asset_id", item.Number("prefix_secondary_asset_id")),
             new XElement("suffix_asset_id", item.Number("suffix_asset_id")))).ToList();
-        return new XElement("parts", new XAttribute("last_id", id), mine);
+        return new XElement("parts", new XAttribute("last_id", last), new XAttribute("origin", (uint)user.Number("id")), mine);
+
+        long Keep(long id)
+        {
+            var kept = id is > 0 and < int.MaxValue && taken.Add(id) ? id : ++last;
+            taken.Add(kept);
+            return kept;
+        }
     }
 
     private static XElement? Totals(Row? stats) => stats is null ? null : new XElement("stats",

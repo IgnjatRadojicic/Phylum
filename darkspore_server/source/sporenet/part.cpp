@@ -114,7 +114,7 @@ namespace SporeNet {
 			utils::xml_add_text_node(part, "prefix_asset_id", mPrefixAssetHash);
 			utils::xml_add_text_node(part, "prefix_secondary_asset_id", mPrefixSecondaryAssetHash);
 			utils::xml_add_text_node(part, "rarity", rarity);
-			utils::xml_add_text_node(part, "reference_id", mId);
+			utils::xml_add_text_node(part, "reference_id", GetReference());
 			utils::xml_add_text_node(part, "rigblock_asset_id", mRigblockAssetHash);
 			utils::xml_add_text_node(part, "status", mStatus);
 			utils::xml_add_text_node(part, "suffix_asset_id", mSuffixAssetHash);
@@ -291,6 +291,10 @@ namespace SporeNet {
 		mIsFlair = flair;
 	}
 
+	uint32_t Part::IdOf(std::string_view reference) {
+		return static_cast<uint32_t>(utils::to_number<uint64_t>(reference));
+	}
+
 	// Parts
 	Part* Parts::Find(uint32_t id) {
 		const auto part = std::ranges::find(mItems, id, &Part::mId);
@@ -299,6 +303,7 @@ namespace SporeNet {
 
 	void Parts::AddPart(Part part) {
 		part.mId = ++mLastId;
+		part.mOrigin = mOrigin;
 		part.mEquippedToCreatureId = 0;
 		mItems.push_back(std::move(part));
 	}
@@ -355,10 +360,12 @@ namespace SporeNet {
 	void Parts::Read(const pugi::xml_node& node) {
 		const auto& list = node.child("parts");
 		mLastId = list.attribute("last_id").as_uint();
+		mOrigin = list.attribute("origin").as_uint();
 		for (const auto& entry : list) {
 			Part part(entry);
 			if (part.mId != 0) {
 				mLastId = std::max(mLastId, part.mId);
+				part.mOrigin = mOrigin;
 				mItems.push_back(std::move(part));
 			} else {
 				// Saved before items had numbers, when 1 stood for owned.
@@ -371,6 +378,9 @@ namespace SporeNet {
 	void Parts::Write(pugi::xml_node& node) const {
 		if (auto parts = node.append_child("parts")) {
 			parts.append_attribute("last_id").set_value(mLastId);
+			if (mOrigin != 0) {
+				parts.append_attribute("origin").set_value(mOrigin);
+			}
 			for (const auto& part : mItems) {
 				part.Write(parts);
 			}

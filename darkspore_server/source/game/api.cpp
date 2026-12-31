@@ -1164,7 +1164,7 @@ namespace Game {
 		if (len > 0) {
 			auto& parts = user->get_parts();
 			for (size_t i = 0; i < len; ++i) {
-				if (auto* part = parts.Find(utils::to_number<uint32_t>(partIds[i]))) {
+				if (auto* part = parts.Find(SporeNet::Part::IdOf(partIds[i]))) {
 					part->SetStatus(utils::to_number<uint8_t>(statuses[i]));
 				}
 			}
@@ -1842,7 +1842,7 @@ version = 1
 		std::vector<uint32_t> parts;
 		for (const auto& id : utils::explode_string(uri.parameter("parts"), ',')) {
 			if (!id.empty()) {
-				parts.push_back(utils::to_number<uint32_t>(id));
+				parts.push_back(SporeNet::Part::IdOf(id));
 			}
 		}
 

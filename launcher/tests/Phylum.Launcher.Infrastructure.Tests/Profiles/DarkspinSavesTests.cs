@@ -58,6 +58,9 @@ public sealed class DarkspinSavesTests : IDisposable
         var items = save.Element("parts")!.Elements().ToList();
         Assert.Equal(["268", "10835"], items.Select(item => item.Element("rigblock_asset_id")!.Value));  // Not the one that was sold
         Assert.Equal((heroes["Wraith Beta"], "9", "2", "12", "10003"), (Of(items[0], "creature_id"), Of(items[0], "level"), Of(items[0], "rarity"), Of(items[0], "prefix_asset_id"), Of(items[0], "suffix_asset_id")));
+        // The heroes' pictures name the items by these
+        Assert.Equal(["11", "12"], items.Select(item => Of(item, "id")));
+        Assert.Equal(("13", "1"), (save.Element("parts")!.Attribute("last_id")!.Value, save.Element("parts")!.Attribute("origin")!.Value));
         var account = save.Element("account")!;
         Assert.Equal(("9000", "240", "240", "4"), (Of(account, "new_player_progress"), Of(account, "unlock_inventory"), Of(account, "unlock_inventory_identify"), Of(account, "unlock_catalysts")));
         Assert.Equal(("512", "1234.5"), (Of(save.Element("stats")!, "pve_minionKills"), Of(save.Element("stats")!, "pve_damageDealt")));

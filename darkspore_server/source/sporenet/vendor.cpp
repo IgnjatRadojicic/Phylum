@@ -41,7 +41,7 @@ namespace SporeNet {
 			if (order.size() < 2) {
 				return std::nullopt;
 			}
-			const auto id = utils::to_number<uint32_t>(order.substr(1));
+			const auto id = Part::IdOf(order.substr(1));
 			if (order.front() == 'p') {
 				if (!Buy(id, newParts, newBuyer)) {
 					return std::nullopt;

@@ -171,3 +171,23 @@ TEST_CASE("The client is told rarity and market status counted from one") {
 	CHECK(root.child("part").child("rarity").text().as_int() == 4);
 	CHECK(root.child("part").child("market_status").text().as_int() == 1);
 }
+
+TEST_CASE("Items of a profile from Darkspin keep the reference that the heroes' pictures name them by") {
+	pugi::xml_document document;
+	document.load_string("<user><parts last_id=\"40\" origin=\"9\"><part><id>30</id><rigblock_asset_id>268</rigblock_asset_id></part></parts></user>");
+	Parts parts;
+	parts.Read(document.child("user"));
+	parts.AddPart(MakePart());
+	REQUIRE(parts.Find(30));
+	CHECK(parts.Find(30)->GetReference() == 38654705694);
+	CHECK(parts.Find(41)->GetReference() == 38654705705);
+	CHECK(Part::IdOf("38654705694") == 30);
+	CHECK(Part::IdOf("30") == 30);
+
+	pugi::xml_document saved;
+	auto root = saved.append_child("user");
+	parts.Write(root);
+	Parts loaded;
+	loaded.Read(root);
+	CHECK(loaded.Find(41)->GetReference() == 38654705705);
+}
