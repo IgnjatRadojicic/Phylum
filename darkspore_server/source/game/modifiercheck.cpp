@@ -1226,6 +1226,88 @@ namespace {
 				)lua");
 			}
 
+			// Replaces functions of the game while something runs: Pretend({ { nAbility, "GetRank", with }, ... }, run).
+			void LoadPretend() {
+				mState.safe_script(R"lua(
+					function Pretend(stubs, run)
+						local kept = {}
+						for i, stub in ipairs(stubs) do kept[i] = stub[1][stub[2]]; stub[1][stub[2]] = stub[3] end
+						local works, said = pcall(run)
+						for i, stub in ipairs(stubs) do stub[1][stub[2]] = kept[i] end
+						return said
+					end
+				)lua");
+			}
+
+			void CheckMoreCorrections(const auto& check) {
+				LoadPretend();
+				check("maldri-weak-blow-is-weak-throughout", R"lua(
+					local strike, rolls = nAbility.scripts.QuantumStrike, 1
+					local function blow(roll)
+						return Pretend({ { nAbility, "GetAgentID", function() return 1 end }, { nGameObject, "GetWeaponDamage", function() return { 100, 200 } end },
+							{ math, "random", function() return roll end } }, function()
+								local damage = strike:GetDamage()
+								return string.format("%.0f-%.0f", damage[1], damage[2])
+							end)
+					end
+					local kept = strike.hitEffect
+					local said = blow(1) .. " " .. blow(2) .. " " .. blow(3)
+					strike.hitEffect = kept
+					return said:match("^33%-66 ") and not said:match("^33%-66 33%-66") and "good" or said
+				)lua");
+				check("viper-item-waits-the-shorter-time", R"lua(
+					local modifier, waited = nModifier.registered[nUtil.SPID("LFPoisonRavager_Support_CooldownUpgradeModifier")]
+					local said = Pretend({ { nAbility, "GetAgentID", function() return 1 end }, { nAbility, "GetRankedValue", function() return 20 end },
+						{ nAttribute, "GetAttributeValue", function() return 0.1 end }, { nThread, "WaitForXSeconds", function(time) waited = time end } }, modifier[nAbilityFns.Tick])
+					return waited and math.abs(waited - 18) < 0.001 and "good" or tostring(waited) .. " " .. tostring(said)
+				)lua");
+				check("krel-counts-only-abilities", R"lua(
+					local krel, counted = nModifier.registered[nUtil.SPID("FireRavagerPassive")]
+					local function use(descriptors)
+						counted = 0
+						local own = { abilityCounter = 0, stunReady = false, stunAbilities = {} }
+						local said = Pretend({ { nAbility, "GetAgentID", function() return 1 end }, { nAbility, "GetAbilityEventType", function() return nAbilityEventFlags.UsedAbility end },
+							{ nAbility, "GetAbilityEventIntData", function() return descriptors end }, { nAbility, "GetRankedValue", function() return 3 end },
+							{ nThreadData, "GetPrivateTable", function() return own end }, { nModifier, "RequestModifier", function() counted = counted + 1; return 5 end },
+							{ nGameObject, "AddEffect", function() end } }, function() return krel[nAbilityFns.HandleEvent]({}) end)
+						return own.abilityCounter .. ":" .. tostring(said)
+					end
+					local said = table.concat({ use(nDescriptors.IsEnergyDamage), use(nAbility.scripts.PickUpLoot.descriptors), use(nAbility.scripts.InteractWithObelisk.descriptors),
+						use(nAbility.scripts.DanceEmote.descriptors) }, " ")
+					return said == "1:true 0:true 0:true 0:true" and "good" or said
+				)lua");
+				check("wraith-light-stays-until-the-end", R"lua(
+					local buff, done = nModifier.registered[nUtil.SPID("Ghostform_MoveBuff_Modifier")], {}
+					local said = Pretend({ { nModifier, "GetMyAgentID", function() return 1 end }, { nThread, "WaitForever", function() done[#done + 1] = "waits" end },
+						{ nGameObject, "RemoveEffect", function(_, effect) done[#done + 1] = effect == buff.modifierEffect and "off" or "other" end } }, function()
+							buff[nAbilityFns.Tick]()
+							buff[nAbilityFns.Deactivate]()
+						end)
+					local all = table.concat(done, " ")
+					return all == "waits off" and "good" or all .. " " .. tostring(said)
+				)lua");
+				check("controls-say-what-they-are", R"lua(
+					local wrong = {}
+					for name, kind in pairs({ PlasmaSentinelShock = "IsShock", StalkerShock = "IsShock", PlasmaRandom_WebbedLightning_ShockModifier = "IsShock",
+						PsistormDebuff = "IsSilence", RocketSlow = "IsSlow" }) do
+						local script = nModifier.registered[nUtil.SPID(name)]
+						if not script or script.debuffDescriptors ~= nDebuffDescriptors[kind] or nBit.And(script.descriptors or 0, nDescriptors.IsDebuff) == 0 then wrong[#wrong + 1] = name end
+					end
+					return #wrong == 0 and "good" or table.concat(wrong, " ")
+				)lua");
+				check("stealthy-enemies-start-hidden", R"lua(
+					local passive, seen, stealth = nModifier.registered[nUtil.SPID("NocturnaBasicStealthPassive")]
+					local said = Pretend({ { nModifier, "GetMyAgentID", function() return 1 end }, { nGameObject, "SetIsVisible", function(_, visible) seen = visible end },
+						{ nGameObject, "SetStealthType", function(_, kind) stealth = kind end } }, function()
+							passive[nAbilityFns.Activate]()
+							local hidden = seen == false and stealth == nStealthTypes.Supernatural
+							passive[nAbilityFns.Deactivate]()
+							return hidden and seen == true and stealth == nStealthTypes.None and "good" or "seen " .. tostring(seen)
+						end)
+					return tostring(said)
+				)lua");
+			}
+
 			// With the game's own scripts, as they are once everything is loaded (docs/corrections.md).
 			void CheckScriptCorrections() {
 				const auto check = [this](const char* name, const char* script) {
@@ -1253,8 +1335,8 @@ namespace {
 					local mine = has("ClaymoreTrapDetonate", "IsAoE") and has("ClaymoreTrapDetonate", "IsEnergyDamage")
 					return smash and mine and "good" or "smash=" .. tostring(smash) .. " mine=" .. tostring(mine)
 				)lua");
-				check("soul-link-renews", R"lua(
-					return nModifier.registered[nUtil.SPID("SoulLink")].activationType == nActivationType.UniqueResets and "good" or "refuses"
+				check("soul-link-is-replaced", R"lua(
+					return nModifier.registered[nUtil.SPID("SoulLink")].activationType == nActivationType.Unique and "good" or "refuses"
 				)lua");
 				check("fiery-eruption-hits-all-at-once", R"lua(
 					local takeDamage, isHostile, gameTime = nGameObject.TakeDamage, nGameObject.ValidateHostileTarget, nGameSimulator.GetGameTime
@@ -1300,6 +1382,7 @@ namespace {
 				)lua");
 
 				CheckVariants(check);
+				CheckMoreCorrections(check);
 
 				const auto target = Spawn();
 				const sol::protected_function canLift = mState["nModifier"]["registered"][utils::hash_id("GravityStormModifier")]["CanUseModifier"];

@@ -12,8 +12,15 @@ each one with the real scripts.
 | Chrono Flux (Orion) | Cooldowns shrink to 33% | They shrink by 33% | Its text, hotfix of 17 June 2011 |
 | Brutal Assault (Savage) | Marked as energy damage | Physical | Notes of 5.3.0.109 |
 | Proximity Mine | Not marked as area damage | Marked | Notes of 5.3.0.109 |
-| Gravity Storm (Andromeda) | Lifts everybody | Not those immune to knockback and pull | Hotfix of 17 June 2011 |
-| Soul Link | A second one is refused | It renews the first | Notes of 5.3.0.109 |
+| Gravity Storm (Andromeda) | Lifts everybody | Outside the arena not those immune to knockback and pull | Hotfix of 17 June 2011 |
+| Soul Link | A second one is refused | It takes the place of the first | Notes of 5.3.0.109 |
+| Quantum Strike (Maldri) | The weak blow lowers only the most damage | The least as well | The highest and the lowest go together in the other two blows |
+| Poison Nova's item (Viper) | The nova is ready again after 10% of the time with 10% less cooldown | After 90% | The same mistake as in Chrono Flux |
+| Krel's passive | Picking things up, obelisks and dancing count as abilities | They do not | Its text counts abilities |
+| Ghostform's speed (Wraith) | Its light goes out as soon as it is lit | It stays while the speed lasts | |
+| Shocks of Zrin, Stalkers and webbed lightning, Psistorm's silence, the rocket's slowing | Do not say what kind of control they are | They do | [Controls wear off](modifiers.md) by kind |
+| Pipe Bomb (Seraph-XS), the Citadel's discharge | Not marked as energy damage | Marked | As Proximity Mine |
+| Nocturna's stealthy enemies | Their passive only shows them again | It hides them first | |
 
 **What EA's server did beside the scripts:** the pick-ups of goal crystals, catalysts and resurrection capsules name an animation
 (`pickup_quest_crystal`, `pickup_catalyst`, `pickup`) and hold the hero for a second, but do not play it. The other eight interactions
@@ -25,7 +32,7 @@ The hotfix of 17 June 2011 is known from a collection of old notes only; its own
 **Left as it is:** Expunge (Viper) is marked as physical and as energy damage, so bonuses of both kinds count. Nothing of EA's
 calls that a mistake.
 
-**Left as it is:** Sleeping Cloud (Viper) reads `table.idModifiers` instead of its own data when an enemy leaves the cloud, and stops with
+**Left as it is:** Sleeping Cloud (Tork) reads `table.idModifiers` instead of its own data when an enemy leaves the cloud, and stops with
 "attempt to index field 'idModifiers' (a nil value)" in the log. The enemy sleeps on until the ability ends or the sleep wears off, as in
 the original.
 
