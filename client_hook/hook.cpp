@@ -4,8 +4,9 @@
 //
 // PHYLUM_PORTS in the environment tells which port to use in place of which, such as "80=8081,42127=42127". PHYLUM_PACKET_PORTS does the
 // same for the levels, which are not connected to but sent packets: another program on this computer may have a level's port.
+// PHYLUM_MORE_DATA names a folder with packages that the game shall find in its Data folder too, see ToOurs().
 // The launcher is at the other end of the standard input and output. Lines to it:
-//   phylum ready | phylum other-game | phylum ticket?
+//   phylum ready | phylum other-game | phylum more-data | phylum ticket?
 // and the answer to the last one is "<account> <ticket>".
 // The game writes there as well, in blocks that end in the middle of a line. So ours begin with a line end of their own.
 #include <winsock2.h>
@@ -36,11 +37,25 @@ struct PortChanges {
 };
 PortChanges connections, packets;
 
+constexpr size_t LongestPath = 1024;
+wchar_t gameData[LongestPath], moreData[LongestPath];  // Both whole and with "\\" at the end, or empty
+
+// One look of the game through a folder: first at our packages there, then at its own.
+struct Search {
+	HANDLE ours, games;
+	wchar_t wanted[LongestPath];
+} searches[8];
+SRWLOCK searching = SRWLOCK_INIT;
+
 decltype(&gethostbyname) realGetHostByName;
 decltype(&connect) realConnect;
 decltype(&sendto) realSendTo;
 decltype(&recvfrom) realRecvFrom;
 decltype(&LoadLibraryW) realLoadLibrary;
+decltype(&FindFirstFileW) realFindFirst;
+decltype(&FindNextFileW) realFindNext;
+decltype(&FindClose) realFindClose;
+decltype(&CreateFileW) realCreateFile;
 
 using PrintList = int(__cdecl*)(char*, const char*, va_list);
 PrintList realPrintList;
@@ -214,6 +229,104 @@ HMODULE WINAPI OurLoadLibrary(const wchar_t* name) {
 	return loaded;
 }
 
+// The game opens every package that it finds in Data and in Data\Locale\<language>, and of two with the same asset the first
+// counts. So packages of the launcher's own can add to the game while its folder stays as it is: where the game looks for
+// packages, it is shown those in the same place under PHYLUM_MORE_DATA before its own.
+bool ToOurs(const wchar_t* wanted, wchar_t (&ours)[LongestPath]) {
+	static const wchar_t ending[] = L".package";
+	const size_t length = wanted ? wcslen(wanted) : 0, end = wcslen(ending), all = wcslen(gameData), more = wcslen(moreData);
+	if (more == 0 || length < end || _wcsicmp(wanted + length - end, ending) != 0) return false;
+	wchar_t whole[LongestPath];
+	const DWORD size = GetFullPathNameW(wanted, LongestPath, whole, nullptr);
+	if (size == 0 || size >= LongestPath || _wcsnicmp(whole, gameData, all) != 0 || size - all + more >= LongestPath) return false;
+	wcscpy(ours, moreData);
+	wcscpy(ours + more, whole + all);
+	return true;
+}
+
+Search* SearchOf(HANDLE handle) {
+	for (auto& search : searches)
+		if (search.ours == handle) return &search;
+	return nullptr;
+}
+
+HANDLE WINAPI OurFindFirst(const wchar_t* wanted, WIN32_FIND_DATAW* found) {
+	wchar_t ours[LongestPath];
+	if (wcslen(wanted) < LongestPath && ToOurs(wanted, ours)) {
+		AcquireSRWLockExclusive(&searching);
+		auto* search = SearchOf(nullptr);
+		const HANDLE first = search ? realFindFirst(ours, found) : INVALID_HANDLE_VALUE;
+		if (first != INVALID_HANDLE_VALUE) {
+			search->ours = first;
+			search->games = nullptr;
+			wcscpy(search->wanted, wanted);
+		}
+		ReleaseSRWLockExclusive(&searching);
+		if (first != INVALID_HANDLE_VALUE) return first;
+	}
+	return realFindFirst(wanted, found);
+}
+
+BOOL WINAPI OurFindNext(HANDLE handle, WIN32_FIND_DATAW* found) {
+	AcquireSRWLockExclusive(&searching);
+	BOOL more;
+	if (auto* search = handle ? SearchOf(handle) : nullptr; !search) {
+		more = realFindNext(handle, found);
+	} else if (search->games) {
+		more = search->games != INVALID_HANDLE_VALUE && realFindNext(search->games, found);
+	} else if (more = realFindNext(handle, found); !more) {
+		search->games = realFindFirst(search->wanted, found);
+		more = search->games != INVALID_HANDLE_VALUE;
+	}
+	const DWORD error = GetLastError();
+	ReleaseSRWLockExclusive(&searching);
+	SetLastError(error);
+	return more;
+}
+
+BOOL WINAPI OurFindClose(HANDLE handle) {
+	AcquireSRWLockExclusive(&searching);
+	if (auto* search = handle ? SearchOf(handle) : nullptr) {
+		if (search->games && search->games != INVALID_HANDLE_VALUE) realFindClose(search->games);
+		search->ours = search->games = nullptr;
+	}
+	ReleaseSRWLockExclusive(&searching);
+	return realFindClose(handle);
+}
+
+HANDLE WINAPI OurCreateFile(const wchar_t* wanted, DWORD access, DWORD share, SECURITY_ATTRIBUTES* security, DWORD how, DWORD flags, HANDLE like) {
+	wchar_t ours[LongestPath];
+	if (access == GENERIC_READ && ToOurs(wanted, ours)) {
+		const HANDLE file = realCreateFile(ours, access, share, security, OPEN_EXISTING, flags, like);
+		if (file != INVALID_HANDLE_VALUE) {
+			static LONG told;
+			if (InterlockedExchange(&told, 1) == 0) Tell("\nphylum more-data\n");  // So the launcher knows that it works
+			return file;
+		}
+	}
+	return realCreateFile(wanted, access, share, security, how, flags, like);
+}
+
+// If this fails, the game runs with its own packages only.
+void AddPackages(HMODULE game) {
+	wchar_t folder[LongestPath], program[LongestPath];
+	const DWORD given = GetEnvironmentVariableW(L"PHYLUM_MORE_DATA", folder, LongestPath);
+	const DWORD length = GetModuleFileNameW(game, program, LongestPath);
+	if (given == 0 || given >= LongestPath - 1 || length == 0 || length >= LongestPath) return;
+	wchar_t* name = wcsrchr(program, L'\\');
+	if (!name || name - program > static_cast<ptrdiff_t>(LongestPath) - 16) return;
+	wcscpy(name, L"\\..\\Data\\");
+	const DWORD size = GetFullPathNameW(program, LongestPath, gameData, nullptr);
+	if (size == 0 || size >= LongestPath
+		|| !ReplaceImport(game, "KERNEL32.dll", "FindClose", &OurFindClose, realFindClose)
+		|| !ReplaceImport(game, "KERNEL32.dll", "FindNextFileW", &OurFindNext, realFindNext)
+		|| !ReplaceImport(game, "KERNEL32.dll", "CreateFileW", &OurCreateFile, realCreateFile)
+		|| !ReplaceImport(game, "KERNEL32.dll", "FindFirstFileW", &OurFindFirst, realFindFirst))
+		return;
+	wcscpy(moreData, folder);
+	if (folder[given - 1] != L'\\') wcscat(moreData, L"\\");
+}
+
 struct Answer {
 	char text[320];  // "<account>\0<ticket>": the server takes accounts of up to 200 characters
 	const char* ticket;
@@ -320,6 +433,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void*) {
 		&& Replace(reinterpret_cast<void*>(OnConnectedEntry), reinterpret_cast<const void*>(&OurOnConnected));
 	MendInviteButton();
 	ReplaceImport(game, "KERNEL32.dll", "LoadLibraryW", &OurLoadLibrary, realLoadLibrary);
+	AddPackages(game);
 	Tell(ready ? "\nphylum ready\n" : "\nphylum other-game\n");
 	return ready;
 }
