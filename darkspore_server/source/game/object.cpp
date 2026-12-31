@@ -446,12 +446,11 @@ namespace Game {
 	}
 
 	namespace {
-		// A Mutation Agent is on its way somewhere all the time, and turns others into elites in between.
-		// In the client this holds for every combatIdle, however close somebody is (0xa21d20, 0xa21e20). Tried for all, the
-		// Mending Tanglid (nBehavior_Flee) took minutes to catch, though in the film of 2-1 it falls within seconds: what
-		// tires or stops it there is not found yet.
-		bool WandersInFight(const AIDefinition& definition) {
-			return definition.GetCombatIdle() == "nBehavior_MutationAgent_Wander";
+		// Whether it circles, flees or wanders between its attacks, however close somebody is. In the client a combatIdle comes
+		// after dying, attacking and following, with no other condition (0xa21160, 0xa21990, 0xa20f10, 0xa21e20).
+		// A hero's summons stay in the fight instead: theirs is FollowOwner.
+		bool MovesBetweenAttacks(const Object& agent, const AIDefinition& definition) {
+			return !IsHeroSummon(agent) && !definition.GetCombatIdle().empty();
 		}
 	}
 
@@ -491,7 +490,7 @@ namespace Game {
 		}
 		const bool wasPursuing = std::exchange(mPursuedId, 0) != 0;
 		if (const auto& locomotion = mObject.GetLocomotionData(); locomotion && locomotion->GetWalkDistanceLeft() > 0) {
-			if (!cast || (!wasPursuing && !WandersInFight(*definition))) {
+			if (!cast || (!wasPursuing && !MovesBetweenAttacks(mObject, *definition))) {
 				return;
 			}
 			// In reach before it got where it was going: its target came to meet it. It attacks now, as the client's
@@ -504,7 +503,7 @@ namespace Game {
 		// Between attacks it stays in the fight while an enemy is still inside its perception circle
 		// (around its owner, as PetTargeting checks); its idle (FollowOwner) ran it back to Sage
 		// between every bite. Once the owner walks off, the enemy leaves the circle and it follows.
-		if (!cast && !WandersInFight(*definition)) {
+		if (!cast && !MovesBetweenAttacks(mObject, *definition)) {
 			const auto target = GetBestTarget();
 			if (target && InPerceptionCircle(target->GetPosition(), target->GetFootprintRadius())) {
 				return;

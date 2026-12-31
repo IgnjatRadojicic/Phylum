@@ -105,6 +105,7 @@ namespace {
 				CheckSummonsDrop(14000);
 				CheckBossDevours(15000);
 				CheckFleesFromNobody(16000);
+				CheckMovesBetweenAttacks(17000);
 				CheckTutorialIsFound();
 			}
 
@@ -344,6 +345,25 @@ namespace {
 				const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
 				behavior.Exit();
 				mReport << "THREAT flees-from-nobody" << (isFleeing && took < 20 ? " good" : " wrong") << " fleeing=" << isFleeing << " ms=" << took << std::endl;
+			}
+
+			// Between its attacks a Mending Tanglid runs about, however close the hero is, and still attacks. It stood still.
+			void CheckMovesBetweenAttacks(float x) {
+				const auto hero = Spawn(heroTeam, x);
+				const auto mob = Spawn(mobTeam, x + 4, "VerdanthSpecialTwo.Noun");
+				Hit(mob, hero, 1);
+				mob->GetAI()->SkipOpening();
+				float moved = 0.f;
+				bool hasCast = false;
+				auto last = mob->GetPosition();
+				for (int i = 0; i < 500 && (moved <= 3.f || !hasCast); ++i) { // Its Entangle alone takes four seconds
+					Wait(20);
+					moved += glm::distance(last, mob->GetPosition());
+					last = mob->GetPosition();
+					hasCast = hasCast || !mGame.GetLua().GetRunningCasts().Of(mob->GetId()).empty();
+				}
+				hero->SetHealth(0);
+				mReport << "THREAT moves-between-attacks" << (moved > 3.f && hasCast ? " good" : " wrong") << " moved=" << moved << " cast=" << hasCast << std::endl;
 			}
 
 			// An enemy's summons leave orbs, as their data says, and a hero's own leave nothing.

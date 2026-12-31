@@ -68,6 +68,18 @@ Many levels lie in parts that no walk joins. Three kinds of marker take a hero a
 
 The last two are triggers like any other. `TeleporterRoute` says which modifier each kind asks for, the horde gates included. The client also lets a player's summons set them off; here only heroes do, and summons follow their hero.
 
+## Between attacks
+
+What an enemy does between its attacks is its `combatIdle`: circle (`nBehavior_Strafe` and others), flee, wander or stand. About 45 kinds
+have one. The client chooses the first of these that applies: dying (0xa21160), attacking (0xa21990), following (0xa20f10), then this
+(0xa21e20), and nothing else counts, not even how close a hero is. So does `AI::Think` (`MovesBetweenAttacks`). A hero's summons are the
+exception: theirs is to follow, and they stay in the fight instead.
+
+- In the film of 3-4 (9:10 to 9:21) a Mending Tanglid moves all the time a few steps from the hero, attacks in between, heals itself and
+  falls after 11 seconds. In ours, hit by somebody who follows it with the button held, it falls after 4 to 13.
+- Two of them heal each other, 30 health every 10 seconds each. Whoever deals less than that never gets them down. The test player at 4
+  pictures a second did, and took minutes: judge such fights with drawing off (`nodraw.py`).
+
 ## Trees and their roots
 
 Nocturna's burning roots hurt who stands by them (their passive, `TreeRootPassive`). A tree's marker has a `deathEvent`,
