@@ -69,6 +69,19 @@ TEST_CASE("Other improvements count as they are, percents as fractions") {
 	CHECK(Value(item, AttributeType::CooldownScale) == doctest::Approx(0.08f));
 }
 
+TEST_CASE("Each percent is a fraction, and what is no percent stays") {
+	for (const auto percent : { AttributeType::CriticalDamageIncrease, AttributeType::AoEDamage, AttributeType::BuffDuration, AttributeType::PetHealth, AttributeType::Surefooted,
+		AttributeType::DoTDamageDoneIncrease, AttributeType::AggroIncrease, AttributeType::ChannelTimeDecrease, AttributeType::HealIncrease,
+		AttributeType::MinWeaponDamagePercent, AttributeType::MaxWeaponDamagePercent, AttributeType::XPBoost }) {
+		const auto values = Only(percent, 20.f);
+		CHECK(Value(ItemStats::Of({ .slot = ItemSlot::Utility, .level = 40, .suffix = &values }), percent) == doctest::Approx(0.2f));
+	}
+	for (const auto plain : { AttributeType::ImmuneToStunned, AttributeType::ImmuneToPull, AttributeType::DeployBonusInvincibilityTime }) {
+		const auto values = Only(plain, 20.f);
+		CHECK(Value(ItemStats::Of({ .slot = ItemSlot::Utility, .level = 40, .suffix = &values }), plain) == 20.f);
+	}
+}
+
 TEST_CASE("An item whose improvements raise nothing gives nothing at all") {
 	const AttributeValues none {};
 	CHECK(ItemStats::Of({ .slot = ItemSlot::Defense, .level = 5, .suffix = &none }) == none);

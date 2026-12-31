@@ -119,12 +119,15 @@ namespace Game {
 		return scale;
 	}
 
-	// The client's list (0x9c99a0).
+	// The client's list (0x9c99a0). By name, as its numbers (OriginalAttributes) are not ours from ImmuneToShocked on.
 	bool ItemStats::IsShare(AttributeType attribute) {
-		constexpr std::array<std::pair<size_t, size_t>, 10> ranges {{
-			{ 22, 24 }, { 26, 27 }, { 35, 35 }, { 37, 48 }, { 50, 53 }, { 62, 72 }, { 85, 96 }, { 106, 107 }, { 109, 109 }, { 111, 111 }
+		using enum AttributeType;
+		constexpr std::array<std::pair<AttributeType, AttributeType>, 10> ranges {{
+			{ CriticalDamageIncrease, CooldownScale }, { ProjectileSpeedIncrease, AoEResistance }, { LifeSteal, LifeSteal },
+			{ AoEDamage, MovementSpeedBuff }, { BuffDuration, DebuffDurationIncrease }, { AoeRadius, Surefooted }, { DoTDamageDoneIncrease, HealIncrease },
+			{ MinWeaponDamagePercent, MaxWeaponDamagePercent }, { DirectAttackDamagePercent, DirectAttackDamagePercent }, { XPBoost, XPBoost }
 		}};
-		return std::ranges::any_of(ranges, [&](const auto& range) { return Index(attribute) >= range.first && Index(attribute) <= range.second; });
+		return std::ranges::any_of(ranges, [attribute](const auto& range) { return attribute >= range.first && attribute <= range.second; });
 	}
 
 	AttributeValues ItemStats::Of(const MeasuredItem& item) {
