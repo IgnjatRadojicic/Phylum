@@ -165,7 +165,7 @@ namespace Game {
 					local changes, blows = {}, "one"
 					Pretend({ { nAbility, "GetRank", function() return rank end }, { nAbility, "GetAgentID", function() return 1 end }, { nModifier, "GetFirstModifierByGUID", function() return 77 end },
 						{ nModifier, "CallFunctionInContext", function() return beast end }, { ModifierEngine, "AddAttributeChange", function(_, kind, share) changes[#changes + 1] = kind .. "x" .. share end } }, summon[nAbilityFns.Deactivate])
-					local answer = Pretend({ { nAbility, "GetAgentID", function() return beast end }, { bite, "GetDamage", function() return { 4, 7 } end }, { bite, "tick", function(self)
+					local answer = Pretend({ { nAbility, "GetAgentID", function() return beast end }, { bite, "GetDamage", function() return { 4, 7 } end }, { nAbility_Beast_Pet_Attack, "tick", function() end }, { bite, "tick", function(self)
 						if self:GetAdditionalTargets() > 0 then
 							local half = self:GetDamage()
 							blows = half[1] .. "-" .. half[2] .. "/" .. self.additionalTargetsRange .. "/" .. self.additionalTargetsAngle
@@ -202,12 +202,12 @@ namespace Game {
 					local function shoots(name) return function(self) kind = name .. (self and self.tickTime and "/" .. self.tickTime or "") end end
 					Pretend({ { nAbility, "GetRank", function() return rank end }, { nAbility, "GetAgentID", function() return 2 end }, { nAbility_Trap_Template, "tick", function() end } }, place[nAbilityFns.Tick])
 					local answer = Pretend({ { nAbility, "GetAgentID", function() return turret end }, { nGameObject, "GetOwnerID", function() return 2 end },
-						{ laser, "tick", shoots("beam") }, { nAbility_Projectile_Template, "tick", shoots("missile") } }, function() laser[nAbilityFns.Tick]() return "ran" end)
+						{ laser, "tick", shoots("beam") }, { nAbility_Turret_Laser, "tick", shoots("laser") }, { nAbility_Projectile_Template, "tick", shoots("missile") } }, function() laser[nAbilityFns.Tick]() return "ran" end)
 					said[#said + 1] = rank .. ":" .. kind .. (answer == "ran" and "" or tostring(answer))
 				end
 				table.sort(said)
 				local all = table.concat(said, " ")
-				return all == "1:beam/0 5:beam/1 7:missile" and "good" or all
+				return all == "1:laser/0 5:beam/1 7:missile" and "good" or all
 			)lua" },
 			{ "char-late-comers-miss-the-first-blast", R"lua(
 				local eruption, first = nAbility.scripts.FireTempestSupport, 0
