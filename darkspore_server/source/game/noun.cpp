@@ -1178,14 +1178,19 @@ namespace Game {
 				pugi::xml_document document;
 				if (auto parse_result = document.load_file(path.c_str())) {
 					if (auto rootNode = document.child("noun")) {
-						auto noun = std::make_shared<Noun>();
-						noun->Read(rootNode);
-
-						auto name = path.stem().string();
-						noun->mId = GameFile::GetAssetId(name);
-						noun->mName = name;
-
-						mNouns.try_emplace(noun->mId, noun);
+						const auto add = [&](const std::string& name) {
+							auto noun = std::make_shared<Noun>();
+							noun->Read(rootNode);
+							noun->mId = GameFile::GetAssetId(name);
+							noun->mName = name;
+							mNouns.try_emplace(noun->mId, noun);
+						};
+						const auto name = path.stem().string();
+						add(name);
+						if (name == "FireTempestSupport.Noun") {
+							// The rocks of one of Char's items are his fire with another look, which only a game with the launcher's package has
+							add("FireTempestSupport_Rocks.Noun");
+						}
 					}
 				} else {
 					std::cout << "NounDatabase: Could not load '" << path << "'." << std::endl;

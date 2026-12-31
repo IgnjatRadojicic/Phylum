@@ -130,6 +130,9 @@ namespace Game {
 				end
 			end
 
+			for rank = 5, 6 do
+				eruption.effectObject[rank] = nUtil.GetAsset("FireTempestSupport_Rocks.Noun")
+			end
 			local rocks = variantOf(eruption, {
 				damageSource = nDamageSources.Physical,
 				descriptors = eruption.descriptors - nDescriptors.IsEnergyDamage + nDescriptors.IsPhysicalDamage
