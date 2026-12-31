@@ -297,7 +297,15 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         _answer = HostAnswer.Refuse;
         var invitation = (await _door.InviteAsync());
         var changes = 0;
-        _door.Changed += () => ++changes;
+        var left = new TaskCompletionSource();
+        _door.Changed += () =>
+        {
+            ++changes;
+            if (_door.Visitors.Count == 0)
+            {
+                left.TrySetResult();
+            }
+        };
         using var elsewhere = new TemporaryFolders();
         Task<Phylum.Launcher.Application.Common.Result<IVisit, JoinError>> StrangerAsync() => VisitAsync(invitation, Profile.Create(Name("Stranger")), elsewhere);
 
@@ -308,6 +316,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         await using (var visit = (await VisitAsync(invitation)).Value!)
         {
         }
+        await left.Task.WaitAsync(_stop.Token);  // The door notices a little later, and that is a change as well
         _answer = HostAnswer.Refuse;
         await StrangerAsync();
         await StrangerAsync();
