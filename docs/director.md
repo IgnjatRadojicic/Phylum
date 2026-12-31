@@ -77,7 +77,9 @@ exception: theirs is to follow, and they stay in the fight instead.
 
 - In the film of 3-4 (9:10 to 9:21) a Mending Tanglid moves all the time a few steps from the hero, attacks in between, heals itself and
   falls after 11 seconds. In ours, hit by somebody who follows it with the button held, it falls after 4 to 13.
-- Two of them heal each other, 30 health every 10 seconds each. Whoever deals less than that never gets them down. The test player at 4
+- So does a Necrotic Leech (`nBehavior_Strafe`) in that of 5-1 (2:09 to 2:17): it walks past the hero and then up and down beside it. An
+  Undermind (`nBehavior_FleeFacing`) in that of 4-1 (16:17 to 16:29) backs away between its attacks.
+- Two Mending Tanglids heal each other, 30 health every 10 seconds each. Whoever deals less than that never gets them down. The test player at 4
   pictures a second did, and took minutes: judge such fights with drawing off (`nodraw.py`).
 
 ## Trees and their roots
