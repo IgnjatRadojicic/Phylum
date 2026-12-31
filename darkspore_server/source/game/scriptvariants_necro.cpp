@@ -63,7 +63,7 @@ namespace Game {
 
 		function functions.SoulRavagerSupport(volley)
 			local fire, hit, leastRadius, mostSouls = volley[nAbilityFns.Tick], volley.hitTargetCallback, 4, 5
-			local explodes = nUtil.GetAsset("shadow_explode.ServerEventDef")
+			local explodes = nUtil.GetAsset("shadow_soul_rapid_fire_aoe_effect.ServerEventDef") -- Of her other ability
 
 			local function isBlast(rank)
 				return rank == 5 or rank == 6

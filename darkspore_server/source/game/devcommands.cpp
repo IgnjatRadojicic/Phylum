@@ -76,6 +76,7 @@ namespace Game {
 			{ "hurt", "hurt PERCENT [RADIUS]: takes that much of their health from every enemy, or those that near", &DevCommands::Hurt },
 			{ "spawn", "spawn NOUN [COUNT]: creatures around the hero", &DevCommands::Spawn },
 			{ "modify", "modify MODIFIER: puts it on the nearest enemy, such as EliteCreateModifier", &DevCommands::Modify },
+			{ "effect", "effect NAME: shows it on the hero, such as status_enraged", &DevCommands::ShowEffect },
 			{ "drop", "drop item|crystal|dna|revival [COUNT]: as an enemy of this level would", &DevCommands::Drop },
 			{ "unlock", "unlock: all abilities, crystals and Overdrive, which a new player gets on the first levels", &DevCommands::Unlock },
 			{ "use", "use: goes to the nearest obelisk, switch or item that is not used up, and uses it", &DevCommands::Use },
@@ -272,6 +273,14 @@ namespace Game {
 		const auto nearest = *std::ranges::min_element(enemies, {}, [&](const ObjectPtr& enemy) { return glm::distance(enemy->GetPosition(), at); });
 		const bool isOn = mGame.GetModifiers().RequestByGuid(utils::hash_id(std::string(line.GetArgument(0))), nearest->GetId(), {}) != 0;
 		return std::format("{} {} on {}", isOn ? "put" : "could not put", line.GetArgument(0), Describe(*nearest));
+	}
+
+	std::string DevCommands::ShowEffect(const DevCommandLine& line) {
+		const std::string name(line.GetArgument(0));
+		sol::state_view state(mGame.GetLua().GetState());
+		const sol::protected_function notify = state["nEvent"]["Notify"];
+		const auto event = state.create_table_with("asset", utils::hash_id(name + ".ServerEventDef"), "objectId", GetHero()->GetId());
+		return std::format("{} {}", notify(event).valid() ? "sent" : "could not send", name);
 	}
 
 	std::string DevCommands::Drop(const DevCommandLine& line) {

@@ -113,7 +113,7 @@ namespace Game {
 
 			local beam = variantOf(laser, {
 				timetorelease = 60, tickTime = 1, reach = 10,
-				hitEffect = kInvalidGUID, targetEffect = laser.hitEffect, muzzleEffect = nUtil.GetAsset("Turret_Trap_muzzle.ServerEventDef")
+				hitEffect = kInvalidGUID, targetEffect = laser.hitEffect
 			})
 			function beam.OnTick(turret, target, snapshot) -- True ends it
 				if not nGameObject.ValidateHostileTarget(nGameObject.GetTeam(turret), target) or nGameObject.GetObjectDistance(turret, target) > beam.reach then
