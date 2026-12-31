@@ -29,6 +29,33 @@ namespace Game {
 			return setmetatable(changes, { __index = ability })
 		end
 
+		-- An effect of the new items. The game has none of these: the launcher's package gives it each, with the look of the usual one
+		-- beside it or a similar one (NewItems/items.json).
+		function ScriptVariants.look(name)
+			return name and nUtil.GetAsset(name .. ".ServerEventDef")
+		end
+
+		-- What ranks 5 and 7 show in place of the usual effect. The scripts read one effect for all ranks.
+		function ScriptVariants.lastLooks(script, name, five, seven)
+			local usual, first, second = script[name], ScriptVariants.look(five), ScriptVariants.look(seven)
+			local changed, rest = {}, nil
+			for key, value in pairs(getmetatable(script) or {}) do
+				changed[key] = value
+			end
+			rest = changed.__index
+			changed.__index = function(own, key)
+				if key == name then
+					local rank = nAbility.GetRank()
+					return rank >= 7 and second or (rank == 5 or rank == 6) and first or usual
+				elseif type(rest) == "function" then
+					return rest(own, key)
+				end
+				return rest and rest[key]
+			end
+			script[name] = nil
+			setmetatable(script, changed)
+		end
+
 		-- The last effect of this kind (nDescriptors) that came upon someone. Numbers of modifiers only go up.
 		function ScriptVariants.latest(object, descriptor)
 			local last

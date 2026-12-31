@@ -7,6 +7,7 @@ namespace Game {
 	const char* const scriptVariantsQuantum = R"lua(
 		local values, functions = ScriptVariants.values, ScriptVariants.functions
 		local eightRanks, lastRanks, variantOf = ScriptVariants.eightRanks, ScriptVariants.lastRanks, ScriptVariants.variantOf
+		local look, lastLooks = ScriptVariants.look, ScriptVariants.lastLooks
 
 		-- Maldri, Probability Assault
 		function values.QuantumState(ability)
@@ -89,6 +90,7 @@ namespace Game {
 
 		function functions.LightspeedTempestSupport(ability)
 			local shorten, haste = ability.hitTargetCallback, nUtil.SPID("LightSpeedHaste")
+			lastLooks(ability, "impactEvent", "spacetime_lightspeed_banish_cleanse", "spacetime_lightspeed_banish_haste")
 
 			local function steal(orion, target)
 				local best = {}
@@ -143,6 +145,7 @@ namespace Game {
 
 		function functions.TimeRavagerSupport(blink)
 			local once, timeBeforeTheWayBack = blink[nAbilityFns.Tick], 0.075
+			lastLooks(blink, "wormholeExitFX_2", "wormhole_exit_effect_damageMod")
 
 			local function openWormhole(fromX, fromY, fromZ, toX, toY, toZ)
 				local facing = { nVector.direction(toX, toY, toZ, fromX, fromY, fromZ) }

@@ -7,6 +7,7 @@ namespace Game {
 	const char* const scriptVariantsNecro = R"lua(
 		local values, functions = ScriptVariants.values, ScriptVariants.functions
 		local eightRanks, lastRanks, variantOf = ScriptVariants.eightRanks, ScriptVariants.lastRanks, ScriptVariants.variantOf
+		local look, lastLooks = ScriptVariants.look, ScriptVariants.lastLooks
 
 		-- Jinx, Curse of Weakness: rank 5 only makes enemies take more damage, rank 7 only makes them deal less.
 		function values.VoodooTempestSupport(ability)
@@ -17,6 +18,10 @@ namespace Game {
 			lastRanks(curse, "damageBuff", 0, 0, -0.5, -0.33)
 			lastRanks(curse, "physicalDamageIncrease", 0.5, 0.25, 0, 0)
 			lastRanks(curse, "energyDamageIncrease", 0.5, 0.25, 0, 0)
+		end
+
+		function functions.VoodooTempestSupport(ability)
+			lastLooks(ability, "aoeEffect", "shadow_voodoo_curse_aoe_vulnerable", "shadow_voodoo_curse_weak_aoe")
 		end
 
 		-- Skar, Shadow Cloak: before he hides, rank 5 rids him of the last debuff and rank 7 frightens who stands near.
@@ -30,8 +35,7 @@ namespace Game {
 
 		function functions.ShadowRavagerSupport(cloak)
 			local hide, fearRadius = cloak[nAbilityFns.Tick], 4
-			local cleansed = nUtil.GetAsset("life_randomAbility_1_cleanseHit.ServerEventDef")
-			local frightens = nUtil.GetAsset("terrifying_curse_aoe_effect.ServerEventDef")
+			local cleansed, frightens = look("shadow_ravager_stealth_cleanse_effect"), look("shadow_ravager_stealth_mod2_aoe_effect")
 
 			cloak[nAbilityFns.Tick] = function()
 				local rank, skar = nAbility.GetRank(), nAbility.GetAgentID()
@@ -63,7 +67,11 @@ namespace Game {
 
 		function functions.SoulRavagerSupport(volley)
 			local fire, hit, leastRadius, mostSouls = volley[nAbilityFns.Tick], volley.hitTargetCallback, 4, 5
-			local explodes = nUtil.GetAsset("shadow_soul_rapid_fire_aoe_effect.ServerEventDef") -- Of her other ability
+			local explodes = {} -- Bigger with each soul
+			for souls = 0, mostSouls do
+				explodes[souls] = look("shadow_soul_homing_bullet_impact_mod1_level" .. souls + 1 .. "_effect")
+			end
+			lastLooks(volley, "impactEvent", nil, "shadow_soul_homing_bullet_impact_mod2_buff_steal_effect")
 
 			local function isBlast(rank)
 				return rank == 5 or rank == 6
@@ -85,9 +93,9 @@ namespace Game {
 			end
 
 			volley.hasHitAreaCallback = true
-			volley.hitAreaCallback = function(shot, _, _, rank)
+			volley.hitAreaCallback = function(shot, _, _, rank, _, _, _, _, own)
 				if isBlast(rank) then
-					nEvent.Notify({ asset = explodes, objectId = shot })
+					nEvent.Notify({ asset = explodes[own.souls], objectId = shot })
 				end
 				return false
 			end

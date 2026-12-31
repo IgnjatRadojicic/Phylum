@@ -7,6 +7,7 @@ namespace Game {
 	const char* const scriptVariantsCyber = R"lua(
 		local values, functions = ScriptVariants.values, ScriptVariants.functions
 		local eightRanks, lastRanks, variantOf = ScriptVariants.eightRanks, ScriptVariants.lastRanks, ScriptVariants.variantOf
+		local look, lastLooks = ScriptVariants.look, ScriptVariants.lastLooks
 
 		-- Goliath, Arc Weld: rank 5 leaps farther, rank 7 leaps from the first enemy to five others at once.
 		function values.EnergySentinelActive(weld)
@@ -78,7 +79,9 @@ namespace Game {
 		end
 
 		function functions.FieldMedicSupport(heal)
-			local channel, cleansed = heal[nAbilityFns.Tick], nUtil.GetAsset("life_randomAbility_1_cleanseHit.ServerEventDef")
+			local channel, cleansed = heal[nAbilityFns.Tick], look("effect_fieldmedicsupport_target_cleanse")
+			lastLooks(heal, "hitEffect", nil, "effect_fieldmedicsupport_target_defend")
+			lastLooks(heal, "hitSelfEffect", nil, "effect_fieldmedicsupport_target_defend")
 			heal[nAbilityFns.Tick] = function()
 				channel()
 				local own, rank = nThreadData.GetPrivateTable(), nAbility.GetRank()

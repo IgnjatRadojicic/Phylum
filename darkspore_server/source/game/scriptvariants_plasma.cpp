@@ -7,6 +7,7 @@ namespace Game {
 	const char* const scriptVariantsPlasma = R"lua(
 		local values, functions = ScriptVariants.values, ScriptVariants.functions
 		local eightRanks, lastRanks, variantOf = ScriptVariants.eightRanks, ScriptVariants.lastRanks, ScriptVariants.variantOf
+		local look, lastLooks = ScriptVariants.look, ScriptVariants.lastLooks
 
 		-- Lumin, Chain Lightning: rank 5 stays with one enemy and shocks, rank 7 hurts less and leaves them open to energy.
 		function values.LightningTempest_Support(bolt)
@@ -17,6 +18,8 @@ namespace Game {
 
 		function functions.LightningTempest_Support(bolt)
 			local chain, openToEnergy = bolt.OnHitTarget, nUtil.SPID("ScopeDebuff")
+			local shocking = { look("lightning_tempest_support_gear"), bolt.chainEffects[2] }
+			local opening = { look("lightning_tempest_support_energy_vulnerable"), look("lightning_tempest_support_link_effect_energy_vulnerable") }
 
 			local function hit(lumin, target, snapshot, _, step)
 				local rank, share = nAbility.GetRank(), 1 + bolt.damageIncreasePerJump * step
@@ -35,7 +38,7 @@ namespace Game {
 					return chain(target)
 				end
 				nTargetUtils.ChainHitTargets(nAbility.GetAgentID(), target, nAbility.GetRankedValue(bolt.chainLeapRadius), rank < 7 and 0 or bolt.maxChains, bolt.hitEffect,
-					bolt.chainEffects, bolt.timeToNextJump, hit, nil, nAbility.GetAgentAttributeSnapshot(), true)
+					rank < 7 and shocking or opening, bolt.timeToNextJump, hit, nil, nAbility.GetAgentAttributeSnapshot(), true)
 				return false
 			end
 		end
@@ -59,6 +62,7 @@ namespace Game {
 		end
 
 		function functions.PlasmaSentinelSupport(column)
+			lastLooks(column, "columnEffect", nil, "el_plasmasentinel_support_mod_loot2x")
 			local light = column.TimeToHitAction
 
 			-- Longer with the pet's own bonus for areas, and never wider
