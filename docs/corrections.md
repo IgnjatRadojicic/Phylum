@@ -20,6 +20,10 @@ The hotfix of 17 June 2011 is known from a collection of old notes only; its own
 **Left as it is:** Expunge (Viper) is marked as physical and as energy damage, so bonuses of both kinds count. Nothing of EA's
 calls that a mistake.
 
+**Left as it is:** Sleeping Cloud (Viper) reads `table.idModifiers` instead of its own data when an enemy leaves the cloud, and stops with
+"attempt to index field 'idModifiers' (a nil value)" in the log. The enemy sleeps on until the ability ends or the sleep wears off, as in
+the original.
+
 **Resonance (Magnos) is no mistake of the script.** It raises `DefenseBoostPhysicalDamage`, which only EA's server read. Here
 `AttackerDamage` adds, to every physical attack, the chance to dodge plus the chance to resist times that attribute, as the
 ability's text says.
