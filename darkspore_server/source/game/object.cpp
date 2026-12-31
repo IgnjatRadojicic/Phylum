@@ -445,6 +445,16 @@ namespace Game {
 		}
 	}
 
+	namespace {
+		// A Mutation Agent is on its way somewhere all the time, and turns others into elites in between.
+		// In the client this holds for every combatIdle, however close somebody is (0xa21d20, 0xa21e20). Tried for all, the
+		// Mending Tanglid (nBehavior_Flee) took minutes to catch, though in the film of 2-1 it falls within seconds: what
+		// tires or stops it there is not found yet.
+		bool WandersInFight(const AIDefinition& definition) {
+			return definition.GetCombatIdle() == "nBehavior_MutationAgent_Wander";
+		}
+	}
+
 	void AI::Think() {
 		auto& game = mObject.GetGame();
 		if (!mThinkClock.IsTime(game.GetTime(), mObject.GetLuaThread() != nullptr, mObject.GetCooldowns())) {
@@ -481,9 +491,7 @@ namespace Game {
 		}
 		const bool wasPursuing = std::exchange(mPursuedId, 0) != 0;
 		if (const auto& locomotion = mObject.GetLocomotionData(); locomotion && locomotion->GetWalkDistanceLeft() > 0) {
-			// Nor does its idle keep it from attacking: in the client an ability goes before that (0xa21d20, 0xa21e20). A
-			// Mutation Agent is always on its way somewhere.
-			if (!cast || (!wasPursuing && !(mObject.IsInCombat() && mBehavior.IsRunning()))) {
+			if (!cast || (!wasPursuing && !WandersInFight(*definition))) {
 				return;
 			}
 			// In reach before it got where it was going: its target came to meet it. It attacks now, as the client's
@@ -493,11 +501,10 @@ namespace Game {
 
 		// Paid as a player's cast is (cooldown and mana; a manual ability pays in its script), or the
 		// same gambit would go again on the next think.
-		// Between attacks a hero's summon stays in the fight while an enemy is still inside its perception circle
+		// Between attacks it stays in the fight while an enemy is still inside its perception circle
 		// (around its owner, as PetTargeting checks); its idle (FollowOwner) ran it back to Sage
 		// between every bite. Once the owner walks off, the enemy leaves the circle and it follows.
-		// All others circle, flee or wander as their combatIdle says, however close somebody is (0xa21e20).
-		if (!cast && IsHeroSummon(mObject)) {
+		if (!cast && !WandersInFight(*definition)) {
 			const auto target = GetBestTarget();
 			if (target && InPerceptionCircle(target->GetPosition(), target->GetFootprintRadius())) {
 				return;
