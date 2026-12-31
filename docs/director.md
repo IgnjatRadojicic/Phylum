@@ -111,11 +111,15 @@ music program, a readable text (Pure Data) in `Audio.package`, type 0x617715D9. 
 
 | What we send | The program's name | What it plays |
 |---|---|---|
-| `mbHordeSpawned` | `fightevent` | "Only Hordes get fight music": the planet's fight track, with a sting at the start and one at the end |
+| `mbHordeSpawned` | `fightevent` | The planet's fight track, with a sting at the start and one at the end |
 | `mActiveHordeWaves` | `hordewave` | A sting for each new wave; 0 is "horde over" |
 | `mbCaptainSpawned` | `bosshordeactive` | A track of its own in place of the fight music, while the captain is up |
 | `mbBossSpawned` | `bossfight` | The boss theme, for a planet's boss only |
 | `mbBossComplete` | `bossdead` | Ends the boss theme |
+
+**A crowd is enough for fight music.** The program works with the number of enemies after the hero (`mNumAttackers`, `fightIntensity`) plus 100 for a horde. The
+fight track is silent below 5, full from 8 and takes 9 seconds to fade. In the film of 1-1 it comes and goes that way from 7:19 to 10:00, without a horde.
+Heard in ours too, with 13 enemies on the hero. "Only Hordes get fight music" is a comment in the program that no longer holds.
 
 How we know when: a program searched EA's tracks in the sound of the films and of our own game. In films of 1-1 and 1-2 the captain's track begins with
 him, and after his death the fight music comes back until the horde is over. In the tutorial its own track goes on through the last horde to the end. We
