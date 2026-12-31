@@ -81,6 +81,10 @@ namespace Game::DirectorTuning {
 	// captain's has 5.
 	constexpr uint32_t HordeWavesFewerLeast = 1;
 	constexpr uint32_t HordeWavesFewerMost = 2;
+
+	// Hordes on the way come once this level is finished, on all levels. In the films of a first campaign 1-1 to 1-4 have
+	// none and 2-1 has the first. EA's own rule ran on its servers.
+	constexpr uint32_t HordesOnTheWayAfter = 4;
 }
 
 #endif

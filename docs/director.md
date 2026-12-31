@@ -49,7 +49,14 @@ A level's markers say what happens where. `MarkerComponents` reads what they car
 - **The number of waves** is the table `HordeDifficultyWave`, which the installer's parser calls `DamagePercentIncrease`. Footage shows a horde on the way having one or two fewer.
 - **The next wave** comes 1.8 s after the last one is dead, by footage (1.6 to 2 s). Each is announced with "Horde incoming!", the end with "Horde defeated!".
 - **A trigger** (0xa16130, 0xa161d0, 0xa16f40) counts each hero, the first one in, or all together, maybe after some seconds inside, maybe only once. A box is given in full sizes and turns with its marker.
-- 1-1 has two hordes and an empty alternative. The layout seed picks: a horde in 4 of 9 runs.
+- **When.** Each of the 24 levels has one set without a horde beside two or three with one, and the layout seed picks: a horde in about
+  half of the runs. In the films of a first campaign 1-1 to 1-4 have none on the way and 2-1 has the first (06, 2:02), so until
+  everybody in the party has finished 1-4 only seeds without one are rolled (`Instance::RollLayout`, `HordesOnTheWayAfter`). EA's own
+  rule is not known. Darkspin lets the host choose, first from 2-3 on and later from 1-4.
+- **The Mutation Agent** comes with the last wave of a horde on the way, and the horde is over only when it is dead, too. Read off the
+  name in the films of 2-1 (3:03), 2-3 (10:32) and 4-2 (4:34). It rolls about, hurts who is near, and its beam turns one ally at a
+  time into an elite, all by EA's scripts (`MutationBeam`, `Elite_Transform_Modifier`). The elite gets its trait from
+  `EnemySpawner::GiveEliteTraits`, as those of the director do. The horde with the captain has none.
 
 ## Teleporters
 
@@ -125,7 +132,7 @@ The players' texts call them capsules: green for health, blue for power. `OrbDro
 - That a point counts at `directorSpawnRadius`, and that "doing well" means health: from the names only.
 - The order of big, half and skipped spikes, and that half is half: Darkspin's, which cites a talk by EA.
 - Spike points within 20 of each other are one fight. The alternatives of one fight have from 1 to 12 points in the data, which would differ far too much otherwise.
-- Agents never come: the client only wants them with two players or more.
+- The kinds a level's configuration lists as `agent` (not the Mutation Agent) never come: the client only wants them with two players or more.
 - An elite's affixes are drawn from those the captains have at that difficulty, without the auras. The original took a finished enemy from EA's servers, by the noun's `eliteAssetIds`; only its number of affixes is in the data.
 - **How strong a wave is.** `hordeWaveChallenge` (50) alone made waves worth 31 points. Read off the experience bar in films of 1-1 to 6-3, a wave
   is worth 68 with the captain's horde (69 waves without the last) and 60 on the way (44 waves); 150 and 21 more each give 70, a plain 150 gives 64.

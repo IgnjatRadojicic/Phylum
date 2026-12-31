@@ -78,4 +78,13 @@ namespace Game::LevelLayout {
 		}
 		return seed;
 	}
+
+	uint32_t RollSeed(const std::function<bool(uint32_t seed)>& willDo) {
+		constexpr int tries = 100;
+		uint32_t seed = RollSeed();
+		for (int i = 1; i < tries && !willDo(seed); ++i) {
+			seed = RollSeed();
+		}
+		return seed;
+	}
 }

@@ -160,7 +160,7 @@ namespace Game {
 		const auto fewer = utils::random::get<uint32_t>(DirectorTuning::HordeWavesFewerLeast, DirectorTuning::HordeWavesFewerMost);
 		const auto waves = data.waveOverride > 0 ? data.waveOverride : rules.WavesOf(DirectorTuning::HordeWaveCount(difficulty) - fewer, false);
 		const float challenge = data.challengeOverride > 0 ? static_cast<float>(data.challengeOverride) : DirectorTuning::HordeOnTheWayChallenge * rules.hordeStrength;
-		mHordes.push_back({ .waves = HordeWaves(waves, challenge, 0.f, PauseOf(rules)), .deathEvent = data.deathEvent });
+		mHordes.push_back({ .waves = HordeWaves(waves, challenge, 0.f, PauseOf(rules)), .hasMutationAgent = true, .deathEvent = data.deathEvent });
 		mGame.GetLua().Trace("HORDE started waves=" + std::to_string(waves));
 		// Its spawn points register themselves with the newest horde.
 		mEvents.Announce(data.trigger.onEnterEvent);
@@ -176,6 +176,9 @@ namespace Game {
 				if (horde.captainAt && horde.waves.IsCaptains()) {
 					BringBoss(*horde.captainAt, horde.deathEvent);
 				}
+				if (horde.hasMutationAgent && horde.waves.IsLast()) {
+					BringMutationAgent(horde);
+				}
 				break;
 
 			case HordeWaves::Step::Complete:
@@ -187,6 +190,17 @@ namespace Game {
 
 			case HordeWaves::Step::Wait:
 				break;
+		}
+	}
+
+	void LevelEncounters::BringMutationAgent(Horde& horde) {
+		if (horde.points.empty()) {
+			return;
+		}
+		const auto at = horde.points[utils::random::get<size_t>(0, horde.points.size() - 1)];
+		if (const auto agent = mSpawner.SpawnMutationAgent(at)) {
+			horde.enemies.push_back(agent); // In the films the horde is over only when it is dead, too
+			mGame.GetLua().Trace(std::format("HORDE mutation agent object={}", agent));
 		}
 	}
 

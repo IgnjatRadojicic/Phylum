@@ -200,6 +200,15 @@ namespace Game {
 		return enemies;
 	}
 
+	uint32_t EnemySpawner::SpawnMutationAgent(const glm::vec3& point) {
+		const auto spawned = Spawn({ utils::hash_id("MutationAgent.Noun") }, point);
+		if (spawned.empty()) {
+			return 0;
+		}
+		SendAfterSquad(spawned.front());
+		return spawned.front();
+	}
+
 	const EnemyRoster& EnemySpawner::GetRoster() const {
 		return mRoster;
 	}
@@ -277,9 +286,7 @@ namespace Game {
 	std::vector<uint32_t> EnemySpawner::Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point) {
 		std::vector<uint32_t> enemies;
 		std::vector<glm::vec4> taken; // Each one's place and radius
-		const auto& rules = GameRules::Get();
-		EliteDraw elites(EliteTuning::Game(), mDifficulty, mRandom, DifficultyTuning::Game().GetExtraEliteChance(mStars),
-			{ .factor = rules.elites, .firstLevel = rules.eliteFirstLevel, .moreTraits = rules.eliteTraits });
+		auto elites = DrawElites();
 		for (auto noun : nouns) {
 			const auto npcClass = ClassOf(noun);
 			bool isSpecial = npcClass && npcClass->GetType() == NpcType::Special;
@@ -314,7 +321,25 @@ namespace Game {
 	void EnemySpawner::MakeElite(uint32_t enemy, bool isSpecial, EliteDraw& elites) {
 		auto& modifiers = mGame.GetModifiers();
 		modifiers.RequestByGuid(utils::hash_id("EliteCreateModifier"), enemy, {});
+		GiveEliteTraits(enemy, isSpecial, elites);
+	}
 
+	void EnemySpawner::GiveEliteTraits(uint32_t enemy) {
+		if (const auto object = mGame.GetObjectManager().Get(enemy)) {
+			const auto npcClass = object->GetNoun() ? object->GetNoun()->GetNonPlayerClassData() : nullptr;
+			auto elites = DrawElites();
+			GiveEliteTraits(enemy, npcClass && npcClass->GetType() == NpcType::Special, elites);
+		}
+	}
+
+	EliteDraw EnemySpawner::DrawElites() {
+		const auto& rules = GameRules::Get();
+		return EliteDraw(EliteTuning::Game(), mDifficulty, mRandom, DifficultyTuning::Game().GetExtraEliteChance(mStars),
+			{ .factor = rules.elites, .firstLevel = rules.eliteFirstLevel, .moreTraits = rules.eliteTraits });
+	}
+
+	void EnemySpawner::GiveEliteTraits(uint32_t enemy, bool isSpecial, EliteDraw& elites) {
+		auto& modifiers = mGame.GetModifiers();
 		const auto affixes = elites.DrawAffixes(isSpecial, mEliteAffixes);
 		for (const auto affix : affixes) {
 			modifiers.RequestByGuid(affix, enemy, {});

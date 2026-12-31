@@ -150,6 +150,8 @@ namespace Game {
 			// Goes to a level of the campaign, with new enemies and paths. False when there is no such level.
 			// A level that everybody has finished comes on one of the maps they know. Stars make the last level harder.
 			bool ChooseLevel(uint32_t index, uint32_t stars = 0);
+			// A layout for the level chosen, by how far the players are.
+			uint32_t RollLayout(uint32_t finished) const;
 			// Of anything but a hero, by the level and its stars.
 			float GetHealthMultiplier() const;
 			// A PvP match between these teams, on one of its own maps.

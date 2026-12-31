@@ -6,6 +6,7 @@
 #include "behaviorrunner.h"
 #include "damageevents.h"
 #include "instance.h"
+#include "level.h"
 #include "lua.h"
 #include "modifiersystem.h"
 #include "object.h"
@@ -554,6 +555,7 @@ namespace {
 				CheckWeaknesses();
 				CheckOwnTypeHitsHarder();
 				CheckThornsIgnoreTheLevel();
+				CheckFirstHordes();
 				CheckScriptCorrections();
 				CheckDamageSource();
 				CheckRejectedModifiers();
@@ -1200,6 +1202,19 @@ namespace {
 					local all = hit[1] == 1 and hit[2] == 1 and hit[3] == 1 and hit[4] == nil
 					return works and all and "good" or tostring(why) .. " hits=" .. table.concat({ hit[1] or 0, hit[2] or 0, hit[3] or 0, hit[4] or 0 }, ",")
 				)lua");
+				check("a-mutated-enemy-gets-a-trait", R"lua(
+					local modifier = nModifier.registered[nUtil.SPID("Elite_Transform_Modifier")]
+					local give, agent, wait, request = nGameObject.GiveEliteTraits, nAbility.GetAgentID, nThread.WaitUntilTime, nModifier.RequestModifier
+					local order = {}
+					nGameObject.GiveEliteTraits = function(id) order[#order + 1] = "trait" .. id end
+					nAbility.GetAgentID = function() return 0 end
+					nThread.WaitUntilTime = function() end
+					nModifier.RequestModifier = function() order[#order + 1] = "elite" end
+					local works, why = pcall(modifier[nAbilityFns.Tick])
+					nGameObject.GiveEliteTraits, nAbility.GetAgentID, nThread.WaitUntilTime, nModifier.RequestModifier = give, agent, wait, request
+					local said = table.concat(order, " ")
+					return works and said == "elite trait0" and "good" or said .. " " .. tostring(why)
+				)lua");
 				check("pick-ups-show-the-hero-reaching", R"lua(
 					local animate, agent = nGameObject.SetAnimationState, nAbility.GetAgentID
 					local wrong = {}
@@ -1238,6 +1253,30 @@ namespace {
 				const float energy = strongest(Game::Descriptors::IsEnergyDamage) / energyBefore;
 				magnos->MarkForDeletion();
 				Report("resonance-raises-physical-attacks", std::abs(physical - 1.35f) < 0.001f && energy == 1.f, std::format("physical={:.3f} energy={:.3f}", physical, energy));
+			}
+
+			// The hordes on the way come only once everybody has finished 1-4, on every map a level can have then.
+			void CheckFirstHordes() {
+				auto& chain = mGame.GetChainData();
+				const auto level = chain.GetLevelIndex();
+				const auto seed = chain.GetLayoutSeed();
+				const auto countHordes = [&](uint32_t index, uint32_t finished, int rolls) {
+					chain.SetLevelByIndex(index, std::string());
+					int hordes = 0;
+					for (int i = 0; i < rolls; ++i) {
+						Game::Level map;
+						hordes += map.Load(chain.GetDifficultyName(), chain.GetName(), mGame.RollLayout(finished)) && map.HasHordeOnTheWay();
+					}
+					return hordes;
+				};
+				int early = 0;
+				for (uint32_t index = 1; index <= 4; ++index) {
+					early += countHordes(index, index - 1, 8);
+				}
+				const int later = countHordes(5, 4, 30), again = countHordes(1, 24, 30);
+				chain.SetLevelByIndex(level, std::string());
+				chain.SetLayoutSeed(seed);
+				Report("first-horde-on-the-way-in-2-1", early == 0 && later > 0 && later < 30 && again > 0, std::format("before={} in-2-1={} of 30, 1-1-again={} of 30", early, later, again));
 			}
 
 			// An enemy hits harder on a later level, but its thorns throw back a share of a hit, not more.

@@ -184,6 +184,9 @@ namespace Game {
 
 			bool GetMarkerset(const std::string& name, Markerset& markerset) const;
 
+			// Whether its layout has a horde before the one at the end.
+			bool HasHordeOnTheWay() const;
+
 			const LevelConfig& GetConfig() const;
 			// The names of the objectives it can have.
 			const std::vector<std::string>& GetObjectives() const { return mObjectives; }

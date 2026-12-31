@@ -806,6 +806,11 @@ namespace {
 			end
 		end
 
+		-- Ours, not EA's (ScriptCorrections)
+		function nGameObject.GiveEliteTraits(id)
+			Game.GiveEliteTraits(id)
+		end
+
 		-- 1 without an object (0xa02340).
 		function nGameObject.GetNPCRank(id)
 			local object = get(id)

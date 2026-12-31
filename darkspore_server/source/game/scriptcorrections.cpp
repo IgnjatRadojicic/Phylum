@@ -52,6 +52,16 @@ namespace Game {
 			PickUpCrystal = playsItsAnimation,
 			PickUpResurrectOrb = playsItsAnimation,
 
+			-- An enemy that a Mutation Agent made an elite has a trait as all others have ("Swift" in the film of 2-1, 2:54,
+			-- "Persistent" in that of 4-2, 4:10). The director gives them, and nothing in the script does.
+			Elite_Transform_Modifier = function(modifier)
+				local transform = modifier[nAbilityFns.Tick]
+				modifier[nAbilityFns.Tick] = function(...)
+					transform(...)
+					nGameObject.GiveEliteTraits(nAbility.GetAgentID())
+				end
+			end,
+
 			-- Fiery Eruption: only one enemy got the damage that comes "immediately". All get it who stand there then
 			-- (hotfix of 17 June 2011).
 			FireTempestSupport = function(ability)

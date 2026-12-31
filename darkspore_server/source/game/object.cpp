@@ -481,7 +481,9 @@ namespace Game {
 		}
 		const bool wasPursuing = std::exchange(mPursuedId, 0) != 0;
 		if (const auto& locomotion = mObject.GetLocomotionData(); locomotion && locomotion->GetWalkDistanceLeft() > 0) {
-			if (!cast || !wasPursuing) {
+			// Nor does its idle keep it from attacking: in the client an ability goes before that (0xa21d20, 0xa21e20). A
+			// Mutation Agent is always on its way somewhere.
+			if (!cast || (!wasPursuing && !(mObject.IsInCombat() && mBehavior.IsRunning()))) {
 				return;
 			}
 			// In reach before it got where it was going: its target came to meet it. It attacks now, as the client's
@@ -491,10 +493,11 @@ namespace Game {
 
 		// Paid as a player's cast is (cooldown and mana; a manual ability pays in its script), or the
 		// same gambit would go again on the next think.
-		// Between attacks it stays in the fight while an enemy is still inside its perception circle
+		// Between attacks a hero's summon stays in the fight while an enemy is still inside its perception circle
 		// (around its owner, as PetTargeting checks); its idle (FollowOwner) ran it back to Sage
 		// between every bite. Once the owner walks off, the enemy leaves the circle and it follows.
-		if (!cast) {
+		// All others circle, flee or wander as their combatIdle says, however close somebody is (0xa21e20).
+		if (!cast && IsHeroSummon(mObject)) {
 			const auto target = GetBestTarget();
 			if (target && InPerceptionCircle(target->GetPosition(), target->GetFootprintRadius())) {
 				return;

@@ -37,6 +37,8 @@ namespace Game {
 			// Call it before the agent goes (ObjectManager), while its scripts can still reach it.
 			void Exit();
 
+			bool IsRunning() const { return !mName.empty() && !mMissing; }
+
 		private:
 			bool Call(const std::string& name, int step, bool keep);
 

@@ -32,6 +32,17 @@ TEST_CASE("a captain comes with the last wave but one") {
 	}
 }
 
+TEST_CASE("only the last wave is the last") {
+	HordeWaves waves(3, 150.f, 0.f);
+	uint64_t now = 0;
+	for (const bool isLast : { false, false, true }) {
+		CHECK(waves.Next(false, now += 10000) == Step::Spawn);
+		CHECK(waves.IsLast() == isLast);
+		waves.Next(true, now += 10);
+		waves.Next(false, now += 10);
+	}
+}
+
 TEST_CASE("a horde without waves is over at once") {
 	CHECK(HordeWaves(0, 50.f, 0.f).Next(false, 0) == Step::Complete);
 }

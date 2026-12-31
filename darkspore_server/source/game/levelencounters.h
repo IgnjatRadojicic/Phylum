@@ -59,6 +59,7 @@ namespace Game {
 				HordeWaves waves;
 				std::optional<glm::vec3> captainAt {}; // Where the captain comes in
 				bool isFinale = false; // Wins the level
+				bool hasMutationAgent = false; // With its last wave
 				std::string deathEvent;
 				std::vector<glm::vec3> points {};
 				std::vector<uint32_t> enemies {}; // Of the wave now
@@ -72,6 +73,7 @@ namespace Game {
 			void StartHorde(const SpawnTriggerData& data);
 			void UpdateHorde(Horde& horde, uint64_t now);
 			void EndHorde(const Horde& horde);
+			void BringMutationAgent(Horde& horde);
 
 			void StartBossFight(const glm::vec3& position, const SpawnTriggerData& data);
 			void BringBoss(const glm::vec3& position, const std::string& deathEvent);

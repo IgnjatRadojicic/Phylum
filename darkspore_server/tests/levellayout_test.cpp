@@ -60,3 +60,11 @@ TEST_CASE("a rolled seed is never one the client replaces") {
 	CHECK(LevelLayout::IsAutomatic(0xFFFFFFFF));
 	CHECK_FALSE(LevelLayout::IsAutomatic(LevelLayout::RollSeed()));
 }
+
+TEST_CASE("a seed is rolled until its layout will do") {
+	const auto hasNoHorde = [](uint32_t seed) { return std::ranges::count(LevelLayout::Select(levelOne, seed), size_t { 13 }) == 1; };
+	for (int i = 0; i < 50; ++i) {
+		CHECK(hasNoHorde(LevelLayout::RollSeed(hasNoHorde)));
+	}
+	CHECK_FALSE(LevelLayout::IsAutomatic(LevelLayout::RollSeed([](uint32_t) { return false; })));
+}

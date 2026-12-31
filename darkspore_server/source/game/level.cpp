@@ -428,6 +428,13 @@ namespace Game {
 		}
 	}
 
+	bool Level::HasHordeOnTheWay() const {
+		return std::ranges::any_of(GetMarkers(), [](const auto& marker) {
+			const auto& spawn = marker->GetSpawnTriggerData();
+			return spawn && spawn->IsHorde();
+		});
+	}
+
 	bool Level::GetMarkerset(const std::string& name, Markerset& markerset) const {
 		if (auto it = mMarkersets.find(utils::hash_id(name)); it != mMarkersets.end()) {
 			markerset = it->second;

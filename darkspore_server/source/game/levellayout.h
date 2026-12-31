@@ -4,6 +4,7 @@
 // Include
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -26,6 +27,8 @@ namespace Game::LevelLayout {
 
 	// A new seed that both sides can use.
 	uint32_t RollSeed();
+	// One whose layout will do. After a hundred that will not, any.
+	uint32_t RollSeed(const std::function<bool(uint32_t seed)>& willDo);
 }
 
 #endif

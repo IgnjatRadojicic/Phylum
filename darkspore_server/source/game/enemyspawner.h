@@ -40,6 +40,11 @@ namespace Game {
 			// One wave of a horde, spread over its spawn points and after the squad at once.
 			std::vector<uint32_t> SpawnHordeWave(const std::vector<glm::vec3>& points, float budget);
 
+			// What turns the others of its wave into elites, by its own scripts. 0 when it cannot come.
+			uint32_t SpawnMutationAgent(const glm::vec3& point);
+			// What an enemy gets that has just become an elite.
+			void GiveEliteTraits(uint32_t enemy);
+
 			const EnemyRoster& GetRoster() const;
 
 			// The enemy that ends the level, and whether it is a captain or the planet's boss.
@@ -67,7 +72,9 @@ namespace Game {
 			// The ids of those that came.
 			std::vector<uint32_t> Spawn(const std::vector<uint32_t>& nouns, const glm::vec3& point);
 			void SendAfterSquad(uint32_t enemy) const;
+			EliteDraw DrawElites();
 			void MakeElite(uint32_t enemy, bool isSpecial, EliteDraw& elites);
+			void GiveEliteTraits(uint32_t enemy, bool isSpecial, EliteDraw& elites);
 			glm::vec3 FindSpot(const glm::vec3& point, float radius, const std::vector<glm::vec4>& taken);
 			bool IsSquadDoingWell() const;
 

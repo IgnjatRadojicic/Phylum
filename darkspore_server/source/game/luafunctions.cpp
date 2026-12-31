@@ -2245,6 +2245,8 @@ namespace Game {
 			return mGame.GetPlayerByIndex(index);
 		};
 
+		gameMetatable["GiveEliteTraits"] = [this](uint32_t enemy) { mGame.GetEnemySpawner().GiveEliteTraits(enemy); };
+
 		// The damage an object took in the last seconds, at most cap.
 		gameMetatable["PickUpResurrectOrb"] = [this](uint32_t orbId) {
 			if (const auto orb = mGame.GetObjectManager().Get(orbId)) {

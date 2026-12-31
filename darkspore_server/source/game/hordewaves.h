@@ -24,6 +24,9 @@ namespace Game {
 			// 18 levels with a captain.
 			bool IsCaptains() const { return mLeft == 1; }
 
+			// Whether it is the last one: a horde on the way has its Mutation Agent then, in films of 2-1, 2-3 and 4-2.
+			bool IsLast() const { return mLeft == 0; }
+
 			// Of the wave that is out, or was.
 			float GetChallenge() const { return mChallenge; }
 			uint32_t GetNumber() const { return mNumber; } // From 1

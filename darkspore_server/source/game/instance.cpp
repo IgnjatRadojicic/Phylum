@@ -2,6 +2,7 @@
 // Include
 #include "difficultytuning.h"
 #include "instance.h"
+#include "directortuning.h"
 
 #include "objectmanager.h"
 #include "lua.h"
@@ -227,9 +228,19 @@ namespace Game {
 		mChainData.SetReplay(isReplay);
 		mChainData.SetStarLevel(stars);
 		const auto testSeed = Config::GetU32(CONFIG_TEST_LAYOUT_SEED);
-		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? LevelLayout::RollSeed() : testSeed);
+		mChainData.SetLayoutSeed(LevelLayout::IsAutomatic(testSeed) ? RollLayout(finished) : testSeed);
 		std::cout << "Level " << index << (stars == 0 ? "" : " star " + std::to_string(stars)) << " " << mChainData.GetName() << (isReplay ? ", again" : "") << ", layout seed: " << mChainData.GetLayoutSeed() << std::endl;
 		return true;
+	}
+
+	uint32_t Instance::RollLayout(uint32_t finished) const {
+		if (mChainData.GetLevelIndex() == Campaign::tutorial || finished >= DirectorTuning::HordesOnTheWayAfter) {
+			return LevelLayout::RollSeed();
+		}
+		return LevelLayout::RollSeed([this](uint32_t seed) {
+			Level level;
+			return level.Load(mChainData.GetDifficultyName(), mChainData.GetName(), seed) && !level.HasHordeOnTheWay();
+		});
 	}
 
 	uint32_t Instance::GetSharedProgress() const {
