@@ -65,6 +65,17 @@ namespace Blaze {
 		constexpr uint32_t inviteStatus = 0;
 		constexpr uint32_t partyInvite = 1;
 		constexpr uint32_t chat = 2;
+
+		// The game looks up "HardBot" before each whisper as it does before an invite, and then gets one that is free. The one in the party is meant.
+		SporeNet::UserPtr FindBotIn(const Party& party, const SporeNet::UserPtr& asked) {
+			if (party.Find(asked->get_id())) {
+				return asked;
+			}
+			const auto& bots = Game::BotAccounts::Instance();
+			const auto skill = bots.GetSkill(asked->get_id());
+			const auto meant = std::ranges::find_if(party.members, [&](const auto& member) { return skill && bots.GetSkill(member.userId) == skill; });
+			return meant != party.members.end() ? SporeNet::Get().GetUserManager().GetUserById(meant->userId) : nullptr;
+		}
 	}
 
 	// MessagingComponent
@@ -305,10 +316,11 @@ namespace Blaze {
 		return ErrorCode::NONE;
 	}
 
-	ErrorCode MessagingComponent::AnswerAsBot(const SporeNet::User& sender, const SporeNet::UserPtr& bot, const ClientMessage& message) {
+	ErrorCode MessagingComponent::AnswerAsBot(const SporeNet::User& sender, const SporeNet::UserPtr& asked, const ClientMessage& message) {
 		const auto senderId = sender.get_id();
 		const auto party = Parties::Instance().GetOf(senderId);
-		if (!party || !party->Find(bot->get_id())) {
+		const auto bot = party ? FindBotIn(*party, asked) : nullptr;
+		if (!bot) {
 			return ErrorCode::MESSAGING_ERR_TARGET_NOT_FOUND;
 		}
 		Deliver(senderId, sender, message); // The client shows its own whispers only when it gets them back
