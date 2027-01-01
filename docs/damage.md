@@ -60,6 +60,9 @@ uses the same steps (`AttackerDamage`):
    or else `DirectAttackDamagePercent`. For `IsPhysicalDamage` it adds `PhysicalDamageDoneIncrease`,
    plus `PhysicalDamageDoneByAbilityIncrease` when the hit is not basic. Energy works the same way.
    Then, for anything but a hero, × the level's `DamagePercentIncrease` (see Difficulty).
+   A hero's summons count as the hero here: the client gives their values the player of their owner (0x9e31f5) and the owner's main
+   attribute (0x9e3520), of which they have their own amount. So their hits and heals grow with it, their critical rating is converted
+   like a hero's, and the level does nothing.
    Not for `IgnoreDifficulty`, which only thorns have: they throw back a share of a hit that was already that strong.
    The number of players still counts for them, as they lack `IgnorePlayerCount` (inferred).
 4. **Direct attack.** + `DirectAttackDamage`, except for `IsDoT` and `IsHoT` (`0x9e4ef0`).

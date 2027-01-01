@@ -571,6 +571,11 @@ namespace Game {
 
 			PrimaryAttribute GetPrimaryAttribute() const;
 			float GetPrimaryAttributeValue() const;
+			// The one that its damage and healing grow with. A hero's summon takes over its hero's (0x9e3520), for its own value of it.
+			std::optional<AttributeType> GetScalingAttribute() const;
+			// Its blows and heals are a hero's: they grow with that attribute and not with the level, and its critical rating goes through
+			// the level's table. So are those of a summon, which has the player of its hero (0x9e31f5).
+			bool StrikesAsHero() const;
 
 			float GetHealth() const;
 			float GetMaxHealth() const;

@@ -1518,6 +1518,21 @@ namespace {
 				const float energy = strongest(Game::Descriptors::IsEnergyDamage) / energyBefore;
 				magnos->MarkForDeletion();
 				Report("resonance-raises-physical-attacks", std::abs(physical - 1.35f) < 0.001f && energy == 1.f, std::format("physical={:.3f} energy={:.3f}", physical, energy));
+
+				const auto savage = mGame.GetObjectManager().Create(utils::hash_id("PC_LF_Tank2.Noun"));
+				const auto beast = mGame.GetObjectManager().Create(utils::hash_id("BeastSentinelPet.Noun"));
+				savage->SetPlayerIndex(0);
+				beast->SetOwnerObject(savage);
+				const auto bite = [&](float strength) {
+					beast->SetAttributeValue(Game::AttributeType::Strength, strength);
+					return std::get<1>(Game::ScaleForAttacker(
+						beast.get(), nullptr, { 100.f, 100.f }, Game::DamageType::Life, Game::DamageSource::Physical, 0.05f, Game::Descriptors::IsPhysicalDamage
+					));
+				};
+				const float strong = bite(28), weaker = bite(18); // The first eight points do not count
+				savage->MarkForDeletion();
+				beast->MarkForDeletion();
+				Report("a-summon-strikes-with-its-heros-main-stat", std::abs(strong - 200.f) < 0.01f && std::abs(weaker - 150.f) < 0.01f, std::format("28:{:.1f} 18:{:.1f}", strong, weaker));
 			}
 
 			// The hordes on the way come only once everybody has finished 1-2, on every map a level can have then.

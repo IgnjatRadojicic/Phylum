@@ -1835,6 +1835,26 @@ namespace Game {
 		return 0.f;
 	}
 
+	std::optional<AttributeType> Object::GetScalingAttribute() const {
+		std::shared_ptr<const Object> owner;
+		auto kind = GetPrimaryAttribute();
+		if (kind == PrimaryAttribute::Invalid && IsHeroSummon(*this)) {
+			for (owner = GetOwnerObject(); owner && kind == PrimaryAttribute::Invalid; owner = owner->GetOwnerObject()) {
+				kind = owner->GetPrimaryAttribute();
+			}
+		}
+		switch (kind) {
+			case PrimaryAttribute::Strength: return AttributeType::Strength;
+			case PrimaryAttribute::Dexterity: return AttributeType::Dexterity;
+			case PrimaryAttribute::Mind: return AttributeType::Mind;
+			default: return std::nullopt;
+		}
+	}
+
+	bool Object::StrikesAsHero() const {
+		return GetPlayerIndex() != 0xFF || IsHeroSummon(*this);
+	}
+
 	float Object::GetHealth() const {
 		if (HasCombatantData()) {
 			return mCombatantData->mHitPoints;
@@ -2254,14 +2274,7 @@ namespace Game {
 
 		float scale = 1.f;
 		if (attacker && coefficient != 0.f) {
-			std::optional<AttributeType> primary;
-			switch (attacker->GetPrimaryAttribute()) {
-				case PrimaryAttribute::Strength: primary = AttributeType::Strength; break;
-				case PrimaryAttribute::Dexterity: primary = AttributeType::Dexterity; break;
-				case PrimaryAttribute::Mind: primary = AttributeType::Mind; break;
-				default: break;
-			}
-			if (primary) {
+			if (const auto primary = attacker->GetScalingAttribute()) {
 				scale = AttackerDamage::PrimaryScale(value(*primary), MagicNumbers::Game().primaryAttributeIgnoreAmount, coefficient);
 			}
 		}
@@ -2316,14 +2329,14 @@ namespace Game {
 	}
 
 	float Object::GetDamageMultiplier(Descriptors descriptors) const {
-		if (GetPlayerIndex() != 0xFF) {
+		if (StrikesAsHero()) {
 			return 1.f;
 		}
 		// Thorns throw back a part of a hit that is as strong as the level already.
 		const bool ignoresLevel = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnoreDifficulty);
 		const bool ignoresPlayers = utils::enum_helper<Descriptors>::test(descriptors, Descriptors::IgnorePlayerCount);
 		return (ignoresLevel ? 1.f : GetLevelStrength(GetGame())) * (ignoresPlayers ? 1.f : GetPartyStrength(GetGame()))
-			* (ignoresLevel || IsHeroSummon(*this) ? 1.f : GameRules::Get().enemyDamage);
+			* (ignoresLevel ? 1.f : GameRules::Get().enemyDamage);
 	}
 
 	float Object::GetRatingPerPercent() const {
@@ -2348,9 +2361,10 @@ namespace Game {
 		if (isScaled) {
 			const auto healer = attackerAttributes ? attackerAttributes->GetOwnerObject() : nullptr;
 			Healing healing { .coefficient = healCoefficient };
-			healing.isByHero = healer && healer->GetPlayerIndex() != 0xFF;
+			healing.isByHero = healer && healer->StrikesAsHero();
 			if (healing.isByHero) {
-				healing.mainAttribute = healer->GetPrimaryAttributeValue();
+				const auto main = healer->GetScalingAttribute();
+				healing.mainAttribute = main ? healer->GetAttributeValue(*main) : 0.f;
 				healing.ignoredPoints = MagicNumbers::Game().primaryAttributeIgnoreAmount;
 			} else {
 				healing.levelMultiplier = GetLevelStrength(GetGame()) * GetPartyStrength(GetGame());
@@ -2407,7 +2421,7 @@ namespace Game {
 
 		// A hero's rating goes through the level's rating table, and anything else's counts in
 		// whole percents (from the client: RatingConversion is only read for players).
-		const float perPercent = attacker->GetPlayerIndex() != 0xFF ? GetRatingPerPercent() : 0.f;
+		const float perPercent = attacker->StrikesAsHero() ? GetRatingPerPercent() : 0.f;
 		return utils::random::get<float>(0.f, 1.f) < HitRoll::CriticalChance(attackerAttributes->GetValue(AttributeType::CriticalRating), perPercent);
 	}
 
