@@ -36,18 +36,24 @@ namespace Game {
 				arc(goliath, target, snapshot, 0)
 				nThread.WaitForXSeconds(weld.timeToNextJump, snapshot)
 
-				-- One after the other from any place on the list. With few enemies some are hit twice, and an arc that comes to
-				-- the first one again is lost.
-				local start = #near > 1 and math.random(#near) or 1
-				for web = 1, webs do
+				-- One after the other from any place on the list, until all have hit. With few enemies some are hit more than once. An
+				-- arc that would come to the first one again makes place for another. That is what the game's script is for, but it
+				-- raises the end of a loop that has begun, which Lua does not notice, so there it is lost.
+				local place, left = #near > 1 and math.random(#near) or 1, webs
+				for _ = 1, webs * #near do
+					place = place + 1
 					for offset = 1, #near do
-						local other = near[(start + web + offset - 1) % #near + 1]
+						local other = near[(place + offset - 1) % #near + 1]
 						if other == target then
 							break
 						elseif other ~= goliath and nGameObject.ValidateHostileTarget(team, other) then
 							arc(target, other, snapshot, 1)
+							left = left - 1
 							break
 						end
+					end
+					if left == 0 then
+						break
 					end
 				end
 				return false

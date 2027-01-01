@@ -55,6 +55,8 @@ and is worn in the offense slot. The number is the item level it drops from.
 | Vex, Chrono Blink | **Prenara's** (31): 12 to 18 damage, and enemies stand still for only a quarter of a second | **Ilumina's** (41): he blinks back at once |
 | Zrin, Plasma Column | **Zerak's** (21): his pets get a column as well; all burn for 6 seconds and half as much | **Sikar's** (41): burns twice as often, half as much each time |
 
+- **Arc Weld:** with few enemies near, some of Mjolnir's five arcs hit the same one. The game's script means to replace an arc that would
+  come back to the first enemy, but loses it. Here it is replaced.
 - **Chrono Flux:** with either item cooldowns do not get shorter.
 - **Probability Assault:** bosses are moved as well. `DealtDamage` and `TookDamage` say in GUID 8 whether the hit was critical. An
   effect after a banishing one does not land, as nothing touches the banished.

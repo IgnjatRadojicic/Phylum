@@ -69,8 +69,9 @@ namespace Game {
 						{ weld, "OnChainHit", function(caster, id, _, _, step) assert(caster == 1) hits[#hits + 1] = id .. "/" .. step end } }, function() return weld.OnHitTarget(9) end)
 					return table.concat(hits, " ") .. (answer == false and "" or tostring(answer))
 				end
-				local many, few = weave({ 9, 2, 3, 4, 5, 6 }), weave({ 9, 2 })
-				return many == "9/0 3/1 4/1 5/1 6/1" and few == "9/0 2/1 2/1" and "good" or many .. " | " .. few
+				-- Five arcs in any case, also where one would come to the first enemy again, and none without another enemy
+				local many, few, alone = weave({ 9, 2, 3, 4, 5, 6 }), weave({ 9, 2 }), weave({ 9 })
+				return many == "9/0 3/1 4/1 5/1 6/1 2/1" and few == "9/0 2/1 2/1 2/1 2/1 2/1" and alone == "9/0" and "good" or many .. " | " .. few .. " | " .. alone
 			)lua" },
 			{ "lumin-items-shock-or-open", R"lua(
 				local bolt, said = nAbility.scripts.LightningTempest_Support, {}
