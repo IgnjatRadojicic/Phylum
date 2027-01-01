@@ -26,7 +26,7 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
         [
             Text("How the game plays", "game-start"), _heroes, _abilities, _enemies, _bosses, _captains, _maps, Text("Runs and Endless Mode", "game-run"),
             Text("Objectives and medals", "game-objectives"), Text("Items, crystals and DNA", "game-items"), Text("New items", "game-new-items"), Text("Overdrive", "game-overdrive"),
-            Text("Game versions", "game-versions"),
+            Text("Chat commands", "game-commands"), Text("Bots", "game-bots"), Text("Game versions", "game-versions"),
         ]),
         new Section("Phylum", [Text("Phylum", "phylum")]),
         new Section("Network and security", [Text("Network and security", "network"), Text("Public servers", "servers")]),
@@ -36,7 +36,7 @@ internal sealed partial class GuideViewModel(IGameBookReader reader, ILinkOpener
             Text("Start here", "dev-start"), Text("Building Phylum", "dev-build"), Text("Docker", "dev-docker"), Text("Networking", "dev-network"),
             Text("The game and its server", "dev-server"), Text("Encryption and OpenSSL", "dev-encryption"), Text("Playing with friends", "dev-friends"), Text("Public servers", "dev-hosting"),
             Text("Lua 5.1", "dev-lua"), Text("Bytecode", "dev-bytecode"), Text("The game's files", "dev-files"), Text("Reading the program", "dev-program"),
-            Text("The launcher", "dev-launcher"), Text("Tests and releases", "dev-testing"),
+            Text("The launcher", "dev-launcher"), Text("Tests and releases", "dev-testing"), Text("Development commands", "dev-commands"),
         ]),
         new Section("Hall of Fame", [new Topic("Hall of Fame", new HallOfFame("hall-of-fame"))]),
     ];
