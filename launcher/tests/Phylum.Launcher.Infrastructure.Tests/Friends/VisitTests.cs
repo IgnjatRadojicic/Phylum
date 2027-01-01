@@ -67,7 +67,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     private void HaveProgress(string id = "77")
     {
         _home.AddServerSave(_friend.Save.Value, "Silver Gecko");
-        var save = XElement.Load(AtHome);
+        var save = LoadSave(AtHome);
         save.Element("account")!.Add(new XElement("id", id));
         save.Add(new XElement("contacts", new XElement("friends", "old friend")));
         save.Save(AtHome);
@@ -76,7 +76,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     /// <summary>What the host's server does when the friend wins levels there.</summary>
     private void WinLevels(int levels)
     {
-        var save = XElement.Load(AtHost);
+        var save = LoadSave(AtHost);
         save.Element("account")!.Element("chain_progression")!.Value = $"{levels}";
         save.Element("contacts")?.SetValue("somebody at the host's");
         save.Save(AtHost);
@@ -94,7 +94,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         Assert.Equal((Name("Silver Gecko"), _friend.Picture), (asked.Name, asked.Picture));
         Assert.Equal(KeyFingerprint.Of(_friend.Key.PublicKey.Span), asked.Key);
         await WaitUntilAsync(() => _door.Visitors.Count == 1 && File.Exists(AtHost));
-        var there = XElement.Load(AtHost);
+        var there = LoadSave(AtHost);
         Assert.Equal("", there.Element("password")!.Value);
         Assert.NotEqual("77", there.Element("account")!.Element("id")!.Value);
 
@@ -106,7 +106,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         WinLevels(12);
         Assert.True(await visit.LeaveAsync());
 
-        var here = XElement.Load(AtHome);
+        var here = LoadSave(AtHome);
         Assert.Equal("12", here.Element("account")!.Element("chain_progression")!.Value);
         Assert.Equal("77", here.Element("account")!.Element("id")!.Value);
         Assert.Equal("old friend", here.Element("contacts")!.Value);
@@ -378,13 +378,13 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
             // Disposed of without a goodbye, as when the line breaks
         }
         await WaitUntilAsync(() => _door.Visitors.Count == 0);
-        Assert.Equal("7", XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("7", LoadSave(AtHome).Element("account")!.Element("chain_progression")!.Value);
 
         await using var again = (await VisitAsync(invitation)).Value!;
         Assert.Single(_asked);  // Not asked a second time
         Assert.True(await again.LeaveAsync());
 
-        Assert.Equal("9", XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("9", LoadSave(AtHome).Element("account")!.Element("chain_progression")!.Value);
     }
 
     [Fact]
@@ -396,12 +396,12 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         {
             Assert.True(await visit.LeaveAsync());
         }
-        var save = XElement.Load(AtHome);
+        var save = LoadSave(AtHome);
         save.Element("account")!.Element("chain_progression")!.Value = "20";
         save.Save(AtHome);
 
         await using var again = (await VisitAsync(invitation)).Value!;
-        await WaitUntilAsync(() => XElement.Load(AtHost).Element("account")!.Element("chain_progression")!.Value == "20");
+        await WaitUntilAsync(() => LoadSave(AtHost).Element("account")!.Element("chain_progression")!.Value == "20");
     }
 
     [Fact]
@@ -414,7 +414,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
         await _door.DisposeAsync();
 
-        Assert.Equal("15", XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("15", LoadSave(AtHome).Element("account")!.Element("chain_progression")!.Value);
     }
 
     [Fact]
@@ -435,7 +435,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
         Assert.True(await visit.LeaveAsync());
 
-        Assert.Equal("17", XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("17", LoadSave(AtHome).Element("account")!.Element("chain_progression")!.Value);
     }
 
     [Fact]
@@ -456,7 +456,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         _server.WhenReleased = null;
         Assert.True(await again.LeaveAsync());
 
-        Assert.Equal("30", XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("30", LoadSave(AtHome).Element("account")!.Element("chain_progression")!.Value);
     }
 
     [Fact]
@@ -476,7 +476,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         await using var again = (await VisitAsync(invitation)).Value!;
         Assert.True(await again.LeaveAsync());
 
-        Assert.Equal("11", XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("11", LoadSave(AtHome).Element("account")!.Element("chain_progression")!.Value);
     }
 
     [Fact]
@@ -494,7 +494,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         await using var again = (await VisitAsync(invitation)).Value!;
         await WaitUntilAsync(() => File.Exists(AtHost));
 
-        Assert.Equal("7", XElement.Load(AtHost).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("7", LoadSave(AtHost).Element("account")!.Element("chain_progression")!.Value);
     }
 
     [Theory]
@@ -715,7 +715,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     public async Task A_host_that_stops_reading_does_not_hold_the_guest_for_ever()
     {
         HaveProgress();
-        var save = XElement.Load(AtHome);
+        var save = LoadSave(AtHome);
         save.Add(new XElement("filler", new string('x', 2_000_000)));  // More than fits on the line before the other side reads
         save.Save(AtHome);
         var key = ProfileKey.New();
@@ -1207,7 +1207,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
     private static void ChangeHero(string path, TemporaryFolders? pictures, HeroLook look, uint number)
     {
-        var save = XElement.Load(path);
+        var save = LoadSave(path);
         save.Element("creatures")?.Remove();
         save.Add(new XElement("creatures", new XElement("creature", new XElement("id", look.Hero), new XElement("version", number))));
         save.Save(path);
@@ -1221,7 +1221,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
     private static byte[] PictureAt(TemporaryFolders folders, HeroLook look) => File.ReadAllBytes(Path.Combine(folders.Folders.HeroPictures, $"{look.Hero}_{look.Number}_large.png"));
 
-    private static string VersionAt(string path) => XElement.Load(path).Element("creatures")!.Element("creature")!.Element("version")!.Value;
+    private static string VersionAt(string path) => LoadSave(path).Element("creatures")!.Element("creature")!.Element("version")!.Value;
 
     [Fact]
     public void A_save_that_is_nested_deeply_is_none()
@@ -1297,7 +1297,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     /// <summary>What a host does who means no good, or has a fault.</summary>
     private void LoseHeroes()
     {
-        var save = XElement.Load(AtHost);
+        var save = LoadSave(AtHost);
         save.Element("account")!.Element("chain_progression")!.Value = "1";
         save.Save(AtHost);
     }
@@ -1330,7 +1330,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
         // The host knows this version from before and has made its own out of it. Ours counts all the same
         await using (var again = (await VisitAsync(invitation)).Value!)
         {
-            await WaitUntilAsync(() => XElement.Load(AtHost).Element("account")!.Element("chain_progression")!.Value == "7");
+            await WaitUntilAsync(() => LoadSave(AtHost).Element("account")!.Element("chain_progression")!.Value == "7");
             WinLevels(8);
             Assert.True(await again.LeaveAsync());
         }
@@ -1446,7 +1446,7 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
 
         await using var again = (await VisitAsync(invitation)).Value!;
         await WaitUntilAsync(() => new FileInfo(AtHost).Length > 3);
-        Assert.Equal("7", XElement.Load(AtHost).Element("account")!.Element("chain_progression")!.Value);
+        Assert.Equal("7", LoadSave(AtHost).Element("account")!.Element("chain_progression")!.Value);
     }
 
     [Fact]
@@ -1483,14 +1483,31 @@ public sealed partial class VisitTests : IAsyncLifetime, IDisposable
     public void A_save_that_the_server_would_read_in_another_way_is_none(string text) =>
         Assert.Null(FriendSave.ForHost(System.Text.Encoding.UTF8.GetBytes(text), null, Name("Silver Gecko")));
 
-    private string LevelsAtHome() => XElement.Load(AtHome).Element("account")!.Element("chain_progression")!.Value;
+    private string LevelsAtHome() => LoadSave(AtHome).Element("account")!.Element("chain_progression")!.Value;
 
     private static Invitation WithPlaces(Invitation right, IReadOnlyList<IPEndPoint> places) =>
         (Invitation)Activator.CreateInstance(typeof(Invitation), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, null, [places, right.Host, right.Secret.ToArray(), right.Expires, right.IsServers], null)!;
 
+    /// <summary>The launchers may be putting a new one in its place at this very moment, and Windows then refuses to open it.</summary>
+    private static XElement LoadSave(string path)
+    {
+        for (var tries = 50; ; --tries)
+        {
+            try
+            {
+                using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                return XElement.Load(file);
+            }
+            catch (Exception fault) when (tries > 0 && OperatingSystem.IsWindows() && fault is (IOException or UnauthorizedAccessException) and not FileNotFoundException)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
+
     private static void SetLevels(string path, int levels)
     {
-        var save = XElement.Load(path);
+        var save = LoadSave(path);
         save.Element("account")!.Element("chain_progression")!.Value = $"{levels}";
         save.Save(path);
     }
