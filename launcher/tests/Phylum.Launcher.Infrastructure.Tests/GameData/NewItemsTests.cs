@@ -41,8 +41,8 @@ public sealed partial class NewItemsTests : IDisposable
     [Fact]
     public void The_numbers_in_the_script_are_those_of_the_server()
     {
-        var script = Encoding.UTF8.GetString(NewItemList.ReadScript());
-        var server = Directory.GetFiles(ServerFolder, "scriptvariants_*.cpp").SelectMany(file => ValueFunction().Matches(File.ReadAllText(file)))
+        var script = Encoding.UTF8.GetString(NewItemList.ReadScript()).ReplaceLineEndings("\n"); // Git may give Windows its own
+        var server = Directory.GetFiles(ServerFolder, "scriptvariants_*.cpp").SelectMany(file => ValueFunction().Matches(File.ReadAllText(file).ReplaceLineEndings("\n")))
             .Select(function => Outdented().Replace(function.Value, "")).ToList();
         Assert.NotEmpty(server);
         Assert.All(server, function => Assert.Contains(function, script, StringComparison.Ordinal));
@@ -152,7 +152,7 @@ public sealed partial class NewItemsTests : IDisposable
     private NewItemsFile NewFile() =>
         new(new LauncherFolders(_home.FullName, Path.Combine(_home.FullName, "server"), _home.FullName), NullLogger<NewItemsFile>.Instance);
 
-    private static string ServerFile(string name) => File.ReadAllText(Path.Combine(ServerFolder, name));
+    private static string ServerFile(string name) => File.ReadAllText(Path.Combine(ServerFolder, name)).ReplaceLineEndings("\n");
 
     private static string ServerFolder
     {
