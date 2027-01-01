@@ -56,15 +56,16 @@ namespace Game {
 			setmetatable(script, changed)
 		end
 
-		-- The last effect of this kind (nDescriptors) that came upon someone. Numbers of modifiers only go up.
+		-- The newest effect of this kind (nDescriptors) on someone: the one that began last. One that is renewed begins again.
 		function ScriptVariants.latest(object, descriptor)
-			local last
+			local newest, start
 			for _, id in ipairs(nModifier.GetModifiersMatchingDescriptor(object, descriptor)) do
-				if not last or id > last then
-					last = id
+				local began = ModifierEngine.GetStart(id)
+				if not newest or began > start or (began == start and id > newest) then
+					newest, start = id, began
 				end
 			end
-			return last
+			return newest
 		end
 
 		function ScriptVariants.OnRegister(name, script)

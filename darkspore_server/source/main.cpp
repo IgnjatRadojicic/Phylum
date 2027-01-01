@@ -57,6 +57,7 @@ bool Application::sCheckScripts = false;
 std::string Application::sCheckPart;
 bool Application::sCheckHeroes = false;
 std::string Application::sHeroFilter;
+std::string Application::sItemHero;
 std::optional<std::pair<size_t, size_t>> Application::sBotShare;
 std::optional<std::pair<size_t, size_t>> Application::sLevelsAtOnce;
 std::optional<std::pair<size_t, size_t>> Application::sBrokenPackets;
@@ -91,6 +92,8 @@ Application& Application::InitApp(int argc, char* argv[]) {
                 if (i + 1 < argc && strncmp(argv[i + 1], "--", 2) != 0) {
                     sHeroFilter = argv[++i];
                 }
+            } else if (strcmp(argv[i], "--check-items") == 0 && i + 1 < argc) {
+                sItemHero = argv[++i];
             } else if (strcmp(argv[i], "--check-bots") == 0) {
                 size_t share = 0, of = 1;
                 if (i + 1 < argc && std::sscanf(argv[i + 1], "%zu/%zu", &share, &of) == 2) {
@@ -178,6 +181,14 @@ bool Application::OnInit() {
 		(void)Game::NounDatabase::Instance();
 		Game::GlobalLua::Instance().Initialize();
 		Game::ScriptCheck::WriteHeroReport("script-heroes.txt", sHeroFilter);
+		Game::GlobalLua::Instance().Shutdown();
+		exit(0);
+	}
+
+	if (!sItemHero.empty()) {
+		(void)Game::NounDatabase::Instance();
+		Game::GlobalLua::Instance().Initialize();
+		Game::ScriptCheck::WriteItemTrace("script-items.txt", sItemHero);
 		Game::GlobalLua::Instance().Shutdown();
 		exit(0);
 	}

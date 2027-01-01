@@ -5,6 +5,7 @@
 #include "config.h"
 #include "gamemanager.h"
 #include "heroabilitysweep.h"
+#include "itemmeasures.h"
 #include "instance.h"
 #include "lua.h"
 #include "modifiercheck.h"
@@ -374,5 +375,16 @@ namespace Game {
 
 		HeroAbilitySweep::Run(*game, lua, reportPath, classFilter);
 		std::cout.rdbuf(consoleBuffer);
+	}
+
+	void ScriptCheck::WriteItemTrace(const std::filesystem::path& tracePath, const std::string& className) {
+		const auto game = GameManager::CreateOfflineGame();
+		game->CreateWorld();
+		Lua& lua = game->GetLua();
+		std::filesystem::remove(tracePath);
+		lua.SetTracePath(tracePath.string());
+		lua.Initialize();
+		lua.PreloadAbilities();
+		ItemMeasures::Run(*game, lua, className);
 	}
 }

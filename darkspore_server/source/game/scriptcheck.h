@@ -18,6 +18,8 @@ namespace Game {
 
 			// Casts every hero's abilities in real time (minutes), see HeroAbilitySweep.
 			static void WriteHeroReport(const std::filesystem::path& reportPath, const std::string& classFilter);
+			// What the items of one hero do, in numbers, see ItemMeasures.
+			static void WriteItemTrace(const std::filesystem::path& tracePath, const std::string& className);
 	};
 }
 

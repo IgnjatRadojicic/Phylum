@@ -2658,6 +2658,10 @@ namespace Game {
 		modifierEngine["ResetDuration"] = [this](uint32_t id) {
 			GetGame().GetModifiers().ResetDuration(id);
 		};
+		modifierEngine["GetStart"] = [this](uint32_t id) {
+			const auto* const instance = GetGame().GetModifiers().GetManager().Get(id);
+			return instance ? static_cast<double>(instance->startMs) : 0.0;
+		};
 		modifierEngine["GetRemainingSeconds"] = [this](uint32_t id) {
 			return GetGame().GetModifiers().GetManager().GetRemainingMs(id, GetGame().GetTime()) / 1000.0;
 		};

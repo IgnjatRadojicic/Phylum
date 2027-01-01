@@ -63,5 +63,7 @@ and is worn in the offense slot. The number is the item level it drops from.
   similar it has. Daneon's weakness is the scope's of the Citadel, Tinder's burn is Krel's, both with the item's numbers.
 - **On purpose not the original:** Tork's two raise Sporogenesis, not Sleeping Cloud. Rygia's does physical damage, as
   its text says, and not energy damage.
+- `--check-items CLASS` plays scenes with each item of a hero and without (`ItemMeasures`): enemies at many distances, blows in both
+  directions, buffs and debuffs, deaths, repeated casts. Everything is in `script-items.txt`, to read the numbers off.
 - `--check-scripts modifiers` tries each with the game's script (`VariantChecks`), and `--check-heroes` casts each at its
   ranks against real enemies.
