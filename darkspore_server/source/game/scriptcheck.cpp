@@ -6,6 +6,7 @@
 #include "gamemanager.h"
 #include "heroabilitysweep.h"
 #include "itemmeasures.h"
+#include "lootcheck.h"
 #include "instance.h"
 #include "lua.h"
 #include "modifiercheck.h"
@@ -341,6 +342,9 @@ namespace Game {
 		}
 		if (runs("modifiers")) {
 			ModifierCheck::Run(*game, lua, "script-modifier.txt");
+		}
+		if (runs("loot")) {
+			LootCheck::Run("script-loot.txt");
 		}
 		// Only on its own: it wants AI_MOBS on, and the other checks want it off.
 		if (part == "threat") {

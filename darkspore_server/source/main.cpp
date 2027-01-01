@@ -122,7 +122,7 @@ Application& Application::InitApp(int argc, char* argv[]) {
                 std::cout << "Options:\n";
                 std::cout << "  --timestamps, -ts    Timestamp log\n";
                 std::cout << "  --version, -v        Display server version\n";
-                std::cout << "  --check-scripts [part]  Check every ability script (flight, modifiers, abilities or threat; default the first three) and exit\n";
+                std::cout << "  --check-scripts [part]  Check every ability script (flight, modifiers, abilities, loot or threat; default all but the last) and exit\n";
                 std::cout << "  --launcher           Take tickets and the order to stop from standard input (docs/signin.md)\n";
                 std::cout << "  --help, -h           Shows this help\n";
                 exit(0);

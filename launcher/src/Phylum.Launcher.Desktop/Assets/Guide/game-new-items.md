@@ -2,9 +2,11 @@
 
 These items came with later versions of Darkspore, and Phylum brings them back. Why the version on Steam does not have them is explained under "Game versions".
 
+Like all unique items, you get them as the reward at the end of a run. Enemies and chests do not drop them. Each player gets a reward of their own, so your friends do not need anything for you to get one.
+
 ## Weapons
 
-Each hero has a unique weapon that can drop from item level 131 on, Skar's from 141 and Orion's from 151. Later versions of the game gave out a second set of them, and Phylum does the same. The name in brackets is the weapon that used to drop in its place. If you already have one of those, you keep it.
+Each hero has a unique weapon that you can get from item level 131 on, Skar's from 141 and Orion's from 151. Later versions of the game gave out a second set of them, and Phylum does the same. The name in brackets is the weapon that used to come in its place. If you already have one of those, you keep it.
 
 - Andromeda: Force Lance (Wave Javelin)
 - Arakna: Spectral Launcher (Umbral Blaster)
@@ -34,7 +36,7 @@ Each hero has a unique weapon that can drop from item level 131 on, Skar's from 
 
 ## Items that change an ability
 
-Fifteen heroes have two such items each. Both change the same ability, and if you wear both, the one from the higher level counts. The number is the item level from which it drops.
+Fifteen heroes have two such items each. Both change the same ability, and if you wear both, the one from the higher level counts. The number is the item level from which you can get it.
 
 - Arakna, Essence Volley. Chagash's (21) fires one shot that explodes, and the explosion gets bigger with each soul she has. With Zejar's (41), each shot steals the newest buff of the enemy it hits.
 - Arborus, Arboreal Might. With Gunta's (31), each stack gives 5% health and no damage. With Sukoba's (41), each stack gives 15% damage, but there are only three stacks.

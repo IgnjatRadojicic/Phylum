@@ -11,7 +11,7 @@ It is an older version though, so the features that EA added afterwards are miss
 ## What we brought over
 
 - Thirty unique items for fifteen heroes. Each one changes what an ability of its hero does.
-- Twenty-five unique weapons, one for each hero. They were already in the demo, but EA had not let them drop yet.
+- Twenty-five unique weapons, one for each hero. They were already in the demo, but you could not get them yet.
 - EA's later changes to the strength of heroes and enemies.
 - Mistakes in the game that EA fixed later.
 

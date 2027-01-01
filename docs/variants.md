@@ -8,11 +8,10 @@ game (`NewItemsFile`) and keeps it in its own folder. While the game runs, our h
 (`client_hook/hook.cpp`, at `ToOurs`), so nothing is written into the game's folder. The launcher says at each sign-in whether there is
 a file. Only then the player finds these items (`NewItems`):
 
-- **What drops in a level** goes to everybody in the party, so the new items drop only if all their games can show them.
-- **The items at the end of a run** are each player's own.
+- **They come at the end of a run,** as every unique item does ([missionend.md](missionend.md)). Each player gets their own, so it does not
+  matter what the others can see. Enemies and chests drop no unique items at all.
 - An item that somebody has already goes on working, with the file or without. A game ends at an object that it does not know, so one
   without the file gets the usual one in its place (`NewItems::NounFor`).
-- Somebody without the file who comes into a level later can still see `***` on what fell before.
 
 **The looks:** the server asks for the effects by the names that EA gave them in a later version of the game. The add-on file has something
 for each name. For who has a later Darkspore as well, that is EA's own effect out of it (`NewItemLooks`), and for everybody else the
